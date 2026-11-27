@@ -53,7 +53,7 @@ describe('2B-1 — the registry is the ONE declaration site', () => {
 
 describe('MG-COLLISION-21-01 — RESOLVED per R-1 (declared ownership decides)', () => {
   it('MG-21 means CLOSURES, and the master is untouched', () => {
-    expect(groupLabel('MG-21')).toBe('Closures');
+    expect(groupLabel('MG-21')).toBe('Closures (caps and lids)');
     // ⚠️ THE MASTER STANDS. R-1 ruled the taxonomy moves, so `sdc/fixtures.js`
     // — ratified seed data — needed no edit at all. This assertion is here to
     // make that a checked fact rather than a claim in a PR body.

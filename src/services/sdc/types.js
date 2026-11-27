@@ -491,7 +491,7 @@
  * `batches`:  OPTIONAL batch-grain detail (portal / magic-link grid; never required by  the chat channel). When present, Σ qty must equal `totalQty`.
  * `supplierRop`:  REQ-E08-02 BR-06 — the supplier's own reorder point, when it gave one.
  * `inProductionQty`:  REQ-E08-01 BR-06 — quantity in production at the supplier for PTI. The SINGLE-run form; BL-358 keeps it as the fallback for records that predate `inProductionRuns`.
- * `productionCompletionDate`:  Expected production completion date (`YYYY-MM-DD`) for `inProductionQty`.
+ * `productionCompletionDate`:  Next material availability date (`YYYY-MM-DD`) for `inProductionQty`.
  * `inProductionRuns`:  BL-358 — the production runs declared for the pair, each with its own quantity and completion date. A NON-EMPTY list supersedes `inProductionQty`/`productionCompletionDate` at read (`buildInventoryPositions`); an absent or empty list falls back to the single pair.
  * `channel`: REQ-E08-02 BR-01 / BR-08 — how the figures reached the hub. Set by the target from the verb's scope, never trusted from a PTI caller: a PTI recording is always `pti` ("Entered by PTI"), an API pull is `api`. Absent on the SDC-0 seed rows, which predate the channel.
  * `provenance`:  source = SUPPLIER.

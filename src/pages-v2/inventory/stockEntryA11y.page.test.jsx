@@ -46,7 +46,7 @@ describe('BL-326 · the production completion date takes only its own refusal', 
     expect(inProduction).toHaveAttribute('aria-invalid', 'true');
     expect(describedText(inProduction)).toContain('In production is required');
 
-    const date = panel().getByLabelText('Expected production completion');
+    const date = panel().getByLabelText('Next material availability date');
     expect(date).not.toHaveAttribute('aria-invalid');
     expect(date).not.toHaveAttribute('aria-describedby');
   });
@@ -57,9 +57,9 @@ describe('BL-326 · the production completion date takes only its own refusal', 
     fireEvent.change(panel().getByLabelText(/^Stock on hand/), { target: { value: '100' } });
     fireEvent.change(panel().getByLabelText(/^In production/), { target: { value: '5' } });
 
-    const date = panel().getByLabelText('Expected production completion');
+    const date = panel().getByLabelText('Next material availability date');
     expect(date).toHaveAttribute('aria-invalid', 'true');
-    expect(describedText(date)).toContain('Enter the expected completion date');
+    expect(describedText(date)).toContain('Enter the next material availability date');
     // The in-production field is no longer the one at fault.
     expect(panel().getByLabelText(/^In production/)).not.toHaveAttribute('aria-invalid');
   });

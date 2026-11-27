@@ -141,7 +141,7 @@ export const MATERIAL_GROUPS = Object.freeze([
   }),
   Object.freeze({
     group: 'MG-21',
-    label: 'Closures',
+    label: 'Closures (caps and lids)',
     axis: /** @type {const} */ ('packaging-function'),
     note:
       'R-1. The master declared MG-21 = closures and the should-cost taxonomy ' +
