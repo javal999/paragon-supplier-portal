@@ -48,6 +48,15 @@ describe('supplier · Current feedstock', () => {
     expect(within(panel).queryByText(/anticipation|Target/i)).toBeNull();
   });
 
+  it('DRF-1 — the first material still due opens its fields on arrival, no second click', async () => {
+    renderWithProviders(<SupplierInventory />, { identity: SUPPLIER, route: FEEDSTOCK_TAB });
+    const panel = await screen.findByTestId('feedstock-confirm');
+    const form = within(panel).getByTestId('feedstock-form');
+    expect(within(form).getByTestId('feedstock-qty')).toBeInTheDocument();
+    expect(within(form).getByTestId('feedstock-date')).toBeInTheDocument();
+    expect(within(form).getByTestId('feedstock-submit')).toBeInTheDocument();
+  });
+
   it('[Team E2] a supplier on a pull agreement confirms daily: the panel says so and its cycle is today', async () => {
     seedOsipParam('pullAgreement', { supplierId: 'sup-007' }, true);
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER, route: FEEDSTOCK_TAB });
