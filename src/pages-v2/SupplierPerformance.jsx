@@ -44,7 +44,8 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import NoSupplierIdentity from '@components/ui-v2/NoSupplierIdentity';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
-import EmptyState from '@components/ui-v2/EmptyState';
+import SampleDataBadge from '@components/ui-v2/SampleDataBadge';
+import SupplierReliabilityPanel from './reliability/SupplierReliabilityPanel';
 import { useCurrentSupplier, useKpis, usePurchaseOrders } from '@services/query/hooks';
 import TermLabel from '@components/ui-v2/TermLabel';
 /** @import { KpiPoint as Kpi, KpiTrend as Trend } from '@services/data/types' */
@@ -281,12 +282,24 @@ const SupplierPerformance = () => {
     );
   if (!mySupplier || kpis.length === 0)
     return (
-      <EmptyState
-        breadcrumb={PERF_CRUMB}
-        title={t('supplierPerformance.empty.title')}
-        subtitle={t('supplierPerformance.empty.subtitle')}
-        message={t('supplierPerformance.empty.message')}
-      />
+      <AppShellV2>
+        <PageHeader
+          breadcrumb={PERF_CRUMB}
+          title={t('supplierPerformance.header.title')}
+          subtitle={t('supplierPerformance.header.subtitle')}
+        />
+        {/* DRF-16 (BL-399) — reliability lives on My Performance, empty scorecard or not. */}
+        <SampleDataBadge className="mb-3" />
+        <SupplierReliabilityPanel />
+        <div className="py-12 text-center" data-testid="perf-empty">
+          <h2 className="text-section text-text-primary mb-2">
+            {t('supplierPerformance.empty.title')}
+          </h2>
+          <p className="text-sm text-text-tertiary max-w-md mx-auto">
+            {t('supplierPerformance.empty.message')}
+          </p>
+        </div>
+      </AppShellV2>
     );
 
   return (
@@ -316,6 +329,11 @@ const SupplierPerformance = () => {
       <div className="mb-6">
         <FilterChipsBar options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
       </div>
+
+      {/* DRF-16 (BL-399) — the supplier's own reliability, moved here from the
+          Foresight commitments page so one performance panel holds it. */}
+      <SampleDataBadge className="mb-3" />
+      <SupplierReliabilityPanel />
 
       {/* REQ-E10-01 — the calculated half of the assessment. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
