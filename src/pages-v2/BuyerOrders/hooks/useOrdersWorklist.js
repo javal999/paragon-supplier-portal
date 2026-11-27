@@ -27,8 +27,17 @@ import { matchesGroup, isOpen, isOverdue } from '../utils';
  * @param {GroupTab} args.group  The selected tab.
  * @param {RangeFilter} args.range  The selected order-date range.
  * @param {string} args.search  The search text.
+ * @param {string} [args.supplier]  The selected supplier name, '' for all.
  */
-export function useOrdersWorklist({ orders, suppliersQuery, nowIso, group, range, search }) {
+export function useOrdersWorklist({
+  orders,
+  suppliersQuery,
+  nowIso,
+  group,
+  range,
+  search,
+  supplier = ''
+}) {
   // Country flags are a cosmetic cross-supplier join — best-effort off the
   // suppliers list (empty for a supplier persona; the page still renders).
   const supplierCountryById = useMemo(
@@ -79,6 +88,7 @@ export function useOrdersWorklist({ orders, suppliersQuery, nowIso, group, range
 
     return orders.filter((po) => {
       if (!matchesGroup(po, group, nowIso)) return false;
+      if (supplier && po.supplierName !== supplier) return false;
       if (cutoff && new Date(po.orderDate) < cutoff) return false;
       if (search) {
         const q = search.toLowerCase();
@@ -91,7 +101,7 @@ export function useOrdersWorklist({ orders, suppliersQuery, nowIso, group, range
       }
       return true;
     });
-  }, [orders, group, range, search, maxOrderDate, nowIso]);
+  }, [orders, group, range, search, supplier, maxOrderDate, nowIso]);
 
   return { supplierCountryById, maxOrderDate, counts, kpis, filtered };
 }

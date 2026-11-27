@@ -14,6 +14,9 @@ import SearchBar from '@components/ui-v2/SearchBar';
  * @property {(range: RangeFilter) => void} setRange
  * @property {string} search  The search text.
  * @property {(search: string) => void} setSearch
+ * @property {string} supplier  The selected supplier name, '' for all.
+ * @property {(supplier: string) => void} setSupplier
+ * @property {readonly string[]} supplierNames  The suppliers the rows name.
  * @property {TFunction} t
  */
 
@@ -23,7 +26,19 @@ import SearchBar from '@components/ui-v2/SearchBar';
  * page split (no behaviour change).
  * @type {React.FC<OrdersFiltersProps>}
  */
-const OrdersFilters = ({ counts, group, setGroup, range, setRange, search, setSearch, t }) => (
+const OrdersFilters = ({
+  counts,
+  group,
+  setGroup,
+  range,
+  setRange,
+  search,
+  setSearch,
+  supplier,
+  setSupplier,
+  supplierNames,
+  t
+}) => (
   <>
     <SubTabs
       options={[
@@ -42,7 +57,7 @@ const OrdersFilters = ({ counts, group, setGroup, range, setRange, search, setSe
       className="mb-5"
     />
 
-    <div className="flex items-center justify-between gap-4 mb-4">
+    <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
       <FilterChipsBar
         options={[
           { id: '7d', label: t('buyerOrders.range.7d') },
@@ -53,6 +68,23 @@ const OrdersFilters = ({ counts, group, setGroup, range, setRange, search, setSe
         value={range}
         onChange={setRange}
       />
+      {/* DRF-12 (BL-395) — the supplier filter, kept in the page address. */}
+      <label className="inline-flex items-center gap-2 text-xs text-text-secondary">
+        <span>{t('buyerOrders.filter.supplier')}</span>
+        <select
+          data-testid="buyer-orders-supplier-filter"
+          value={supplier}
+          onChange={(e) => setSupplier(e.target.value)}
+          className="h-8 rounded-md border border-border-input bg-white px-2 text-sm text-text-primary max-w-[240px]"
+        >
+          <option value="">{t('buyerOrders.filter.allSuppliers')}</option>
+          {supplierNames.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
     </div>
 
     <div className="mb-4">

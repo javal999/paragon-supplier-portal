@@ -30,6 +30,8 @@ export const buyerOrdersEn = {
   'buyerOrders.kpi.overdue.subtitle.past': 'Past requested delivery',
   'buyerOrders.kpi.overdue.subtitle.onSchedule': 'On schedule',
   // — Group tabs —
+  'buyerOrders.filter.supplier': 'Supplier',
+  'buyerOrders.filter.allSuppliers': 'All suppliers',
   'buyerOrders.tab.all': 'All',
   'buyerOrders.tab.pending': 'Pending',
   'buyerOrders.tab.confirmed': 'Confirmed',
@@ -152,6 +154,8 @@ export const buyerOrdersId = {
   'buyerOrders.kpi.overdue.subtitle.past': 'Melewati pengiriman yang diminta',
   'buyerOrders.kpi.overdue.subtitle.onSchedule': 'Sesuai jadwal',
   // — Group tabs —
+  'buyerOrders.filter.supplier': 'Pemasok',
+  'buyerOrders.filter.allSuppliers': 'Semua pemasok',
   'buyerOrders.tab.all': 'Semua',
   'buyerOrders.tab.pending': 'Menunggu',
   'buyerOrders.tab.confirmed': 'Dikonfirmasi',
