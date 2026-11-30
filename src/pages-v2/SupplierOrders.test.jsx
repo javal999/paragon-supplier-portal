@@ -32,6 +32,25 @@ const noOrders = {
   })
 };
 
+describe('DRF-15 — the order of operations (BL-396)', () => {
+  it('carries four steps, with a link to each surface', async () => {
+    renderWithProviders(<SupplierOrders />, {
+      identity: SUPPLIER,
+      route: '/supplier/orders?view=list'
+    });
+    const flow = await screen.findByTestId('supplier-orders-flow');
+    expect(
+      within(flow).getByText('Purchase order: PTI issues it, and you confirm or adjust it here.')
+    ).toBeInTheDocument();
+    const links = within(flow).getAllByRole('link');
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/supplier/call-offs',
+      '/supplier/shipments',
+      '/supplier/goods-receipts'
+    ]);
+  });
+});
+
 describe('SupplierOrders — four honest states', () => {
   it('data: renders the scoped PO workspace with wired reads', async () => {
     renderWithProviders(<SupplierOrders />, {
