@@ -151,7 +151,7 @@ export const SCENARIO_REGISTRY = Object.freeze(
       seededBy: 'sample',
       supplierIds: ['sup-002'],
       materialCodes: ['RM-STEAR-7300'],
-      expected: {}
+      expected: { planningWeek: '2026-12-07' }
     },
     {
       id: 'SCN-S7',
