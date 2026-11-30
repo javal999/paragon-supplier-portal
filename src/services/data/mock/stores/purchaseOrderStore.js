@@ -15,9 +15,18 @@ import { mockPurchaseOrders } from '@data/mockPurchaseOrders';
 import { GATE_DEMO_PURCHASE_ORDERS } from '../fixtures/gateDemo';
 // E2E walkthrough 2026-11-12 — the pair's umbrella order.
 import { SSTP_PURCHASE_ORDER } from '../fixtures/walkthroughSstp';
+// Scenario pack S1/S2 — the December 2026 umbrella orders.
+import { SCENARIO_S1_PURCHASE_ORDERS } from '../fixtures/scenarioPack/s1';
+import { SCENARIO_S2_PURCHASE_ORDERS } from '../fixtures/scenarioPack/s2';
 
 /** @type {readonly PurchaseOrder[]} */
-const SEED = [...mockPurchaseOrders, ...GATE_DEMO_PURCHASE_ORDERS, SSTP_PURCHASE_ORDER];
+const SEED = [
+  ...mockPurchaseOrders,
+  ...GATE_DEMO_PURCHASE_ORDERS,
+  SSTP_PURCHASE_ORDER,
+  ...SCENARIO_S1_PURCHASE_ORDERS,
+  ...SCENARIO_S2_PURCHASE_ORDERS
+];
 
 /**
  * @param {PurchaseOrder} po

@@ -28,6 +28,8 @@ import { DECLARED_PRESENT } from '../../fixturePresent';
 import { RECEIVED_ASNS } from '../fixtures/receivedAsns';
 // Scenario pack S5 — the December 2026 inbound the Expeditor acknowledged.
 import { SCENARIO_S5_INBOUND_ACKS } from '../fixtures/scenarioPack/s5';
+// Scenario pack S1 — the two December 2026 PET-bottle inbounds.
+import { SCENARIO_S1_INBOUND_ACKS } from '../fixtures/scenarioPack/s1';
 import { NO_PERSON } from '@context/noPerson';
 /** @import { InboundAcknowledgment } from '../../types' */
 
@@ -84,7 +86,8 @@ const RECEIPT_BACKED = Object.freeze(
 const seed = () => [
   { ...SEEDED, seatRoles: [...SEEDED.seatRoles] },
   ...RECEIPT_BACKED.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
-  ...SCENARIO_S5_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
+  ...SCENARIO_S5_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
+  ...SCENARIO_S1_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
 ];
 
 /** @type {InboundAcknowledgment[]} */
