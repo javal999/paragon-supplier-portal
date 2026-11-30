@@ -118,7 +118,7 @@ describe('the room per option before the send (BL-323)', () => {
     await setParam('grace', D1, 0);
     const executed = await live(D1);
     expect(executed?.execution.status).toBe('executed');
-    expect(executed?.execution.plan).toMatchObject({ placedQty: 0, stayOnHoldQty: 113400 });
+    expect(executed?.execution.plan).toMatchObject({ placedQty: 0, stayOnHoldQty: 151400 });
     // And the next round is told the same thing.
     expect(executed?.noRoomByOption.fsSpread).toBe(true);
   });

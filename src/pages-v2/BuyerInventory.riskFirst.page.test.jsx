@@ -205,16 +205,17 @@ describe('P-02 — a row opens the material drawer', () => {
 
   it('without an agreement line it offers "Create PO request" and says why', async () => {
     render('/buyer/inventory?type=VERP');
-    fireEvent.click(await screen.findByTestId('pti-stock-row-sup-007-PK-PETB-8802'));
+    // PK-CAPF-8820: the hub assigns the pair, and no PO line exists for it.
+    fireEvent.click(await screen.findByTestId('pti-stock-row-sup-007-PK-CAPF-8820'));
     const po = await screen.findByTestId('material-drawer-po');
     expect(po).toHaveTextContent('Create PO request');
     expect(screen.queryByTestId('material-drawer-calloff')).toBeNull();
     expect(screen.getByTestId('material-drawer-no-line')).toHaveTextContent(
-      /^No agreement line for .+ · PK-PETB-8802\./
+      /^No agreement line for .+ · PK-CAPF-8820\./
     );
     fireEvent.click(po);
     expect(await screen.findByTestId('landed')).toHaveTextContent(
-      '/buyer/purchase-requisition?new=1&supplier=sup-007&material=PK-PETB-8802'
+      '/buyer/purchase-requisition?new=1&supplier=sup-007&material=PK-CAPF-8820'
     );
   });
 

@@ -22,6 +22,8 @@ import { SSTP_GOODS_RECEIPTS } from '../fixtures/walkthroughSstp';
 import { SCENARIO_S5_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s5';
 // Scenario pack S1 — the receipts of the December 2026 PET-bottle call-offs.
 import { SCENARIO_S1_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s1';
+// Scenario pack S3 — the receipt of the December 2026 raw-material call-off.
+import { SCENARIO_S3_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s3';
 
 /** @type {readonly GoodsReceipt[]} */
 const SEED = [
@@ -29,7 +31,8 @@ const SEED = [
   ...GATE_DEMO_GOODS_RECEIPTS,
   ...SSTP_GOODS_RECEIPTS,
   ...SCENARIO_S5_GOODS_RECEIPTS,
-  ...SCENARIO_S1_GOODS_RECEIPTS
+  ...SCENARIO_S1_GOODS_RECEIPTS,
+  ...SCENARIO_S3_GOODS_RECEIPTS
 ];
 
 /**

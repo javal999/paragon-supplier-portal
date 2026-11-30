@@ -30,6 +30,8 @@ import { RECEIVED_ASNS } from '../fixtures/receivedAsns';
 import { SCENARIO_S5_INBOUND_ACKS } from '../fixtures/scenarioPack/s5';
 // Scenario pack S1 — the two December 2026 PET-bottle inbounds.
 import { SCENARIO_S1_INBOUND_ACKS } from '../fixtures/scenarioPack/s1';
+// Scenario pack S3 — the December 2026 raw-material inbound.
+import { SCENARIO_S3_INBOUND_ACKS } from '../fixtures/scenarioPack/s3';
 import { NO_PERSON } from '@context/noPerson';
 /** @import { InboundAcknowledgment } from '../../types' */
 
@@ -87,7 +89,8 @@ const seed = () => [
   { ...SEEDED, seatRoles: [...SEEDED.seatRoles] },
   ...RECEIPT_BACKED.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
   ...SCENARIO_S5_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
-  ...SCENARIO_S1_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
+  ...SCENARIO_S1_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
+  ...SCENARIO_S3_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
 ];
 
 /** @type {InboundAcknowledgment[]} */

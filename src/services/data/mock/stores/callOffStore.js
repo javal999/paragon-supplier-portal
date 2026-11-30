@@ -16,6 +16,8 @@ import { SCENARIO_S5_CALL_OFFS } from '../fixtures/scenarioPack/s5';
 // Scenario pack S1/S2 — the December 2026 PET-bottle call-offs.
 import { SCENARIO_S1_CALL_OFFS } from '../fixtures/scenarioPack/s1';
 import { SCENARIO_S2_CALL_OFFS } from '../fixtures/scenarioPack/s2';
+// Scenario pack S3 — the December 2026 raw-material call-off.
+import { SCENARIO_S3_CALL_OFFS } from '../fixtures/scenarioPack/s3';
 /** @import { CallOff } from '../../types' */
 
 /**
@@ -43,7 +45,8 @@ const SEED = [
   ...SSTP_CALL_OFFS,
   ...SCENARIO_S5_CALL_OFFS,
   ...SCENARIO_S1_CALL_OFFS,
-  ...SCENARIO_S2_CALL_OFFS
+  ...SCENARIO_S2_CALL_OFFS,
+  ...SCENARIO_S3_CALL_OFFS
 ];
 
 /** @type {CallOff[]} */

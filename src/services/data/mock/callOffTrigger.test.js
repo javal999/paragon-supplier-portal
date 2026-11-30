@@ -212,10 +212,14 @@ describe('BR-01 — one open draft per material', () => {
 });
 
 describe('BR-02 — no umbrella PO balance: a PR recommendation, no draft', () => {
+  // Both umbrella POs of the pair are closed: the 2025 blanket and the December
+  // S3 PO the scenario pack seeds on the same pair.
   const closeBlanket = () => {
-    const po = purchaseOrderStore.all().find((p) => p.poNumber === 'PO-2025-00116');
-    if (!po) throw new Error('PO-2025-00116 missing from the seed');
-    purchaseOrderStore.update(po.id, (p) => ({ ...p, status: POStatus.CLOSED }));
+    for (const number of ['PO-2025-00116', 'PO-2026-01933']) {
+      const po = purchaseOrderStore.all().find((p) => p.poNumber === number);
+      if (!po) throw new Error(`${number} missing from the seed`);
+      purchaseOrderStore.update(po.id, (p) => ({ ...p, status: POStatus.CLOSED }));
+    }
   };
 
   it('recommends "Create a PR in SAP" for what it needs, once, PTI only', async () => {

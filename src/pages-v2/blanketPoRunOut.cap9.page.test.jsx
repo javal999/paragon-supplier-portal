@@ -60,28 +60,31 @@ const rowOf = (lineId) => {
 /** @param {string} lineId */
 const projectionOf = (lineId) => rowOf(lineId).projection;
 
-describe('CAP-9 — sup-007 × PK-PETB-8801: three blanket POs, drawn down oldest first', () => {
-  it('the read: po-007 → po-024 → po-027 by order date; po-027 runs out in week 4, needed by week 2', () => {
+describe('CAP-9 — sup-007 × PK-PETB-8801: four blanket POs, drawn down oldest first', () => {
+  it('the read: po-007 → po-024 → po-027 → po-s1-8801 by order date; po-s1-8801 runs out in week 5, needed by week 3', () => {
     const group = allBlanketPoRunOuts().filter(
       (r) => r.supplierId === 'sup-007' && r.materialCode === 'PK-PETB-8801'
     );
-    expect(group.map((r) => r.poId)).toEqual(['po-007', 'po-024', 'po-027']);
+    expect(group.map((r) => r.poId)).toEqual(['po-007', 'po-024', 'po-027', 'po-s1-8801']);
     // The order is the PO's order date (shifted fixture), oldest first.
     expect(group.map((r) => r.orderDate)).toEqual([...group.map((r) => r.orderDate)].sort());
-    expect(group.map((r) => r.projection.start)).toEqual([15_000, 37_000, 70_000]);
+    expect(group.map((r) => r.projection.start)).toEqual([15_000, 37_000, 70_000, 38_000]);
     // Week 1 (LTP 34,300) uses up po-007 and 19,300 of po-024; week 2 uses up
-    // po-024 and 16,600 of po-027.
-    expect(group.map((r) => r.projection.weeks[0]?.draw)).toEqual([15_000, 19_300, 0]);
-    expect(group.map((r) => r.projection.weeks[1]?.draw)).toEqual([0, 17_700, 16_600]);
-    expect(group.map((r) => r.projection.runOut?.index)).toEqual([1, 2, 4]);
+    // po-024 and 16,600 of po-027. The December S1 PO carries the group after
+    // po-027, so it draws nothing in the first two weeks.
+    expect(group.map((r) => r.projection.weeks[0]?.draw)).toEqual([15_000, 19_300, 0, 0]);
+    expect(group.map((r) => r.projection.weeks[1]?.draw)).toEqual([0, 17_700, 16_600, 0]);
+    expect(group.map((r) => r.projection.runOut?.index)).toEqual([1, 2, 4, 5]);
     expect(group.map((r) => r.projection.newPoBy)).toEqual([
       null,
       null,
-      { index: 2, week: '2026-09-07' }
+      null,
+      { index: 3, week: '2026-09-14' }
     ]);
     expect(group.map((r) => r.nextInLine?.poNumber ?? null)).toEqual([
       'PO-2026-00124',
       'PO-2026-00127',
+      'PO-2026-01930',
       null
     ]);
   });
@@ -106,15 +109,26 @@ describe('CAP-9 — sup-007 × PK-PETB-8801: three blanket POs, drawn down oldes
     expect(within(p027).getByTestId('calloff-runout-week-li-027a')).toHaveTextContent(
       `W39 · ${formatDate('2026-09-21')}`
     );
-    expect(within(p027).getByTestId('calloff-newpo-week-li-027a')).toHaveTextContent(
-      `W37 · ${formatDate('2026-09-07')}`
+    expect(within(p027).getByTestId('calloff-next-in-line-li-027a')).toHaveTextContent(
+      'Next in line: PO-2026-01930'
     );
-    expect(p027).toHaveTextContent('(in 1 wk)');
-    expect(p027).toHaveTextContent('PO lead time 2 wk');
-    expect(within(p027).getByTestId('calloff-newpo-due-li-027a')).toHaveTextContent(
+    expect(within(p027).queryByTestId('calloff-newpo-week-li-027a')).toBeNull();
+    expect(within(p027).queryByTestId('calloff-newpo-due-li-027a')).toBeNull();
+
+    // The December S1 PO is now the group's last line.
+    const pS1 = screen.getByTestId('calloff-runout-li-po-s1-8801');
+    expect(within(pS1).getByTestId('calloff-runout-week-li-po-s1-8801')).toHaveTextContent(
+      `W40 · ${formatDate('2026-09-28')}`
+    );
+    expect(within(pS1).getByTestId('calloff-newpo-week-li-po-s1-8801')).toHaveTextContent(
+      `W38 · ${formatDate('2026-09-14')}`
+    );
+    expect(pS1).toHaveTextContent('(in 2 wk)');
+    expect(pS1).toHaveTextContent('PO lead time 2 wk');
+    expect(within(pS1).getByTestId('calloff-newpo-due-li-po-s1-8801')).toHaveTextContent(
       'Raise the next PO'
     );
-    expect(screen.queryByTestId('calloff-next-in-line-li-027a')).toBeNull();
+    expect(screen.queryByTestId('calloff-next-in-line-li-po-s1-8801')).toBeNull();
   });
 });
 
@@ -162,9 +176,11 @@ describe('CAP-9 BR-04 — "Blanket POs running out", per group, sorted by "new P
   it('one block per group: the last PO first, the older POs in line under it', async () => {
     const groups = runningOut(allBlanketPoRunOuts());
     expect(groups.map((g) => [g.last.lineId, g.earlier.map((r) => r.lineId)])).toEqual([
-      ['li-016a', []],
+      ['li-po-s1-8802', []],
+      ['li-po-s2-12', []],
+      ['li-po-s3-1', ['li-016a']],
       ['li-002a', []],
-      ['li-027a', ['li-007a', 'li-024a']],
+      ['li-po-s1-8801', ['li-007a', 'li-024a', 'li-027a']],
       // The E2E walkthrough's umbrella line (PO-2026-01910): its OSPO runs out
       // inside the horizon on the planners' LTP.
       ['li-1910a', []]
@@ -178,25 +194,28 @@ describe('CAP-9 BR-04 — "Blanket POs running out", per group, sorted by "new P
       .getAllByTestId(/^calloff-runout-group-/)
       .map((el) => el.getAttribute('data-testid'));
     expect(blocks).toEqual([
-      'calloff-runout-group-li-016a',
+      'calloff-runout-group-li-po-s1-8802',
+      'calloff-runout-group-li-po-s2-12',
+      'calloff-runout-group-li-po-s3-1',
       'calloff-runout-group-li-002a',
-      'calloff-runout-group-li-027a',
+      'calloff-runout-group-li-po-s1-8801',
       'calloff-runout-group-li-1910a'
     ]);
-    const pet = within(list).getByTestId('calloff-runout-group-li-027a');
+    const pet = within(list).getByTestId('calloff-runout-group-li-po-s1-8801');
     expect(
       within(pet)
         .getAllByTestId(/^calloff-runout-row-/)
         .map((el) => el.getAttribute('data-testid'))
     ).toEqual([
-      'calloff-runout-row-li-027a',
+      'calloff-runout-row-li-po-s1-8801',
       'calloff-runout-row-li-007a',
-      'calloff-runout-row-li-024a'
+      'calloff-runout-row-li-024a',
+      'calloff-runout-row-li-027a'
     ]);
     expect(within(pet).getByTestId('calloff-runout-row-li-007a')).toHaveTextContent(
       'Next in line: PO-2026-00124'
     );
-    expect(within(pet).getByTestId('calloff-runout-due-li-027a')).toBeInTheDocument();
+    expect(within(pet).getByTestId('calloff-runout-due-li-po-s1-8801')).toBeInTheDocument();
     expect(within(pet).queryByTestId('calloff-runout-due-li-007a')).toBeNull();
     expect(within(list).queryByTestId('calloff-runout-row-li-191a')).toBeNull();
   });
@@ -212,20 +231,26 @@ describe('CAP-9 BR-04 — "Blanket POs running out", per group, sorted by "new P
       within(list)
         .getAllByTestId(/^calloff-runout-group-/)
         .map((el) => el.getAttribute('data-testid'))
-    ).toEqual(['calloff-runout-group-li-027a']);
+    ).toEqual(['calloff-runout-group-li-po-s1-8801']);
   });
 
   it('the projection moves when the hub clock moves', async () => {
     sdcClock.set('2026-09-07T12:00:00.000Z');
-    // Nothing more was called off, so the same 122,000 pcs meet the LTP a week later.
+    // Nothing more was called off, so the same stock meets the LTP a week later.
     expect(projectionOf('li-027a').runOut).toEqual({ index: 4, week: '2026-09-28' });
+    expect(projectionOf('li-027a').newPoBy).toBeNull();
+    expect(projectionOf('li-po-s1-8801').runOut).toEqual({ index: 5, week: '2026-10-05' });
+    expect(projectionOf('li-po-s1-8801').newPoBy).toEqual({ index: 3, week: '2026-09-21' });
     renderWithProviders(<BuyerCallOffs />, { identity: PLANNER });
     await openTab('All call-offs');
     expect(await screen.findByTestId('calloff-runout-week-li-027a')).toHaveTextContent(
       `W40 · ${formatDate('2026-09-28')}`
     );
-    expect(screen.getByTestId('calloff-newpo-week-li-027a')).toHaveTextContent(
-      `W38 · ${formatDate('2026-09-14')}`
+    expect(await screen.findByTestId('calloff-runout-week-li-po-s1-8801')).toHaveTextContent(
+      `W41 · ${formatDate('2026-10-05')}`
+    );
+    expect(screen.getByTestId('calloff-newpo-week-li-po-s1-8801')).toHaveTextContent(
+      `W39 · ${formatDate('2026-09-21')}`
     );
   });
 });
@@ -236,25 +261,29 @@ describe('CAP-9 BR-05 — the planner is alerted when "new PO needed by" is with
       .filter((a) => a.rule === 'blanketPoRunOut')
       .map((a) => a.key)
       .sort();
-    // ONE for the three sup-007 PET bottle POs, not three.
+    // ONE per supplier × material group: the sup-007 PET bottle POs raise one
+    // alert, on the group's last PO (the December S1 line, PO-2026-01930).
     expect(keys).toEqual([
       'blanketPoRunOut|po-002|sup-002',
-      'blanketPoRunOut|po-016|sup-002',
-      'blanketPoRunOut|po-027|sup-007'
+      'blanketPoRunOut|po-s1-8801|sup-007',
+      'blanketPoRunOut|po-s1-8802|sup-007',
+      'blanketPoRunOut|po-s2-12|sup-012',
+      'blanketPoRunOut|po-s3-1|sup-002'
     ]);
     renderWithProviders(<BuyerAlerts />, { identity: PLANNER, route: '/buyer/alerts' });
-    const alert = await screen.findByTestId('alert-blanketPoRunOut|po-027|sup-007');
+    const alert = await screen.findByTestId('alert-blanketPoRunOut|po-s1-8801|sup-007');
     expect(alert).toHaveTextContent(
       'A blanket PO runs out soon: raise the next PO by its "new PO needed by" week'
     );
-    expect(alert).toHaveTextContent('PO-2026-00127 · PK-PETB-8801');
-    // Needed by week 2: Medium (High is this week or passed).
+    expect(alert).toHaveTextContent('PO-2026-01930 · PK-PETB-8801');
+    // Needed by week 3: Medium (High is this week or passed).
     expect(alert).toHaveTextContent('Medium');
     expect(
       within(alert).getByRole('link', { name: 'Open blanket PO' }).getAttribute('href')
-    ).toMatch(/\/buyer\/call-offs\?po=po-027$/);
+    ).toMatch(/\/buyer\/call-offs\?po=po-s1-8801$/);
     expect(screen.queryByTestId('alert-blanketPoRunOut|po-007|sup-007')).toBeNull();
     expect(screen.queryByTestId('alert-blanketPoRunOut|po-024|sup-007')).toBeNull();
+    expect(screen.queryByTestId('alert-blanketPoRunOut|po-027|sup-007')).toBeNull();
   });
 
   it('a needed-by week beyond 4 weeks raises none; the supplier never sees the rule', async () => {
@@ -267,7 +296,7 @@ describe('CAP-9 BR-05 — the planner is alerted when "new PO needed by" is with
     expect(projectionOf('li-002a').newPoBy?.index).toBe(7);
     const rules = (await reads.getInventoryAlerts(PLANNER)).items.map((a) => a.key);
     expect(rules).not.toContain('blanketPoRunOut|po-002|sup-002');
-    expect(rules).toContain('blanketPoRunOut|po-016|sup-002');
+    expect(rules).toContain('blanketPoRunOut|po-s3-1|sup-002');
     expect(
       (await reads.getInventoryAlerts(SUP_007)).items.some((a) => a.rule === 'blanketPoRunOut')
     ).toBe(false);
