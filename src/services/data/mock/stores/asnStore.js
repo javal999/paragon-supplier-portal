@@ -13,6 +13,9 @@ import { MOCK_ASNS } from '../fixtures/supplierShipments';
 import { SSTP_ASNS } from '../fixtures/walkthroughSstp';
 // Scenario pack S5 — the ASNs of the pair's December 2026 call-offs.
 import { SCENARIO_S5_ASNS } from '../fixtures/scenarioPack/s5';
+// Scenario pack S1/S2 — the ASNs of the December 2026 PET-bottle call-offs.
+import { SCENARIO_S1_ASNS } from '../fixtures/scenarioPack/s1';
+import { SCENARIO_S2_ASNS } from '../fixtures/scenarioPack/s2';
 // BL-139 — the Delivered ASNs the sample goods receipts name. The RECEIPTS
 // corpus and the ASN read now share one series; before this the receipts cited
 // the shipments' numbers and no comparison could resolve.
@@ -28,7 +31,14 @@ function clone(a) {
 }
 
 /** The seed set, built once so `reset` restores the same rows. */
-const SEED = [...MOCK_ASNS, ...SSTP_ASNS, ...RECEIVED_ASNS, ...SCENARIO_S5_ASNS];
+const SEED = [
+  ...MOCK_ASNS,
+  ...SSTP_ASNS,
+  ...RECEIVED_ASNS,
+  ...SCENARIO_S5_ASNS,
+  ...SCENARIO_S1_ASNS,
+  ...SCENARIO_S2_ASNS
+];
 /** @type {ASN[]} */
 let rows = SEED.map(clone);
 let seq = 0;

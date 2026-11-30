@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { allDemandAnticipationWithSupply } from '@services/data/mock/supplyBelowDemandReadModel';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
+import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import { inboundAcknowledgmentStore } from '@services/data/mock/stores/inboundAcknowledgmentStore';
@@ -24,6 +25,7 @@ import { fisikDemand, maxStock } from '@services/transitions/osipRules';
 import { WHAT_IF_RULES } from '@services/transitions/whatIfSandboxRules';
 import { TERM_LABEL_GLOSSARY } from '@lib/glossary/termLabels.glossary';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
+import { SCENARIO_S2_SHARED } from './s2';
 
 const EXPECTED_IDS = [
   'SCN-S1',
@@ -215,6 +217,64 @@ describe('scenario S5 trigger and re-arm', () => {
         aboveRop
       )
     ).toMatchObject({ state: 'drafted', draft: true, armed: false });
+  });
+});
+
+describe('scenario S1 and S2 December chains', () => {
+  it('S1: one PO, call-off, ASN, GR and inbound ack per code', () => {
+    const pos = purchaseOrderStore.all().filter((p) => ['po-s1-8801', 'po-s1-8802'].includes(p.id));
+    expect(
+      pos.map((p) => [p.poNumber, p.lineItems[0].materialCode, p.lineItems[0].quantity])
+    ).toEqual([
+      ['PO-2026-01930', 'PK-PETB-8801', 50_000],
+      ['PO-2026-01931', 'PK-PETB-8802', 50_000]
+    ]);
+    const offs = callOffStore.all().filter((c) => c.id.startsWith('co-s1'));
+    expect(offs.map((c) => [c.callOffNumber, c.quantity, c.needDate])).toEqual([
+      ['CO-2026-0055', 12_000, '2026-12-15'],
+      ['CO-2026-0056', 12_000, '2026-12-15']
+    ]);
+    const asns = asnStore
+      .all()
+      .filter((a) => ['ASN-2026-01930', 'ASN-2026-01931'].includes(a.asnNumber));
+    expect(asns.map((a) => [a.asnNumber, a.status, a.callOffId])).toEqual([
+      ['ASN-2026-01930', 'Delivered', 'co-s1-8801'],
+      ['ASN-2026-01931', 'Delivered', 'co-s1-8802']
+    ]);
+    const grs = goodsReceiptStore
+      .all()
+      .filter((g) => ['GR-2026-1930', 'GR-2026-1931'].includes(g.grNumber));
+    expect(grs.map((g) => [g.grNumber, g.asnNumber, g.status])).toEqual([
+      ['GR-2026-1930', 'ASN-2026-01930', 'Posted to SAP'],
+      ['GR-2026-1931', 'ASN-2026-01931', 'Posted to SAP']
+    ]);
+    for (const asnNumber of ['ASN-2026-01930', 'ASN-2026-01931']) {
+      expect(inboundAcknowledgmentStore.get(asnNumber)).toMatchObject({
+        supplierId: 'sup-007',
+        seatRoles: ['expeditor']
+      });
+    }
+  });
+
+  it('S2: sup-012 has its own chain; sup-007 uses the shared 8801 records', () => {
+    expect(purchaseOrderStore.get('po-s2-12')).toMatchObject({
+      poNumber: 'PO-2026-01932',
+      supplierId: 'sup-012'
+    });
+    expect(callOffStore.get('co-s2-12')).toMatchObject({
+      callOffNumber: 'CO-2026-0057',
+      quantity: 9_000,
+      needDate: '2026-12-16'
+    });
+    expect(asnStore.get('ASN-2026-01932')).toMatchObject({
+      status: 'In Transit',
+      callOffId: 'co-s2-12'
+    });
+    expect(SCENARIO_S2_SHARED.purchaseOrder.id).toBe('po-s1-8801');
+    expect(SCENARIO_S2_SHARED.callOff.id).toBe('co-s1-8801');
+    expect(SCENARIO_S2_SHARED.asn.asnNumber).toBe('ASN-2026-01930');
+    expect(SCENARIO_S2_SHARED.goodsReceipt.grNumber).toBe('GR-2026-1930');
+    expect(SCENARIO_S2_SHARED.inboundAck.asnNumber).toBe('ASN-2026-01930');
   });
 });
 

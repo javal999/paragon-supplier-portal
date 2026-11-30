@@ -597,7 +597,9 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // six REFUSE, so the one-directional property below still holds.
     // ⚠️ THIRTY-ONE with scenario S5 (2026-11-30): its two December ASN lines
     // of 2000028400 are packaging, so both REFUSE and neither gains a question.
-    expect(rows).toHaveLength(31);
+    // ⚠️ THIRTY-FOUR with scenarios S1/S2 (2026-11-30): three December PET-bottle
+    // ASN lines (PK-PETB-8801 ×2, PK-PETB-8802 ×1), packaging, all REFUSE.
+    expect(rows).toHaveLength(34);
 
     const gained = rows
       .filter(({ li }) => {
@@ -652,6 +654,7 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // ⚠️ TWELVE WITH BL-139 — the receipts' packaging lines refuse for the same
     // reason as the ones already here (PK-CART-9901 ×2, PK-PETB ×2 each).
     // ⚠️ FOURTEEN WITH SCENARIO S5 — its two December lines of 2000028400.
+    // ⚠️ SEVENTEEN WITH SCENARIOS S1/S2 — three December PET-bottle lines.
     expect(refused).toEqual([
       '2000028400',
       '2000028400',
@@ -663,6 +666,9 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
       'PK-PETB-8801',
       'PK-PETB-8801',
       'PK-PETB-8801',
+      'PK-PETB-8801',
+      'PK-PETB-8801',
+      'PK-PETB-8802',
       'PK-PETB-8802',
       'PK-PETB-8802',
       'PK-PETB-8802',
@@ -672,8 +678,8 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // EVERY LINE IS NOW ANSWERED OR REFUSED — no third outcome, nothing silent.
     // ⚠️ THE REFUSED SET GREW FROM FOUR TO TWELVE WITH BL-139 — six new
     // packaging lines, each refusing for the reason already recorded here.
-    // ⚠️ AND TO THIRTY-ONE TOTAL WITH SCENARIO S5'S TWO LINES.
-    expect(gained.length + refused.length).toBe(31);
+    // ⚠️ AND TO THIRTY-FOUR TOTAL WITH SCENARIOS S1/S2'S THREE LINES.
+    expect(gained.length + refused.length).toBe(34);
 
     // ⚠️ AND NOTHING MOVED FROM CHECKED TO UNCHECKED. The prose parse said
     // `false` on ALL NINE at H2, so the delta was one-directional by
@@ -986,8 +992,9 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
     const rows = receivableLines();
     // TEN at H4 — see the H2 census above for why the population grew; TWELVE
     // with the E2E walkthrough's two lines; TWENTY-NINE with BL-139's 17;
-    // THIRTY-ONE with scenario S5's two December lines.
-    expect(rows).toHaveLength(31);
+    // THIRTY-ONE with scenario S5's two December lines; THIRTY-FOUR with
+    // scenarios S1/S2's three PET-bottle lines.
+    expect(rows).toHaveLength(34);
 
     /** @type {string[]} */
     const moved = [];
@@ -1006,9 +1013,9 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
         }
       }
     }
-    // 31 lines × 4 answer states × 3 instants. Asserted so the census cannot
+    // 34 lines × 4 answer states × 3 instants. Asserted so the census cannot
     // pass by measuring nothing (`EMPTY-INPUT-REPORTS-CLEAN-01`).
-    expect(compared).toBe(372);
+    expect(compared).toBe(408);
     expect(moved).toEqual([]);
   });
 
@@ -1369,7 +1376,8 @@ describe('CP-3 · H4 — the certificate notice TELLS, and does not STOP', () =>
     // ⚠️ EVERY REFUSING LINE IS PACKAGING and NONE of them gets a notice, in
     // EITHER shape. Derived, not listed. TWELVE with BL-139's six packaging
     // lines (PK-CART-9901 ×2, PK-PETB-8801 ×2, PK-PETB-8802 ×2); FOURTEEN with
-    // scenario S5's two December lines of 2000028400.
+    // scenario S5's two December lines of 2000028400; SEVENTEEN with scenarios
+    // S1/S2's three December PET-bottle lines.
     await openAt(DOCK.asnNumber, '2026-10-17');
     expect(screen.getByTestId('gr-halal-refusal-0')).toBeInTheDocument();
     expect(screen.queryByTestId('gr-cert-notice-0')).toBeNull();
@@ -1387,6 +1395,9 @@ describe('CP-3 · H4 — the certificate notice TELLS, and does not STOP', () =>
       'PK-PETB-8801',
       'PK-PETB-8801',
       'PK-PETB-8801',
+      'PK-PETB-8801',
+      'PK-PETB-8801',
+      'PK-PETB-8802',
       'PK-PETB-8802',
       'PK-PETB-8802',
       'PK-PETB-8802',
