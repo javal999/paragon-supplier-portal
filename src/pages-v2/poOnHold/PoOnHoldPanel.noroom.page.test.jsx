@@ -74,14 +74,14 @@ describe('PO On Hold — a round with no room left', () => {
     const noRoom = within(preview).getByTestId(`poh-exec-noroom-${K}`);
     expect(noRoom).toHaveTextContent('No room left: no week can take another call-off.');
     expect(noRoom).toHaveTextContent('call-offs from earlier rounds count');
-    // Nothing is placed, and the whole remainder stays on hold (113,400 = 117,700 less round 1's 4,300).
+    // Nothing is placed, and the whole remainder stays on hold (151,400 = 155,700 less round 1's 4,300).
     expect(within(preview).queryByTestId(`poh-exec-calloff-${K}`)).toBeNull();
-    expect(within(preview).getByTestId(`poh-exec-stays-${K}`)).toHaveTextContent('113,400');
+    expect(within(preview).getByTestId(`poh-exec-stays-${K}`)).toHaveTextContent('151,400');
     expect(within(preview).queryByText('Nothing would be created.')).toBeNull();
     // The screen still shows the quantity leave hold after round 1: OSPO fell by 4,300, DA not yet called off did not.
-    expect(screen.getByTestId(`poh-ospo-${K}`)).toHaveTextContent('117,700');
+    expect(screen.getByTestId(`poh-ospo-${K}`)).toHaveTextContent('155,700');
     expect(screen.getByTestId(`poh-da-${K}`)).toHaveTextContent('4,300');
-    expect(screen.getByTestId(`poh-qty-${K}`)).toHaveTextContent('113,400');
+    expect(screen.getByTestId(`poh-qty-${K}`)).toHaveTextContent('151,400');
     // BL-324 (owner, 2026-11-19) — the cell says what it leaves out, so the
     // 4,300 does not read as a contradiction of the week's zero room.
     expect(screen.getByTestId(`poh-da-note-${K}`)).toHaveTextContent(

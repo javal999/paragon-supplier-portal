@@ -1,11 +1,15 @@
 import { screen, fireEvent, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderWithProviders } from '@test/test-utils';
 import InterfaceMonitor from './InterfaceMonitor';
 import BuyerOrders from './BuyerOrders';
 import BuyerHome from './BuyerHome';
 import { UTILITY_NAV } from '@components/layout-v2/navConfig';
+import { sdcClock } from '@services/sdc';
+import { SCENARIO_AS_OF } from '@services/data/mock/fixtures/scenarioPack';
 import { sapMessageStore } from '@services/data/mock/stores/sapMessageStore';
+
+afterEach(() => sdcClock.reset());
 
 // ────────────────────────────────────────────────────────────────────────────
 // REQ-E07-08 — the monitor and the data-age banner, rendered.
@@ -72,6 +76,9 @@ describe('REQ-E07-08 AC-03 — the data-age banner sits on the pages that read S
   beforeEach(() => sapMessageStore.reset());
 
   it('purchase orders show how old the SAP data is, in plain words', async () => {
+    // The scenario pack's newest PO is dated 2026-12-01, so the age is read on
+    // the pack's own clock: six days later, past the 15-minute latency target.
+    sdcClock.set(SCENARIO_AS_OF);
     renderWithProviders(<BuyerOrders />, { route: '/buyer/orders?view=list' });
     const banner = await screen.findByTestId('sap-data-age-banner');
     expect(banner).toHaveTextContent('SAP data last updated');

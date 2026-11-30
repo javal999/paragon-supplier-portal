@@ -37,27 +37,34 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
     // CO-2026-0012, -0018 and -0019 are left out of called off.
     expect(rows.find((r) => r.key === 'sup-007|PK-PETB-8801')).toMatchObject({
       asOf: '2026-08-31',
-      poOrdered: 470_000,
+      poOrdered: 520_000,
       poNumbers: [
         'PO-2025-00107',
         'PO-2026-00122',
         'PO-2026-00124',
         'PO-2026-00125',
-        'PO-2026-00127'
+        'PO-2026-00127',
+        'PO-2026-01930'
       ],
-      calledOff: 208_000,
-      asnRequested: 0,
-      notYetCalledOff: 262_000,
+      calledOff: 220_000,
+      asnRequested: 12_000,
+      notYetCalledOff: 300_000,
       calledOffNotShipped: 208_000,
       maxStock: null,
       maxStockSettable: true
     });
     expect(rows.find((r) => r.key === 'sup-007|PK-PETB-8802')).toMatchObject({
-      poOrdered: 320_000,
-      poNumbers: ['PO-2025-00108', 'PO-2026-00121', 'PO-2026-00125', 'PO-2026-00126'],
-      // Released call-offs on the 100ml line: 0013, the BL-94 history and the
-      // BL-360 extension. The drafts stay out.
-      calledOff: 149_000
+      poOrdered: 370_000,
+      poNumbers: [
+        'PO-2025-00108',
+        'PO-2026-00121',
+        'PO-2026-00125',
+        'PO-2026-00126',
+        'PO-2026-01931'
+      ],
+      // Released call-offs on the 100ml line: 0013, the BL-94 history, the
+      // BL-360 extension and the December S1 line. The drafts stay out.
+      calledOff: 161_000
     });
     // A value-only PO line adds no quantity and is counted apart.
     expect(rows.find((r) => r.key === 'sup-003|FR-WARD-4410')).toMatchObject({
@@ -84,18 +91,18 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
       daNotCalledOff: fig?.daNotCalledOff,
       // Hub day 2026-08-31: the quantity first appears today, so it is in grace
       // (PSC-6 BR-02) until day 15 — 14 CALENDAR days later (PSC-6 BR-06).
-      inGraceQty: 117_700,
+      inGraceQty: 155_700,
       inGraceUntil: '2026-09-14',
       onHoldQty: 0,
       onHoldSince: null
     });
-    expect(row?.totalOspo).toBe(Math.min(fig?.ospo ?? 0, fig?.daNotCalledOff ?? 0) + 117_700);
+    expect(row?.totalOspo).toBe(Math.min(fig?.ospo ?? 0, fig?.daNotCalledOff ?? 0) + 155_700);
   });
 
   it('PSC-6 BR-02: when the grace ends the quantity leaves In grace for PO On Hold', async () => {
     const key = 'sup-007|PK-PETB-8801';
     const first = (await reads.getFixedStockReconcile(buyer)).items.find((r) => r.key === key);
-    expect(first).toMatchObject({ inGraceQty: 117_700, onHoldQty: 0, onHoldSince: null });
+    expect(first).toMatchObject({ inGraceQty: 155_700, onHoldQty: 0, onHoldSince: null });
     // Grace 0 on the pair: the episode is over on its own first day.
     osipParamStore.append({
       key: `grace|${key}`,
@@ -114,7 +121,7 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
       onHoldQty: fig?.qty,
       onHoldSince: '2026-08-31'
     });
-    expect(later?.onHoldQty).toBe(117_700);
+    expect(later?.onHoldQty).toBe(155_700);
   });
 
   it('AC-04 (PSC-6): a pair with no PO On Hold quantity still reads its DA and Total OSPO', async () => {

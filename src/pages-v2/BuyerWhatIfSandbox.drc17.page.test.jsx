@@ -133,10 +133,11 @@ describe('BR-02 / BR-03 · a live pair against the current plan', () => {
     expect(await screen.findByTestId('wi-grid')).toBeInTheDocument();
     expect(screen.getByTestId('wi-scn-prNeed-diff')).toHaveTextContent('no change');
     const ospo = /** @type {HTMLInputElement} */ (screen.getByTestId('wi-in-ospo'));
-    // 100,000 more open PO: the PR need falls to 0.
-    fireEvent.change(ospo, { target: { value: String(Number(ospo.value) + 100_000) } });
-    expect(screen.getByTestId('wi-scn-prNeed')).toHaveTextContent('0');
-    expect(screen.getByTestId('wi-scn-prNeed-diff')).toHaveTextContent('−');
+    // 100,000 less open PO: the live plan's PR need is 0 (the December S1 PO
+    // covers it), so the scenario's rises and the difference carries a plus.
+    fireEvent.change(ospo, { target: { value: String(Number(ospo.value) - 100_000) } });
+    expect(screen.getByTestId('wi-scn-prNeed').textContent).not.toBe('0');
+    expect(screen.getByTestId('wi-scn-prNeed-diff')).toHaveTextContent(/^\+/);
     expectNoAbbreviation();
   });
 });

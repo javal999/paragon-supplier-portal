@@ -163,22 +163,22 @@ describe('BR-03 · the current plan in the sandbox is the live plan', () => {
   // [Owner FSR-D6, 2026-11-03] BL-261 (U-01) — PK-PETB-8801 × sup-007, the pair
   // the Foresight review walked: on DRC-B37 one draft of 22,800 and "PR 0"
   // beside 22 weeks of negative stock; on the default a chain of call-offs
-  // until the OSPO balance (122,000) is used up, then a PR for what no open PO
+  // until the OSPO balance (160,000) is used up, then a PR for what no open PO
   // covers.
   it('PK-PETB-8801 × sup-007: a chain of call-offs plus a PR on the default; the review’s figures on DRC-B37', () => {
     const inputs = live({ supplierId: 'sup-007', materialCode: 'PK-PETB-8801' });
-    expect(inputs.ospoStart).toBe(122_000);
+    expect(inputs.ospoStart).toBe(160_000);
     const chain = runWhatIf(inputs);
     expect(chain.rops.ropFisik.value).toBe(12_000);
-    expect(chain.callOffs.map((c) => c.qty)).toEqual([22_800, 38_000, 30_400, 30_400, 400]);
-    expect(chain.totalDrafted).toBe(122_000);
-    // PEX-2 — 657,193 under the 13-week grid. Weeks 14 to 17 are weekly lines
+    expect(chain.callOffs.map((c) => c.qty)).toEqual([22_800, 38_000, 30_400, 30_400, 38_000, 400]);
+    expect(chain.totalDrafted).toBe(160_000);
+    // PEX-2 — 619,193 under the 13-week grid. Weeks 14 to 17 are weekly lines
     // now and January 2027 starts on 28 December (BR-03); the LTP read spreads
     // a month line over its calendar month, so the weekly LTP from 28 December
     // shifts and the PR moves by 3.
-    expect(chain.triggerPr).toBe(657_196);
-    expect(chain.firstShortageWeek).toBe('2026-10-05');
-    expect(chain.weeks.filter((w) => w.soh < 0)).toHaveLength(19);
+    expect(chain.triggerPr).toBe(619_196);
+    expect(chain.firstShortageWeek).toBe('2026-10-12');
+    expect(chain.weeks.filter((w) => w.soh < 0)).toHaveLength(18);
     const b37 = runWhatIf(inputs, withSwitch(DEFAULT_SWITCHES, 'reArm', 'aboveRopFisik'));
     expect(b37.callOffs.map((c) => c.qty)).toEqual([22_800]);
     expect(b37.triggerPr).toBe(0);

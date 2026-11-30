@@ -30,9 +30,13 @@ afterEach(() => {
 });
 
 const noBalanceAtRopFisik = () => {
-  const po = purchaseOrderStore.all().find((p) => p.poNumber === 'PO-2025-00116');
-  if (!po) throw new Error('PO-2025-00116 missing from the seed');
-  purchaseOrderStore.update(po.id, (p) => ({ ...p, status: POStatus.CLOSED }));
+  // Both umbrella POs of the pair leave no balance: the 2025 blanket and the
+  // December S3 PO the scenario pack seeds on the same pair.
+  for (const number of ['PO-2025-00116', 'PO-2026-01933']) {
+    const po = purchaseOrderStore.all().find((p) => p.poNumber === number);
+    if (!po) throw new Error(`${number} missing from the seed`);
+    purchaseOrderStore.update(po.id, (p) => ({ ...p, status: POStatus.CLOSED }));
+  }
   applyPtiStockRefresh([{ materialCode: 'RM-STEAR-7300', plant: 'J6', ptiSoh: 1010 }]);
   // A second update while still low: still one recommendation, one task. The
   // trigger recommends again on every check [Owner FSR-D6, BL-261], so the

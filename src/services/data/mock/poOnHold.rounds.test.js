@@ -210,27 +210,27 @@ describe('planHasNoRoom (pure)', () => {
 describe('D1 replayed through the real services: sup-007 PK-PETB-8801, week of 31 Aug 2026', () => {
   it('round 1 places 4,300, rounds 2 and 3 place 0, and the week never goes above its DA', async () => {
     const start = await live(D1);
-    expect(start).toMatchObject({ ospo: 122000, daNotCalledOff: 4300, qty: 117700 });
+    expect(start).toMatchObject({ ospo: 160000, daNotCalledOff: 4300, qty: 155700 });
     // The numbers of the verify report, pinned by name: DA 39,300 = 35,000 called off + 4,300 not yet.
     expect(weekOf(D1, W36)).toEqual({ da: 39300, regular: 35000, all: 35000 });
 
     const r1 = await d1RoundOne();
-    expect(r1?.execution.plan).toMatchObject({ placedQty: 4300, stayOnHoldQty: 113400 });
+    expect(r1?.execution.plan).toMatchObject({ placedQty: 4300, stayOnHoldQty: 151400 });
     expect(made().map((c) => c.quantity)).toEqual([4300]);
     // KEPT, !117 decision 4: OSPO fell by what the execution took; "DA not yet called off" did not move.
-    expect(r1).toMatchObject({ ospo: 117700, daNotCalledOff: 4300, qty: 113400 });
+    expect(r1).toMatchObject({ ospo: 155700, daNotCalledOff: 4300, qty: 151400 });
     expect(weekOf(D1, W36)).toEqual({ da: 39300, regular: 35000, all: 39300 });
 
     for (const round of [2, 3]) {
       // No round cap and no refusal: the planner can suggest again, the round places 0.
       expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
       const r = await live(D1);
-      expect(r).toMatchObject({ round, ospo: 117700, daNotCalledOff: 4300, qty: 113400 });
+      expect(r).toMatchObject({ round, ospo: 155700, daNotCalledOff: 4300, qty: 151400 });
       expect(r?.execution.status).toBe('executed');
       expect(r?.execution.plan).toMatchObject({
         callOffs: [],
         placedQty: 0,
-        stayOnHoldQty: 113400
+        stayOnHoldQty: 151400
       });
       expect(weekOf(D1, W36).all).toBeLessThanOrEqual(39300);
     }
@@ -265,7 +265,7 @@ describe('D1 replayed through the real services: sup-007 PK-PETB-8801, week of 3
     expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
     const r = await live(D1);
     expect(r?.execution.status).toBe('scheduled');
-    expect(r?.execution.plan).toMatchObject({ callOffs: [], placedQty: 0, stayOnHoldQty: 113400 });
+    expect(r?.execution.plan).toMatchObject({ callOffs: [], placedQty: 0, stayOnHoldQty: 151400 });
     expect(r?.execution.plan && planHasNoRoom(r.execution.plan)).toBe(true);
     expect(made()).toHaveLength(1);
   });

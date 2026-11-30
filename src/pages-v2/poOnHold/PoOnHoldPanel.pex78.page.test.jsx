@@ -21,7 +21,7 @@ describe('PO On Hold — planner', () => {
       route: '/buyer/fs-reconcile'
     });
     await screen.findByTestId(`poh-row-${K}`);
-    expect(screen.getByTestId(`poh-qty-${K}`)).toHaveTextContent('117,700');
+    expect(screen.getByTestId(`poh-qty-${K}`)).toHaveTextContent('155,700');
     expect(screen.getByTestId(`poh-due-${K}`)).toHaveTextContent(/Decision due/);
     expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent('14 days left');
     // The hub's pre-selection follows the conditions: demand above 0 → FS + spread.

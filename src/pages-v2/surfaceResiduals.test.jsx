@@ -99,9 +99,12 @@ describe('SupplierOrders — the row label names what pressing it does', () => {
   });
 
   it('and the row still OPENS the order — the fix is the label, not a removed affordance', async () => {
+    // The Action tab: a Sent/Acknowledged PO, whose footer carries the
+    // `po:confirm` slot. The December S1 POs are Confirmed, so the "all" list's
+    // first row no longer has that slot.
     renderWithProviders(<SupplierOrders />, {
       identity: LACKS_CONFIRM,
-      route: '/supplier/orders?view=list'
+      route: '/supplier/orders?view=list&tab=action'
     });
     const buttons = await screen.findAllByText(supplierOrdersEn['supplierOrders.action.view']);
     fireEvent.click(buttons[0]);
