@@ -2,13 +2,13 @@
 //
 // The three read-only rows on the Demand anticipation grid. "FG" is the
 // planners' own abbreviation for finished goods and is kept in both languages;
-// so is the row label "FG demand" (TL-D11, BL-233: the team's English words
-// stay English in ID).
+// the row label is "LTP FG" (TL-D45, owner 2026-11-30), and "FG demand" stays
+// in the Also called line of the glossary entry.
 // Quantities are mono data, rendered through <Data>, never keyed.
 
 /** @type {Record<string, string>} */
 export const ltpFgDemandEn = {
-  'ltpFg.notAvailable': 'FG demand not available',
+  'ltpFg.notAvailable': 'LTP FG not available',
   'ltpFg.provisional': 'Provisional: rule awaiting Material Planning ({{question}})',
   'ltpFg.fgTitle':
     'Material gross requirement {{material}} (finished-goods plan and sales orders through the bill of materials, simulated engine data) × supplier share {{share}}',
@@ -20,7 +20,7 @@ export const ltpFgDemandEn = {
 
 /** @type {Record<string, string>} */
 export const ltpFgDemandId = {
-  'ltpFg.notAvailable': 'Permintaan FG tidak tersedia',
+  'ltpFg.notAvailable': 'LTP FG tidak tersedia',
   'ltpFg.provisional': 'Sementara: aturan menunggu Material Planning ({{question}})',
   'ltpFg.fgTitle':
     'Kebutuhan kotor material {{material}} (rencana barang jadi dan pesanan penjualan melalui BOM, data mesin simulasi) × porsi pemasok {{share}}',

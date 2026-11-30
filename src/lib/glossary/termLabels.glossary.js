@@ -56,6 +56,11 @@
 // TL-D23: an "Also called" source names only the team; where in the team's
 // material each name was found is the spec's trace table (§8), not the tip.
 const TEAM = { en: 'Material Planning team', id: 'Tim Material Planning' };
+// TL-D45 (owner, 2026-11-30): the old hub label, kept under "Also called".
+const DRC18 = {
+  en: 'SC Hub DA, ROP and call-off requirements',
+  id: 'Persyaratan DA, ROP, dan call-off SC Hub'
+};
 const NOT_DELIVERY_AGREEMENT = {
   en: 'Delivery Agreement (also DA, on the contract pages).',
   id: 'Delivery Agreement (juga DA, di halaman kontrak).'
@@ -94,6 +99,10 @@ export const TERM_LABEL_GLOSSARY =
         en: 'A monthly LTP (raw material) is spread evenly over the month’s days; a week that straddles two months takes each month’s share.',
         id: 'LTP bulanan (bahan baku) dibagi rata ke hari-hari dalam bulan itu; minggu yang melintasi dua bulan mengambil bagian dari masing-masing bulan.'
       },
+      alsoCalled: [
+        { name: 'Consumption LTP', source: TEAM },
+        { name: 'Week LTP', source: TEAM }
+      ],
       labelKeys: ['daHist.csv.ltp']
     },
     // PEX-5 (BL-267): the three LTP series the planner uploads; the demand
@@ -122,9 +131,10 @@ export const TERM_LABEL_GLOSSARY =
       }
     },
     fgDemand: {
-      label: { en: 'FG demand', id: 'FG demand' },
+      label: { en: 'LTP FG', id: 'LTP FG' },
       en: 'The material quantity the finished-goods plan and sales orders need in the week, through the bill of materials, times this supplier’s share.',
-      id: 'Kuantitas material yang dibutuhkan rencana barang jadi dan pesanan penjualan pada minggu itu, melalui BOM, dikali porsi pemasok ini.'
+      id: 'Kuantitas material yang dibutuhkan rencana barang jadi dan pesanan penjualan pada minggu itu, melalui BOM, dikali porsi pemasok ini.',
+      alsoCalled: [{ name: 'FG demand', source: DRC18 }]
     },
     ltpLessFgDemand: {
       label: { en: 'LTP − FG demand', id: 'LTP − FG demand' },
@@ -191,7 +201,8 @@ export const TERM_LABEL_GLOSSARY =
     recordedConsumption: {
       label: { en: 'Recorded consumption', id: 'Pemakaian tercatat' },
       en: 'How much of the material the planner recorded as used in the week, typed in or uploaded, until the SAP goods-issue feed exists.',
-      id: 'Berapa banyak material yang dicatat perencana sebagai terpakai pada minggu itu, diketik atau diunggah, sampai umpan goods issue SAP tersedia.'
+      id: 'Berapa banyak material yang dicatat perencana sebagai terpakai pada minggu itu, diketik atau diunggah, sampai umpan goods issue SAP tersedia.',
+      alsoCalled: [{ name: 'Consumption', source: TEAM }]
     },
     openSupply: {
       label: { en: 'Open supply', id: 'Pasokan terbuka' },

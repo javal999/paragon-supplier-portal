@@ -91,7 +91,7 @@ describe('BL-233 on the Demand anticipation grid', () => {
       const grid = await openGrid();
       expect(within(grid).getByText('Demand anticipation (DA)')).toBeInTheDocument();
       expect(within(grid).getByText('Carry-over')).toBeInTheDocument();
-      expect(within(grid).getByText('FG demand')).toBeInTheDocument();
+      expect(within(grid).getByText('LTP FG')).toBeInTheDocument();
       expect(within(grid).queryByText('Antisipasi permintaan')).toBeNull();
       const tip = within(grid).getByTestId('term-tip-demand-anticipation');
       expect(within(tip).getByRole('tooltip')).toHaveTextContent(
@@ -130,7 +130,7 @@ describe('BL-233 — the shared parts take a term', () => {
   });
 
   it('an entry with no other name shows no "Also called" line (BR-10)', () => {
-    render(<TermLabel term="ltp" />);
+    render(<TermLabel term="ltpA" />);
     expect(screen.getByRole('tooltip')).not.toHaveTextContent('Also called');
   });
 

@@ -66,7 +66,7 @@ describe('DRC-18 — the three rows on the grid', () => {
     renderWithProviders(<BuyerDemandAnticipation />, { identity: PLANNER, route: ROUTE });
     await openAllWeeks();
     const card = await screen.findByTestId(`dant-card-${KEY}`);
-    expect(within(card).getByText('FG demand')).toBeInTheDocument();
+    expect(within(card).getByText('LTP FG')).toBeInTheDocument();
     expect(within(card).getByText('LTP − FG demand')).toBeInTheDocument();
     expect(within(card).getByText('Moving average consumption')).toBeInTheDocument();
     // A11's 13 weeks are confirmed [Team, 2026-10-28]: no Provisional label.
@@ -129,7 +129,7 @@ describe('DRC-18 — the three rows on the grid', () => {
       renderWithProviders(<BuyerDemandAnticipation />, { identity: PLANNER, route: ROUTE });
       await openAllWeeks();
       const card = await screen.findByTestId(`dant-card-${KEY}`);
-      expect(within(card).getByText('FG demand')).toBeInTheDocument();
+      expect(within(card).getByText('LTP FG')).toBeInTheDocument();
       expect(within(card).getByText('LTP − FG demand')).toBeInTheDocument();
       expect(within(card).getByText('Moving average consumption')).toBeInTheDocument();
     } finally {

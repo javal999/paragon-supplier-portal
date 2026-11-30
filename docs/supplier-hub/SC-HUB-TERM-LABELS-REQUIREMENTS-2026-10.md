@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Accepted 2026-10-29: TL-D1 to TL-D13; TL-D14 to TL-D18 on 2026-10-30; TL-D19 to TL-D35 on 2026-11-02; TL-D36 to TL-D39 on 2026-11-09; TL-D40 on 2026-11-12.** The owner answered the 4 open questions (section 5) and the 27 inventory questions (TL-D10 to TL-D13, `research/TERM-LABEL-INVENTORY-2026-10.md` section 1) the same day. Wave 1 merged 2026-10-30 (MR !65, `7f29d078`). **Amended 2026-11-18:** TL-D41 to TL-D43 added; TL-D40 superseded by TL-D41. **Amended 2026-11-20:** TL-D44 added; the four labels without a team word are approved as final wording. |
+| Status | **Accepted 2026-10-29: TL-D1 to TL-D13; TL-D14 to TL-D18 on 2026-10-30; TL-D19 to TL-D35 on 2026-11-02; TL-D36 to TL-D39 on 2026-11-09; TL-D40 on 2026-11-12.** The owner answered the 4 open questions (section 5) and the 27 inventory questions (TL-D10 to TL-D13, `research/TERM-LABEL-INVENTORY-2026-10.md` section 1) the same day. Wave 1 merged 2026-10-30 (MR !65, `7f29d078`). **Amended 2026-11-18:** TL-D41 to TL-D43 added; TL-D40 superseded by TL-D41. **Amended 2026-11-20:** TL-D44 added; the four labels without a team word are approved as final wording. **Amended 2026-11-30:** TL-D45 added; the FG-demand row reads "LTP FG". |
 | Date | 2026-10-29 |
 | Source | Owner, 2026-10-29, reviewing the Demand anticipation grid: the row label differs from the team's input. Owner rules: (1) an agreed column wording is not replaced with another name; (2) every important term gets an information icon with its definition and the other names it goes by |
 | Code read | `main` at `59199b4f` |
@@ -60,6 +60,8 @@ The hub has one place that already explains terms at the point of use: `TermTip`
 | FG demand, LTP − FG demand, Consumption 13-week average, Recorded consumption, Open supply, Gap | as EN | from the hub's own documents (DRC-18, CAP-11, CAP-12) | Unchanged; each gets a tooltip |
 
 Everywhere else "Demand anticipation" appears as a label (the history page, publish button, What to order section "Below demand anticipation", alerts), it follows TL-D1. Running sentences may keep "demand anticipation" after the label has introduced "(DA)" once on the page.
+
+**TL-D45 (owner, 2026-11-30)** supersedes the FG-demand row above: the label is "LTP FG" in EN and ID, and "FG demand" moves to Also called (SC Hub DA, ROP and call-off requirements, DRC-18). LTP gains Also called "Consumption LTP" and "Week LTP"; Recorded consumption gains "Consumption". Moving average consumption, Open supply, Gap, LTP A, LTP Festive and LTP B stay as they are.
 
 ---
 
@@ -151,6 +153,7 @@ Each was asked with a recommendation; the owner took the recommendation every ti
 | TL-D42 | Material Buffer tip (new term) | "Additional stock cover for an event such as CNY or a typhoon: the coverage weeks × the average weekly LTP A." | Accepted, owner, 2026-11-18 |
 | TL-D43 | Incoming becomes In Production | The supplier Stock table, its column, labels and tips use In Production; the combined Incoming group label is retired on the supplier view; the term-label inventory row is updated | Accepted, owner, 2026-11-18 |
 | TL-D44 | The four labels with no team word | "Would be", "Surplus absorbed", "After the check" and "Called off, not yet shipped" are approved as final wording; the Material Planning question-list item is closed. The tips and the remaining page coverage stay open in BL-233 | Accepted, owner, 2026-11-20 |
+| TL-D45 | The FG-demand row and the workbook's other names | "LTP FG" in EN and ID (was "FG demand"); "FG demand" moves to Also called (SC Hub DA, ROP and call-off requirements, DRC-18). LTP gains "Consumption LTP" and "Week LTP"; Recorded consumption gains "Consumption". Moving average consumption, Open supply, Gap and the three LTP series stay as they are | Accepted, owner, 2026-11-30 (proceed with the recommendations) |
 
 ---
 
