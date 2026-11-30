@@ -63,9 +63,9 @@ const WEEKLY = SSTP_FIGURES.moq;
 
 /** @type {readonly CallOff[]} */
 export const SCENARIO_S5_CALL_OFFS = Object.freeze([
-  callOff('co-s5-1', 'CO-2026-0050', WEEKLY, '2026-12-10', `${PACK_WEEK}T02:00:00.000Z`),
-  callOff('co-s5-2', 'CO-2026-0051', WEEKLY, '2026-12-17', `${PACK_WEEK}T02:05:00.000Z`),
-  callOff('co-s5-3', 'CO-2026-0052', WEEKLY, '2026-12-24', `${PACK_WEEK}T02:10:00.000Z`)
+  callOff('co-s5-1', 'CO-2026-0052', WEEKLY, '2026-12-10', `${PACK_WEEK}T02:00:00.000Z`),
+  callOff('co-s5-2', 'CO-2026-0053', WEEKLY, '2026-12-17', `${PACK_WEEK}T02:05:00.000Z`),
+  callOff('co-s5-3', 'CO-2026-0054', WEEKLY, '2026-12-24', `${PACK_WEEK}T02:10:00.000Z`)
 ]);
 
 /**
