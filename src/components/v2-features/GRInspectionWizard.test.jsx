@@ -595,7 +595,9 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // sources like any other Delivered ASN — a second partial receipt against
     // an ASN is a supported flow (BL-325). Eleven GAIN the halal question and
     // six REFUSE, so the one-directional property below still holds.
-    expect(rows).toHaveLength(29);
+    // ⚠️ THIRTY-ONE with scenario S5 (2026-11-30): its two December ASN lines
+    // of 2000028400 are packaging, so both REFUSE and neither gains a question.
+    expect(rows).toHaveLength(31);
 
     const gained = rows
       .filter(({ li }) => {
@@ -649,7 +651,10 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // + the E2E walkthrough's two packaging lines of 2000028400 (same reason).
     // ⚠️ TWELVE WITH BL-139 — the receipts' packaging lines refuse for the same
     // reason as the ones already here (PK-CART-9901 ×2, PK-PETB ×2 each).
+    // ⚠️ FOURTEEN WITH SCENARIO S5 — its two December lines of 2000028400.
     expect(refused).toEqual([
+      '2000028400',
+      '2000028400',
       '2000028400',
       '2000028400',
       'PK-ALCP-2450',
@@ -667,7 +672,8 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // EVERY LINE IS NOW ANSWERED OR REFUSED — no third outcome, nothing silent.
     // ⚠️ THE REFUSED SET GREW FROM FOUR TO TWELVE WITH BL-139 — six new
     // packaging lines, each refusing for the reason already recorded here.
-    expect(gained.length + refused.length).toBe(29);
+    // ⚠️ AND TO THIRTY-ONE TOTAL WITH SCENARIO S5'S TWO LINES.
+    expect(gained.length + refused.length).toBe(31);
 
     // ⚠️ AND NOTHING MOVED FROM CHECKED TO UNCHECKED. The prose parse said
     // `false` on ALL NINE at H2, so the delta was one-directional by
@@ -979,8 +985,9 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
     const ledger = await seededLedger();
     const rows = receivableLines();
     // TEN at H4 — see the H2 census above for why the population grew; TWELVE
-    // with the E2E walkthrough's two lines; TWENTY-NINE with BL-139's 17.
-    expect(rows).toHaveLength(29);
+    // with the E2E walkthrough's two lines; TWENTY-NINE with BL-139's 17;
+    // THIRTY-ONE with scenario S5's two December lines.
+    expect(rows).toHaveLength(31);
 
     /** @type {string[]} */
     const moved = [];
@@ -999,9 +1006,9 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
         }
       }
     }
-    // 29 lines × 4 answer states × 3 instants. Asserted so the census cannot
+    // 31 lines × 4 answer states × 3 instants. Asserted so the census cannot
     // pass by measuring nothing (`EMPTY-INPUT-REPORTS-CLEAN-01`).
-    expect(compared).toBe(348);
+    expect(compared).toBe(372);
     expect(moved).toEqual([]);
   });
 
@@ -1361,7 +1368,8 @@ describe('CP-3 · H4 — the certificate notice TELLS, and does not STOP', () =>
     //
     // ⚠️ EVERY REFUSING LINE IS PACKAGING and NONE of them gets a notice, in
     // EITHER shape. Derived, not listed. TWELVE with BL-139's six packaging
-    // lines (PK-CART-9901 ×2, PK-PETB-8801 ×2, PK-PETB-8802 ×2).
+    // lines (PK-CART-9901 ×2, PK-PETB-8801 ×2, PK-PETB-8802 ×2); FOURTEEN with
+    // scenario S5's two December lines of 2000028400.
     await openAt(DOCK.asnNumber, '2026-10-17');
     expect(screen.getByTestId('gr-halal-refusal-0')).toBeInTheDocument();
     expect(screen.queryByTestId('gr-cert-notice-0')).toBeNull();
@@ -1370,6 +1378,8 @@ describe('CP-3 · H4 — the certificate notice TELLS, and does not STOP', () =>
     const refusing = receivableLines().filter(({ li }) => !halalOf(li.materialCode).ok);
     expect(refusing.map(({ li }) => li.materialCode).sort()).toEqual([
       '2000028400', // the E2E walkthrough's two ASN lines
+      '2000028400',
+      '2000028400', // scenario S5's two December ASN lines
       '2000028400',
       'PK-ALCP-2450',
       'PK-CART-9901', // BL-139's two receipt ASN lines

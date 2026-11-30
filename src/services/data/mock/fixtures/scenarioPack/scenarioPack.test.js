@@ -14,6 +14,12 @@ import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import { inboundAcknowledgmentStore } from '@services/data/mock/stores/inboundAcknowledgmentStore';
+import { PTI_STOCK } from '@services/data/mock/fixtures/inventoryHub';
+import {
+  CALL_OFF_TRIGGER_RULES,
+  sohCheck,
+  triggerStep
+} from '@services/transitions/callOffTriggerRules';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
 
 const EXPECTED_IDS = [
@@ -116,9 +122,9 @@ describe('scenario pack registry', () => {
   it('S5: the December call-offs, ASNs, GR and inbound acknowledgment are seeded', () => {
     const offs = callOffStore.all().filter((c) => c.id.startsWith('co-s5'));
     expect(offs.map((c) => [c.callOffNumber, c.quantity, c.needDate])).toEqual([
-      ['CO-2026-0050', 30_096, '2026-12-10'],
-      ['CO-2026-0051', 30_096, '2026-12-17'],
-      ['CO-2026-0052', 30_096, '2026-12-24']
+      ['CO-2026-0052', 30_096, '2026-12-10'],
+      ['CO-2026-0053', 30_096, '2026-12-17'],
+      ['CO-2026-0054', 30_096, '2026-12-24']
     ]);
     const asns = asnStore.all().filter((a) => a.asnNumber.startsWith('ASN-2026-0192'));
     expect(asns.map((a) => [a.asnNumber, a.status, a.callOffId])).toEqual([
@@ -135,5 +141,76 @@ describe('scenario pack registry', () => {
       seatRoles: ['expeditor'],
       acknowledgedAt: '2026-12-10T02:00:00.000Z'
     });
+  });
+});
+
+describe('scenario S5 trigger and re-arm', () => {
+  const ropFisik = 25_428;
+  /** @type {readonly import('@services/transitions/callOffTriggerRules').PlantSoh[]} */
+  const stock = [{ materialCode: '2000028400', plant: 'J6', ptiSoh: 31_630 }];
+  /** @type {readonly import('@services/transitions/callOffTriggerRules').PlantSoh[]} */
+  const lowStock = [{ materialCode: '2000028400', plant: 'J6', ptiSoh: 25_000 }];
+  /** @type {import('@services/transitions/callOffTriggerRules').TriggerAllocation} */
+  const allocation = {
+    room: 30_096,
+    callOffs: [
+      {
+        poId: 'po-1910',
+        poNumber: 'PO-2026-01910',
+        lineId: 'li-1910a',
+        supplierId: 'sup-007',
+        qty: 30_096,
+        balance: 296_496,
+        mpq: 27_311,
+        f: 1.65,
+        minDelivery: 30_096,
+        belowMinDelivery: false
+      }
+    ],
+    prQty: 0,
+    flags: []
+  };
+
+  it('S5: the trigger is armed only at or below ROP Fisik, and re-arms above it', () => {
+    expect(PTI_STOCK.find((r) => r.materialCode === '2000028400')?.ptiSoh).toBe(31_630);
+    expect(sohCheck(stock, ropFisik)).toMatchObject({ soh: 31_630, atOrBelow: false });
+    expect(sohCheck(lowStock, ropFisik)).toMatchObject({
+      soh: 25_000,
+      atOrBelow: true
+    });
+    expect(
+      triggerStep(undefined, {
+        ropAvailable: true,
+        atOrBelow: true,
+        pendingDraft: false,
+        allocation
+      })
+    ).toMatchObject({ state: 'drafted', draft: true, armed: true });
+    expect(
+      triggerStep(undefined, {
+        ropAvailable: true,
+        atOrBelow: false,
+        pendingDraft: false,
+        allocation
+      })
+    ).toMatchObject({ state: 'above', draft: false, armed: true });
+    const aboveRop = /** @type {typeof CALL_OFF_TRIGGER_RULES} */ ({
+      ...CALL_OFF_TRIGGER_RULES,
+      reArm: 'aboveRopFisik'
+    });
+    expect(
+      triggerStep(
+        { armed: false },
+        { ropAvailable: true, atOrBelow: true, pendingDraft: false, allocation },
+        aboveRop
+      )
+    ).toMatchObject({ state: 'waiting', draft: false, armed: false });
+    expect(
+      triggerStep(
+        { armed: true },
+        { ropAvailable: true, atOrBelow: true, pendingDraft: false, allocation },
+        aboveRop
+      )
+    ).toMatchObject({ state: 'drafted', draft: true, armed: false });
   });
 });
