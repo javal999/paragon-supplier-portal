@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { OrderNotFound, PoFilterBanner, usePoDrillFilter } from '../orders/PoDrillFilter';
 import OrdersViewSwitch, { useOrdersView } from '../orders/OrdersViewSwitch';
 import SupplierOrderSummary from '../SupplierOrderSummary';
@@ -459,6 +459,36 @@ const SupplierOrdersList = () => {
 
       {/* REQ-E07-08 AC-03 — this page reads SAP data; say how old it is. */}
       <SapDataAgeBanner page="purchaseOrders" className="mb-4" />
+
+      {/* DRF-15 (BL-396) — the order of operations, once, before the table. */}
+      <section
+        className="bg-bg-surface border border-border-subtle rounded-lg p-4 mb-4"
+        data-testid="supplier-orders-flow"
+      >
+        <h2 className="text-section text-text-primary mb-1">{t('supplierOrders.flow.title')}</h2>
+        <p className="text-sm text-text-secondary mb-2">{t('supplierOrders.flow.intro')}</p>
+        <ol className="list-decimal ml-5 space-y-1 text-sm text-text-primary">
+          <li>{t('supplierOrders.flow.po')}</li>
+          <li>
+            {t('supplierOrders.flow.callOff')}{' '}
+            <Link to="/supplier/call-offs" className="text-action hover:underline">
+              {t('supplierOrders.flow.open')}
+            </Link>
+          </li>
+          <li>
+            {t('supplierOrders.flow.asn')}{' '}
+            <Link to="/supplier/shipments" className="text-action hover:underline">
+              {t('supplierOrders.flow.open')}
+            </Link>
+          </li>
+          <li>
+            {t('supplierOrders.flow.gr')}{' '}
+            <Link to="/supplier/goods-receipts" className="text-action hover:underline">
+              {t('supplierOrders.flow.open')}
+            </Link>
+          </li>
+        </ol>
+      </section>
 
       {/* REQ-E07-03 BR-04 — which PO this was filtered by, and the way back. */}
       <PoFilterBanner drill={drill} persona="supplier" count={1} />

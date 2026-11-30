@@ -12,6 +12,15 @@
 // (line-item descriptions, channel value) stay EN as data / i18n-defer.
 /** @type {Record<string, string>} */
 export const supplierOrdersEn = {
+  // — DRF-15 (BL-396) — the order of operations, once, before the table —
+  'supplierOrders.flow.title': 'How an order flows',
+  'supplierOrders.flow.intro': 'Four steps, in this order.',
+  'supplierOrders.flow.po': 'Purchase order: PTI issues it, and you confirm or adjust it here.',
+  'supplierOrders.flow.callOff': 'Call-off: the release that tells you when to ship.',
+  'supplierOrders.flow.asn': 'Shipment and ASN: send the shipping notice when you dispatch.',
+  'supplierOrders.flow.gr': 'Goods receipt: PTI receives it and posts the receipt.',
+  'supplierOrders.flow.open': 'Open',
+
   // — Breadcrumb —
   'supplierOrders.crumb.transact': 'TRANSACT',
   'supplierOrders.crumb.myOrders': 'PURCHASE ORDERS',
@@ -145,6 +154,17 @@ export const supplierOrdersEn = {
 
 /** @type {Record<string, string>} */
 export const supplierOrdersId = {
+  // — DRF-15 (BL-396) — urutan langkah, sekali, sebelum tabel —
+  'supplierOrders.flow.title': 'Alur pesanan',
+  'supplierOrders.flow.intro': 'Empat langkah, dalam urutan ini.',
+  'supplierOrders.flow.po':
+    'Pesanan pembelian: PTI menerbitkannya, dan Anda konfirmasi atau sesuaikan di sini.',
+  'supplierOrders.flow.callOff': 'Call-off: rilis yang memberi tahu kapan harus mengirim.',
+  'supplierOrders.flow.asn':
+    'Pengiriman dan ASN: kirim pemberitahuan pengiriman saat Anda mengirim.',
+  'supplierOrders.flow.gr': 'Penerimaan barang: PTI menerimanya dan mencatat penerimaan.',
+  'supplierOrders.flow.open': 'Buka',
+
   // — Breadcrumb —
   'supplierOrders.crumb.transact': 'TRANSAKSI',
   'supplierOrders.crumb.myOrders': 'PESANAN PEMBELIAN',
