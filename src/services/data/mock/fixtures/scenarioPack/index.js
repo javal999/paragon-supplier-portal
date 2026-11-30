@@ -50,7 +50,7 @@ export const SCENARIO_AS_OF = '2026-12-07T12:00:00.000Z';
  * @property {readonly string[]} supplierIds
  * @property {readonly string[]} materialCodes
  * @property {readonly string[]} [referenceCodes]
- * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number; readonly totalDa?: number; readonly ospo?: number; readonly absorbedLastWeek?: number; readonly unabsorbed?: number; readonly carry?: { readonly week: string; readonly qty: number }; readonly firstWeeks?: Readonly<Record<string, number>> }} expected
+ * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number; readonly totalDa?: number; readonly ospo?: number; readonly gap?: number; readonly absorbedLastWeek?: number; readonly unabsorbed?: number; readonly carry?: { readonly week: string; readonly qty: number }; readonly firstWeeks?: Readonly<Record<string, number>>; readonly supplyWeeks?: readonly { readonly week: string; readonly openSupply: number; readonly carriedIn: number; readonly gap: number }[] }} expected
  */
 
 /** @type {readonly ScenarioEntry[]} */
@@ -115,23 +115,31 @@ export const SCENARIO_REGISTRY = Object.freeze(
         'Plan check against OSPO (L-07), carry-over (L-05), call-off trigger and re-arm (L-15)',
       asOf: SCENARIO_AS_OF,
       status: 'built',
-      seededBy: 'pending',
+      seededBy: 'sample',
       supplierIds: ['sup-007'],
       materialCodes: [],
       referenceCodes: ['2000028400'],
       expected: {
         planningWeek: '2026-12-07',
         totalDa: 134_832,
-        ospo: 386_784,
+        ospo: 296_496,
+        gap: -161_664,
         absorbedLastWeek: 24_297,
-        unabsorbed: 227_655,
-        carry: { week: '2027-01-04', qty: 73_322 },
+        unabsorbed: 137_367,
+        carry: { week: '2027-01-04', qty: 43_226 },
         firstWeeks: {
           '2026-12-07': 73_322,
           '2026-12-14': 13_400,
           '2026-12-21': 13_400,
           '2026-12-28': 10_413
-        }
+        },
+        supplyWeeks: [
+          { week: '2026-12-07', openSupply: 30_096, carriedIn: 0, gap: 43_226 },
+          { week: '2026-12-14', openSupply: 30_096, carriedIn: 0, gap: 0 },
+          { week: '2026-12-21', openSupply: 30_096, carriedIn: 16_696, gap: 0 },
+          { week: '2026-12-28', openSupply: 0, carriedIn: 33_392, gap: 0 },
+          { week: '2027-01-04', openSupply: 0, carriedIn: 22_979, gap: 0 }
+        ]
       }
     },
     {

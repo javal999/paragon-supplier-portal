@@ -26,6 +26,8 @@ import { DECLARED_PRESENT } from '../../fixturePresent';
 // are the record that the goods arrived, so those inbounds are seeded as
 // acknowledged rather than left on the Expeditor's to-do.
 import { RECEIVED_ASNS } from '../fixtures/receivedAsns';
+// Scenario pack S5 — the December 2026 inbound the Expeditor acknowledged.
+import { SCENARIO_S5_INBOUND_ACKS } from '../fixtures/scenarioPack/s5';
 import { NO_PERSON } from '@context/noPerson';
 /** @import { InboundAcknowledgment } from '../../types' */
 
@@ -81,7 +83,8 @@ const RECEIPT_BACKED = Object.freeze(
 /** @returns {InboundAcknowledgment[]} */
 const seed = () => [
   { ...SEEDED, seatRoles: [...SEEDED.seatRoles] },
-  ...RECEIPT_BACKED.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
+  ...RECEIPT_BACKED.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
+  ...SCENARIO_S5_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
 ];
 
 /** @type {InboundAcknowledgment[]} */

@@ -1,0 +1,175 @@
+// ────────────────────────────────────────────────────────────────────────────
+// SCENARIO S5 — the December 2026 chain for the SSTP pair (sup-007 ×
+// 2000028400): three call-offs on the umbrella PO, two ASNs, one posted goods
+// receipt and the Expeditor's inbound acknowledgment.
+//
+// The pack's clock is 2026-12-07 (W50), never the app's August demo week. The
+// call-offs are need-dated in W50, W51 and W52, so the demand anticipation read
+// shows open supply in those weeks and the gap rule can carry the W51/W52
+// surplus forward (BL-228).
+//
+// The umbrella PO and the pair's identity come from `walkthroughSstp.js`; this
+// module adds only the December rows. The August walkthrough records stay where
+// they are. No existing fixture is edited.
+// ────────────────────────────────────────────────────────────────────────────
+
+/** @import { ASN, CallOff, InboundAcknowledgment } from '../../../types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
+import { NO_PERSON } from '@context/noPerson';
+import { SSTP, SSTP_FIGURES, SSTP_PURCHASE_ORDER, SSTP_UNIT_PRICE_IDR } from '../walkthroughSstp';
+
+/** The pack's planning week. */
+const PACK_WEEK = '2026-12-07';
+
+/**
+ * A confirmed call-off on the umbrella line, need-dated in the pack's weeks.
+ * @param {string} id
+ * @param {string} number
+ * @param {number} quantity
+ * @param {string} needDate
+ * @param {string} releasedAt
+ * @returns {CallOff}
+ */
+const callOff = (id, number, quantity, needDate, releasedAt) => ({
+  id,
+  callOffNumber: number,
+  poId: SSTP_PURCHASE_ORDER.id,
+  poNumber: SSTP_PURCHASE_ORDER.poNumber,
+  poLineId: 'li-1910a',
+  supplierId: SSTP.supplierId,
+  supplierName: SSTP.supplierName,
+  materialCode: SSTP.materialCode,
+  description: SSTP.label,
+  uom: SSTP.uom,
+  unitPrice: SSTP_UNIT_PRICE_IDR,
+  currency: 'IDR',
+  quantity,
+  needDate,
+  type: 'forecast',
+  status: 'Confirmed',
+  releasedAt,
+  confirmation: {
+    kind: 'confirm',
+    deliveries: [{ quantity, date: needDate }],
+    confirmedAt: releasedAt,
+    approval: 'auto'
+  },
+  dispatches: [],
+  notes: []
+});
+
+/** 30,096 per week, the sheet's call-off row for the December weeks. */
+const WEEKLY = SSTP_FIGURES.moq;
+
+/** @type {readonly CallOff[]} */
+export const SCENARIO_S5_CALL_OFFS = Object.freeze([
+  callOff('co-s5-1', 'CO-2026-0050', WEEKLY, '2026-12-10', `${PACK_WEEK}T02:00:00.000Z`),
+  callOff('co-s5-2', 'CO-2026-0051', WEEKLY, '2026-12-17', `${PACK_WEEK}T02:05:00.000Z`),
+  callOff('co-s5-3', 'CO-2026-0052', WEEKLY, '2026-12-24', `${PACK_WEEK}T02:10:00.000Z`)
+]);
+
+/**
+ * @param {string} asnNumber
+ * @param {CallOff} callOffRow
+ * @param {ASN['status']} status
+ * @param {string} shipDate
+ * @param {string} eta
+ * @param {string} lot
+ * @returns {ASN}
+ */
+const asn = (asnNumber, callOffRow, status, shipDate, eta, lot) => ({
+  asnNumber,
+  supplierId: SSTP.supplierId,
+  poReference: SSTP_PURCHASE_ORDER.poNumber,
+  sequence: asnNumber.slice(-2),
+  externalId: `SJ-${asnNumber}`,
+  callOffId: callOffRow.id,
+  callOffFinal: true,
+  status,
+  carrier: 'Own truck (scenario sample)',
+  trackingNumber: `TRK-${asnNumber.slice(-5)}`,
+  shipDate,
+  eta,
+  details: {
+    originCity: 'Bekasi, ID',
+    destinationWarehouse: 'Paragon Plant J6',
+    totalCartons: Math.ceil(callOffRow.quantity / SSTP_FIGURES.koli),
+    grossWeightKg: Math.round(callOffRow.quantity * 0.03),
+    temperatureRequirement: 'Ambient'
+  },
+  lineItems: [
+    {
+      materialCode: SSTP.materialCode,
+      description: SSTP.label,
+      orderedQty: callOffRow.quantity,
+      shippedQty: callOffRow.quantity,
+      lotNumber: lot,
+      uom: SSTP.uom
+    }
+  ]
+});
+
+/** The first call-off delivered, the second in transit, the third still to ship. */
+/** @type {readonly ASN[]} */
+export const SCENARIO_S5_ASNS = Object.freeze([
+  asn(
+    'ASN-2026-01920',
+    SCENARIO_S5_CALL_OFFS[0],
+    'Delivered',
+    '2026-12-08',
+    '2026-12-10',
+    'SSTP-2612A'
+  ),
+  asn(
+    'ASN-2026-01921',
+    SCENARIO_S5_CALL_OFFS[1],
+    'In Transit',
+    '2026-12-15',
+    '2026-12-17',
+    'SSTP-2612B'
+  )
+]);
+
+/** The receipt of the first December call-off, posted and accepted in full. */
+/** @type {readonly GoodsReceipt[]} */
+export const SCENARIO_S5_GOODS_RECEIPTS = Object.freeze([
+  {
+    id: 'gr-s5-1',
+    grNumber: 'GR-2026-1920',
+    asnId: SCENARIO_S5_ASNS[0].asnNumber,
+    asnNumber: SCENARIO_S5_ASNS[0].asnNumber,
+    poNumber: SSTP_PURCHASE_ORDER.poNumber,
+    supplierId: SSTP.supplierId,
+    supplierName: SSTP.supplierName,
+    receivedDate: '2026-12-10',
+    receivedBy: 'Warehouse Supervisor',
+    status: 'Posted to SAP',
+    inspectionResults: [
+      {
+        materialCode: SSTP.materialCode,
+        description: SSTP.label,
+        qtyExpected: WEEKLY,
+        qtyReceived: WEEKLY,
+        qtyAccepted: WEEKLY,
+        qtyRejected: 0,
+        visualCheck: 'Pass',
+        packagingCheck: 'Pass'
+      }
+    ],
+    disposition: 'Accept',
+    sapMaterialDoc: 'MAT-DOC-5019200',
+    notes: 'Scenario S5 sample: the first December call-off received in full.'
+  }
+]);
+
+/** The Expeditor's acknowledgment of the delivered inbound. */
+/** @type {readonly InboundAcknowledgment[]} */
+export const SCENARIO_S5_INBOUND_ACKS = Object.freeze([
+  {
+    asnNumber: SCENARIO_S5_ASNS[0].asnNumber,
+    supplierId: SSTP.supplierId,
+    acknowledgedBy: NO_PERSON,
+    seatRoles: Object.freeze(['expeditor']),
+    acknowledgedAt: '2026-12-10T02:00:00.000Z'
+  }
+]);

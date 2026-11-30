@@ -11,6 +11,8 @@ import { CALL_OFF_SEED } from '../fixtures/callOffs';
 import { GATE_DEMO_CALL_OFFS } from '../fixtures/gateDemo';
 // E2E walkthrough 2026-11-12 — the pair's two call-offs, numbered after the gate demo.
 import { SSTP_CALL_OFFS } from '../fixtures/walkthroughSstp';
+// Scenario pack S5 — the pair's three December 2026 call-offs.
+import { SCENARIO_S5_CALL_OFFS } from '../fixtures/scenarioPack/s5';
 /** @import { CallOff } from '../../types' */
 
 /**
@@ -32,7 +34,12 @@ const clone = (c) => ({
 });
 
 /** @type {readonly CallOff[]} */
-const SEED = [...CALL_OFF_SEED, ...GATE_DEMO_CALL_OFFS, ...SSTP_CALL_OFFS];
+const SEED = [
+  ...CALL_OFF_SEED,
+  ...GATE_DEMO_CALL_OFFS,
+  ...SSTP_CALL_OFFS,
+  ...SCENARIO_S5_CALL_OFFS
+];
 
 /** @type {CallOff[]} */
 let rows = SEED.map(clone);
