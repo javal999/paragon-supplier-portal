@@ -1,0 +1,190 @@
+// ────────────────────────────────────────────────────────────────────────────
+// SCENARIO DATA PACK — the registry the owner's S1 to S9 scenarios trace to.
+//
+// Why this file exists: the scenarios live in the owner's image and in the
+// reference workbook, not in one app module. This registry is the ONE place a
+// later reader looks up a scenario's ID, its December 2026 planning week, the
+// supplier × material pairs it covers, and the figures the read model must
+// produce for it.
+//
+// ⚠️ **DECEMBER 2026 IS THE PACK'S CLOCK, NOT THE APP'S.** The owner ruled on
+// 2026-11-30 that the pack uses weekly data from December 2026 onward, never
+// August 2026 again. `SCENARIO_AS_OF` is the first Monday of December 2026
+// (2026-12-07, W50). The app's `DECLARED_PRESENT` stays 2026-08-31; the
+// pack's reads and tests pass `SCENARIO_AS_OF` explicitly. Moving the global
+// clock is a separate operator ruling and is not done here.
+//
+// ⚠️ **THE FIGURES ARE GOLDEN ASSERTIONS, NOT DISPLAY DATA.** Each `expected`
+// figure is what the read model produced at `SCENARIO_AS_OF` when the scenario
+// was written. The test in `scenarioPack.test.js` re-derives it every run. A
+// deliberate data change fails the test and moves the registry in the same
+// commit; a silent drift cannot pass.
+//
+// `materialCodes` holds MASTER material codes only; the material-identity
+// census derives its field set from these values. A workbook or SAP code that
+// is not a master identity (S5's 2000028400, S9's 2000041501) goes under
+// `referenceCodes`: it names the source, it does not claim master identity.
+//
+// Status values:
+//   · `built`   — every step the scenario claims has a surface and data.
+//   · `partial` — the DA read exists; a later step or view is missing.
+//   · `blocked` — the DA step itself has no capability yet (S7, S8).
+// `seededBy` values: `sample` (the sample fixtures already hold the pair),
+// `pending` (the December seed is the next build step), `sandbox`, `none`.
+// ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The pack's planning week: Monday 7 December 2026 (W50), 12:00Z.
+ * @type {string}
+ */
+export const SCENARIO_AS_OF = '2026-12-07T12:00:00.000Z';
+
+/**
+ * @typedef {object} ScenarioEntry
+ * @property {string} id
+ * @property {string} label
+ * @property {string} whatItTests
+ * @property {string} asOf
+ * @property {'built' | 'partial' | 'blocked'} status
+ * @property {'sample' | 'pending' | 'sandbox' | 'none'} seededBy
+ * @property {readonly string[]} supplierIds
+ * @property {readonly string[]} materialCodes
+ * @property {readonly string[]} [referenceCodes]
+ * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number }} expected
+ */
+
+/** @type {readonly ScenarioEntry[]} */
+export const SCENARIO_REGISTRY = Object.freeze(
+  /** @type {readonly ScenarioEntry[]} */ ([
+    {
+      id: 'SCN-S1',
+      label: 'One physical item under several SAP codes, one supplier',
+      whatItTests: 'The chain per code; the supplier total block',
+      asOf: SCENARIO_AS_OF,
+      status: 'partial',
+      seededBy: 'sample',
+      supplierIds: ['sup-007'],
+      materialCodes: ['PK-PETB-8801', 'PK-PETB-8802'],
+      expected: {
+        planningWeek: '2026-12-07',
+        firstWeek: { 'PK-PETB-8801': 48_300, 'PK-PETB-8802': 53_500 },
+        supplierTotalFirstWeek: 101_800
+      }
+    },
+    {
+      id: 'SCN-S2',
+      label: 'One material supplied by several suppliers',
+      whatItTests: 'Supplier share split of LTP and DA; ROP Supplier per supplier',
+      asOf: SCENARIO_AS_OF,
+      status: 'built',
+      seededBy: 'sample',
+      supplierIds: ['sup-007', 'sup-012'],
+      materialCodes: ['PK-PETB-8801'],
+      expected: {
+        planningWeek: '2026-12-07',
+        shares: { 'sup-007': 0.7, 'sup-012': 0.3 },
+        firstWeek: { 'sup-007': 48_300, 'sup-012': 21_700 }
+      }
+    },
+    {
+      id: 'SCN-S3',
+      label: 'Raw material',
+      whatItTests: '52-week view; ROP order to principal on the imported route',
+      asOf: SCENARIO_AS_OF,
+      status: 'partial',
+      seededBy: 'sample',
+      supplierIds: [],
+      materialCodes: [],
+      expected: { sandboxHorizonWeeks: 52 }
+    },
+    {
+      id: 'SCN-S4',
+      label: 'Packaging material',
+      whatItTests: '24-week view; Max Stock by koli or MOQ',
+      asOf: SCENARIO_AS_OF,
+      status: 'built',
+      seededBy: 'sample',
+      supplierIds: [],
+      materialCodes: ['PK-PETB-8801'],
+      expected: { sandboxHorizonWeeks: 24 }
+    },
+    {
+      id: 'SCN-S5',
+      label: 'Blanket OSPO with call-offs',
+      whatItTests:
+        'Plan check against OSPO (L-07), carry-over (L-05), call-off trigger and re-arm (L-15)',
+      asOf: SCENARIO_AS_OF,
+      status: 'built',
+      seededBy: 'pending',
+      supplierIds: ['sup-007'],
+      materialCodes: [],
+      referenceCodes: ['2000028400'],
+      expected: { planningWeek: '2026-12-07' }
+    },
+    {
+      id: 'SCN-S6',
+      label: 'New material, no consumption history',
+      whatItTests: 'NPD branch of Safety ROP Fisik (L-10) and consumption (L-04)',
+      asOf: SCENARIO_AS_OF,
+      status: 'partial',
+      seededBy: 'sample',
+      supplierIds: ['sup-002'],
+      materialCodes: ['RM-STEAR-7300'],
+      expected: {}
+    },
+    {
+      id: 'SCN-S7',
+      label: 'PIPO to different SKU',
+      whatItTests: 'DA transition from the old SKU to the new SKU',
+      asOf: SCENARIO_AS_OF,
+      status: 'blocked',
+      seededBy: 'none',
+      supplierIds: ['sup-007'],
+      materialCodes: ['PK-PETB-8801', 'PK-PETB-8802'],
+      expected: {}
+    },
+    {
+      id: 'SCN-S8',
+      label: 'PIPO for retired SKU',
+      whatItTests: 'DA transition from the old SKU to the retired SKU',
+      asOf: SCENARIO_AS_OF,
+      status: 'blocked',
+      seededBy: 'none',
+      supplierIds: ['sup-007'],
+      materialCodes: ['PK-PETB-8801'],
+      expected: {}
+    },
+    {
+      id: 'SCN-S9',
+      label: 'One shot Material Uplift',
+      whatItTests: 'Add and adjust the material uplift for a one-time event',
+      asOf: SCENARIO_AS_OF,
+      status: 'partial',
+      seededBy: 'sandbox',
+      supplierIds: [],
+      materialCodes: [],
+      referenceCodes: ['2000041501'],
+      expected: {}
+    }
+  ])
+);
+
+/**
+ * The ID → metadata lookup the plan calls `SCENARIO_META`.
+ * @type {Readonly<Record<string, { readonly asOf: string; readonly status: ScenarioEntry['status']; readonly seededBy: ScenarioEntry['seededBy']; readonly supplierIds: readonly string[]; readonly materialCodes: readonly string[]; readonly referenceCodes: readonly string[] }>>}
+ */
+export const SCENARIO_META = Object.freeze(
+  Object.fromEntries(
+    SCENARIO_REGISTRY.map((s) => [
+      s.id,
+      {
+        asOf: s.asOf,
+        status: s.status,
+        seededBy: s.seededBy,
+        supplierIds: s.supplierIds,
+        materialCodes: s.materialCodes,
+        referenceCodes: s.referenceCodes ?? []
+      }
+    ])
+  )
+);
