@@ -26,6 +26,7 @@ import { WHAT_IF_RULES } from '@services/transitions/whatIfSandboxRules';
 import { TERM_LABEL_GLOSSARY } from '@lib/glossary/termLabels.glossary';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
 import { SCENARIO_S2_SHARED } from './s2';
+import { SCENARIO_S3_SHARED } from './s3';
 
 const EXPECTED_IDS = [
   'SCN-S1',
@@ -275,6 +276,45 @@ describe('scenario S1 and S2 December chains', () => {
     expect(SCENARIO_S2_SHARED.asn.asnNumber).toBe('ASN-2026-01930');
     expect(SCENARIO_S2_SHARED.goodsReceipt.grNumber).toBe('GR-2026-1930');
     expect(SCENARIO_S2_SHARED.inboundAck.asnNumber).toBe('ASN-2026-01930');
+  });
+});
+
+describe('scenario S3, S4 and S6 chains', () => {
+  it('S3: the STEAR December chain is seeded', () => {
+    expect(purchaseOrderStore.get('po-s3-1')).toMatchObject({
+      poNumber: 'PO-2026-01933',
+      supplierId: 'sup-002'
+    });
+    expect(callOffStore.get('co-s3-1')).toMatchObject({
+      callOffNumber: 'CO-2026-0058',
+      quantity: 5_000,
+      needDate: '2026-12-10'
+    });
+    expect(asnStore.get('ASN-2026-01933')).toMatchObject({
+      status: 'Delivered',
+      callOffId: 'co-s3-1'
+    });
+    expect(goodsReceiptStore.all().find((g) => g.grNumber === 'GR-2026-1932')).toMatchObject({
+      asnNumber: 'ASN-2026-01933',
+      status: 'Posted to SAP'
+    });
+    expect(inboundAcknowledgmentStore.get('ASN-2026-01933')).toMatchObject({
+      supplierId: 'sup-002',
+      seatRoles: ['expeditor']
+    });
+  });
+
+  it('S4: the packaging chain is S2’s shared 8801 chain', () => {
+    expect(SCENARIO_S2_SHARED.purchaseOrder.lineItems[0].materialCode).toBe('PK-PETB-8801');
+    expect(SCENARIO_S2_SHARED.asn.asnNumber).toBe('ASN-2026-01930');
+    expect(SCENARIO_S2_SHARED.goodsReceipt.grNumber).toBe('GR-2026-1930');
+  });
+
+  it('S6: the NPD read shares the STEAR chain and keeps no consumption', () => {
+    expect(SCENARIO_S3_SHARED.purchaseOrder.id).toBe('po-s3-1');
+    expect(SCENARIO_S3_SHARED.goodsReceipt.grNumber).toBe('GR-2026-1932');
+    const row = pair(rowsAtPackWeek(), 'sup-002', 'RM-STEAR-7300');
+    expect(row.weeks.every((w) => w.consumption === null)).toBe(true);
   });
 });
 

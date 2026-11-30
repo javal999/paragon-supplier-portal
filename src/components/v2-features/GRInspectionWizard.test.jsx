@@ -599,7 +599,8 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // of 2000028400 are packaging, so both REFUSE and neither gains a question.
     // ⚠️ THIRTY-FOUR with scenarios S1/S2 (2026-11-30): three December PET-bottle
     // ASN lines (PK-PETB-8801 ×2, PK-PETB-8802 ×1), packaging, all REFUSE.
-    expect(rows).toHaveLength(34);
+    // ⚠️ THIRTY-FIVE with scenario S3: its December STEAR ASN line GAINS.
+    expect(rows).toHaveLength(35);
 
     const gained = rows
       .filter(({ li }) => {
@@ -640,6 +641,7 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
       'RM-EMUL-9440',
       'RM-PSTN-7150',
       'RM-STEAR-7300',
+      'RM-STEAR-7300',
       'RM-STEAR-7300'
     ]);
 
@@ -678,8 +680,8 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     // EVERY LINE IS NOW ANSWERED OR REFUSED — no third outcome, nothing silent.
     // ⚠️ THE REFUSED SET GREW FROM FOUR TO TWELVE WITH BL-139 — six new
     // packaging lines, each refusing for the reason already recorded here.
-    // ⚠️ AND TO THIRTY-FOUR TOTAL WITH SCENARIOS S1/S2'S THREE LINES.
-    expect(gained.length + refused.length).toBe(34);
+    // ⚠️ AND TO THIRTY-FIVE TOTAL WITH SCENARIO S3'S STEAR LINE.
+    expect(gained.length + refused.length).toBe(35);
 
     // ⚠️ AND NOTHING MOVED FROM CHECKED TO UNCHECKED. The prose parse said
     // `false` on ALL NINE at H2, so the delta was one-directional by
@@ -692,6 +694,7 @@ describe('CP-3 · H2 — THE DELTA, LINE BY LINE, over every receivable line', (
     expect(proseHits.map(({ li }) => li.materialCode).sort()).toEqual([
       'RM-EMUL-9410',
       'RM-EMUL-9430',
+      'RM-STEAR-7300',
       'RM-STEAR-7300',
       'RM-STEAR-7300'
     ]);
@@ -993,8 +996,8 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
     // TEN at H4 — see the H2 census above for why the population grew; TWELVE
     // with the E2E walkthrough's two lines; TWENTY-NINE with BL-139's 17;
     // THIRTY-ONE with scenario S5's two December lines; THIRTY-FOUR with
-    // scenarios S1/S2's three PET-bottle lines.
-    expect(rows).toHaveLength(34);
+    // scenarios S1/S2's three PET-bottle lines; THIRTY-FIVE with S3's STEAR line.
+    expect(rows).toHaveLength(35);
 
     /** @type {string[]} */
     const moved = [];
@@ -1013,9 +1016,9 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
         }
       }
     }
-    // 34 lines × 4 answer states × 3 instants. Asserted so the census cannot
+    // 35 lines × 4 answer states × 3 instants. Asserted so the census cannot
     // pass by measuring nothing (`EMPTY-INPUT-REPORTS-CLEAN-01`).
-    expect(compared).toBe(408);
+    expect(compared).toBe(420);
     expect(moved).toEqual([]);
   });
 
@@ -1100,6 +1103,7 @@ describe('CP-3 · E4 — ⚠️ THE PER-CHECK DELTA, AND IT IS ZERO', () => {
       'RM-EMUL-9430',
       'RM-EMUL-9440',
       'RM-PSTN-7150',
+      'RM-STEAR-7300',
       'RM-STEAR-7300',
       'RM-STEAR-7300'
     ]);
