@@ -402,7 +402,7 @@ describe('the stock template and row-by-row validation (REQ-E08-02 BR-05 to BR-0
 
   it('known-good: valid materials are accepted with ROP, production and batches', () => {
     const csv = [
-      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Expected production completion date (YYYY-MM-DD),Batch number,Batch quantity,Expiry date (YYYY-MM-DD)',
+      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Next material availability date (YYYY-MM-DD),Batch number,Batch quantity,Expiry date (YYYY-MM-DD)',
       'PK-PETB-8801,1500,PCS,1000,2000,2026-09-10,B1,1000,2027-01-31',
       'PK-PETB-8801,,,,,,B2,500,',
       'PK-PETB-8802,700,pcs,,0,,,,'
@@ -462,7 +462,7 @@ describe('the stock template and row-by-row validation (REQ-E08-02 BR-05 to BR-0
 
   it('known-bad rows are refused with row number and reason, and the valid rows still pass', () => {
     const csv = [
-      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Expected production completion date (YYYY-MM-DD),Batch number,Batch quantity,Expiry date (YYYY-MM-DD)',
+      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Next material availability date (YYYY-MM-DD),Batch number,Batch quantity,Expiry date (YYYY-MM-DD)',
       'RM-EMUL-3310,100,KG,,,,,,', // row 2 — not assigned to this supplier
       'PK-PETB-8802,1.500,PCS,,,,,,', // row 3 — CR-18 ambiguous
       'PK-CAPF-8820,900,PCS,,0,,C1,400,', // row 4 — CR-19 batch total ≠ SOH
@@ -550,7 +550,7 @@ describe('MR-4 — the template marks optional columns; MAT-D4 — in production
     expect(id[6]).toBe('Nomor batch');
     // E is required; F is required when E > 0 — neither carries the suffix.
     expect(en[4]).toBe('In-production quantity');
-    expect(en[5]).toBe('Expected production completion date (YYYY-MM-DD)');
+    expect(en[5]).toBe('Next material availability date (YYYY-MM-DD)');
     expect(STOCK_TEMPLATE_FIELDS.map((f) => f.presence)).toEqual([
       'required',
       'required',
@@ -577,7 +577,7 @@ describe('MR-4 — the template marks optional columns; MAT-D4 — in production
     expect(templateFieldFor('Not a column (optional)')).toBeNull();
     // A pre-change file (no suffixes) and a fresh file (suffixes) validate the same.
     const old =
-      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Expected production completion date (YYYY-MM-DD),Batch number,Batch quantity,Manufacturing date (YYYY-MM-DD),Expiry date (YYYY-MM-DD)';
+      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Next material availability date (YYYY-MM-DD),Batch number,Batch quantity,Manufacturing date (YYYY-MM-DD),Expiry date (YYYY-MM-DD)';
     const fresh = parseCsv(stockTemplateCsv(assigned, 'en')).headers.join(',');
     const body = 'PK-PETB-8801,100,PCS,50,0,,B1,100,2026-09-01,2027-09-01';
     const a = validateStockRows(parseCsv([old, body].join('\n')).rows, ctx);
@@ -685,7 +685,7 @@ describe('batch manufacturing date (REQ-E08-02 BR-06, BL-60)', () => {
   const assigned = [{ materialCode: 'PK-PETB-8801', uom: 'PCS' }];
   const ctx = { assigned, today: '2026-09-15' };
   const HEAD =
-    'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Expected production completion date (YYYY-MM-DD),Batch number,Batch quantity,Manufacturing date (YYYY-MM-DD),Expiry date (YYYY-MM-DD)';
+    'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Next material availability date (YYYY-MM-DD),Batch number,Batch quantity,Manufacturing date (YYYY-MM-DD),Expiry date (YYYY-MM-DD)';
   /**
    * @param {string} mfg
    * @param {string} exp

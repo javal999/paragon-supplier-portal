@@ -219,7 +219,7 @@ describe('Supplier Stock (REQ-E08-01 SUP, REQ-E08-02, REQ-E08-03)', () => {
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER });
     await screen.findByTestId('stock-upload-open');
     const csv = [
-      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Expected production completion date (YYYY-MM-DD),Batch number,Batch quantity,Expiry date (YYYY-MM-DD)',
+      'Material code,Stock on hand,Unit,Supplier reorder point,In-production quantity,Next material availability date (YYYY-MM-DD),Batch number,Batch quantity,Expiry date (YYYY-MM-DD)',
       'PK-CAPF-8820,50000,PCS,20000,0,,,,',
       'RM-STEAR-7300,10,KG,,,,,,',
       'PK-PETB-8802,1.500,PCS,,,,,,'
@@ -281,7 +281,7 @@ describe('One stock entry (BL-60, REQ-E08-02 BR-06, BR-09, BR-10, AC-04, AC-05)'
     unit: null,
     supplierRop: /^Supplier reorder point \(PCS\)$/,
     inProductionQty: /^In production \(PCS\)$/,
-    productionCompletionDate: /^Expected production completion$/,
+    productionCompletionDate: /^Next material availability date$/,
     batchNumber: /^Batch number$/,
     batchQty: /^Quantity$/,
     manufacturingDate: /^Manufacturing date$/,
@@ -361,7 +361,7 @@ describe('One stock entry (BL-60, REQ-E08-02 BR-06, BR-09, BR-10, AC-04, AC-05)'
     expect(panel().getByTestId('stock-entry-submit')).toBeDisabled();
     fireEvent.change(panel().getByLabelText('In production (PCS)'), { target: { value: '50' } });
     expect(panel().getByTestId('stock-entry-production-date-missing')).toHaveTextContent(
-      'Enter the expected completion date for the quantity in production.'
+      'Enter the next material availability date for the quantity in production.'
     );
     expect(panel().getByTestId('stock-entry-submit')).toBeDisabled();
     // Known-good twins: E = 0 without F, and E = 50 with F.
@@ -369,7 +369,7 @@ describe('One stock entry (BL-60, REQ-E08-02 BR-06, BR-09, BR-10, AC-04, AC-05)'
     expect(panel().queryByTestId('stock-entry-production-date-missing')).toBeNull();
     expect(panel().getByTestId('stock-entry-submit')).not.toBeDisabled();
     fireEvent.change(panel().getByLabelText('In production (PCS)'), { target: { value: '50' } });
-    fireEvent.change(panel().getByLabelText('Expected production completion'), {
+    fireEvent.change(panel().getByLabelText('Next material availability date'), {
       target: { value: '2026-10-15' }
     });
     fireEvent.click(panel().getByTestId('stock-entry-submit'));
@@ -420,7 +420,7 @@ describe('One stock entry (BL-60, REQ-E08-02 BR-06, BR-09, BR-10, AC-04, AC-05)'
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER });
     await screen.findByTestId('stock-upload-open');
     const csv = [
-      'Material code,Stock on hand,Unit,In-production quantity,Expected production completion date (YYYY-MM-DD)',
+      'Material code,Stock on hand,Unit,In-production quantity,Next material availability date (YYYY-MM-DD)',
       'PK-CAPF-8820,300,PCS,50,',
       'PK-PETB-8802,300,PCS,0,'
     ].join('\n');
@@ -432,7 +432,7 @@ describe('One stock entry (BL-60, REQ-E08-02 BR-06, BR-09, BR-10, AC-04, AC-05)'
       /^Sent to PTI: PK-PETB-8802 \(300 PCS\)$/
     );
     expect(within(result).getByTestId('stock-upload-refused-row-2')).toHaveTextContent(
-      'The in-production quantity is above 0, so the expected production completion date is required'
+      'The in-production quantity is above 0, so the next material availability date is required'
     );
     expect(inventoryDeclarationStore.latestFor('sup-007', 'PK-PETB-8802')).toMatchObject({
       totalQty: 300,

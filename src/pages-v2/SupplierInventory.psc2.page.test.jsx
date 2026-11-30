@@ -137,6 +137,10 @@ describe('PSC-2 AC-02 / AC-03 · totals in the columns, child rows in the drawer
     expect(cell.textContent).toContain('5 Sept 2026');
     fireEvent.click(cell);
     const drawer = await screen.findByTestId('sup-stock-drawer');
+    // DRF-4 (BL-387): the drawer names where an ASN is entered.
+    expect(within(drawer).getByTestId('sup-stock-transit-hint')).toHaveTextContent(
+      'Shipping notices (ASN) are entered on Shipments'
+    );
     expect(within(drawer).getByTestId('sup-stock-shipment-0')).toBeInTheDocument();
     expect(within(drawer).getByTestId('sup-stock-shipment-1')).toBeInTheDocument();
     expect(within(drawer).queryByTestId('sup-stock-shipment-2')).toBeNull();

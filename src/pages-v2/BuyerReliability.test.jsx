@@ -3,7 +3,7 @@ import { screen, within, fireEvent } from '@testing-library/react';
 import { renderWithProviders, BUYER, SUPPLIER } from '@test/test-utils';
 import BuyerReliability from './BuyerReliability';
 import SupplierReliabilityPanel from './reliability/SupplierReliabilityPanel';
-import SupplierForecastCommitments from './SupplierForecastCommitments';
+import SupplierPerformance from './SupplierPerformance';
 import { mockDataService } from '@services/data/mock/mockDataService';
 import { isLive } from '@services/liveness';
 import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
@@ -230,10 +230,10 @@ describe('SupplierReliabilityPanel — the supplier sees only its own figures (A
     expect(screen.queryByText('PT Sample Packaging Indonesia')).toBeNull();
   });
 
-  it('sits on the supplier’s forecast page, where every seeded supplier persona reaches it', async () => {
-    renderWithProviders(<SupplierForecastCommitments />, {
+  it('sits on My performance, where every seeded supplier persona reaches it (DRF-16)', async () => {
+    renderWithProviders(<SupplierPerformance />, {
       identity: SUPPLIER,
-      route: '/supplier/forecasts'
+      route: '/supplier/performance'
     });
     expect(await screen.findByTestId('rel-sup-panel')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your reliability' })).toBeInTheDocument();

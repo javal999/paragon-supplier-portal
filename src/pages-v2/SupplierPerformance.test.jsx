@@ -48,9 +48,10 @@ describe('SupplierPerformance — four honest states', () => {
     expect(await screen.findByText('Unable to load this page')).toBeInTheDocument();
   });
 
-  it('empty: shows EmptyState for a supplier with no published scorecard', async () => {
+  it('empty: shows the empty scorecard and still carries reliability (DRF-16)', async () => {
     renderWithProviders(<SupplierPerformance />, { identity: SUPPLIER_NO_PERF });
     expect(await screen.findByText('No performance data yet')).toBeInTheDocument();
+    expect(await screen.findByTestId('rel-sup-panel')).toBeInTheDocument();
   });
 });
 

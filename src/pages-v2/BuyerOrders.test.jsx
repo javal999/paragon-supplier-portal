@@ -1,4 +1,5 @@
-import { screen, fireEvent } from '@testing-library/react';
+import { screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { renderWithProviders } from '@test/test-utils';
 import { mockDataService } from '@services/data/mock/mockDataService';
 import { withChaos } from '@services/data/mock/withChaos';
@@ -22,6 +23,37 @@ const noOrders = {
     }
   })
 };
+
+const LocationProbe = () => {
+  const location = useLocation();
+  return <span data-testid="loc-search">{location.search}</span>;
+};
+
+describe('BuyerOrders — the supplier filter (DRF-12)', () => {
+  it('narrows the rows to one supplier and keeps the choice in the address', async () => {
+    renderWithProviders(
+      <>
+        <BuyerOrders />
+        <LocationProbe />
+      </>,
+      { route: '/buyer/orders?view=list' }
+    );
+    const select = await screen.findByTestId('buyer-orders-supplier-filter');
+    const names = [...select.querySelectorAll('option')]
+      .map((o) => /** @type {HTMLOptionElement} */ (o).value)
+      .filter(Boolean);
+    expect(names.length).toBeGreaterThan(1);
+    const name = names[0];
+    fireEvent.change(select, { target: { value: name } });
+    await waitFor(() => expect(select).toHaveValue(name));
+    const table = screen.getByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect(row).toHaveTextContent(name);
+    const search = screen.getByTestId('loc-search').textContent ?? '';
+    expect(new URLSearchParams(search).get('supplier')).toBe(name);
+  });
+});
 
 describe('BuyerOrders — four honest states', () => {
   it('data: renders the PO workspace with wired reads', async () => {

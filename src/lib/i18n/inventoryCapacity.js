@@ -199,6 +199,9 @@ export const inventoryCapacityEn = {
   'inv.sup.entry.openProduction': 'Open the production runs for {{material}}',
   'inv.sup.entry.download': 'Download stock entries',
   'inv.sup.drawer.title': '{{material}} · entries',
+  'inv.sup.drawer.transitHint':
+    'Shipping notices (ASN) are entered on Shipments. Shipments from your principal appear under Principal shipments, below the stock table.',
+  'inv.sup.drawer.transitHintLink': 'Open Shipments.',
   'inv.sup.drawer.noProduction': 'No production run declared',
   'inv.sup.feedstock.col': 'Feedstock to Confirm',
   'inv.sup.feedstock.confirm': 'Confirm',
@@ -293,14 +296,14 @@ export const inventoryCapacityEn = {
   'inv.upload.reason.conflictingRows':
     'Another row of this material has a problem, or its rows disagree',
   'inv.upload.reason.productionDateMissing':
-    'The in-production quantity is above 0, so the expected production completion date is required',
+    'The in-production quantity is above 0, so the next material availability date is required',
 
   'inv.template.materialCode': 'Material code',
   'inv.template.soh': 'Stock on hand',
   'inv.template.unit': 'Unit',
   'inv.template.supplierRop': 'Supplier reorder point',
   'inv.template.inProductionQty': 'In-production quantity',
-  'inv.template.productionCompletionDate': 'Expected production completion date',
+  'inv.template.productionCompletionDate': 'Next material availability date',
   'inv.template.batchNumber': 'Batch number',
   'inv.template.batchQty': 'Batch quantity',
   'inv.template.manufacturingDate': 'Manufacturing date',
@@ -318,7 +321,7 @@ export const inventoryCapacityEn = {
   'inv.entry.soh': 'Stock on hand ({{uom}})',
   'inv.entry.rop': 'Supplier reorder point ({{uom}})',
   'inv.entry.inProduction': 'In production ({{uom}})',
-  'inv.entry.completion': 'Expected production completion',
+  'inv.entry.completion': 'Next material availability date',
   'inv.entry.numberHint': 'Write numbers without a thousands separator, for example 1500 or 2,5.',
   'inv.entry.batches': 'Batches (optional)',
   'inv.entry.addBatch': 'Add batch',
@@ -343,7 +346,7 @@ export const inventoryCapacityEn = {
   'inv.entry.error.ambiguous': 'This can be read two ways. Write it without a thousands separator.',
   'inv.entry.error.batchTotal': 'Batch quantities must add up to the stock on hand.',
   'inv.entry.error.productionDateMissing':
-    'Enter the expected completion date for the quantity in production.',
+    'Enter the next material availability date for the quantity in production.',
   'inv.entry.error.inProductionRequired':
     'In production is required. Write 0 when nothing is in production.',
   'inv.entry.inProductionHint': 'In production is required. Write 0 when nothing is in production.',
@@ -695,7 +698,7 @@ export const inventoryCapacityEn = {
   'inv.group.MG-06': 'Botanical extracts',
   'inv.group.MG-10': 'Oleochemical feedstocks',
   'inv.group.MG-20': 'Rigid plastic packaging',
-  'inv.group.MG-21': 'Closures',
+  'inv.group.MG-21': 'Closures (caps and lids)',
   'inv.group.MG-22': 'Metal packaging',
   'inv.group.MG-23': 'Paper and board packaging',
   'inv.group.MG-24': 'Flexible packaging',
@@ -944,6 +947,9 @@ export const inventoryCapacityId = {
   'inv.sup.entry.openProduction': 'Buka proses produksi untuk {{material}}',
   'inv.sup.entry.download': 'Unduh entri stok',
   'inv.sup.drawer.title': '{{material}} · entri',
+  'inv.sup.drawer.transitHint':
+    'Pemberitahuan pengiriman (ASN) diisi di Pengiriman. Pengiriman dari principal muncul di bagian Pengiriman principal, di bawah tabel stok.',
+  'inv.sup.drawer.transitHintLink': 'Buka Pengiriman.',
   'inv.sup.drawer.noProduction': 'Belum ada proses produksi',
   'inv.sup.feedstock.col': 'Feedstock untuk dikonfirmasi',
   'inv.sup.feedstock.confirm': 'Konfirmasi',
@@ -1032,14 +1038,14 @@ export const inventoryCapacityId = {
   'inv.upload.reason.conflictingRows':
     'Baris lain untuk material ini bermasalah, atau baris-barisnya tidak sama',
   'inv.upload.reason.productionDateMissing':
-    'Kuantitas dalam produksi lebih dari 0, jadi perkiraan tanggal selesai produksi wajib diisi',
+    'Kuantitas dalam produksi lebih dari 0, jadi tanggal material tersedia berikutnya wajib diisi',
 
   'inv.template.materialCode': 'Kode material',
   'inv.template.soh': 'Stok tersedia',
   'inv.template.unit': 'Satuan',
   'inv.template.supplierRop': 'Titik pemesanan ulang pemasok',
   'inv.template.inProductionQty': 'Kuantitas dalam produksi',
-  'inv.template.productionCompletionDate': 'Perkiraan tanggal selesai produksi',
+  'inv.template.productionCompletionDate': 'Tanggal material tersedia berikutnya',
   'inv.template.batchNumber': 'Nomor batch',
   'inv.template.batchQty': 'Kuantitas batch',
   'inv.template.manufacturingDate': 'Tanggal produksi',
@@ -1057,7 +1063,7 @@ export const inventoryCapacityId = {
   'inv.entry.soh': 'Stok tersedia ({{uom}})',
   'inv.entry.rop': 'Titik pemesanan ulang pemasok ({{uom}})',
   'inv.entry.inProduction': 'Dalam produksi ({{uom}})',
-  'inv.entry.completion': 'Perkiraan selesai produksi',
+  'inv.entry.completion': 'Tanggal material tersedia berikutnya',
   'inv.entry.numberHint': 'Tulis angka tanpa pemisah ribuan, misalnya 1500 atau 2,5.',
   'inv.entry.batches': 'Batch (opsional)',
   'inv.entry.addBatch': 'Tambah batch',
@@ -1082,7 +1088,7 @@ export const inventoryCapacityId = {
   'inv.entry.error.ambiguous': 'Angka ini dapat dibaca dua cara. Tulis tanpa pemisah ribuan.',
   'inv.entry.error.batchTotal': 'Jumlah kuantitas batch harus sama dengan stok tersedia.',
   'inv.entry.error.productionDateMissing':
-    'Isi perkiraan tanggal selesai untuk kuantitas dalam produksi.',
+    'Isi tanggal material tersedia berikutnya untuk kuantitas dalam produksi.',
   'inv.entry.error.inProductionRequired':
     'Dalam produksi wajib diisi. Tulis 0 bila tidak ada yang diproduksi.',
   'inv.entry.inProductionHint':
@@ -1431,7 +1437,7 @@ export const inventoryCapacityId = {
   'inv.group.MG-06': 'Ekstrak tumbuhan',
   'inv.group.MG-10': 'Bahan baku oleokimia',
   'inv.group.MG-20': 'Kemasan plastik kaku',
-  'inv.group.MG-21': 'Tutup kemasan',
+  'inv.group.MG-21': 'Closures (tutup dan penutup)',
   'inv.group.MG-22': 'Kemasan logam',
   'inv.group.MG-23': 'Kemasan kertas dan karton',
   'inv.group.MG-24': 'Kemasan fleksibel',

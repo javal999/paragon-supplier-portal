@@ -1,5 +1,6 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import SidePanel from '@components/ui-v2/SidePanel';
 import Button from '@components/ui-v2/Button';
@@ -176,6 +177,14 @@ export const SupplierStockDrawer = ({ position, onClose }) => {
             <h3 className="text-label text-text-tertiary uppercase mb-1">
               <TermLabel term="inTransit" />
             </h3>
+            {/* DRF-4 (BL-387): where an ASN is entered, and where principal
+                shipments sit. The question came from the team's workbook. */}
+            <p className="text-xs text-text-tertiary mb-2" data-testid="sup-stock-transit-hint">
+              {t('inv.sup.drawer.transitHint')}{' '}
+              <Link to="/supplier/shipments" className="text-action hover:underline">
+                {t('inv.sup.drawer.transitHintLink')}
+              </Link>
+            </p>
             {transit.length === 0 ? (
               <p className="text-sm text-text-tertiary">{t('inv.sup.entry.none')}</p>
             ) : (

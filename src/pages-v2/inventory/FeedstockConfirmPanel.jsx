@@ -96,6 +96,9 @@ const FeedstockConfirmPanel = ({ supplierId, positions, nowIso }) => {
   const availability = useVerbAvailability('feedstock:confirm');
   const held = availability.kind === 'held';
   const [draft, setDraft] = useState(/** @type {Draft | null} */ (null));
+  // DRF-1 (BL-384) — remembers the material whose form opened on arrival, so a
+  // cancel does not reopen it on the next render.
+  const [autoOpened, setAutoOpened] = useState(/** @type {string | null} */ (null));
   // BL-204 — the supplier's own published DA; not even fetched while the flag is off.
   const daQuery = useSupplierDemandAnticipation(SUPPLIER_DA_VIEW_ENABLED);
   const daByCode = new Map(
@@ -198,6 +201,16 @@ const FeedstockConfirmPanel = ({ supplierId, positions, nowIso }) => {
         : status.missing.includes(code)
           ? 'due'
           : null;
+
+  // DRF-1 (BL-384) — land on a form, not on a second button: the first material
+  // still due opens its fields when the panel renders. Render-time adjustment,
+  // the repo's pattern, never an effect. A cancel keeps it closed.
+  const firstDue = status.missing[0] ?? missed[0] ?? null;
+  if (draft === null && firstDue !== null && autoOpened !== firstDue) {
+    setAutoOpened(firstDue);
+    const first = own.find((x) => x.materialCode === firstDue);
+    if (first) open(first);
+  }
 
   return (
     <section

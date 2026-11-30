@@ -300,7 +300,7 @@ describe('BL-73 · BuyerChannelTriage records through the Inventory page’s ent
       target: { value: '300' }
     });
     fireEvent.change(panel().getByLabelText('In production (PCS)'), { target: { value: '5000' } });
-    fireEvent.change(panel().getByLabelText('Expected production completion'), {
+    fireEvent.change(panel().getByLabelText('Next material availability date'), {
       target: { value: '2026-09-30' }
     });
     fireEvent.click(panel().getByRole('button', { name: 'Add batch' }));

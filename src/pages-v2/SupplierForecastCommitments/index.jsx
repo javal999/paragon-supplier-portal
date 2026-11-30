@@ -13,7 +13,7 @@ import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
 import EmptyState from '@components/ui-v2/EmptyState';
 import NoSupplierIdentity from '@components/ui-v2/NoSupplierIdentity';
-import SupplierReliabilityPanel from '../reliability/SupplierReliabilityPanel';
+import PoOnHoldPanel from '../poOnHold/PoOnHoldPanel';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
@@ -285,9 +285,6 @@ const SupplierForecastCommitments = () => {
           />
         )}
 
-        {/* REQ-E14-02 BR-07 — the supplier's own reliability and PTI's plan changes on its materials. */}
-        <SupplierReliabilityPanel />
-
         {/* BL-133 (ENG-D19) — capacity before the LTP; one Submit all per period. */}
         {periodRows.length > 0 && (
           <PeriodSubmitSection
@@ -350,6 +347,10 @@ const SupplierForecastCommitments = () => {
           </div>
         )}
       </div>
+
+      {/* DRF-18 (BL-401) — the supplier's PO On Hold lines in the forecast
+          interface. Read-only here; the decision stays on Feedstock reconcile. */}
+      <PoOnHoldPanel persona="supplier" />
     </AppShellV2>
   );
 };

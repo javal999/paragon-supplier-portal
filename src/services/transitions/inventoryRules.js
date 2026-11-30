@@ -683,7 +683,7 @@ export function maskForSupplier(p, grant) {
  * The fixed template, in column order (BR-06). Headers are matched in EN or ID.
  * MAT-D4 — E (in-production quantity) is required and 0 is allowed, so "none"
  * can be told from "not reported"; F is required when E > 0; D stays optional.
- * @type {readonly { readonly field: StockTemplateField; readonly en: string; readonly id: string; readonly presence: StockFieldPresence; }[]}
+ * @type {readonly { readonly field: StockTemplateField; readonly en: string; readonly id: string; readonly aliases?: readonly string[]; readonly presence: StockFieldPresence; }[]}
  */
 export const STOCK_TEMPLATE_FIELDS = [
   { field: 'materialCode', en: 'Material code', id: 'Kode material', presence: 'required' },
@@ -703,8 +703,15 @@ export const STOCK_TEMPLATE_FIELDS = [
   },
   {
     field: 'productionCompletionDate',
-    en: 'Expected production completion date (YYYY-MM-DD)',
-    id: 'Perkiraan tanggal selesai produksi (YYYY-MM-DD)',
+    en: 'Next material availability date (YYYY-MM-DD)',
+    id: 'Tanggal material tersedia berikutnya (YYYY-MM-DD)',
+    // The old headers stay accepted so a file built from a previous template uploads.
+    aliases: [
+      'Expected production completion date (YYYY-MM-DD)',
+      'Expected production completion date',
+      'Perkiraan tanggal selesai produksi (YYYY-MM-DD)',
+      'Perkiraan tanggal selesai produksi'
+    ],
     presence: 'requiredWhenInProduction'
   },
   {
@@ -876,7 +883,12 @@ const normHeader = (h) =>
  */
 export function templateFieldFor(header) {
   const n = normHeader(header);
-  const hit = STOCK_TEMPLATE_FIELDS.find((f) => normHeader(f.en) === n || normHeader(f.id) === n);
+  const hit = STOCK_TEMPLATE_FIELDS.find(
+    (f) =>
+      normHeader(f.en) === n ||
+      normHeader(f.id) === n ||
+      (f.aliases ?? []).some((a) => normHeader(a) === n)
+  );
   return hit ? hit.field : null;
 }
 

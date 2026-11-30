@@ -56,12 +56,24 @@ const BuyerOrdersList = () => {
   // Two verbs, one atom today — asked once per slot so each keeps its own notice.
   const reviewAvailability = useVerbAvailability('po:review-response');
   const asnsQuery = useASNs();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setParams] = useSearchParams();
   const nowIso = ordersNow();
 
   const ordersQuery = usePurchaseOrders();
   const suppliersQuery = useSuppliers();
   const orders = ordersQuery.data?.items ?? [];
+  // DRF-12 (BL-395) — the supplier filter, kept in the address like the tabs.
+  const supplierFilter = searchParams.get('supplier') ?? '';
+  const supplierNames = [
+    ...new Set([...orders.map((p) => p.supplierName), ...(supplierFilter ? [supplierFilter] : [])])
+  ].sort();
+  /** @param {string} value */
+  const setSupplier = (value) => {
+    const next = new URLSearchParams(searchParams);
+    if (value === '') next.delete('supplier');
+    else next.set('supplier', value);
+    setParams(next, { replace: true });
+  };
   // The LIVE row, so the panel follows a review the moment it lands.
   const livePO = selectedPO ? (orders.find((p) => p.id === selectedPO.id) ?? selectedPO) : null;
 
@@ -110,7 +122,8 @@ const BuyerOrdersList = () => {
     nowIso,
     group,
     range,
-    search
+    search,
+    supplier: supplierFilter
   });
 
   // Primary gate is the PO read; the suppliers join is cosmetic and not gated.
@@ -225,6 +238,9 @@ const BuyerOrdersList = () => {
         setRange={setRange}
         search={search}
         setSearch={setSearch}
+        supplier={supplierFilter}
+        setSupplier={setSupplier}
+        supplierNames={supplierNames}
         t={t}
       />
 
