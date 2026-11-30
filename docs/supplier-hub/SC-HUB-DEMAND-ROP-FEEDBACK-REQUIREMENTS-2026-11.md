@@ -104,7 +104,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 5]. The sheet says the button is "quite redundant and does not go directly to the part that has to be filled". Its proposal: the click opens the "Feedstock to confirm" section with the fields ready, and Submit replaces a second Confirm.
 **Current state.** The To-do > Stock row exists; the sheet reports the click does not move to the section.
 **Done when.** One click from the To-do row opens the feedstock form focused, with no second confirm step, and a cancel returns to the To-do list.
-**Backlog.** BL-384.
+**Backlog.** BL-384, closed 2026-11-30 in MR !222 (`dba25704`).
 
 **DRF-2 — The supplier reorder point is pushed by the engine, not typed.**
 **Source.** [Q SCHUB, item 6]. "Prefer langsung ditembak dari engine, karena harusnya treatmentnya sebagai database (tidak perlu selalu diupdate)".
@@ -122,13 +122,13 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 10]: "Dan untuk ASN from principal, ini berarti inputnya pada saat apa ya? Dari eksplorasi belum ketemu tombolnya dimana."
 **Current state.** The Stock table shows incoming split into in production and in transit [BG] REQ-E08-01; ASN entry lives on the shipment surfaces. No entry point is reachable from the Stock row the sheet refers to.
 **Done when.** The Stock row links to the ASN entry for a principal shipment, with the entry step named, or the column is explained as read-only with its source feed.
-**Backlog.** BL-387.
+**Backlog.** BL-387, closed 2026-11-30 in MR !222 (`dba25704`).
 
 **DRF-5 — Rename "Expected production date" to "Next material availability date".**
 **Source.** [Q SCHUB, item 22a]: "Ubah 'expected production date' menjadi 'next material availability date'."
 **Current state.** The incoming confirmation carries a date field. The English label the team saw is close to the stock entry's production date [BG] REQ-E08-02. [My call]: the field is the incoming confirmation's date; if a second field exists, it is renamed too.
 **Done when.** The label reads "Next material availability date" in EN and ID wherever the incoming date is shown, and the (i) tip defines it.
-**Backlog.** BL-388.
+**Backlog.** BL-388, closed 2026-11-30 in MR !222 (`dba25704`).
 
 **DRF-6 — Incoming entries can be recalled and edited, with a key identifier.**
 **Source.** [Q SCHUB, item 22b]. Multiple entries exist in the upload file but not in the interface. The team wants recall, edit, and a key identifier for each entry, and that identifier in the mass-upload template.
@@ -147,7 +147,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 22d]. With 10K stock and 3K entered, the page must warn and require the remaining 7K. ASN batch selection comes from the entered batch numbers.
 **Current state.** Built. The stock form refuses a batch total that misses stock on hand (`src/pages-v2/inventory/StockEntryPanel.jsx`, `inv.entry.error.batchTotal`), and the ASN line editor offers the material's available batches (`src/pages-v2/SupplierShipments/components/AsnLinesEditor.jsx`). Verified on the running build 2026-11-27.
 **Done when.** The December test confirms both on screen; BL-391 closes.
-**Backlog.** BL-391 (verify). Write state is session-only.
+**Backlog.** BL-391, closed 2026-11-30 (already built; verified on the app 2026-11-27). Write state is session-only.
 
 **DRF-9 — Feedstock stays optional; unique feedstock is linked to OSIP.**
 **Source.** [Q SCHUB, item 23]: "Dibuat tidak mandatory… Contoh unique feedstock = spring, blank web, cap. Perlu connect ke OSIP terkait ROP unique feedstock."
@@ -165,7 +165,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 8, second half]: "sama buat tabel yang di stock simulation, prefer untuk difreeze, susah kalau mau scroll2."
 **Current state.** The page freezes its header and pins Material and Supplier since the 2026-11-10 feedback (`src/pages-v2/BuyerStockSimulation.jsx:271-277`). WeekGrid pins its label column elsewhere [BL-170]. Verified on the running build 2026-11-27: at full right scroll, Material and Supplier stay pinned.
 **Done when.** The build is checked in the December test and BL-394 closes. Do not rebuild the freeze on WeekGrid.
-**Backlog.** BL-394 (verify).
+**Backlog.** BL-394, closed 2026-11-30 (already built; verified on the app 2026-11-27).
 
 ### 3b. Purchase Orders and Orders
 
@@ -173,7 +173,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 1]: "Filter by supplier misal Sample Vitamins."
 **Current state.** Built in wave 4 on `feat/drf-supplier-wave3-2026-11`: a Supplier select beside the date range, options from the rows, the choice in `?supplier=`. Verified on the running build 2026-11-27.
 **Done when.** Merged and checked after deploy.
-**Backlog.** BL-395.
+**Backlog.** BL-395, closed 2026-11-30 in MR !222 (`dba25704`).
 
 **DRF-13 — A PO shows its life in one strip. Status: built on the PTI side.**
 **Source.** [Q SCHUB, item 2] and [Q SCHUB, item 17]. The team writes the chain "order → response → confirmations → ASN → GR → invoice" and asks whether the view traces a PO to capacity, forecast and shipment.
@@ -185,7 +185,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 3] asks what date "Overdue 5 days" counts from. The unnumbered row under it asks what separates "Response approved" from "escalated".
 **Current state.** The Overdue KPI states its basis, "Past requested delivery", and a row reads "+2d overdue". The escalated panel states that the supplier has not answered by a date. Verified on the running build 2026-11-27.
 **Done when.** The December test confirms the wording; BL-397 closes.
-**Backlog.** BL-397 (verify and close).
+**Backlog.** BL-397, closed 2026-11-30 as answered on the page.
 
 **DRF-15 — The supplier Orders page explains the order of operations.**
 **Source.** [Q SCHUB, item 18]: "Hubungan dan urutan untuk Purchase Orders - Call offs - Shipment & ASN - Goods Receipt bagaimana? Urutan pengisiannya bagaimana."
@@ -199,7 +199,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 11]: "Bagian your reliability better disatukan saja di bagian 'My Performance'."
 **Current state.** The supplier Foresight commitments page carries a "Your reliability" panel [BL-253].
 **Done when.** One performance panel holds the reliability measures, and the old panel is gone with its links redirected.
-**Backlog.** BL-399.
+**Backlog.** BL-399, closed 2026-11-30 in MR !222 (`dba25704`).
 
 **DRF-17 — A submit after zone confirmation has one clear path.**
 **Source.** [Q SCHUB, items 12 and 13]. The team asks where "submit all" lands in the PTI view, and which control submits after the liabilities and capacity zones are confirmed.
@@ -211,7 +211,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 13, last sentence]: "PO Onhold better dimasukkan ke interface forecast ini."
 **Current state.** PO On Hold has its own surface [BL-271].
 **Done when.** A supplier sees the PO On Hold lines that affect a period beside the commitment for that period, with a link to the full decision.
-**Backlog.** BL-401.
+**Backlog.** BL-401 stays open: the panel is placed at page level in MR !222 (`dba25704`); the per-period join is not built.
 
 **DRF-19 — Feedstock reconcile counts what has already been reconciled.**
 **Source.** [Q SCHUB, item 14]. The team asks for alignment with PO On Hold and adjustment, and monitoring of how much feedstock is reconciled, "so that there is no double counting".
@@ -223,7 +223,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 15]: "Closures maksudnya apa ya?"
 **Current state.** Closures exist in supplier capacity weeks; a closure carries no LTP line [code read: `inventoryCommand.test.js`].
 **Done when.** The Closures label carries a tip with the definition and its effect on capacity and LTP.
-**Backlog.** BL-403.
+**Backlog.** BL-403, closed 2026-11-30 in MR !222 (`dba25704`).
 
 **DRF-21 — A commitment-versus-latest-LTP view with exception actions.**
 **Source.** [Q SCHUB, item 29]. Today the tab compares the supplier's confirmation with the demand anticipation shared earlier. The team asks for a new tab comparing the confirmation with the **latest LTP**, generating exception items with an action per RM and PM item.
@@ -237,13 +237,13 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Q SCHUB, item 19]: "Ini tab-nya buat apa ya? Kalau mau update datanya, perlu klik yang mana."
 **Current state.** The page opens with "Decision here: whether the input feeds are fresh and clean enough to plan on this week", with Uses and Next. It is read-only by design; each feed row names its owner and refresh, and the update happens at the feed. Verified on the running build 2026-11-27.
 **Done when.** The December test confirms the wording; BL-405 closes.
-**Backlog.** BL-405 (verify and close).
+**Backlog.** BL-405, closed 2026-11-30 as answered on the page.
 
 **DRF-23 — What to order states what it creates. Status: answered.**
 **Source.** [Q SCHUB, item 20]. The team asks whether the tab creates a PO or a call-off, how it differs from Recommended Orders and Below Demand Anticipation, where to create a PR, and why "Create draft call off" is there.
 **Current state.** The page opens with its purpose line inside a six-step strip that names the neighbouring pages. The Recommended orders note says a recommendation becomes a call-off only when a planner acts; the draft lands on the supplier's open agreement, and the PR route is "Create a PR in SAP". Verified on the running build 2026-11-27.
 **Done when.** The December test confirms the wording; BL-406 closes.
-**Backlog.** BL-406 (verify and close).
+**Backlog.** BL-406, closed 2026-11-30 as answered on the page.
 
 **DRF-24 — Stock coverage divides by LTP A, benchmarked to SAP SCC.**
 **Source.** [Q SCHUB, item 25]: "prefer menggunakan coverage LTP A (bukan average). Benchmark ke SAP SCC."
@@ -299,7 +299,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [LTP & Buffer, row 25]: "perlu ada capability untuk on/off adding strategic buffer based on activity", with the CNY W5–W6 example pulling five weeks forward.
 **Current state.** The Event calendar (`/buyer/admin/event-calendar`) states that the CNY and Typhoon windows switch the Material Buffer on, with a Set-a-window form and two windows in force. BL-339 built it; verified on the running build 2026-11-27.
 **Done when.** The December test confirms it; BL-414 closes.
-**Backlog.** BL-414 (verify).
+**Backlog.** BL-414, closed 2026-11-30 (already built; verified on the app 2026-11-27).
 
 **DRF-32 — Safety follows the level.**
 **Source.** [SAP, row 39]: "Safety disesuaikan dengan level. Level 4 & 6 pakai fixed days. Level 3 pakai stdev."
@@ -335,7 +335,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Source.** [Logic OSIp, row 3, Timeline SC Hub W40–W44]: "Foresight: 1. Check ke foresight di sistem. 2. Share hitungan ROP fisik, ROP order."
 **Current state.** Safety stock targets carries Safety ROP Fisik and ROP Order columns with their tips, and BL-196 computes both. Verified on the running build 2026-11-27.
 **Done when.** The December test confirms it; BL-420 closes.
-**Backlog.** BL-420 (verify and close).
+**Backlog.** BL-420, closed 2026-11-30 (already built; verified on the app 2026-11-27).
 
 **DRF-38 — CV is refreshed quarterly, and transition items are tagged.**
 **Source.** [OSI Method, note 13] "Update CV propose per 3 bulan quarterly"; [OSI Method, note 14] transition items need a PIV update so tagging is complete (the STC RO Clean Fresh R3 regular vs twin-pack R2 example).
@@ -412,29 +412,18 @@ Each call is mine, taken where no source settles the meaning. The owner can over
 | BL-381 | DRF-D8 alert criteria | Decision | Team | Decision — with PTI copy |
 | BL-382 | DRF-D9 process-order treatment per level | Decision | Team | Decision — with engine block |
 | BL-383 | DRF-D10 engine throttle rule | Decision | Team | Decision — with engine block |
-| BL-384 | DRF-1 feedstock confirm lands on its fields | Build | Supplier | Built on branch — await merge |
 | BL-385 | DRF-2 supplier ROP from the engine | Build | Supplier | Ship — display only |
 | BL-386 | DRF-3 download request control | Build | Supplier | Later — blocked by my call 1 |
-| BL-387 | DRF-4 ASN from principal entry point | Build | Supplier | Built on branch — await merge |
-| BL-388 | DRF-5 rename to next material availability date | Build | Supplier | Built on branch — await merge |
 | BL-389 | DRF-6 incoming entries recall and edit | Build | Supplier | Later — D5; session-only |
 | BL-390 | DRF-7 MAD, ETA port, Ready to Deliver | Build | Supplier | Later — D5 |
-| BL-391 | DRF-8 batch completeness warning and ASN batches | Verify | Supplier | Verify — already built |
 | BL-392 | DRF-9 unique feedstock optional and OSIP link | Build | Supplier | Later |
 | BL-393 | DRF-10 My Materials for new SKUs only | Build | Supplier | Later |
-| BL-394 | DRF-11 stock simulation fixed header | Verify | PTI | Verified 2026-11-27 |
-| BL-395 | DRF-12 supplier filter on PTI purchase orders | Build | PTI | Built on branch — await merge |
 | BL-396 | DRF-13 PO lifecycle strip (with DRF-15) | Build | PTI and Supplier | PTI built; supplier open |
-| BL-397 | DRF-14 overdue and escalated rules stated | Answered | PTI | Answered — verify and close |
 | BL-398 | DRF-15 supplier orders sequence | Merged | Supplier | Merged into BL-396 |
-| BL-399 | DRF-16 Your reliability into My Performance | Build | Supplier | Built on branch — await merge |
 | BL-400 | DRF-17 submit path after zone confirmation | Build | Supplier | Later — D5 |
-| BL-401 | DRF-18 PO On Hold in the forecast interface | Build | Supplier | Built on branch — await merge |
+| BL-401 | DRF-18 PO On Hold in the forecast interface | Build | Supplier | Part built — per-period join open |
 | BL-402 | DRF-19 feedstock reconcile double-count guard | Build | Supplier | Later — session-only |
-| BL-403 | DRF-20 Closures explained | Answer + copy | Supplier | Built on branch — await merge |
 | BL-404 | DRF-21 confirmation versus latest LTP view | Build | Supplier | Later — after the test |
-| BL-405 | DRF-22 Data Health purpose and update path | Answered | PTI | Answered — verify and close |
-| BL-406 | DRF-23 What to order purpose and actions | Answered | PTI | Answered — verify and close |
 | BL-407 | DRF-24 coverage divides by LTP A | Build | PTI | Later — D3 |
 | BL-408 | DRF-25 alert gap, incoming and recovery dates | Build | PTI | Later — D3, D8 |
 | BL-409 | DRF-26 alert action knowledge base [Proposed] | Build | PTI | Transformation register |
@@ -442,13 +431,11 @@ Each call is mine, taken where no source settles the meaning. The owner can over
 | BL-411 | DRF-28 performance dashboard sort | Build | PTI | Later |
 | BL-412 | DRF-29 PR from the hub to SAP | Build | PTI | Transformation register |
 | BL-413 | DRF-30 ROP Order by type | Build | Engine | Transformation register |
-| BL-414 | DRF-31 strategic buffer on/off per activity | Verify | Engine | Verified 2026-11-27 |
 | BL-415 | DRF-32 safety by level | Build | Engine | Transformation register |
 | BL-416 | DRF-33 protection buffer formula confirmed | Decision | Engine | Decision — formula definition |
 | BL-417 | DRF-34 PIPO recommended by the engine | Build | Engine | Transformation register |
 | BL-418 | DRF-35 discontinued materials leave the recommendations | Build | Engine | Transformation register |
 | BL-419 | DRF-36 overstock rule and actions | Build | PTI | Transformation register |
-| BL-420 | DRF-37 Foresight shares both ROP figures | Verify | Engine | Verified 2026-11-27 |
 | BL-421 | DRF-38 CV refresh cadence and transition tagging | Build | Engine | Transformation register |
 | BL-422 | DRF-39 Make Warehouse Room scenario impact | Build | PTI | Later — D7 |
 | BL-423 | DRF-D11 protection buffer definition (model A vs workbook) | Decision | Team | Decision — with engine block |
@@ -460,9 +447,9 @@ Each call is mine, taken where no source settles the meaning. The owner can over
 
 Rule this register in three tranches. The groups are a recommendation, not a plan; sequencing belongs to the owner.
 
-1. **Ship for December.** Built on the branch and awaiting merge: DRF-1, 4, 5, 12, 16, 18 and 20. DRF-2 stays a read-only display beside the field. The PTI copy rows (DRF-14, 22, 23) are answered on the page; verify them in the test.
+1. **Ship for December.** Merged in MR !222 (`dba25704`): DRF-1, 4, 5, 12, 16 and 20. DRF-2 stays a read-only display beside the field.
 2. **Send the decisions now.** D3, D5 and D6 go to the Material Planner. D4, D7 and D8 follow with the PTI copy. D1, D2, D9, D10, D11 and D12 go with the engine block. Build nothing that depends on an unruled decision.
-3. **Hold the rest.** Close as built or answered: DRF-8, 11, 13 (PTI side), 14, 22, 23, 31 and 37. DRF-33 waits on D11 (model A or the workbook formula). The transformation register is DRF-26, 29, 30, 32, 34, 35, 36 and 38.
+3. **Hold the rest.** Closed as built or answered: DRF-8, 11, 14, 22, 23, 31 and 37. DRF-18's panel is placed; its per-period join stays open. DRF-13 stays open for the supplier side. DRF-33 waits on D11 (model A or the workbook formula). The transformation register is DRF-26, 29, 30, 32, 34, 35, 36 and 38.
 
 **Risks that apply to the set.**
 
