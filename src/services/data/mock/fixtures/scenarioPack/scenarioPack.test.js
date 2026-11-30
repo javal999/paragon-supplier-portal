@@ -86,9 +86,18 @@ describe('scenario pack registry', () => {
     }
   });
 
-  it('S5: the December seed is the next build step', () => {
+  it('S5: the December SSTP read carries the planning week to W01', () => {
     const s5 = byId('SCN-S5');
+    const row = pair(rowsAtPackWeek(), 'sup-007', '2000028400');
     expect(s5.seededBy).toBe('pending');
-    expect(s5.expected.planningWeek).toBe('2026-12-07');
+    expect(row.planningWeek).toBe(s5.expected.planningWeek);
+    expect(row.plan?.totalDa).toBe(s5.expected.totalDa);
+    expect(row.plan?.ospo).toBe(s5.expected.ospo);
+    expect(row.plan?.absorbedLastWeek).toBe(s5.expected.absorbedLastWeek);
+    expect(row.plan?.unabsorbed).toBe(s5.expected.unabsorbed);
+    expect(row.plan?.carry).toMatchObject(s5.expected.carry ?? {});
+    for (const [week, qty] of Object.entries(s5.expected.firstWeeks ?? {})) {
+      expect(row.weeks.find((w) => w.week === week)?.qty).toBe(qty);
+    }
   });
 });
