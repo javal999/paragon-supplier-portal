@@ -10,6 +10,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { allDemandAnticipationWithSupply } from '@services/data/mock/supplyBelowDemandReadModel';
+import { callOffStore } from '@services/data/mock/stores/callOffStore';
+import { asnStore } from '@services/data/mock/stores/asnStore';
+import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
+import { inboundAcknowledgmentStore } from '@services/data/mock/stores/inboundAcknowledgmentStore';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
 
 const EXPECTED_IDS = [
@@ -89,15 +93,47 @@ describe('scenario pack registry', () => {
   it('S5: the December SSTP read carries the planning week to W01', () => {
     const s5 = byId('SCN-S5');
     const row = pair(rowsAtPackWeek(), 'sup-007', '2000028400');
-    expect(s5.seededBy).toBe('pending');
+    expect(s5.seededBy).toBe('sample');
     expect(row.planningWeek).toBe(s5.expected.planningWeek);
     expect(row.plan?.totalDa).toBe(s5.expected.totalDa);
     expect(row.plan?.ospo).toBe(s5.expected.ospo);
+    expect(row.plan?.gap).toBe(s5.expected.gap);
     expect(row.plan?.absorbedLastWeek).toBe(s5.expected.absorbedLastWeek);
     expect(row.plan?.unabsorbed).toBe(s5.expected.unabsorbed);
     expect(row.plan?.carry).toMatchObject(s5.expected.carry ?? {});
     for (const [week, qty] of Object.entries(s5.expected.firstWeeks ?? {})) {
       expect(row.weeks.find((w) => w.week === week)?.qty).toBe(qty);
     }
+    for (const expected of s5.expected.supplyWeeks ?? []) {
+      expect(row.weeks.find((w) => w.week === expected.week)).toMatchObject({
+        openSupply: expected.openSupply,
+        carriedIn: expected.carriedIn,
+        gap: expected.gap
+      });
+    }
+  });
+
+  it('S5: the December call-offs, ASNs, GR and inbound acknowledgment are seeded', () => {
+    const offs = callOffStore.all().filter((c) => c.id.startsWith('co-s5'));
+    expect(offs.map((c) => [c.callOffNumber, c.quantity, c.needDate])).toEqual([
+      ['CO-2026-0050', 30_096, '2026-12-10'],
+      ['CO-2026-0051', 30_096, '2026-12-17'],
+      ['CO-2026-0052', 30_096, '2026-12-24']
+    ]);
+    const asns = asnStore.all().filter((a) => a.asnNumber.startsWith('ASN-2026-0192'));
+    expect(asns.map((a) => [a.asnNumber, a.status, a.callOffId])).toEqual([
+      ['ASN-2026-01920', 'Delivered', 'co-s5-1'],
+      ['ASN-2026-01921', 'In Transit', 'co-s5-2']
+    ]);
+    expect(goodsReceiptStore.all().find((g) => g.grNumber === 'GR-2026-1920')).toMatchObject({
+      asnNumber: 'ASN-2026-01920',
+      status: 'Posted to SAP',
+      receivedDate: '2026-12-10'
+    });
+    expect(inboundAcknowledgmentStore.get('ASN-2026-01920')).toMatchObject({
+      supplierId: 'sup-007',
+      seatRoles: ['expeditor'],
+      acknowledgedAt: '2026-12-10T02:00:00.000Z'
+    });
   });
 });

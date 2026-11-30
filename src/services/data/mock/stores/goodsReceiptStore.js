@@ -18,9 +18,16 @@ import { mockGoodsReceipts } from '@data/mockGoodsReceipts';
 import { GATE_DEMO_GOODS_RECEIPTS } from '../fixtures/gateDemo';
 // E2E walkthrough 2026-11-12 — the receipt of the pair's past call-off.
 import { SSTP_GOODS_RECEIPTS } from '../fixtures/walkthroughSstp';
+// Scenario pack S5 — the receipt of the pair's first December 2026 call-off.
+import { SCENARIO_S5_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s5';
 
 /** @type {readonly GoodsReceipt[]} */
-const SEED = [...mockGoodsReceipts, ...GATE_DEMO_GOODS_RECEIPTS, ...SSTP_GOODS_RECEIPTS];
+const SEED = [
+  ...mockGoodsReceipts,
+  ...GATE_DEMO_GOODS_RECEIPTS,
+  ...SSTP_GOODS_RECEIPTS,
+  ...SCENARIO_S5_GOODS_RECEIPTS
+];
 
 /**
  * @param {GoodsReceipt} g

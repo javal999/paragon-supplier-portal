@@ -98,28 +98,26 @@ describe('the pair exists, with the sheet’s figures', () => {
       purchaseOrderStore.all().find((p) => p.poNumber === 'PO-2026-01910')
     );
     expect(po.lineItems.map((l) => [l.materialCode, l.quantity])).toEqual([[CODE, 440_208]]);
-    const offs = callOffStore.all().filter(isPair);
+    // Scenario S5 adds December rows for the same pair. This test names the
+    // walkthrough's two rows and derives the August OSPO from them alone.
+    const offs = callOffStore.all().filter((c) => ['co-0047', 'co-0048'].includes(c.id));
     expect(offs.map((c) => [c.callOffNumber, c.quantity, c.needDate])).toEqual([
       ['CO-2026-0047', 21_168, '2026-08-26'],
       ['CO-2026-0048', 32_256, '2026-09-07']
     ]);
-    const balance = blanketBalances(purchaseOrderStore.all(), callOffStore.all(), 'sup-007', CODE);
+    const balance = blanketBalances(purchaseOrderStore.all(), offs, 'sup-007', CODE);
     expect(balance.reduce((n, l) => n + l.balance, 0)).toBe(SSTP_FIGURES.ospo);
     expect(SSTP_FIGURES.ospo).toBe(440_208 - 21_168 - 32_256);
-    expect(
-      asnStore
-        .all()
-        .filter((a) => a.lineItems.some((l) => l.materialCode === CODE))
-        .map((a) => [a.asnNumber, a.status, a.callOffId])
-    ).toEqual([
+    const asns = asnStore
+      .all()
+      .filter((a) => ['ASN-2026-01910', 'ASN-2026-01911'].includes(a.asnNumber));
+    expect(asns.map((a) => [a.asnNumber, a.status, a.callOffId])).toEqual([
       ['ASN-2026-01910', 'Delivered', 'co-0047'],
       ['ASN-2026-01911', 'In Transit', 'co-0048']
     ]);
+    const grs = goodsReceiptStore.all().filter((g) => g.grNumber === 'GR-2026-1910');
     expect(
-      goodsReceiptStore
-        .all()
-        .filter((g) => g.inspectionResults.some((r) => r.materialCode === CODE))
-        .map((g) => [g.grNumber, g.receivedDate, g.inspectionResults[0].qtyAccepted])
+      grs.map((g) => [g.grNumber, g.receivedDate, g.inspectionResults[0].qtyAccepted])
     ).toEqual([['GR-2026-1910', '2026-08-26', 21_168]]);
   });
 
