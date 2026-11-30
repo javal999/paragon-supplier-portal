@@ -20,6 +20,9 @@ import {
   sohCheck,
   triggerStep
 } from '@services/transitions/callOffTriggerRules';
+import { fisikDemand, maxStock } from '@services/transitions/osipRules';
+import { WHAT_IF_RULES } from '@services/transitions/whatIfSandboxRules';
+import { TERM_LABEL_GLOSSARY } from '@lib/glossary/termLabels.glossary';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
 
 const EXPECTED_IDS = [
@@ -212,5 +215,39 @@ describe('scenario S5 trigger and re-arm', () => {
         aboveRop
       )
     ).toMatchObject({ state: 'drafted', draft: true, armed: false });
+  });
+});
+
+describe('scenarios S3, S4 and S6', () => {
+  it('S3: the sandbox runs 52 raw-material weeks; the DA stays on the lead time', () => {
+    const s3 = byId('SCN-S3');
+    expect(s3.expected.sandboxHorizonWeeks).toBe(WHAT_IF_RULES.horizonWeeks.RM);
+    expect(WHAT_IF_RULES.horizonWeeks.RM).toBe(52);
+    const row = pair(rowsAtPackWeek(), 'sup-002', 'RM-STEAR-7300');
+    expect(row.planningWeek).toBe('2026-12-07');
+    expect(row.plan?.leadTimeWeeks ?? 0).toBeGreaterThan(0);
+    expect(TERM_LABEL_GLOSSARY.ropToPrincipal.label.en).toBe('ROP order to principal');
+  });
+
+  it('S4: the sandbox runs 24 packaging weeks; Max rounds by koli or MOQ', () => {
+    const s4 = byId('SCN-S4');
+    expect(s4.expected.sandboxHorizonWeeks).toBe(WHAT_IF_RULES.horizonWeeks.PM);
+    expect(WHAT_IF_RULES.horizonWeeks.PM).toBe(24);
+    expect(maxStock({ rop: 1_000, area: 'jabodetabek', koli: 144 })).toBe(1_008);
+    expect(maxStock({ rop: 1_000, area: 'import', moq: 30_000 })).toBe(30_000);
+  });
+
+  it('S6: the NPD branch and the no-consumption read', () => {
+    const s6 = byId('SCN-S6');
+    expect(s6.expected.planningWeek).toBe('2026-12-07');
+    expect(fisikDemand({ npd: true, highestLtpNext3m: 3_200, productionCapacity: 5_000 })).toBe(
+      3_200
+    );
+    expect(fisikDemand({ npd: true, highestLtpNext3m: 8_000, productionCapacity: 5_000 })).toBe(
+      5_000
+    );
+    const row = pair(rowsAtPackWeek(), 'sup-002', 'RM-STEAR-7300');
+    expect(row.planningWeek).toBe('2026-12-07');
+    expect(row.weeks.every((w) => w.consumption === null)).toBe(true);
   });
 });
