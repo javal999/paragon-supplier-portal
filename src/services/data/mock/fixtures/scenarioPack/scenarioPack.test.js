@@ -22,7 +22,12 @@ import {
   triggerStep
 } from '@services/transitions/callOffTriggerRules';
 import { fisikDemand, maxStock } from '@services/transitions/osipRules';
-import { WHAT_IF_RULES } from '@services/transitions/whatIfSandboxRules';
+import {
+  DEMAND_PRESET_RULES,
+  DEMAND_PRESETS,
+  demandPresetLtp,
+  WHAT_IF_RULES
+} from '@services/transitions/whatIfSandboxRules';
 import { TERM_LABEL_GLOSSARY } from '@lib/glossary/termLabels.glossary';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
 import { SCENARIO_S2_SHARED } from './s2';
@@ -349,5 +354,17 @@ describe('scenarios S3, S4 and S6', () => {
     const row = pair(rowsAtPackWeek(), 'sup-002', 'RM-STEAR-7300');
     expect(row.planningWeek).toBe('2026-12-07');
     expect(row.weeks.every((w) => w.consumption === null)).toBe(true);
+  });
+
+  it('S9: the one-shot uplift preset raises exactly one week, and every other week holds', () => {
+    const s9 = byId('SCN-S9');
+    expect(s9.seededBy).toBe('sandbox');
+    expect(s9.supplierIds).toEqual(['ppt7-golden']);
+    expect(s9.referenceCodes).toContain('2000041501');
+    expect(DEMAND_PRESETS).toContain(s9.expected.demandPreset);
+    expect(DEMAND_PRESET_RULES.oneShotUpliftWeek).toBe(s9.expected.oneShotUpliftWeek);
+    expect(DEMAND_PRESET_RULES.oneShotUpliftPct).toBe(s9.expected.oneShotUpliftPct);
+    const ltp = [100, 200, 300, 400, 500, 600];
+    expect(demandPresetLtp('oneShotUplift', ltp)).toEqual([100, 200, 300, 400, 750, 600]);
   });
 });
