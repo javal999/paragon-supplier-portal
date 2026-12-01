@@ -26,8 +26,16 @@ import {
   DEMAND_PRESET_RULES,
   DEMAND_PRESETS,
   demandPresetLtp,
+  ppt7Inputs,
+  runWhatIf,
   WHAT_IF_RULES
 } from '@services/transitions/whatIfSandboxRules';
+import {
+  pipoSwitchIndex,
+  pipoWeeks,
+  splitPipoLtp
+} from '@services/transitions/pipoTransitionRules';
+import golden from '../../../../transitions/__fixtures__/osipGolden.json';
 import { TERM_LABEL_GLOSSARY } from '@lib/glossary/termLabels.glossary';
 import { SCENARIO_AS_OF, SCENARIO_META, SCENARIO_REGISTRY } from './index';
 import { SCENARIO_S2_SHARED } from './s2';
@@ -366,5 +374,54 @@ describe('scenarios S3, S4 and S6', () => {
     expect(DEMAND_PRESET_RULES.oneShotUpliftPct).toBe(s9.expected.oneShotUpliftPct);
     const ltp = [100, 200, 300, 400, 500, 600];
     expect(demandPresetLtp('oneShotUplift', ltp)).toEqual([100, 200, 300, 400, 750, 600]);
+  });
+
+  it('S9: the preset changes the sandbox RUN on the golden pair, and no other week moves', () => {
+    const weeks = pipoWeeks(SCENARIO_AS_OF.slice(0, 10), 24);
+    const base = ppt7Inputs(golden.ppt7, weeks);
+    expect(base.materialCode).toBe('2000041501');
+    const baseRun = runWhatIf(base);
+    const upliftRun = runWhatIf({ ...base, ltp: demandPresetLtp('oneShotUplift', base.ltp) });
+    const w = DEMAND_PRESET_RULES.oneShotUpliftWeek - 1;
+    expect(upliftRun.weeks[w].ltp).toBe(
+      Math.round(base.ltp[w] * (1 + DEMAND_PRESET_RULES.oneShotUpliftPct / 100))
+    );
+    upliftRun.weeks.forEach((row, i) => {
+      if (i !== w) expect(row.ltp).toBe(baseRun.weeks[i].ltp);
+    });
+  });
+
+  it('S7: the [Proposed] PIPO split preserves the pair’s weekly LTP from the switch week', () => {
+    const s7 = byId('SCN-S7');
+    const pipo = s7.expected.pipo;
+    if (!pipo) throw new Error('S7 carries no pipo config');
+    const row = pair(rowsAtPackWeek(), 'sup-007', pipo.fromCode);
+    // G5 — the split reads the planner's LTP row, which spans the horizon even
+    // where the DA stops at the lead time.
+    const weeks = row.weeks.map((weekRow) => weekRow.week);
+    const ltp = row.weeks.map((weekRow) => weekRow.inputs?.ltp ?? 0);
+    const split = splitPipoLtp(ltp, pipo, weeks);
+    expect(pipoSwitchIndex(pipo, weeks)).toBe(split.switchIndex);
+    expect(weeks[split.switchIndex]).toBe(pipo.switchWeek);
+    split.from.forEach((qty, i) => {
+      expect(qty + split.to[i]).toBe(ltp[i]);
+      if (i < split.switchIndex) expect(split.to[i]).toBe(0);
+    });
+    expect(split.to.some((qty) => qty > 0)).toBe(true);
+  });
+
+  it('S8: the retired code fades to zero over its run-out while the pair’s total holds', () => {
+    const s8 = byId('SCN-S8');
+    const pipo = s8.expected.pipo;
+    if (!pipo) throw new Error('S8 carries no pipo config');
+    const row = pair(rowsAtPackWeek(), 'sup-007', pipo.fromCode);
+    const weeks = row.weeks.map((weekRow) => weekRow.week);
+    const ltp = row.weeks.map((weekRow) => weekRow.inputs?.ltp ?? 0);
+    const split = splitPipoLtp(ltp, pipo, weeks);
+    split.from.forEach((qty, i) => expect(qty + split.to[i]).toBe(ltp[i]));
+    const after = split.switchIndex + (pipo.runOutWeeks ?? 0);
+    expect(after).toBeLessThan(weeks.length);
+    expect(split.from[after]).toBe(0);
+    expect(split.to[after]).toBe(ltp[after]);
   });
 });
