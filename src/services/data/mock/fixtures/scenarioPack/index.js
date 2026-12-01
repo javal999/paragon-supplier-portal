@@ -50,7 +50,7 @@ export const SCENARIO_AS_OF = '2026-12-07T12:00:00.000Z';
  * @property {readonly string[]} supplierIds
  * @property {readonly string[]} materialCodes
  * @property {readonly string[]} [referenceCodes]
- * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number; readonly totalDa?: number; readonly ospo?: number; readonly gap?: number; readonly absorbedLastWeek?: number; readonly unabsorbed?: number; readonly carry?: { readonly week: string; readonly qty: number }; readonly firstWeeks?: Readonly<Record<string, number>>; readonly supplyWeeks?: readonly { readonly week: string; readonly openSupply: number; readonly carriedIn: number; readonly gap: number }[] }} expected
+ * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number; readonly demandPreset?: string; readonly oneShotUpliftWeek?: number; readonly oneShotUpliftPct?: number; readonly totalDa?: number; readonly ospo?: number; readonly gap?: number; readonly absorbedLastWeek?: number; readonly unabsorbed?: number; readonly carry?: { readonly week: string; readonly qty: number }; readonly firstWeeks?: Readonly<Record<string, number>>; readonly supplyWeeks?: readonly { readonly week: string; readonly openSupply: number; readonly carriedIn: number; readonly gap: number }[] }} expected
  */
 
 /** @type {readonly ScenarioEntry[]} */
@@ -182,10 +182,13 @@ export const SCENARIO_REGISTRY = Object.freeze(
       asOf: SCENARIO_AS_OF,
       status: 'partial',
       seededBy: 'sandbox',
-      supplierIds: [],
+      supplierIds: ['ppt7-golden'],
       materialCodes: [],
       referenceCodes: ['2000041501'],
-      expected: {}
+      // The sandbox's one-shot preset raises one week of the pair's LTP by a
+      // set percentage; every other week keeps its value. The plan-input half
+      // waits on Q10 (BL-426), so the scenario stays partial.
+      expected: { demandPreset: 'oneShotUplift', oneShotUpliftWeek: 5, oneShotUpliftPct: 50 }
     }
   ])
 );
