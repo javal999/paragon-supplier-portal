@@ -663,13 +663,21 @@ describe('2B-4a — the FIELD SET derives too (the third level)', () => {
     // award that places a share against an item IS a material-identity site,
     // and a field renamed to stay out of this census would be the census
     // learning to look away.
+    // ⚠️ AND TWO MORE, UNAIDED, FROM THE SCENARIO PACK (2026-12-01). The PIPO
+    // transition config names the old code and its successor — `fromCode` and
+    // `toCode` — and the December sample holds real master codes, so the
+    // derivation admitted both. This is REPORTED rather than worked around: a
+    // transition that names two codes IS a material-identity site, and the
+    // fields are not renamed to stay out of this census.
     expect(CODE_FIELDS).toEqual([
+      'fromCode',
       'itemCode',
       'materialCode',
       'materialCodes',
       'materialIds',
       'materials',
-      'sapCode'
+      'sapCode',
+      'toCode'
     ]);
   });
 

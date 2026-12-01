@@ -27,8 +27,10 @@
 //
 // Status values:
 //   · `built`   — every step the scenario claims has a surface and data.
-//   · `partial` — the DA read exists; a later step or view is missing.
-//   · `blocked` — the DA step itself has no capability yet (S7, S8).
+//   · `partial` — the DA read exists; a later step or view is missing, or the
+//                 capability is built but [Proposed] and waits on a ruling
+//                 (S7, S8, S9; the PIPO split rule is [Proposed, 2026-12-01]).
+//   · `blocked` — the DA step itself has no capability yet.
 // `seededBy` values: `sample` (the sample fixtures already hold the pair),
 // `pending` (the December seed is the next build step), `sandbox`, `none`.
 // ────────────────────────────────────────────────────────────────────────────
@@ -50,7 +52,7 @@ export const SCENARIO_AS_OF = '2026-12-07T12:00:00.000Z';
  * @property {readonly string[]} supplierIds
  * @property {readonly string[]} materialCodes
  * @property {readonly string[]} [referenceCodes]
- * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number; readonly demandPreset?: string; readonly oneShotUpliftWeek?: number; readonly oneShotUpliftPct?: number; readonly totalDa?: number; readonly ospo?: number; readonly gap?: number; readonly absorbedLastWeek?: number; readonly unabsorbed?: number; readonly carry?: { readonly week: string; readonly qty: number }; readonly firstWeeks?: Readonly<Record<string, number>>; readonly supplyWeeks?: readonly { readonly week: string; readonly openSupply: number; readonly carriedIn: number; readonly gap: number }[] }} expected
+ * @property {{ readonly planningWeek?: string; readonly firstWeek?: Readonly<Record<string, number>>; readonly supplierTotalFirstWeek?: number; readonly shares?: Readonly<Record<string, number>>; readonly sandboxHorizonWeeks?: number; readonly demandPreset?: string; readonly oneShotUpliftWeek?: number; readonly oneShotUpliftPct?: number; readonly pipo?: { readonly fromCode: string; readonly toCode: string; readonly switchWeek: string; readonly share: number; readonly runOutWeeks?: number }; readonly totalDa?: number; readonly ospo?: number; readonly gap?: number; readonly absorbedLastWeek?: number; readonly unabsorbed?: number; readonly carry?: { readonly week: string; readonly qty: number }; readonly firstWeeks?: Readonly<Record<string, number>>; readonly supplyWeeks?: readonly { readonly week: string; readonly openSupply: number; readonly carriedIn: number; readonly gap: number }[] }} expected
  */
 
 /** @type {readonly ScenarioEntry[]} */
@@ -158,22 +160,41 @@ export const SCENARIO_REGISTRY = Object.freeze(
       label: 'PIPO to different SKU',
       whatItTests: 'DA transition from the old SKU to the new SKU',
       asOf: SCENARIO_AS_OF,
-      status: 'blocked',
-      seededBy: 'none',
+      status: 'partial',
+      seededBy: 'sample',
       supplierIds: ['sup-007'],
       materialCodes: ['PK-PETB-8801', 'PK-PETB-8802'],
-      expected: {}
+      // [Proposed, 2026-12-01] The split rule is `pipoTransitionRules.js`.
+      // Half the old code's LTP moves at the switch week; the pair's total holds.
+      expected: {
+        pipo: {
+          fromCode: 'PK-PETB-8801',
+          toCode: 'PK-PETB-8802',
+          switchWeek: '2027-01-04',
+          share: 0.5
+        }
+      }
     },
     {
       id: 'SCN-S8',
       label: 'PIPO for retired SKU',
       whatItTests: 'DA transition from the old SKU to the retired SKU',
       asOf: SCENARIO_AS_OF,
-      status: 'blocked',
-      seededBy: 'none',
+      status: 'partial',
+      seededBy: 'sample',
       supplierIds: ['sup-007'],
       materialCodes: ['PK-PETB-8801'],
-      expected: {}
+      // [Proposed, 2026-12-01] The old code retires: its residual fades to 0
+      // over four weeks from the switch, and the successor absorbs the fade.
+      expected: {
+        pipo: {
+          fromCode: 'PK-PETB-8801',
+          toCode: 'PK-PETB-8802',
+          switchWeek: '2027-01-04',
+          share: 0,
+          runOutWeeks: 4
+        }
+      }
     },
     {
       id: 'SCN-S9',
