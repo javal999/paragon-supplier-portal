@@ -121,6 +121,7 @@ export const demandAnticipationEn = {
   'demandAnt.agree.isNew': 'New this week: no agreement on record',
   'demandAnt.agree.changed': 'Changed since {{date}}: was {{qty}}',
   // The filters.
+  'demandAnt.filter.week': 'Planning week',
   'demandAnt.filter.supplier': 'Supplier',
   'demandAnt.filter.material': 'Material',
   'demandAnt.filter.all': 'All',
@@ -295,6 +296,7 @@ export const demandAnticipationId = {
   'demandAnt.agree.standing': 'Disepakati {{date}}',
   'demandAnt.agree.isNew': 'Baru minggu ini: belum ada kesepakatan',
   'demandAnt.agree.changed': 'Berubah sejak {{date}}: sebelumnya {{qty}}',
+  'demandAnt.filter.week': 'Minggu perencanaan',
   'demandAnt.filter.supplier': 'Pemasok',
   'demandAnt.filter.material': 'Material',
   'demandAnt.filter.all': 'Semua',

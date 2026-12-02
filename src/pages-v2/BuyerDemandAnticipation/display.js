@@ -16,6 +16,25 @@ import { daPairsChanged, daPublished } from '@components/forecast/cycleCounts';
 export const weekLabel = (week) => `W${isoWeek(week)}`;
 
 /**
+ * The planning weeks the page's week selector offers: `count` Monday-keyed
+ * weeks from the Monday of `nowIso` (the app clock's week first). The pack's
+ * December week (2026-12-07) sits inside this list, so the scenario data is
+ * readable on the page without moving the app clock.
+ * @param {string} nowIso
+ * @param {number} [count]
+ * @returns {string[]}
+ */
+export function planningWeekOptions(nowIso, count = 26) {
+  const at = new Date(nowIso);
+  const monday = new Date(
+    Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate() - ((at.getUTCDay() + 6) % 7))
+  );
+  return Array.from({ length: count }, (_, i) =>
+    new Date(monday.getTime() + i * 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
+}
+
+/**
  * `W42–W45` for a run of Mondays.
  * @param {readonly string[]} weeks
  * @returns {string}

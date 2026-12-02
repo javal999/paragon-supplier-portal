@@ -100,10 +100,13 @@ export const useBlanketPoRunOuts = () =>
     svc.procurement.getBlanketPoRunOuts(scope)
   );
 
-/** CAP-10 — demand anticipation per supplier × material × week, frozen per horizon (PTI only). */
-export const useDemandAnticipation = () =>
-  useServiceQuery(['procurement', 'demandAnticipation'], (svc, scope) =>
-    svc.procurement.getDemandAnticipation(scope)
+/**
+ * CAP-10 — demand anticipation per supplier × material × week, frozen per horizon (PTI only).
+ * @param {string} [asOf]  The planning instant; the week selector passes a chosen week.
+ */
+export const useDemandAnticipation = (asOf) =>
+  useServiceQuery(['procurement', 'demandAnticipation', asOf ?? 'clock'], (svc, scope) =>
+    svc.procurement.getDemandAnticipation(scope, asOf)
   );
 
 /**

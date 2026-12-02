@@ -29,7 +29,14 @@ import LtpInputsPanel from './components/LtpInputsPanel';
 import { OutOfDateNote } from './components/DaCauses';
 import ConsumptionPanel from './components/ConsumptionPanel';
 import PlanCheck from './components/PlanCheck';
-import { latestPublication, publishPreview, sharePct, weekDates, weekLabel } from './display';
+import {
+  latestPublication,
+  planningWeekOptions,
+  publishPreview,
+  sharePct,
+  weekDates,
+  weekLabel
+} from './display';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DEMAND ANTICIPATION — CAP-10 (BL-179), reworked by DRC-2 (BL-188) and DRC-4
@@ -105,9 +112,17 @@ const CardWeeks = ({ row, rowKey, open, onToggle, currentWeek }) => {
 /** @type {React.FC} */
 const BuyerDemandAnticipation = () => {
   const { t } = useTranslation();
-  const query = useDemandAnticipation();
   const [params, setParams] = useSearchParams();
-  const nowIso = inventoryNow();
+  const appNowIso = inventoryNow();
+  // The planning-week selector (SCN, 2026-12-02): the page reads the chosen
+  // Monday, so the scenario pack's December week is readable here while the app
+  // clock stays 31 Aug 2026 (owner answer Q14, 2026-11-30: the pack only).
+  const weekOptions = useMemo(() => planningWeekOptions(appNowIso), [appNowIso]);
+  const weekParam = params.get('week');
+  const selectedWeek = weekParam && weekOptions.includes(weekParam) ? weekParam : weekOptions[0];
+  const asOf = selectedWeek === weekOptions[0] ? undefined : `${selectedWeek}T12:00:00.000Z`;
+  const query = useDemandAnticipation(asOf);
+  const nowIso = asOf ?? appNowIso;
   const crumb = forecastCrumb(t, 'demandAnticipation');
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
   // BL-267 — one entry per material (the inputs are per material, not per supplier).
@@ -168,6 +183,13 @@ const BuyerDemandAnticipation = () => {
     if (value) next.set(name, value);
     else next.delete(name);
     if (name === 'supplier') next.delete('material');
+    setParams(next, { replace: true });
+  };
+  /** @param {string} value  A Monday from the selector; the app clock's week is the default. */
+  const setWeek = (value) => {
+    const next = new URLSearchParams(params);
+    if (value && value !== weekOptions[0]) next.set('week', value);
+    else next.delete('week');
     setParams(next, { replace: true });
   };
 
@@ -256,9 +278,27 @@ const BuyerDemandAnticipation = () => {
             <LtpInputsPanel materials={ltpMaterials} />
 
             <div
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(2,minmax(0,16rem))_auto] items-end gap-3 mb-4"
+              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,16rem))_auto] items-end gap-3 mb-4"
               data-testid="dant-filters"
             >
+              <div>
+                <label htmlFor="dant-filter-week" className={labelClass}>
+                  {t('demandAnt.filter.week')}
+                </label>
+                <select
+                  id="dant-filter-week"
+                  className={inputClass}
+                  value={selectedWeek}
+                  onChange={(e) => setWeek(e.target.value)}
+                  data-testid="dant-filter-week"
+                >
+                  {weekOptions.map((w) => (
+                    <option key={w} value={w}>
+                      {`${weekLabel(w)} · ${formatDate(w)}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label htmlFor="dant-filter-supplier" className={labelClass}>
                   {t('demandAnt.filter.supplier')}
