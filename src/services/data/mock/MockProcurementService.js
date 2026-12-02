@@ -616,9 +616,11 @@ export class MockProcurementService {
 
   /**
    * @param {QueryScope} scope
+   * @param {string} [asOf]  The planning instant, defaulting to the hub clock; the
+   *   Demand anticipation page's planning-week selector passes a chosen week.
    * @returns {Promise<Page<DemandAnticipationSupplyRow & { readonly ltpInputs?: import('./demandAnticipationReadModel').RowLtpInputs; readonly outOfDate?: import('./demandAnticipationReadModel').DaOutOfDate | null }>>}
    */
-  async getDemandAnticipation(scope) {
+  async getDemandAnticipation(scope, asOf) {
     // CAP-10 — PTI's own plan, frozen per horizon; a supplier reads none.
     if (scope.personaType !== 'buyer') return { items: [] };
     // CAP-12 — with open supply, the gap and its proposal per week.
@@ -626,7 +628,7 @@ export class MockProcurementService {
     // moving average per week, read only.
     return {
       items: withOutOfDateRead(
-        withLtpInputsRead(withLtpFgDemandRead(allDemandAnticipationWithSupply()))
+        withLtpInputsRead(withLtpFgDemandRead(allDemandAnticipationWithSupply(asOf)))
       )
     };
   }
