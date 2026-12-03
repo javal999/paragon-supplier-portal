@@ -52,7 +52,7 @@
 
 **Data and integration.** No new record. The verbs are `t_inventorydeclaration_declare` and `t_feedstock_confirm` (BL-365). The upload reuses `StockUploadPanel` parsing and validation.
 
-**Open items.** BL-427's cause is not found; fix it in the same build (BL-435). BL-451 (merge decision).
+**Open items.** BL-427's cause is not reproduced. A candidate: `confirmWeek` returns without a message when a published figure is empty or no published row exists, so the click shows nothing. Fix it in the same build (BL-435) and prove the cause first. BL-451 (merge decision).
 
 ---
 
@@ -75,7 +75,7 @@
 - BR-04. The supplier sees how its ROP is calculated: the daily demand, the production-cycle days, the MPQ rounding and the run date. The text says that a shorter production cycle lowers the ROP. It is an (i) tip on the column header (TL-D4) with the detail in the material drawer. [MoM 3 Dec §2; Proposed]
 - BR-05. When the system has no ROP Supplier, the screen shows **"N/A"** with the reason that names the missing input and who supplies it. It never shows a typed fallback and never zero. [Owner, 2026-12-03, answer 3; SMD-4]
 - BR-06. The supplier-below-ROP alert does not run on "N/A". It reads "Not evaluated: ROP Supplier is N/A". [Proposed; SMD-4 BR-05]
-- BR-07. Materials whose stock is below ROP and need action show first on the Stock page, with a "Below ROP" mark that links to the alert. Whether the present To-Do ordering (BL-337) already leads with them is to check against the build. [MoM 3 Dec §2; Proposed]
+- BR-07. Materials whose stock is below ROP and need action show first on the Stock page, with a "Below ROP" mark that links to the alert. A search of `SupplierInventory.jsx` and the `inventory` folder found no ordering by below-ROP. Confirm in the running app whether the To-Do ordering (BL-337) already leads with them. [MoM 3 Dec §2; Proposed]
 
 **Edge cases.**
 - A supplier that is API-connected still sees the system ROP Supplier. Its own ROP, if its system sends one, is shown as "Supplier's figure" and does not drive the alert.
@@ -114,7 +114,7 @@
 
 *Grace and timing*
 - BR-06. The grace period **starts at the end of liability**. It lasts 14 calendar days (PSC-D2). Days 1 to 14 after the end of liability are in grace, and the quantity moves to PO On Hold on day 15. [Owner, 2026-12-03, answer 2; amends PSC-6 BR-01, BR-06; PEX-7 BR-02]
-- BR-07. **End of liability** for a PO line is the last day of the Zone Liability window that covered the line's quantity: the PO line's order date plus the material's lead time (DRC-6), in calendar days. This reading is [Proposed] and is question MFU-Q1; the build waits on it. [PEX-1 BR-01; MFU-C2]
+- BR-07. **End of liability** for a PO line is the last day of the Zone Liability window that covered the line's quantity: the order date of the PO the line belongs to, plus the material's lead time (DRC-6), in calendar days. A PO carries one order date, and its lines carry no date of their own [Code: `PurchaseOrder.orderDate`]. This reading is [Proposed] and is question MFU-Q1; the build waits on it. [PEX-1 BR-01; MFU-C2]
 - BR-08. **Reconciliation timing** = end of liability + grace. The page shows it as a date on each line. The meeting asked to confirm this formula again. [MoM 3 Dec §4]
 - BR-09. The end-of-grace need date keeps its rule: the end of the grace plus the lead time, in calendar days (PSC-6 BR-08). [PSC-6]
 - BR-10. A quantity not fully consumed by the end of the lead time creates **no new PO**. The leftover goes to the PO On Hold decision (PEX-8), whose options act on existing PO lines. "Carry to next PO" stays a display and creates nothing. [MoM 3 Dec §4; Code: `poOnHoldExecutor.js`]
@@ -280,7 +280,7 @@
 | Ref | Call | Alternative |
 |---|---|---|
 | MFU-C1 | "Weekly" means a weekly reconcile act, mark and count. The page keeps its as-of read of today's figures. | A weekly snapshot only, with no live read |
-| MFU-C2 | End of liability, per PO line = order date + the material's lead time (the Zone Liability window of PEX-1 BR-01). | (B) The last delivery date on the PO line. (C) One rolling end per supplier × material, equal to the end of today's Zone Liability. A is recommended because the dashboard is per PO |
+| MFU-C2 | End of liability, per PO line = the PO's order date + the material's lead time (the Zone Liability window of PEX-1 BR-01). | (B) The last delivery date on the PO line. (C) One rolling end per supplier × material, equal to the end of today's Zone Liability. A is recommended because the dashboard is per PO |
 | MFU-C3 | "Confirm all" writes the figures shown now and does not carry any forward. "Confirm the week" stays separate. A summary comes first. | One button that does both. Or "Confirm all" with no summary |
 | MFU-C4 | The weekly "Upload data" reuses the stock template and validator. | A separate weekly template |
 | MFU-C5 | The supplier ROP "Flag as wrong" opens a question and changes no figure. | A flag that holds the alert until the planner answers |
