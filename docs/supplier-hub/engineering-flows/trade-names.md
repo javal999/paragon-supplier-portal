@@ -535,7 +535,7 @@ Handover sections 8.2 and 8.3.
 
 | ID | Question or finding | Where |
 |---|---|---|
-| Q1 | The source of the supplier and material assignment that gates NOT_ASSIGNED is not named in a decision file. The code accepts a pair from any of the sample lists of supply assignments, relationships and forecast lines. Decide whether production uses one source. The handover lists EORD and EINA as open. Owner direction 2026-12-03: the assignment comes from the generated PO. Which POs count is INV Q20. | TRN-R1, TRN-R16 |
+| Q1 | The source of the supplier and material assignment that gates NOT_ASSIGNED is not named in a decision file. The code accepts a pair from any of the sample lists of supply assignments, relationships and forecast lines. Decide whether production uses one source. The handover lists EORD and EINA as open. Owner direction 2026-12-03: the assignment comes from the generated PO. Every PO counts (INV Q20). | TRN-R1, TRN-R16 |
 | Q2 | The source of PTI's description is not named in a decision file. The handover names MMI013. | TRN-R17 |
 | Q3 | The hub clock gave `decidedAt` 2026-08-31 on a record submitted 2026-09-20 (run). Production needs the server clock. Confirm that a decision time may never precede the submission time. | TRN-R11 |
 | Q4 | Code looks wrong. When a supplier submits and PTI then loads a name for the same pair, the supplier row shows only the loaded name. The awaiting name sits in history but the cell hides it. Run: latest and approved are both smn-0006 while smn-0005 awaits. The cell logic was read, not rendered. | TRN-R18 |
