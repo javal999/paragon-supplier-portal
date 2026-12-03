@@ -473,6 +473,7 @@ The production tech stack, hosting, database, and authentication are **TBD by IT
 | I9 | Invoice and invoice status | Hub to SAP; SAP to Hub | Both | TBD | [D] E07.04; [P] |
 | I10 | Vendor master | Hub | SAP MM | TBD | [D] E02.04; PROCIO replaced |
 | I13 | Supplier master data migration (one-time) | PROCIO | Hub | Migration before go-live | Owner decision 2026-09-17; data remediation per charter assumption [C] |
+| I15 | Supplier × material planning parameters: lead time, MOQ, MDQ, pallet quantity, capacity sources, tags | SAP; named Google Sheets (file import); hub entry for a parameter with no other source | Hub | SAP feed designed, not built; file import first | Owner, 2026-12-03; `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-2) [Proposed] |
 | I11 | Shipment tracking | 3PL public page | User (link out) | None; link only | Owner 2026-09-21 (D-03) |
 | I12 | Notifications | Hub | Email | TBD | [P] |
 

@@ -176,6 +176,7 @@ DRC-16 (daily FS reconcile) is merged into DRC-15a.
 - BR-07. [Owner, 2026-10-28, BL-232] When a PO line's balance is below the supplier's minimum delivery, the hub still drafts the call-off for the balance, flagged `BELOW_MIN_DELIVERY`; the rest goes to the next-oldest line with balance, and what no line covers is the PR recommendation (BR-02). A remainder on the next line that is below that line's supplier's minimum delivery is flagged too. The draft's panel shows the supplier's minimum delivery and the warning, so the planner checks with the supplier before releasing it. Example: balance 1,200, MDQ 2,000 → a 1,200 call-off, flagged, and a PR recommendation for 800.
 
 **DRC-15a Feedstock reconcile**
+- *Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).* BR-01 below reads "shown daily" as the as-of read of today's figures. The reconcile itself is a weekly cycle with a weekly mark and count (owner, 2026-12-03). The grace start moved to the end of liability (PSC-6 note).
 - BR-01. Per supplier × material: PO ordered, DA, call-offs requested, ASNs requested, the 2 remainders, In grace and PO On Hold, shown daily; Total OSPO = min(OSPO, DA not yet called off) + PO On Hold (PSC-6) [Owner, 2026-11-18].
 - BR-02. The remainder is shown only. What happens to it is DRC-15b, which is on hold.
 - Replaces the "Fixed stock reconcile" page and its outcomes (REQ-E06-04, ENG-D21) [DRC-D14].
