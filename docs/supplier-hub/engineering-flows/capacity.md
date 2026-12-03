@@ -41,7 +41,7 @@ Capacity Collaboration lets a supplier state, per planning group and week, how m
 | Atom | The permission a verb requires, such as `capacity:confirm`. |
 | Seat, lane | A seat holds business roles. A lane is one bundle of atoms. |
 | Hub clock | The simulated clock `sdcClock`. The production clock is a [question]. |
-| UNATTRIBUTED | The placeholder actor. No person is in the session. |
+| UNATTRIBUTED | The placeholder actor `NO_PERSON_IN_SESSION`. No person is in the session. |
 | SADR | A reserved alternative source of the production limit. It has no data at the pin. |
 | `[Owner]` | A decision of the project owner. |
 | `[Code]` | Behaviour read from the prototype with no decision behind it. |
@@ -55,7 +55,7 @@ Capacity Collaboration lets a supplier state, per planning group and week, how m
 | INV, CAP, ALR, ACC, TRN | Area prefixes: inventory, capacity, alerts, supplier access, trade names. |
 | C1 to C12 | Contract documents in `docs/contracts`. |
 | PO, Order summary | Purchase order. The Order Collaboration Summary page. |
-| Hook | A policy check the dispatcher runs last, by registered name. |
+| Hook | A policy check the dispatcher runs by registered name, after the field check and before it applies the command. |
 | WIB | Western Indonesia Time, UTC plus 7. |
 
 ## 3. Actors and permissions
@@ -97,7 +97,7 @@ flowchart LR
     v4["t_capacitydecision_withdraw"]
   end
   subgraph DP["Dispatcher checks in order"]
-    c1["1 transition and target exist"] --> c2["2 scope: supplier named as owner"] --> c3["3 role atom in seat roles"] --> c4["4 expectedState, only when sent"] --> c5["5 legality from-state"] --> c6["6 required fields"] --> c7["7 policy hook"]
+    c1["1 transition and target exist"] --> c2["2 scope: supplier named as owner"] --> c3["3 role atom in seat roles"] --> c3b["4 replay check, only with an idempotency key"] --> c4["5 expectedState, only when sent"] --> c5["6 legality from-state"] --> c6["7 required fields"] --> c7["8 policy hook"]
   end
   subgraph ST["Stored result"]
     s1["capacityStore: weekly snapshot"]
@@ -389,14 +389,14 @@ A plan exists for every supplier and group with an assignment, and also for a gr
 
 | Neighbour | What this area reads or gives | Owner and rule ID | file:line |
 |---|---|---|---|
-| Capacity alert `capacityBelowDemand` | Reads `alertGapWeeks` (CAP-R14) | ALR, no rule ID yet | `src/services/transitions/inventoryAlertRules.js:450` |
-| Discontinued alert `supplyDiscontinued` | Reads a week with reason `discontinued` below LTP | ALR, no rule ID yet | `src/services/transitions/inventoryAlertRules.js:251` |
+| Capacity alert `capacityBelowDemand` | Reads `alertGapWeeks` (CAP-R14) | ALR-R12 | `src/services/transitions/inventoryAlertRules.js:450` |
+| Discontinued alert `supplyDiscontinued` | Reads a week with reason `discontinued` below LTP | ALR-R15 | `src/services/transitions/inventoryAlertRules.js:251` |
 | Order Collaboration Summary | Reads CAP-R21 and opens this page with a PO drill | Orders, no rule ID yet | `src/pages-v2/orders/OrderSummaryView.jsx:264` |
 | Forecast commitment gate (`t_requirementresponse_promote`) | Reads CAP-R20 | Forecast, no rule ID yet | `src/services/transitions/flows/requirementResponse.flow.js:174` |
 | Move demand (`t_forecastversion_reassign`) | Reads target headroom BE − LTP | Forecast (CAP-8) | `src/services/transitions/capacityRules.js:492` |
 | Planning group verbs and re-entry | Reads moves and group names | Planning groups (MR-8) | `src/services/transitions/flows/planningGroup.flow.js:36` |
 | Reason lists | Reads active `capacityShortfall` codes | Admin reason codes | `src/services/transitions/reasonCodes.js:89` |
-| Stock simulation capacity cap | Reads the latest submission | INV, no rule ID yet | `src/services/transitions/simulateSupplierStock.js:38` |
+| Stock simulation capacity cap | Reads the latest submission | INV-R26 | `src/services/transitions/simulateSupplierStock.js:38` |
 | Blanket PO run-out | Reads `groupWeekLtp` | Call-offs (CAP-9) | `src/services/transitions/blanketPoRules.js:144` |
 | Zone Capacity left | Reads plans and heads-up months | PEX-1 (BL-283) | `src/services/transitions/zoneCapacityLeftRules.js:128` |
 | Production limit | Reads allocated per group and week | DRC-9b | `src/services/transitions/drcBufferRules.js:84` |
