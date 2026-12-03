@@ -29,7 +29,7 @@ Alerts tell the PTI planner which inventory and capacity conditions need action.
 | Rule | One entry of `ALERT_RULES`, such as `ptiBelowRop`. It names the condition. |
 | Subject | The material, or the planning group for a capacity alert, or the PO id for a blanket PO alert. |
 | Key | `rule|subject|supplierId`. It is the alert identity and the verb's `entityId`. |
-| Risk class | `high`, `medium` or `low`. Decided by CR-24 unless the rule sets it. |
+| Risk class | `high`, `medium` or `low`. Decided by CR-24 unless the rule sets it. The stock rules of the inventory area compute it (INV-R22). |
 | Risk basis | What the class was decided on: `leadTime`, `fallbackBands`, `noCover` or `rule`. |
 | Days to impact | The sort key inside a class. Lower is more urgent. `NO_DAYS_TO_IMPACT` sorts last. |
 | Days of cover | Supplier SOH divided by average daily demand (CR-01). |
@@ -47,7 +47,7 @@ Alerts tell the PTI planner which inventory and capacity conditions need action.
 | UNATTRIBUTED | The placeholder actor `NO_PERSON_IN_SESSION`. No person is in the session. |
 | Verb, atom | A governed command with a `t_*` id. The atom is the permission it needs, `inventoryalert:close`. |
 | Seat, lane | A seat holds business roles. A lane is one bundle of atoms, such as `planning`. |
-| Hook | A policy check the dispatcher runs last, by registered name. |
+| Hook | A policy check the dispatcher runs by registered name, after the field check and before it applies the command. |
 | Handoff notice | Text that replaces a button when the seat lacks the atom. It is not a refusal. |
 | `[Owner]` | A decision of the project owner. |
 | `[Code]` | Behaviour read from the prototype with no decision behind it. |
@@ -415,19 +415,19 @@ Not detailed: tab, chip and filter state in the page address. Supplier grouping 
 | Neighbour | What this area reads or gives | Owner and rule ID | file:line |
 |---|---|---|---|
 | Capacity gap weeks and accepted weeks | Reads `alertGapWeeks` for `capacityBelowDemand` | CAP-R14 (CAP area owns the week rule, ALR-R12 owns the alert) | `src/services/transitions/capacityRules.js:163` |
-| Capacity level, BE | Red and amber weeks | CAP, no ALR rule | `src/services/transitions/capacityRules.js:332` |
-| Days of cover and bands | ALR-R2 and ALR-R3 call `riskFor` and `supplyBand` | INV, no rule ID yet | `src/services/transitions/inventoryRules.js:249` |
-| Stock freshness | `staleData` calls `stockFreshness` | INV, no rule ID yet | `src/services/transitions/inventoryRules.js:409` |
-| Supplier coverage CR-03 | `coverage` alert reads the status | INV, no rule ID yet | `src/services/transitions/inventoryRules.js:371` |
+| Capacity level, BE | Red and amber weeks | CAP-R3 | `src/services/transitions/capacityRules.js:332` |
+| Days of cover and bands | ALR-R2 and ALR-R3 call `riskFor` and `supplyBand` | INV-R21 (days of supply and bands) and INV-R22 (risk class) | `src/services/transitions/inventoryRules.js:249` |
+| Stock freshness | `staleData` calls `stockFreshness` | INV-R17 (`staleAt`) and INV-R18 (freshness) | `src/services/transitions/inventoryRules.js:409` |
+| Supplier coverage CR-03 | `coverage` alert reads the status | INV-R23 | `src/services/transitions/inventoryRules.js:371` |
 | Alert thresholds and stale periods | Multiples, bands, coverage lines, stale days | Hub settings via `t_setting_set`, no ALR rule | `src/services/transitions/hubSettings.js:246` |
 | Close reasons `alertClose` | Active codes, starter list | Reason code admin via `t_reasoncode_set`, no ALR rule | `src/services/transitions/reasonCodes.js:108` |
 | Commitment lines | State and committed quantity | Forecast area, no ALR rule | `src/services/transitions/forecastRules.js:1079` |
 | Confirmed call-offs | Outstanding deliveries | Call-off area, no ALR rule | `src/services/transitions/callOffRules.js:885` |
 | Blanket PO projection | "New PO needed by" index | CAP-9 BR-05 | `src/services/transitions/blanketPoRules.js:227` |
 | Demand anticipation | Unabsorbed surplus and minimum | DRC-4 BR-02 | `src/services/transitions/demandAnticipationRules.js:103` |
-| Ask supplier | The alert page raises an ask with `t_supplierask_raise` and preselects reason `asked-supplier` | INV Ask supplier, no rule ID yet | `src/services/transitions/flows/supplierAsk.flow.js:33` |
+| Ask supplier | The alert page raises an ask with `t_supplierask_raise` and preselects reason `asked-supplier` | INV-D9. No rule row: the ask is outside the five areas | `src/services/transitions/flows/supplierAsk.flow.js:33` |
 | Handoff notice | Replaces Close when the atom is missing | Shell, no rule | `src/services/transitions/handoff.js:70` |
-| MRP controller | Shown on a material alert, narrowed per reader | TRN or MRP, no rule ID yet | `src/services/data/mock/mrpControllerReadModel.js:36` |
+| MRP controller | Shown on a material alert, narrowed per reader | No rule row in the five documents | `src/services/data/mock/mrpControllerReadModel.js:36` |
 
 ## 10. Integration seams
 
