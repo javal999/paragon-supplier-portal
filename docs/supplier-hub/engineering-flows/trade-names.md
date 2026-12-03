@@ -38,12 +38,12 @@ A supplier names each PTI material it supplies with its own trade name. Material
 | Atom | The permission a verb requires, such as `materialname:review`. |
 | Seat, lane | A seat holds business roles. A lane is one bundle of atoms. |
 | Dispatcher | The one place that checks and runs every verb. |
-| Hook | A policy check the dispatcher runs after the field check, by registered name. |
+| Hook | A policy check the dispatcher runs by registered name, after the field check and before it applies the command. |
 | Cascade | A verb that the dispatcher fires by itself after another verb succeeds. |
 | Handoff notice | The page text that names the lane which owns an act the seat cannot take. |
 | DataServiceContext | The seam through which pages read and write. A real service replaces the mock behind it. |
 | Hub clock | The simulated clock `sdcClock`. The production clock is a [question]. |
-| UNATTRIBUTED | The placeholder actor. No person is in the session. |
+| UNATTRIBUTED | The placeholder actor `NO_PERSON_IN_SESSION`. No person is in the session. |
 | Full word, part word, typo | Match kinds of the search. A part word is a piece of a longer word. |
 | Rank | Match quality of the search. Lower is better, from 0 to 3. |
 | `[Owner]` | A decision of the project owner. |
@@ -467,17 +467,17 @@ Stored entity `SupplierMaterialName` (`src/services/data/types.js:782`), held in
 
 | Neighbour page or module | Rule this area reads | Owning area rule ID | Where |
 |---|---|---|---|
-| PTI and supplier stock lists (INV) | A search box over code, description and approved names. The page may also keep rows whose supplier name holds the query | none yet | `src/pages-v2/BuyerInventory.jsx:160`, `src/pages-v2/SupplierInventory.jsx:243` |
-| Stock row and material drawer (INV) | The approved name beside the description | none yet | `src/pages-v2/inventory/MaterialDrawer.jsx:175` |
-| Stock entry picker (INV) | Picker mode of the search | none yet | `src/pages-v2/inventory/StockEntryPanel.jsx:293` |
-| Stock simulation (INV) | Search over the simulation rows | none yet | `src/pages-v2/BuyerStockSimulation.jsx:127` |
-| Alert list (ALR) | Search over alert materials | none yet | `src/pages-v2/BuyerAlerts.jsx:193` |
+| PTI and supplier stock lists (INV) | A search box over code, description and approved names. The page may also keep rows whose supplier name holds the query | TRN-R21 to TRN-R26. The list pages have no search rule of their own | `src/pages-v2/BuyerInventory.jsx:160`, `src/pages-v2/SupplierInventory.jsx:243` |
+| Stock row and material drawer (INV) | The approved name beside the description | TRN-R17 | `src/pages-v2/inventory/MaterialDrawer.jsx:175` |
+| Stock entry picker (INV) | Picker mode of the search | TRN-R21 to TRN-R25 | `src/pages-v2/inventory/StockEntryPanel.jsx:293` |
+| Stock simulation (INV) | Search over the simulation rows | TRN-R21 to TRN-R25 | `src/pages-v2/BuyerStockSimulation.jsx:127` |
+| Alert list (ALR) | Search over alert materials | TRN-R21 to TRN-R25 | `src/pages-v2/BuyerAlerts.jsx:193` |
 | Call-off lists, buyer and supplier | Search over call-offs and umbrella lines | none, outside the five areas | `src/pages-v2/BuyerCallOffs/index.jsx:139`, `src/pages-v2/SupplierCallOffs/index.jsx:137` |
 | ASN line editor | Search over PO lines | none, outside the five areas | `src/pages-v2/SupplierShipments/components/AsnLinesEditor.jsx:44` |
-| Assignment of a material to a supplier | Gate for NOT_ASSIGNED and for visibility | none yet | `src/services/data/mock/inventoryReadModel.js:109` |
+| Assignment of a material to a supplier | Gate for NOT_ASSIGNED and for visibility | INV-R2 uses the same test. ACC-R4 uses a narrower set (ACC Q11) | `src/services/data/mock/inventoryReadModel.js:109` |
 | Material master | PTI's description through `labelOf` | none | `src/services/sdc/materialMaster.js:175` |
 | Supplier master | `isKnownSupplier` names a valid owner | none | `src/services/data/mock/supplierMaster.js:29` |
-| PTI home page and to-do bell | Count of records in Awaiting approval, shown to a seat that holds the review atom | none yet | `src/pages-v2/home/buyerTodo.js:183`, `src/components/layout-v2/PtiTodoBell.jsx:135` |
+| PTI home page and to-do bell | Count of records in Awaiting approval, shown to a seat that holds the review atom | TRN-R19 | `src/pages-v2/home/buyerTodo.js:183`, `src/components/layout-v2/PtiTodoBell.jsx:135` |
 | Handoff notice | `availabilityOfAtom` says which lane owns an act | none | `src/services/transitions/handoff.js:70` |
 | Dispatcher refusal vocabulary | Names and order of returned refusals | none | `src/services/transitions/refusals.js:61` |
 
