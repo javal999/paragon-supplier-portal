@@ -39,7 +39,7 @@ The planner decides which suppliers see PTI own stock, and for which materials. 
 | Atom | The permission a verb requires, such as `stockaccess:manage`. |
 | Seat, lane | A seat holds business roles. A lane is one bundle of atoms. |
 | Dispatcher | The single command checker. It runs the checks in section 4 in code order. |
-| Hook | A policy check the dispatcher runs last, by registered name. |
+| Hook | A policy check the dispatcher runs by registered name, after the field check and before it applies the command. |
 | Handoff notice | The page line shown in place of a control when the seat lacks the atom. It names the lane that holds it. |
 | Hub clock | The simulated clock `sdcClock`. The production clock is a [question]. |
 | UNATTRIBUTED | The placeholder actor `NO_PERSON_IN_SESSION`. No person is in the session. |
@@ -340,10 +340,10 @@ Types are in `src/services/data/types.js:830` and `src/services/data/types.js:84
 
 | Neighbour page or area | Rule this area reads or feeds | Owner area and rule ID | Where in code |
 |---|---|---|---|
-| `/supplier/inventory` Stock page | PTI columns show only when a row has `ptiStockShared` true. A note names how many materials are shared | INV, rule ID assigned at reconcile | `src/pages-v2/SupplierInventory.jsx:248` |
-| `/supplier/inventory` sync panel | "Refresh PTI stock" is offered only with an active grant. It re-reads the masked inventory. No verb runs (REQ-E08-02 BR-11) | INV, rule ID assigned at reconcile | `src/pages-v2/inventory/SupplierSyncPanel.jsx:51` |
-| Supplier stock sync verbs (`t_stocksync_run`, `t_stocksync_pull`) | They never read the access record. A pull does not fetch PTI stock | INV, rule ID assigned at reconcile | `src/services/data/mock/MockCommandService.js:3500` |
-| Supplier and material assignments | The inventory view and the NOT_SUPPLIED check read the same pairs | INV, rule ID assigned at reconcile | `src/services/data/mock/inventoryReadModel.js:358` |
+| `/supplier/inventory` Stock page | PTI columns show only when a row has `ptiStockShared` true. A note names how many materials are shared | ACC-R9 gives the masked value. INV has no rule for the columns | `src/pages-v2/SupplierInventory.jsx:248` |
+| `/supplier/inventory` sync panel | "Refresh PTI stock" is offered only with an active grant. It re-reads the masked inventory. No verb runs (REQ-E08-02 BR-11) | ACC-R8 decides the grant. INV has no rule for the button | `src/pages-v2/inventory/SupplierSyncPanel.jsx:51` |
+| Supplier stock sync verbs (`t_stocksync_run`, `t_stocksync_pull`) | They never read the access record. A pull does not fetch PTI stock | INV-R13 and INV-R14 | `src/services/data/mock/MockCommandService.js:3500` |
+| Supplier and material assignments | The inventory view and the NOT_SUPPLIED check read the same pairs | INV-R2 and TRN-R1 test a wider set than ACC-R4 (Q11) | `src/services/data/mock/inventoryReadModel.js:358` |
 | Foresight commitments (supplier) | The week hover shows LTP, PTI stock on hand and the gap only for a covered material (PEX-3 BR-02, BL-284) | Forecast area, no ACC rule. The mask is ACC-R10 | `src/pages-v2/SupplierForecastCommitments/components/gridCells.jsx:33` |
 | PO On Hold read | `getPoOnHold` gives a supplier scope rows that carry `sohPti`. No grant check applies (Q4) | PO On Hold, PEX-7 | `src/services/data/mock/poOnHoldReadModel.js:328` |
 | Roles and handoff | The atom, its holders and the owner line in the notice | Roles, C10 | `src/services/transitions/handoff.js:70` |
@@ -408,7 +408,7 @@ Rows marked `[question]` need the owner or the SE team.
 8. **Q8.** `docs/supplier-hub/DECISION-GUIDE.md:617` says the supplier hover is "Not built: BL-284 stays open". The code at the pin masks the supplier forecast commitments (ACC-R10). Code wins here. The decision text is out of date.
 9. **Q9 (ACC-R1).** `buyer_all`, `admin` and any custom role that adds the atom can change access. The handover names `planning` only. Is that the intended reach?
 10. **Q10 (ACC-R3).** For `t_stockaccess_change` on a `NoAccess` record the refusal reads `ILLEGAL_TRANSITION:NoAccess->Granted`. It shows the target state, not the current state. The text suggests a move that never happens. Minor.
-11. **Q11 (section 9).** The INV rule IDs for the Stock page, sync panel and assignments do not exist yet. Fill them at the reconcile pass.
+11. **Q11 (ACC-R4).** NOT_SUPPLIED tests the list against `suppliersWithAssignments()`: supply assignments and declared pairs known to the master (`src/services/data/mock/inventoryReadModel.js:358`). INV-R2 and TRN-R1 test a pair with `isAssignedMaterial`, which also accepts supplier-material relationships and forecast lines (`src/services/data/mock/inventoryReadModel.js:109`). On the sample data, sup-007 AI-NIAC-6601, sup-002 RM-EMUL-3320 and sup-005 PK-PETB-8810 pass the second test and not the first (run). Which set does production use? [question]
 12. **Q12 (ACC-R9, section 10).** The production source of PTI stock is not named in any decision file. The handover names MMI015 and eWM. [question]
 
 My calls, with the alternative:
