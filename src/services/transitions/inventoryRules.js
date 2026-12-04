@@ -921,19 +921,31 @@ export function stockTemplateCsv(materials, language, opts = {}) {
 }
 
 /**
- * Parse CSV text (comma or semicolon, quoted cells) into rows keyed by header.
- * @param {string} text
- * @returns {{ headers: string[]; rows: Record<string, string>[] }}
+ * One CSV record: its cells as written (not trimmed) and the file line it starts on.
+ * @typedef {{ readonly line: number; readonly cells: readonly string[] }} CsvRecord
  */
-export function parseCsv(text) {
-  /** @type {string[][]} */
-  const lines = [];
+
+/**
+ * Split CSV text (comma or semicolon, quoted cells) into records. The one CSV
+ * tokenizer: `parseCsv` and the SAP LTP reader both read through it.
+ * `standardQuotes`: a quote opens a quoted cell only at the start of the cell,
+ * so an inch mark inside an unquoted description stays text. `unterminatedLine`
+ * is the line of a record whose quoted cell never closes, else null.
+ * @param {string} text
+ * @param {{ readonly standardQuotes?: boolean }} [opts]
+ * @returns {{ readonly records: readonly CsvRecord[]; readonly unterminatedLine: number | null }}
+ */
+export function csvRecords(text, opts = {}) {
+  /** @type {CsvRecord[]} */
+  const records = [];
   const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
   const delimiter = firstLine.includes(';') && !firstLine.includes(',') ? ';' : ',';
   let cell = '';
   /** @type {string[]} */
   let row = [];
   let quoted = false;
+  let line = 1;
+  let start = 1;
   for (let i = 0; i < text.length; i += 1) {
     const ch = text[i];
     if (quoted) {
@@ -941,24 +953,40 @@ export function parseCsv(text) {
         cell += '"';
         i += 1;
       } else if (ch === '"') quoted = false;
-      else cell += ch;
-    } else if (ch === '"') quoted = true;
+      else {
+        if (ch === '\n') line += 1;
+        cell += ch;
+      }
+    } else if (ch === '"' && (!opts.standardQuotes || cell === '')) quoted = true;
     else if (ch === delimiter) {
       row.push(cell);
       cell = '';
     } else if (ch === '\n' || ch === '\r') {
       if (ch === '\r' && text[i + 1] === '\n') i += 1;
       row.push(cell);
-      lines.push(row);
+      records.push({ line: start, cells: row });
+      line += 1;
+      start = line;
       row = [];
       cell = '';
     } else cell += ch;
   }
   if (cell !== '' || row.length > 0) {
     row.push(cell);
-    lines.push(row);
+    records.push({ line: start, cells: row });
   }
-  const nonBlank = lines.filter((l) => l.some((c) => c.trim() !== ''));
+  return { records, unterminatedLine: quoted ? start : null };
+}
+
+/**
+ * Parse CSV text (comma or semicolon, quoted cells) into rows keyed by header.
+ * @param {string} text
+ * @returns {{ headers: string[]; rows: Record<string, string>[] }}
+ */
+export function parseCsv(text) {
+  const nonBlank = csvRecords(text)
+    .records.map((r) => r.cells)
+    .filter((l) => l.some((c) => c.trim() !== ''));
   const headers = (nonBlank[0] ?? []).map((h) => h.trim());
   const rows = nonBlank.slice(1).map((l) => {
     /** @type {Record<string, string>} */

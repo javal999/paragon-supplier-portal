@@ -54,7 +54,35 @@ export const demandAnticipationEn = {
     'One file per series for many materials at once. One row covers every finished good that uses the material; the computed total comes from the FG plan and the BOM, and the upload is the override.',
   'ltpIn.batchFile': 'Batch file',
   'ltpIn.batchFormat':
-    'File: one row per material and week — material, week (a Monday, YYYY-MM-DD), quantity — for example RM-STEAR-7300,2026-11-16,1200',
+    'File: one row per material and week — material, week (a Monday, YYYY-MM-DD), quantity — for example RM-STEAR-7300,2026-11-16,1200. Or the SAP export as it is: a Component Code column and one column per week (ww.yyyy)',
+  'ltpIn.sapLayout.packaging': 'packaging material',
+  'ltpIn.sapLayout.rawMaterial': 'raw material',
+  'ltpIn.sapFormat': 'Detected format: SAP {{layout}} file',
+  'ltpIn.sapRows': 'Data rows: {{rows}}',
+  'ltpIn.sapWeeks':
+    'Weeks: {{from}} to {{to}} ({{weeks}} columns, Mondays {{fromDay}} to {{toDay}})',
+  'ltpIn.sapCounts': 'Components: {{upload}} will upload, {{skipped}} will be skipped',
+  'ltpIn.sapBomSum':
+    'All rows of a component are added together per week, including rows from different BOM alternatives.',
+  'ltpIn.sapSkipped.unknown': 'Skipped: not a material on this page',
+  'ltpIn.sapSkipped.mixedUom': 'Skipped: its rows use different units ({{units}})',
+  'ltpIn.sapShowTotals': 'Show weekly totals',
+  'ltpIn.sapHideTotals': 'Hide weekly totals',
+  'ltpIn.sapTotal': 'Total in the file',
+  'ltpIn.sapPages': 'Pages of components',
+  'ltpIn.sapPrev': 'Previous',
+  'ltpIn.sapNext': 'Next',
+  'ltpIn.sapRange': 'Components {{from}} to {{to}} of {{total}}',
+  'ltpIn.sapRefusal.quote': 'File refused: the quoted field on line {{line}} is never closed',
+  'ltpIn.sapRefusal.noRows': 'File refused: it has a header and no data row',
+  'ltpIn.sapRefusal.repeatedWeek': 'File refused: the week column {{week}} appears more than once',
+  'ltpIn.sapRefusal.noSuchWeek':
+    'File refused: the week column {{week}} is not a week of that year',
+  'ltpIn.sapRefusal.cellCount':
+    'File refused: line {{line}} has {{cells}} cells, the header has {{expected}}',
+  'ltpIn.sapRefusal.noComponent': 'File refused: line {{line}} has no Component Code',
+  'ltpIn.sapRefusal.quantity':
+    'File refused: line {{line}}, column {{week}}: "{{value}}" is not a quantity (digits, with an optional . for decimals)',
   'ltpIn.batchPreview': 'Preview: the upload beside the computed total',
   'ltpIn.batchMaterial': 'Material',
   'ltpIn.batchWeek': 'Week',
@@ -238,7 +266,35 @@ export const demandAnticipationId = {
     'Satu berkas per seri untuk banyak material sekaligus. Satu baris mencakup setiap finished good yang memakai material itu; total terhitung berasal dari rencana FG dan BOM, dan unggahan menjadi override-nya.',
   'ltpIn.batchFile': 'Berkas batch',
   'ltpIn.batchFormat':
-    'Berkas: satu baris per material dan minggu — material, minggu (hari Senin, YYYY-MM-DD), kuantitas — misalnya RM-STEAR-7300,2026-11-16,1200',
+    'Berkas: satu baris per material dan minggu — material, minggu (hari Senin, YYYY-MM-DD), kuantitas — misalnya RM-STEAR-7300,2026-11-16,1200. Atau ekspor SAP apa adanya: kolom Component Code dan satu kolom per minggu (ww.yyyy)',
+  'ltpIn.sapLayout.packaging': 'bahan kemas',
+  'ltpIn.sapLayout.rawMaterial': 'bahan baku',
+  'ltpIn.sapFormat': 'Format terdeteksi: berkas SAP {{layout}}',
+  'ltpIn.sapRows': 'Baris data: {{rows}}',
+  'ltpIn.sapWeeks':
+    'Minggu: {{from}} sampai {{to}} ({{weeks}} kolom, hari Senin {{fromDay}} sampai {{toDay}})',
+  'ltpIn.sapCounts': 'Komponen: {{upload}} akan diunggah, {{skipped}} akan dilewati',
+  'ltpIn.sapBomSum':
+    'Semua baris satu komponen dijumlahkan per minggu, termasuk baris dari alternatif BOM yang berbeda.',
+  'ltpIn.sapSkipped.unknown': 'Dilewati: bukan material di halaman ini',
+  'ltpIn.sapSkipped.mixedUom': 'Dilewati: barisnya memakai satuan yang berbeda ({{units}})',
+  'ltpIn.sapShowTotals': 'Tampilkan total mingguan',
+  'ltpIn.sapHideTotals': 'Sembunyikan total mingguan',
+  'ltpIn.sapTotal': 'Total di berkas',
+  'ltpIn.sapPages': 'Halaman komponen',
+  'ltpIn.sapPrev': 'Sebelumnya',
+  'ltpIn.sapNext': 'Berikutnya',
+  'ltpIn.sapRange': 'Komponen {{from}} sampai {{to}} dari {{total}}',
+  'ltpIn.sapRefusal.quote': 'Berkas ditolak: kolom berkutip di baris {{line}} tidak pernah ditutup',
+  'ltpIn.sapRefusal.noRows': 'Berkas ditolak: ada baris judul tetapi tidak ada baris data',
+  'ltpIn.sapRefusal.repeatedWeek': 'Berkas ditolak: kolom minggu {{week}} muncul lebih dari sekali',
+  'ltpIn.sapRefusal.noSuchWeek':
+    'Berkas ditolak: kolom minggu {{week}} bukan minggu pada tahun itu',
+  'ltpIn.sapRefusal.cellCount':
+    'Berkas ditolak: baris {{line}} berisi {{cells}} kolom, baris judul berisi {{expected}}',
+  'ltpIn.sapRefusal.noComponent': 'Berkas ditolak: baris {{line}} tidak punya Component Code',
+  'ltpIn.sapRefusal.quantity':
+    'Berkas ditolak: baris {{line}}, kolom {{week}}: "{{value}}" bukan kuantitas (angka, dengan . opsional untuk desimal)',
   'ltpIn.batchPreview': 'Pratinjau: unggahan di samping total terhitung',
   'ltpIn.batchMaterial': 'Material',
   'ltpIn.batchWeek': 'Minggu',
