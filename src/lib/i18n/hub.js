@@ -251,7 +251,9 @@ export const hubEn = {
 
   // Sample data marker (SC-04)
   'hub.sample.label': 'Sample data',
-  'hub.sample.hint':
+  'hub.sample.hint': 'Figures are examples. Actions work, but changes reset when the page reloads.',
+  // Shown only in a supplier user-test load that saves the work (`isWorkKept`).
+  'hub.sample.hintKept':
     'Figures are examples. Actions work, and this browser keeps your changes when the page reloads.'
 };
 
@@ -462,5 +464,7 @@ export const hubId = {
 
   'hub.sample.label': 'Data contoh',
   'hub.sample.hint':
+    'Angka hanya contoh. Tindakan berjalan, tetapi perubahan hilang saat halaman dimuat ulang.',
+  'hub.sample.hintKept':
     'Angka hanya contoh. Tindakan berjalan, dan browser ini menyimpan perubahan Anda saat halaman dimuat ulang.'
 };

@@ -9,14 +9,22 @@
 // typed into a form that was never sent, and files picked in a session (they
 // are not commands). Work stays in the browser it was done in.
 //
-// A replayed command that is refused now (the data moved on) is dropped from
-// the log and reported, never shown to the participant. To start again from
-// the prepared setup, remove the key below (or `localStorage.clear()`).
+// A replayed command that is refused now (the data moved on) leaves the log and
+// is kept, with the reason, under `UT_SKIPPED_KEY`, so a researcher can read what
+// a participant did that could not be applied again. The participant is not told.
+// To start again from the prepared setup, open the test link with `ut=0`
+// (`src/lib/utMode.js`), or remove the keys below.
+//
+// MOCK ONLY. This replays writes against the in-memory service, which is safe
+// because a reload discards them. Against a real backend (`httpDataService`)
+// every reload would send the same writes again. Delete this seam when that
+// service lands, and replay only through `mockDataService.commands` until then.
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { CommandInput, CommandResult, ICommandService, IDataService, QueryScope } from '../types' */
 
 export const UT_LOG_KEY = 'paragon.utLog';
+export const UT_SKIPPED_KEY = 'paragon.utLog.skipped';
 
 /** @typedef {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} UtStorage */
 
@@ -49,6 +57,21 @@ function writeCommandLog(storage, log) {
     storage.setItem(UT_LOG_KEY, JSON.stringify(log));
   } catch (err) {
     console.error('[UT setup] the work could not be saved for a reload:', err);
+  }
+}
+
+/**
+ * The commands a replay could not apply, with the reason. Each replay writes
+ * this afresh, so it always describes the last reload. An empty list removes it.
+ * @param {UtStorage} storage
+ * @param {{ entry: LoggedCommand; reason?: string }[]} skipped
+ */
+function writeSkippedLog(storage, skipped) {
+  try {
+    if (skipped.length === 0) storage.removeItem(UT_SKIPPED_KEY);
+    else storage.setItem(UT_SKIPPED_KEY, JSON.stringify(skipped));
+  } catch (err) {
+    console.error('[UT setup] the skipped work could not be saved:', err);
   }
 }
 
@@ -105,8 +128,9 @@ export function withCommandLog(inner, storage) {
 
 /**
  * Dispatch the saved log again, in order. Correlation ids are new on a replay,
- * so a settle is mapped to the id its dispatch got this time. The log is
- * rewritten with what was applied, under the new ids.
+ * so a settle, and a `causationId` that names an earlier saved command, are
+ * mapped to the id that command got this time. The log is rewritten with what
+ * was applied, under the new ids. What was not applied is saved apart.
  * @param {ICommandService} commands the UNLOGGED commands
  * @param {UtStorage} storage
  * @returns {Promise<{ applied: number; skipped: { entry: LoggedCommand; reason?: string }[] }>}
@@ -121,14 +145,21 @@ export async function replayCommandLog(commands, storage) {
   for (const entry of readCommandLog(storage)) {
     try {
       if (entry.kind === 'dispatch') {
+        const causationId = entry.causationId
+          ? (ids.get(entry.causationId) ?? entry.causationId)
+          : undefined;
         /** @type {CommandResult} */
-        const result = await commands.dispatch(entry.scope, entry.input, entry.causationId);
+        const result = await commands.dispatch(entry.scope, entry.input, causationId);
         if (result.status === 'failed') {
           skipped.push({ entry, reason: result.reason });
           continue;
         }
         ids.set(entry.correlationId, result.correlationId);
-        kept.push({ ...entry, correlationId: result.correlationId });
+        kept.push({
+          ...entry,
+          ...(causationId ? { causationId } : {}),
+          correlationId: result.correlationId
+        });
       } else {
         const correlationId = ids.get(entry.correlationId);
         const status = correlationId ? await commands.settle(entry.scope, correlationId) : null;
@@ -143,5 +174,6 @@ export async function replayCommandLog(commands, storage) {
     }
   }
   writeCommandLog(storage, kept);
+  writeSkippedLog(storage, skipped);
   return { applied: kept.length, skipped };
 }

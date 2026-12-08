@@ -16,7 +16,8 @@ JSDoc types, served by Vercel behind a password gate.
 
 Today it is a **prototype on sample data held in the browser**. There is no
 backend, no SAP connection and no email. The hub's own rules, refusals and
-calculations are real; anything a user changes is lost on reload.
+calculations are real; anything a user changes is lost on reload, except in the
+supplier user-test mode, which keeps a participant's work in their own browser.
 
 ![Node 24](https://img.shields.io/badge/node-24-339933)
 ![React 19](https://img.shields.io/badge/react-19-61dafb)
@@ -592,7 +593,7 @@ GATE_USER=demo GATE_PASSWORD=demo GATE_SECRET=change-me \
 | `VITE_CHAOS=on` | `src/main.jsx` | Dev only: random latency and failures in the mock |
 | `VITE_CHAOS_MIN_MS`, `_MAX_MS`, `_FAILURE_RATE` | `withChaos.js` | Chaos tuning, defaults 200 / 900 / 0.15 |
 
-The supplier user test needs no variable. At every startup the two PTI setups are applied (`utSupplierSeed.js`), and the commands sent in this browser are saved in localStorage and replayed, so a reload keeps the work (`withCommandLog.js`). To start again from the prepared setup, clear the `paragon.utLog` key or run `localStorage.clear()`.
+The supplier user test is opt-in and needs no variable. Open the test link, `<host>/#/login?ut=1` (or `<host>/?ut=1#/login`). The portal then applies the two PTI setups (`utSupplierSeed.js`), saves the commands that browser sends in `localStorage`, and replays them after a reload (`withCommandLog.js`). That browser remembers the mode. Every other visit is unchanged: fixtures only, and a reload resets. To end a session and clear the saved work, open `<host>/#/login?ut=0`. A browser that refuses writes still gets the setup, and the sample-data banner then says changes reset, because they do. Work that a replay could not apply again is kept under `paragon.utLog.skipped`. The decision logic is `src/lib/utMode.js`.
 
 ## Status
 
@@ -637,7 +638,7 @@ the RFQ that never auto-closes. Raise those as known, not as new defects.
 |---|---|---|
 | BL-24 | Real SAP integration | Backend (Stage F), interface choice BL-11 |
 | BL-28 | Real sign-in | Backend |
-| BL-30 | Durable storage; today every change is lost on reload | Backend |
+| BL-30 | Durable storage; today changes live in the browser's memory and are lost on reload, except in the supplier user-test mode, which replays them from that browser's `localStorage` | Backend |
 | BL-26, BL-120 | Email notifications | Backend |
 | BL-27 | File storage (the seam is built) | Backend |
 | BL-101 | Engine publishing to suppliers | SOMO ratification |
