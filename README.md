@@ -592,6 +592,8 @@ GATE_USER=demo GATE_PASSWORD=demo GATE_SECRET=change-me \
 | `VITE_CHAOS=on` | `src/main.jsx` | Dev only: random latency and failures in the mock |
 | `VITE_CHAOS_MIN_MS`, `_MAX_MS`, `_FAILURE_RATE` | `withChaos.js` | Chaos tuning, defaults 200 / 900 / 0.15 |
 
+The supplier user test needs no variable. At every startup the two PTI setups are applied (`utSupplierSeed.js`), and the commands sent in this browser are saved in localStorage and replayed, so a reload keeps the work (`withCommandLog.js`). To start again from the prepared setup, clear the `paragon.utLog` key or run `localStorage.clear()`.
+
 ## Status
 
 The portal is a **prototype, pre-UAT**. The charter plans build from Oct 2026

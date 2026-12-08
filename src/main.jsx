@@ -12,6 +12,8 @@ import { seedSourceableRequisition } from '@services/data/mock/requisitionSeed';
 import { seedSupplierApplications } from '@services/data/mock/applicationSeed';
 import { seedRopFisikDraft } from '@services/data/mock/ropFisikDraftSeed';
 import { seedWalkthroughSstp } from '@services/data/mock/walkthroughSstpSeed';
+import { seedUserTestSetup } from '@services/data/mock/utSupplierSeed';
+import { replayCommandLog, withCommandLog } from '@services/data/mock/withCommandLog';
 import { withChaos, chaosConfigFromEnv } from '@services/data/mock/withChaos';
 import { queryClient } from '@services/query/queryClient';
 /** @import { IDataService } from '@services/data/types' */
@@ -23,10 +25,25 @@ import '@styles/tailwind.css';
 // Chaos is dev-only and opt-in (VITE_CHAOS=on). import.meta.env.DEV is false
 // in the production build, so withChaos is tree-shaken out of the Vercel bundle.
 /** @type {IDataService} */
-const service =
+const baseService =
   import.meta.env.DEV && import.meta.env.VITE_CHAOS === 'on'
     ? withChaos(mockDataService, chaosConfigFromEnv())
     : mockDataService;
+
+// Supplier user test — each command is saved in this browser and replayed
+// after a reload (`withCommandLog.js`), so a participant keeps their work.
+// Where the browser refuses storage, the app runs as before: a reload resets.
+const savedWork = (() => {
+  try {
+    return window.localStorage;
+  } catch (err) {
+    console.error('[UT setup] this browser offers no storage; a reload resets:', err);
+    return null;
+  }
+})();
+
+/** @type {IDataService} */
+const service = savedWork ? withCommandLog(baseService, savedWork) : baseService;
 
 const renderApp = () =>
   ReactDOM.createRoot(
@@ -123,5 +140,22 @@ seedEnforcementLedger()
   })
   .catch((err) => {
     console.error('[BL-199] the ROP Fisik draft seed threw:', err);
+  })
+  // Supplier user test — the two PTI setups, then the participant's saved
+  // work, so a reload returns to where they were. Same contract: idempotent,
+  // a refusal is reported, the app renders either way.
+  .then(async () => {
+    const outcome = await seedUserTestSetup();
+    if (outcome.refused.length > 0) {
+      console.error('[UT setup] a setup was refused:', outcome.refused);
+    }
+    if (!savedWork) return;
+    const replay = await replayCommandLog(baseService.commands, savedWork);
+    if (replay.skipped.length > 0) {
+      console.error('[UT setup] some saved work could not be applied again:', replay.skipped);
+    }
+  })
+  .catch((err) => {
+    console.error('[UT setup] the user-test setup threw:', err);
   })
   .then(renderApp);
