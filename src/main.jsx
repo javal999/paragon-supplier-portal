@@ -12,6 +12,14 @@ import { seedSourceableRequisition } from '@services/data/mock/requisitionSeed';
 import { seedSupplierApplications } from '@services/data/mock/applicationSeed';
 import { seedRopFisikDraft } from '@services/data/mock/ropFisikDraftSeed';
 import { seedWalkthroughSstp } from '@services/data/mock/walkthroughSstpSeed';
+import { seedUserTestSetup } from '@services/data/mock/utSupplierSeed';
+import {
+  UT_LOG_KEY,
+  UT_SKIPPED_KEY,
+  replayCommandLog,
+  withCommandLog
+} from '@services/data/mock/withCommandLog';
+import { resolveUtMode, setWorkKept } from '@lib/utMode';
 import { withChaos, chaosConfigFromEnv } from '@services/data/mock/withChaos';
 import { queryClient } from '@services/query/queryClient';
 /** @import { IDataService } from '@services/data/types' */
@@ -23,10 +31,31 @@ import '@styles/tailwind.css';
 // Chaos is dev-only and opt-in (VITE_CHAOS=on). import.meta.env.DEV is false
 // in the production build, so withChaos is tree-shaken out of the Vercel bundle.
 /** @type {IDataService} */
-const service =
+const baseService =
   import.meta.env.DEV && import.meta.env.VITE_CHAOS === 'on'
     ? withChaos(mockDataService, chaosConfigFromEnv())
     : mockDataService;
+
+// Supplier user test — OPT-IN (`src/lib/utMode.js`). Only a visit through the
+// test link (`?ut=1`) gets the prepared setup, and the commands that browser
+// sends are saved and replayed after a reload (`withCommandLog.js`). Every other
+// visit runs as it always did: fixtures, and a reload resets. Where the browser
+// refuses a write, the setup still applies and nothing is saved, and the
+// sample-data banner says so (`isWorkKept`).
+const utStorage = (() => {
+  try {
+    return window.localStorage;
+  } catch (err) {
+    console.error('[UT setup] this browser offers no storage; a reload resets:', err);
+    return null;
+  }
+})();
+
+const utMode = resolveUtMode(utStorage, window.location, [UT_LOG_KEY, UT_SKIPPED_KEY]);
+setWorkKept(utMode.keep);
+
+/** @type {IDataService} */
+const service = utMode.keep && utStorage ? withCommandLog(baseService, utStorage) : baseService;
 
 const renderApp = () =>
   ReactDOM.createRoot(
@@ -123,5 +152,26 @@ seedEnforcementLedger()
   })
   .catch((err) => {
     console.error('[BL-199] the ROP Fisik draft seed threw:', err);
+  })
+  // Supplier user test, opt-in (`utMode`) — the two PTI setups, then the
+  // participant's saved work, so a reload returns to where they were. Same
+  // contract: idempotent, a refusal is reported, the app renders either way.
+  // The replay goes through `mockDataService.commands`, never the chaos
+  // wrapper (a random failure would drop saved work) and never a future
+  // `httpDataService` (a replay would send the writes again).
+  .then(async () => {
+    if (!utMode.setup) return;
+    const outcome = await seedUserTestSetup();
+    if (outcome.refused.length > 0) {
+      console.error('[UT setup] a setup was refused:', outcome.refused);
+    }
+    if (!utMode.keep || !utStorage) return;
+    const replay = await replayCommandLog(mockDataService.commands, utStorage);
+    if (replay.skipped.length > 0) {
+      console.error('[UT setup] some saved work could not be applied again:', replay.skipped);
+    }
+  })
+  .catch((err) => {
+    console.error('[UT setup] the user-test setup threw:', err);
   })
   .then(renderApp);
