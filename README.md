@@ -313,6 +313,14 @@ fails closed with a 503. The gate lives outside `src/` so its tests
 (`npm run test:gate`, `node --test`) never mix with the app suite. This gate
 protects a prototype; it is **not** user sign-in. Real sign-in is BL-28.
 
+After a correct password the gate returns the reader to the link they first
+opened, so a link such as `/?ut=1#/login` keeps its `ut=1` through sign-in.
+The gate page carries that link in a hidden `next` field: the server fills in
+the path and query, and a one-line script adds the part after `#`, which
+never reaches the server. `safeNext` in [`gate/handler.js`](gate/handler.js)
+accepts only a path on this site and sends anything else to `/`, so the field
+cannot redirect a reader to another site.
+
 ### Why JavaScript with JSDoc, and not TypeScript
 
 The owner ruled on 2026-10-02 that the portal matches the company React
@@ -479,12 +487,12 @@ findings at `17c403c4`, a STRIDE table and a five-phase fix plan.
 | | |
 |---|---|
 | **Authentication** | One shared username and password, compared in constant time on both fields so the response does not reveal which was wrong; success issues an HMAC-SHA256 signed session (claims version and expiry checked on every request) — [`gate/handler.js`](gate/handler.js), [`gate/session.js`](gate/session.js), tested by `npm run test:gate` ([`gate/session.test.js`](gate/session.test.js)) |
-| **Session cookie** | `HttpOnly; Secure; SameSite=Lax`, 7-day `Max-Age`; logout clears it — [`gate/handler.js:13,50-52`](gate/handler.js) |
+| **Session cookie** | `HttpOnly; Secure; SameSite=Lax`, 7-day `Max-Age`; logout clears it — [`gate/handler.js:13,73-76`](gate/handler.js) |
 | **Secrets handling** | `GATE_USER`, `GATE_PASSWORD` and `GATE_SECRET` are server-side variables read at the edge, never `VITE_`-prefixed, so never bundled; the only `VITE_` variables in `src/` are the four `VITE_CHAOS*` test switches. `.env*` is git-ignored — [`middleware.js`](middleware.js), [`.gitignore:18`](.gitignore) |
-| **Fail closed** | Any missing gate secret returns 503 for every path rather than serving the app or accepting a token signed with an empty secret — [`gate/handler.js:70-72`](gate/handler.js) |
-| **Bundle exposure** | The middleware matches `/(.*)` and runs before the SPA rewrite, so the app shell and every `/assets/*` chunk need a valid session; only `/robots.txt` and `/favicon.ico` pass — [`middleware.js`](middleware.js), [`gate/handler.js:66`](gate/handler.js) |
+| **Fail closed** | Any missing gate secret returns 503 for every path rather than serving the app or accepting a token signed with an empty secret — [`gate/handler.js:94-96`](gate/handler.js) |
+| **Bundle exposure** | The middleware matches `/(.*)` and runs before the SPA rewrite, so the app shell and every `/assets/*` chunk need a valid session; only `/robots.txt` and `/favicon.ico` pass — [`middleware.js`](middleware.js), [`gate/handler.js:90`](gate/handler.js) |
 | **Indexing** | `X-Robots-Tag: noindex, nofollow` and a robots meta tag on the gate page — [`gate/handler.js:16`](gate/handler.js), [`gate/render.js:66`](gate/render.js) |
-| **Input and injection** | No server-side input exists beyond the login form, whose malformed body is treated as a failed attempt; `src/` contains no `dangerouslySetInnerHTML`, so all text goes through React escaping — [`gate/handler.js:86-88`](gate/handler.js) |
+| **Input and injection** | No server-side input exists beyond the login form, whose malformed body is treated as a failed attempt. Its `next` field is accepted only as a path on this site (`safeNext`) and is HTML-escaped on the gate page, so it is neither an open redirect nor a reflected-XSS surface; `src/` contains no `dangerouslySetInnerHTML`, so all text goes through React escaping — [`gate/handler.js:46-61,112-114`](gate/handler.js), [`gate/render.js`](gate/render.js), tested by [`gate/handler.test.js`](gate/handler.test.js) |
 
 npm audit: **15 advisories** across 604 packages — 2 critical, 9 high, 3
 moderate, 1 low; **4 high** in the production tree, all in the
@@ -507,7 +515,7 @@ audit (R-05).
 | R-04 | **Security headers cover the gate page only.** `X-Frame-Options`, `nosniff` and `Referrer-Policy` are set on gate responses; authenticated app responses pass through `next()` without them, and [`vercel.json`](vercel.json) sets no `headers` and no Content-Security-Policy. | *Open:* not yet decided | Add a `headers` block to `vercel.json` with the same four headers plus a CSP. |
 | R-05 | **15 known dependency advisories and no audit gate.** Neither the merge gate in [`.gitlab-ci.yml`](.gitlab-ci.yml) nor the manual [`.github/workflows/gates.yml`](.github/workflows/gates.yml) runs `npm audit`; 4 high advisories sit in the production chain. | *Open:* not yet decided | Upgrade `@vercel/functions`, `vite` and `vitest`; add `npm audit --omit=dev --audit-level=high` to the gates. |
 | R-06 | **Credential length leaks by timing.** `timingSafeEqual` returns early when lengths differ ([`gate/session.js:43-46`](gate/session.js)), so response time can reveal the username and password lengths. | *Open:* not yet decided | Compare HMACs of both strings, which are fixed length. |
-| R-07 | **Logout is a GET.** Any page can sign a user out with a link to `/__gate/logout` ([`gate/handler.js:74-76`](gate/handler.js)). | *Open:* not yet decided | Accept logout on POST only. |
+| R-07 | **Logout is a GET.** Any page can sign a user out with a link to `/__gate/logout` ([`gate/handler.js:98-100`](gate/handler.js)). | *Open:* not yet decided | Accept logout on POST only. |
 | R-08 | **No access or security logging in the repo.** The gate records no failed logins; only Vercel's platform logs exist. | *Open:* not yet decided | Log failed attempts with IP at the edge; set a retention period. |
 | R-01 | **Authorization is client-side.** Roles, tenant scoping and transition checks run in the browser ([`src/services/transitions/`](src/services/transitions/)). Stored roles are filtered to those the persona may hold, but the persona and tenant themselves are read from `localStorage` ([`src/context/identitySources.js:50-100`](src/context/identitySources.js)), so anyone past the gate can act as any seat the portal offers. | *Accepted:* README states client-side scoping is "acceptable only because there is no real data" ([`README.md:290-291`](README.md)) | Move every check behind `httpDataService` when the backend lands; BL-28 for identity. |
 
@@ -593,7 +601,7 @@ GATE_USER=demo GATE_PASSWORD=demo GATE_SECRET=change-me \
 | `VITE_CHAOS=on` | `src/main.jsx` | Dev only: random latency and failures in the mock |
 | `VITE_CHAOS_MIN_MS`, `_MAX_MS`, `_FAILURE_RATE` | `withChaos.js` | Chaos tuning, defaults 200 / 900 / 0.15 |
 
-The supplier user test is opt-in and needs no variable. Open the test link, `<host>/#/login?ut=1` (or `<host>/?ut=1#/login`). The portal then applies the two PTI setups (`utSupplierSeed.js`), saves the commands that browser sends in `localStorage`, and replays them after a reload (`withCommandLog.js`). That browser remembers the mode. Every other visit is unchanged: fixtures only, and a reload resets. To end a session and clear the saved work, open `<host>/#/login?ut=0`. A browser that refuses writes still gets the setup, and the sample-data banner then says changes reset, because they do. Work that a replay could not apply again is kept under `paragon.utLog.skipped`. The decision logic is `src/lib/utMode.js`.
+The supplier user test is opt-in and needs no variable. Open the test link, `<host>/?ut=1#/login` (or `<host>/#/login?ut=1`). A reader who is not signed in yet sees the password page first and is returned to the same link after it, so the link needs opening only once. The portal then applies the two PTI setups (`utSupplierSeed.js`), saves the commands that browser sends in `localStorage`, and replays them after a reload (`withCommandLog.js`). That browser remembers the mode. Every other visit is unchanged: fixtures only, and a reload resets. To end a session and clear the saved work, open `<host>/#/login?ut=0`. A browser that refuses writes still gets the setup, and the sample-data banner then says changes reset, because they do. Work that a replay could not apply again is kept under `paragon.utLog.skipped`. The decision logic is `src/lib/utMode.js`.
 
 ## Status
 
