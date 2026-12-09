@@ -88,9 +88,20 @@ const FOOTER = `
     &copy; 2026 PT Paragon Technology and Innovation
   </div>`;
 
+const escapeAttr = (s) =>
+  String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
 // The access-request screen. `error` is a fixed, code-controlled string (never
-// user input) so there is nothing to escape / no reflected-XSS surface.
-export function renderGatePage({ error } = {}) {
+// user input). `next` is the link the reader opened, already checked by
+// `safeNext` and escaped here. The server never sees the part after `#`, so a
+// one-line script adds it to `next` before the form is sent; without the
+// script the reader still returns to the path and query.
+export function renderGatePage({ error, next = '/' } = {}) {
   const inner = `
   <div class="card">
     ${BRAND}
@@ -98,6 +109,7 @@ export function renderGatePage({ error } = {}) {
     <div class="note">This is a pre-release prototype for authorized reviewers.<br />Please sign in to continue.</div>
     ${error ? `<div class="err">${error}</div>` : ''}
     <form method="POST" action="/__gate/login" autocomplete="off">
+      <input id="next" name="next" type="hidden" value="${escapeAttr(next)}" />
       <div class="field">
         <label for="username">Username</label>
         <input id="username" name="username" type="text" autofocus autocapitalize="off" spellcheck="false" />
@@ -108,6 +120,12 @@ export function renderGatePage({ error } = {}) {
       </div>
       <button class="submit" type="submit">Enter</button>
     </form>
+    <script>
+      (function () {
+        var f = document.getElementById('next');
+        if (f && location.hash && f.value.indexOf('#') < 0) f.value += location.hash;
+      })();
+    </script>
   </div>
   ${FOOTER}`;
   return shell('Prototype access · Paragon Supplier Portal', inner);
