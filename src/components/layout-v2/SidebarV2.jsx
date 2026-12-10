@@ -1,5 +1,5 @@
 /** @import React from 'react' */
-import { useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
@@ -8,6 +8,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { mockSuppliers } from '@data/mockSuppliers';
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
 import { NO_PERSON } from '@context/noPerson';
+import { isUtMode } from '@lib/utMode';
 /** @import { Persona } from './navConfig' */
 import { HOME_PATH, isItemActive, navFor } from './navConfig';
 import { useHubRole } from './hubRole';
@@ -68,6 +69,21 @@ const SidebarV2 = ({ id, open = false, onClose }) => {
   const currentPath = `${location.pathname}`;
   const { identity, setIdentity } = useCurrentIdentity();
   const persona = identity.personaType;
+
+  // User-test mode is supplier-only: no side switch, and a PTI seat left in
+  // this browser from an earlier visit is moved to the supplier side.
+  const supplierOnly = isUtMode();
+  useEffect(() => {
+    if (!supplierOnly || persona !== 'buyer') return;
+    setIdentity({
+      personaType: 'supplier',
+      supplierId: SEED_SUPPLIER_ID,
+      supplierName: SEED_SUPPLIER_NAME,
+      businessRoles: SEEDED_SEAT_ROLES.supplier,
+      actor: NO_PERSON
+    });
+    navigate(HOME_PATH.supplier, { replace: true });
+  }, [supplierOnly, persona, setIdentity, navigate]);
 
   const [hubRole] = useHubRole();
   const groups = navFor(persona, hubRole);
@@ -139,56 +155,60 @@ const SidebarV2 = ({ id, open = false, onClose }) => {
           </div>
         ) : null}
         {/* Persona toggle */}
-        <div className="mt-4 mb-6 mx-3">
-          <div
-            role="group"
-            aria-label={t('hub.persona.groupLabel')}
-            className="bg-bg-hover rounded-full h-8 p-0.5 flex"
-          >
-            <button
-              type="button"
-              aria-pressed={persona === 'buyer'}
-              onClick={() => {
-                setIdentity({
-                  personaType: 'buyer',
-                  supplierId: null,
-                  supplierName: null,
-                  businessRoles: SEEDED_SEAT_ROLES.buyer,
-                  actor: NO_PERSON
-                });
-                navigate(HOME_PATH.buyer);
-                onClose?.();
-              }}
-              className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                persona === 'buyer' ? 'bg-white shadow-sm text-text-primary' : 'text-text-tertiary'
-              }`}
+        {!supplierOnly && (
+          <div className="mt-4 mb-6 mx-3">
+            <div
+              role="group"
+              aria-label={t('hub.persona.groupLabel')}
+              className="bg-bg-hover rounded-full h-8 p-0.5 flex"
             >
-              {t('hub.persona.pti')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={persona === 'supplier'}
-              onClick={() => {
-                setIdentity({
-                  personaType: 'supplier',
-                  supplierId: SEED_SUPPLIER_ID,
-                  supplierName: SEED_SUPPLIER_NAME,
-                  businessRoles: SEEDED_SEAT_ROLES.supplier,
-                  actor: NO_PERSON
-                });
-                navigate(HOME_PATH.supplier);
-                onClose?.();
-              }}
-              className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                persona === 'supplier'
-                  ? 'bg-white shadow-sm text-text-primary'
-                  : 'text-text-tertiary'
-              }`}
-            >
-              {t('hub.persona.supplier')}
-            </button>
+              <button
+                type="button"
+                aria-pressed={persona === 'buyer'}
+                onClick={() => {
+                  setIdentity({
+                    personaType: 'buyer',
+                    supplierId: null,
+                    supplierName: null,
+                    businessRoles: SEEDED_SEAT_ROLES.buyer,
+                    actor: NO_PERSON
+                  });
+                  navigate(HOME_PATH.buyer);
+                  onClose?.();
+                }}
+                className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  persona === 'buyer'
+                    ? 'bg-white shadow-sm text-text-primary'
+                    : 'text-text-tertiary'
+                }`}
+              >
+                {t('hub.persona.pti')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={persona === 'supplier'}
+                onClick={() => {
+                  setIdentity({
+                    personaType: 'supplier',
+                    supplierId: SEED_SUPPLIER_ID,
+                    supplierName: SEED_SUPPLIER_NAME,
+                    businessRoles: SEEDED_SEAT_ROLES.supplier,
+                    actor: NO_PERSON
+                  });
+                  navigate(HOME_PATH.supplier);
+                  onClose?.();
+                }}
+                className={`flex-1 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                  persona === 'supplier'
+                    ? 'bg-white shadow-sm text-text-primary'
+                    : 'text-text-tertiary'
+                }`}
+              >
+                {t('hub.persona.supplier')}
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Nav groups */}
         <nav

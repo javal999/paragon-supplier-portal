@@ -6,6 +6,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { mockSuppliers } from '@data/mockSuppliers';
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
 import { NO_PERSON } from '@context/noPerson';
+import { isUtMode, verifyUtSupplier } from '@lib/utMode';
 
 const NAVY = 'var(--pds-color-text-primary)';
 const TEAL = 'var(--pds-color-accent)';
@@ -40,7 +41,11 @@ const Login = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { setIdentity } = useCurrentIdentity();
-  const [activeTab, setActiveTab] = useState(/** @type {'buyer' | 'supplier'} */ ('buyer'));
+  // User-test mode shows the supplier sign-in only (`src/lib/utMode.js`).
+  const supplierOnly = isUtMode();
+  const [activeTab, setActiveTab] = useState(
+    /** @type {'buyer' | 'supplier'} */ (supplierOnly ? 'supplier' : 'buyer')
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
@@ -66,7 +71,15 @@ const Login = () => {
     navigate('/supplier/home');
   };
 
-  const handleSignIn = () => {
+  const [failed, setFailed] = useState(false);
+
+  const handleSignIn = async () => {
+    if (supplierOnly) {
+      // User-test mode checks the pair; every other visit signs in by tab only.
+      if (await verifyUtSupplier(email, password)) signInAsSupplier();
+      else setFailed(true);
+      return;
+    }
     if (activeTab === 'buyer') signInAsBuyer();
     else signInAsSupplier();
   };
@@ -134,44 +147,46 @@ const Login = () => {
         </div>
 
         {/* Tabs */}
-        <div
-          style={{
-            display: 'flex',
-            borderBottom: '1px solid var(--pds-color-border-default)',
-            marginBottom: '24px'
-          }}
-        >
-          {
-            /** @type {const} */ ([
-              ['buyer', 'login.tab.buyer'],
-              ['supplier', 'login.tab.supplier']
-            ]).map(([tab, labelKey]) => (
-              <button
-                key={tab}
-                onClick={() => setActiveTab(tab)}
-                style={{
-                  flex: 1,
-                  padding: '10px 0',
-                  border: 'none',
-                  background: 'transparent',
-                  cursor: 'pointer',
-                  fontSize: '13px',
-                  fontWeight: activeTab === tab ? 700 : 500,
-                  color: activeTab === tab ? (tab === 'buyer' ? NAVY : TEAL) : MUTED,
-                  borderBottom:
-                    activeTab === tab
-                      ? `2px solid ${tab === 'buyer' ? NAVY : TEAL}`
-                      : '2px solid transparent',
-                  marginBottom: '-1px',
-                  fontFamily: 'inherit',
-                  transition: 'all 0.15s'
-                }}
-              >
-                {t(labelKey)}
-              </button>
-            ))
-          }
-        </div>
+        {!supplierOnly && (
+          <div
+            style={{
+              display: 'flex',
+              borderBottom: '1px solid var(--pds-color-border-default)',
+              marginBottom: '24px'
+            }}
+          >
+            {
+              /** @type {const} */ ([
+                ['buyer', 'login.tab.buyer'],
+                ['supplier', 'login.tab.supplier']
+              ]).map(([tab, labelKey]) => (
+                <button
+                  key={tab}
+                  onClick={() => setActiveTab(tab)}
+                  style={{
+                    flex: 1,
+                    padding: '10px 0',
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    fontWeight: activeTab === tab ? 700 : 500,
+                    color: activeTab === tab ? (tab === 'buyer' ? NAVY : TEAL) : MUTED,
+                    borderBottom:
+                      activeTab === tab
+                        ? `2px solid ${tab === 'buyer' ? NAVY : TEAL}`
+                        : '2px solid transparent',
+                    marginBottom: '-1px',
+                    fontFamily: 'inherit',
+                    transition: 'all 0.15s'
+                  }}
+                >
+                  {t(labelKey)}
+                </button>
+              ))
+            }
+          </div>
+        )}
 
         {/* Form */}
         <div
@@ -188,12 +203,12 @@ const Login = () => {
                   marginBottom: '5px'
                 }}
               >
-                {t('login.email')}
+                {supplierOnly ? t('login.username') : t('login.email')}
               </span>
               <input
-                type="email"
+                type={supplierOnly ? 'text' : 'email'}
                 style={INPUT_STYLE}
-                placeholder="you@example.com"
+                placeholder={supplierOnly ? '' : 'you@example.com'}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSignIn()}
@@ -223,6 +238,12 @@ const Login = () => {
               />
             </label>
           </div>
+
+          {failed && (
+            <div role="alert" style={{ color: 'var(--pds-color-danger)', fontSize: '12px' }}>
+              {t('login.invalid')}
+            </div>
+          )}
 
           <button
             onClick={handleSignIn}
@@ -285,63 +306,73 @@ const Login = () => {
           </div>
         </div>
 
-        {/* Divider — the demo notice. BL-84: it was an English literal in both
+        {!supplierOnly && (
+          <>
+            {/* Divider — the demo notice. BL-84: it was an English literal in both
             locales; it now reads from the active locale. */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '20px 0' }}>
-          <div style={{ flex: 1, height: '1px', background: 'var(--pds-color-border-default)' }} />
-          <span style={{ fontSize: '11px', color: MUTED, whiteSpace: 'nowrap', fontWeight: 500 }}>
-            {t('login.demoMode')}
-          </span>
-          <div style={{ flex: 1, height: '1px', background: 'var(--pds-color-border-default)' }} />
-        </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '20px 0' }}>
+              <div
+                style={{ flex: 1, height: '1px', background: 'var(--pds-color-border-default)' }}
+              />
+              <span
+                style={{ fontSize: '11px', color: MUTED, whiteSpace: 'nowrap', fontWeight: 500 }}
+              >
+                {t('login.demoMode')}
+              </span>
+              <div
+                style={{ flex: 1, height: '1px', background: 'var(--pds-color-border-default)' }}
+              />
+            </div>
 
-        {/* Demo buttons */}
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            onClick={handleViewAsBuyer}
-            style={{
-              flex: 1,
-              padding: '9px',
-              border: `1.5px solid var(--pds-color-border-strong)`,
-              borderRadius: '6px',
-              background: 'white',
-              cursor: 'pointer',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: NAVY,
-              fontFamily: 'inherit',
-              transition: 'border-color 0.15s'
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = NAVY)}
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.borderColor = 'var(--pds-color-border-strong)')
-            }
-          >
-            {t('login.viewAsBuyer')}
-          </button>
-          <button
-            onClick={handleViewAsSupplier}
-            style={{
-              flex: 1,
-              padding: '9px',
-              border: `1.5px solid var(--pds-color-border-strong)`,
-              borderRadius: '6px',
-              background: 'white',
-              cursor: 'pointer',
-              fontSize: '12px',
-              fontWeight: 600,
-              color: NAVY,
-              fontFamily: 'inherit',
-              transition: 'border-color 0.15s'
-            }}
-            onMouseEnter={(e) => (e.currentTarget.style.borderColor = TEAL)}
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.borderColor = 'var(--pds-color-border-strong)')
-            }
-          >
-            {t('login.viewAsSupplier')}
-          </button>
-        </div>
+            {/* Demo buttons */}
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                onClick={handleViewAsBuyer}
+                style={{
+                  flex: 1,
+                  padding: '9px',
+                  border: `1.5px solid var(--pds-color-border-strong)`,
+                  borderRadius: '6px',
+                  background: 'white',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: NAVY,
+                  fontFamily: 'inherit',
+                  transition: 'border-color 0.15s'
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = NAVY)}
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.borderColor = 'var(--pds-color-border-strong)')
+                }
+              >
+                {t('login.viewAsBuyer')}
+              </button>
+              <button
+                onClick={handleViewAsSupplier}
+                style={{
+                  flex: 1,
+                  padding: '9px',
+                  border: `1.5px solid var(--pds-color-border-strong)`,
+                  borderRadius: '6px',
+                  background: 'white',
+                  cursor: 'pointer',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  color: NAVY,
+                  fontFamily: 'inherit',
+                  transition: 'border-color 0.15s'
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = TEAL)}
+                onMouseLeave={(e) =>
+                  (e.currentTarget.style.borderColor = 'var(--pds-color-border-strong)')
+                }
+              >
+                {t('login.viewAsSupplier')}
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* Footer — on the navy page background, so it uses a light ink. */}
