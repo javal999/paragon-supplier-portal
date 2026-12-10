@@ -107,3 +107,52 @@ export function setWorkKept(kept) {
 export function isWorkKept() {
   return workKept;
 }
+
+let utOn = false;
+
+/**
+ * Set once at startup, before the first render.
+ * @param {boolean} on
+ */
+export function setUtMode(on) {
+  utOn = on;
+}
+
+/**
+ * True when this page load is in user-test mode. The sign-in page and the
+ * sidebar read it to show the supplier side only.
+ * @returns {boolean}
+ */
+export function isUtMode() {
+  return utOn;
+}
+
+/**
+ * SHA-256 of the user-test supplier's username and password, joined by a line
+ * break. Only the hash is kept here: the values are not written in the source.
+ * The repository is public, so this is a speed bump for a participant, not a
+ * secret; the gate password stays the real check.
+ */
+export const UT_SUPPLIER_HASH = '90f0239d2827c9ec593bccde208bbb07fc15ab0dab4f45d60b888487ff32953b';
+
+/**
+ * @param {string} username
+ * @param {string} password
+ * @returns {Promise<string>} lowercase hex SHA-256 of `username` and `password`
+ */
+export async function hashUtLogin(username, password) {
+  const bytes = new TextEncoder().encode(`${username.trim().toLowerCase()}\n${password}`);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * True when the typed pair hashes to the expected value.
+ * @param {string} username
+ * @param {string} password
+ * @param {string} [expected]
+ * @returns {Promise<boolean>}
+ */
+export async function verifyUtSupplier(username, password, expected = UT_SUPPLIER_HASH) {
+  return (await hashUtLogin(username, password)) === expected;
+}

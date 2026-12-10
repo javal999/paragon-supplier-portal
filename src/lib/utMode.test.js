@@ -1,7 +1,17 @@
 // The supplier user test is opt-in: only the test link turns on the prepared
 // setup and the saved work. Everything else must run as the portal always did.
 import { afterEach, describe, expect, it } from 'vitest';
-import { UT_MODE_KEY, isWorkKept, resolveUtMode, setWorkKept } from './utMode';
+import {
+  UT_MODE_KEY,
+  UT_SUPPLIER_HASH,
+  hashUtLogin,
+  isUtMode,
+  isWorkKept,
+  resolveUtMode,
+  setUtMode,
+  setWorkKept,
+  verifyUtSupplier
+} from './utMode';
 /** @import { UtStorage } from './utMode' */
 
 const SAVED = ['paragon.utLog', 'paragon.utLog.skipped'];
@@ -126,5 +136,37 @@ describe('isWorkKept', () => {
     expect(isWorkKept()).toBe(false);
     setWorkKept(true);
     expect(isWorkKept()).toBe(true);
+  });
+});
+
+describe('isUtMode', () => {
+  afterEach(() => setUtMode(false));
+
+  it('is false until startup says the test mode is on', () => {
+    expect(isUtMode()).toBe(false);
+    setUtMode(true);
+    expect(isUtMode()).toBe(true);
+  });
+});
+
+describe('verifyUtSupplier', () => {
+  // Throwaway values: the real pair is never written in the source or the tests.
+  it('accepts the pair that hashes to the expected value, and only that pair', async () => {
+    const expected = await hashUtLogin('some-user', 'some-pass');
+    expect(await verifyUtSupplier('some-user', 'some-pass', expected)).toBe(true);
+    expect(await verifyUtSupplier('some-user', 'other-pass', expected)).toBe(false);
+    expect(await verifyUtSupplier('other-user', 'some-pass', expected)).toBe(false);
+    expect(await verifyUtSupplier('', '', expected)).toBe(false);
+  });
+
+  it('ignores case and spaces in the username, never in the password', async () => {
+    const expected = await hashUtLogin('some-user', 'Some-Pass');
+    expect(await verifyUtSupplier('  Some-User ', 'Some-Pass', expected)).toBe(true);
+    expect(await verifyUtSupplier('some-user', 'some-pass', expected)).toBe(false);
+  });
+
+  it('refuses the empty pair against the stored hash', async () => {
+    expect(UT_SUPPLIER_HASH).toMatch(/^[0-9a-f]{64}$/);
+    expect(await verifyUtSupplier('', '')).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import SidebarV2 from './SidebarV2';
 import AppShellV2 from './AppShellV2';
 import { setHubRole } from './hubRole';
+import { setUtMode } from '@lib/utMode';
 
 // Surfaces the current route so we can assert the toggle navigates (NAV-01).
 const LocationProbe = () => {
@@ -257,5 +258,33 @@ describe('SidebarV2 — inline at lg, drawer below it', () => {
       within(screen.getByRole('navigation')).getByRole('button', { name: 'Suppliers' })
     );
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SidebarV2 — user-test mode is supplier-only', () => {
+  afterEach(() => setUtMode(false));
+
+  it('outside the mode, the PTI | Supplier switch renders', () => {
+    renderWithProviders(<SidebarV2 />, { identity: SUPPLIER, route: '/supplier/home' });
+    expect(screen.getByRole('button', { name: 'PTI' })).toBeInTheDocument();
+  });
+
+  it('in the mode, the switch is not rendered on a supplier page', () => {
+    setUtMode(true);
+    renderWithProviders(<SidebarV2 />, { identity: SUPPLIER, route: '/supplier/home' });
+    expect(screen.queryByRole('button', { name: 'PTI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Supplier' })).toBeNull();
+  });
+
+  it('in the mode, a PTI seat is moved to the supplier side', () => {
+    setUtMode(true);
+    renderWithProviders(
+      <>
+        <SidebarV2 />
+        <LocationProbe />
+      </>,
+      { route: '/buyer/home' }
+    );
+    expect(screen.getByTestId('loc')).toHaveTextContent('/supplier/home');
   });
 });

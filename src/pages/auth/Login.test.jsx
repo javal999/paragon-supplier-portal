@@ -1,8 +1,20 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { screen, act } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { screen, act, fireEvent, waitFor } from '@testing-library/react';
+import { useLocation } from 'react-router-dom';
 import { renderWithProviders } from '@test/test-utils';
 import i18n, { LANG_STORAGE_KEY } from '@lib/i18n';
+import { setUtMode } from '@lib/utMode';
 import Login from './Login';
+
+// The real check hashes with WebCrypto and is covered in `utMode.test.js`; the
+// page tests only need its answer.
+const verify = vi.hoisted(() => vi.fn());
+vi.mock('@lib/utMode', async (importActual) => ({
+  ...(await importActual()),
+  verifyUtSupplier: verify
+}));
+
+const LocationProbe = () => <div data-testid="loc">{useLocation().pathname}</div>;
 
 afterEach(async () => {
   await act(async () => {
@@ -60,5 +72,62 @@ describe('Login — BL-84 (WCAG 1.3.1 / 1.4.3 / 3.1.2)', () => {
     expect(ratio('#d3dae1', '#2a3d4a')).toBeGreaterThanOrEqual(4.5);
     // Known-bad control: the retired grey really fails the same check.
     expect(ratio('#94a3b8', '#ffffff')).toBeLessThan(4.5);
+  });
+});
+
+describe('Login — user-test mode is supplier-only', () => {
+  afterEach(() => setUtMode(false));
+
+  it('outside the mode, both tabs and both View-as buttons render', () => {
+    renderWithProviders(<Login />);
+    expect(screen.getByRole('button', { name: 'Paragon Team' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Supplier Login' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View as Buyer' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View as Supplier' })).toBeInTheDocument();
+  });
+
+  it('in the mode, no Paragon Team tab and no View as Buyer button render', () => {
+    setUtMode(true);
+    renderWithProviders(<Login />);
+    expect(screen.queryByRole('button', { name: 'Paragon Team' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Supplier Login' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'View as Buyer' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign In' })).toBeInTheDocument();
+  });
+
+  it('in the mode, the View as Supplier button is not rendered either', () => {
+    setUtMode(true);
+    renderWithProviders(<Login />);
+    expect(screen.queryByRole('button', { name: 'View as Supplier' })).toBeNull();
+    expect(screen.getByText('Username')).toBeInTheDocument();
+  });
+
+  it('in the mode, a wrong pair stays on the page and says so', async () => {
+    setUtMode(true);
+    verify.mockResolvedValue(false);
+    renderWithProviders(
+      <>
+        <Login />
+        <LocationProbe />
+      </>,
+      { route: '/login' }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('not right');
+    expect(screen.getByTestId('loc')).toHaveTextContent('/login');
+  });
+
+  it('in the mode, a right pair opens the supplier side', async () => {
+    setUtMode(true);
+    verify.mockResolvedValue(true);
+    renderWithProviders(
+      <>
+        <Login />
+        <LocationProbe />
+      </>,
+      { route: '/login' }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/supplier/home'));
   });
 });

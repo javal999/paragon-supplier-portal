@@ -19,7 +19,7 @@ import {
   replayCommandLog,
   withCommandLog
 } from '@services/data/mock/withCommandLog';
-import { resolveUtMode, setWorkKept } from '@lib/utMode';
+import { resolveUtMode, setUtMode, setWorkKept } from '@lib/utMode';
 import { withChaos, chaosConfigFromEnv } from '@services/data/mock/withChaos';
 import { queryClient } from '@services/query/queryClient';
 /** @import { IDataService } from '@services/data/types' */
@@ -53,6 +53,7 @@ const utStorage = (() => {
 
 const utMode = resolveUtMode(utStorage, window.location, [UT_LOG_KEY, UT_SKIPPED_KEY]);
 setWorkKept(utMode.keep);
+setUtMode(utMode.setup);
 
 /** @type {IDataService} */
 const service = utMode.keep && utStorage ? withCommandLog(baseService, utStorage) : baseService;
