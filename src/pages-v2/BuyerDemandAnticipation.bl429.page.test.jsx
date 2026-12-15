@@ -120,6 +120,18 @@ describe('BL-429 — SAP files on the LTP screens', () => {
     await waitFor(() => expect(ltpInputStore.all().map((r) => r.series)).toEqual([s]));
   });
 
+  it.each(['en', 'id'])('the done message names the series once (%s)', async (lang) => {
+    await i18n.changeLanguage(lang);
+    for (const s of ['A', 'Festive', 'B']) {
+      const text = i18n.t('ltpIn.batchDone', {
+        series: i18n.t(`ltpIn.series.${s}`),
+        count: 2
+      });
+      expect(text.startsWith(`LTP ${s} `)).toBe(true);
+      expect(text).not.toContain('LTP LTP');
+    }
+  });
+
   it('with nothing to upload the preview shows and confirm is unavailable', async () => {
     await open();
     await uploadFile(
