@@ -1168,7 +1168,7 @@ export function forecastCsv(lines, headers, zoneLabel) {
  * CAP-6 (BL-175) BR-03 — no commitment date column: a commitment is a quantity
  * per period. An older file that still has "Commitment date" parses; the
  * header matches no field, so the column is ignored.
- * @type {readonly { readonly field: CommitmentTemplateField; readonly en: string; readonly id: string }[]}
+ * @type {readonly { readonly field: CommitmentTemplateField; readonly en: string; readonly id: string; readonly also?: readonly string[] }[]}
  */
 export const COMMITMENT_TEMPLATE_FIELDS = [
   { field: 'materialCode', en: 'Material code', id: 'Kode material' },
@@ -1177,7 +1177,13 @@ export const COMMITMENT_TEMPLATE_FIELDS = [
   { field: 'forecastQty', en: 'Forecast quantity', id: 'Kuantitas prakiraan' },
   { field: 'unit', en: 'Unit', id: 'Satuan' },
   { field: 'committedQty', en: 'Committed quantity', id: 'Kuantitas komitmen' },
-  { field: 'upsideQty', en: 'Upside quantity', id: 'Kuantitas tambahan' },
+  // The one user-facing term is "Additional capacity"; the old headers still read, so a file saved from an earlier template loads.
+  {
+    field: 'upsideQty',
+    en: 'Additional capacity',
+    id: 'Kapasitas tambahan',
+    also: ['Upside quantity', 'Kuantitas tambahan']
+  },
   {
     field: 'reason',
     // CAP-4 BR-01 — the starter codes, Force Majeure and Discontinued included.
@@ -1202,8 +1208,12 @@ const normHeader = (h) =>
 export function commitmentFieldFor(header) {
   const n = normHeader(header);
   return (
-    COMMITMENT_TEMPLATE_FIELDS.find((f) => normHeader(f.en) === n || normHeader(f.id) === n)
-      ?.field ?? null
+    COMMITMENT_TEMPLATE_FIELDS.find(
+      (f) =>
+        normHeader(f.en) === n ||
+        normHeader(f.id) === n ||
+        (f.also ?? []).some((a) => normHeader(a) === n)
+    )?.field ?? null
   );
 }
 

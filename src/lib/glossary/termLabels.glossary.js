@@ -1414,7 +1414,7 @@ export const TERM_LABEL_GLOSSARY =
       id: 'Kuantitas yang dikomitmenkan pemasok untuk periode itu. Diawali dengan prakiraan; di bawahnya perlu alasan.'
     },
     commitmentUpside: {
-      label: { en: 'Upside ({{uom}})', id: 'Tambahan ({{uom}})' },
+      label: { en: 'Additional capacity ({{uom}})', id: 'Kapasitas tambahan ({{uom}})' },
       en: 'An optional quantity above the forecast that the supplier could also supply if PTI asks.',
       id: 'Kuantitas opsional di atas prakiraan yang juga dapat dipasok pemasok bila PTI meminta.',
       notToConfuse: {

@@ -65,6 +65,7 @@ describe('INV-D2 — Copy to all weeks', () => {
     // Above every week's LTP, so no week needs a reason.
     const value = Math.max(...p.weeks.map((w) => w.demand)) + 1000;
     const upsideBefore = weeks.map((w) => upsideInput(w).value);
+    const plainBefore = upsideBefore.map((v) => v.replace(/,/g, ''));
     const latestBefore = p.latest?.id;
     const submissionsBefore = capacityStore.all().length;
 
@@ -75,7 +76,7 @@ describe('INV-D2 — Copy to all weeks', () => {
     expect(copy).toHaveAccessibleName(`Copy ${first} to all weeks: Allocated, ${qty(value)}`);
     fireEvent.click(copy);
 
-    for (const w of weeks) expect(allocatedInput(w).value).toBe(String(value));
+    for (const w of weeks) expect(allocatedInput(w).value).toBe(qty(value));
     // Copy does nothing to the other row.
     expect(weeks.map((w) => upsideInput(w).value)).toEqual(upsideBefore);
     // Nothing is sent: the store and the plan's latest submission are unchanged.
@@ -88,7 +89,7 @@ describe('INV-D2 — Copy to all weeks', () => {
     expect(sent.map((w) => w.week)).toEqual(weeks);
     for (const w of sent) expect(w.allocated).toBe(value);
     // The additional capacity went as it stood before the copy.
-    expect(sent.map((w) => (w.upside === undefined ? '' : String(w.upside)))).toEqual(upsideBefore);
+    expect(sent.map((w) => (w.upside === undefined ? '' : String(w.upside)))).toEqual(plainBefore);
   });
 
   it('a week the copy puts below the LTP still needs a reason before Submit', async () => {
@@ -104,7 +105,7 @@ describe('INV-D2 — Copy to all weeks', () => {
     fireEvent.change(allocatedInput(w0.week), { target: { value: String(value) } });
     fireEvent.click(screen.getByTestId('capacity-copy-allocated'));
 
-    expect(allocatedInput(t.week).value).toBe(String(value));
+    expect(allocatedInput(t.week).value).toBe(qty(value));
     expect(screen.getByTestId('capacity-submit')).toBeDisabled();
     expect(screen.getByTestId('capacity-refusal')).toHaveTextContent(
       /is below the LTP\. Choose a reason\./
@@ -114,15 +115,13 @@ describe('INV-D2 — Copy to all weeks', () => {
     ).toBeInTheDocument();
   });
 
-  it('Additional capacity copies its own row only; an empty first week cannot be copied', async () => {
+  it('the Additional capacity row has no copy; an empty first Allocated week cannot be copied', async () => {
     const p = await open();
     const weeks = p.weeks.map((w) => w.week);
     const allocatedBefore = weeks.map((w) => allocatedInput(w).value);
 
-    fireEvent.change(upsideInput(weeks[0]), { target: { value: '2500' } });
-    fireEvent.click(screen.getByTestId('capacity-copy-upside'));
-    for (const w of weeks) expect(upsideInput(w).value).toBe('2500');
-    expect(weeks.map((w) => allocatedInput(w).value)).toEqual(allocatedBefore);
+    // Months in the grid (owner decision): copy is on the Allocated row only.
+    expect(screen.queryByTestId('capacity-copy-upside')).toBeNull();
 
     // Known-bad control: with the first week empty there is nothing to copy.
     fireEvent.change(allocatedInput(weeks[0]), { target: { value: '' } });

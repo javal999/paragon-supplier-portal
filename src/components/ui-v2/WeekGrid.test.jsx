@@ -373,3 +373,63 @@ describe('WeekGrid — the table’s own month columns (CAP-2 BR-07)', () => {
     expect(screen.getByText('qty 2026-10-26')).toBeInTheDocument();
   });
 });
+
+// Months in the grid — the opt-in `compactHeaders` and `trailing` columns. With the
+// option off (every other page) the header is what it always was; with it on, every
+// header is one shape, "This week" is its own line above the week, and the page's
+// later months are columns after the weeks.
+describe('WeekGrid — compactHeaders (opt-in)', () => {
+  const later = [
+    { week: '2026-12', trailing: true, range: 'W50-W53', testId: 'head-2026-12' },
+    { week: '2027-01', trailing: true, range: 'W1-W4', testId: 'head-2027-01' }
+  ];
+  const cols = [...WEEKS.map((week) => ({ week, testId: `head-${week}` })), ...later];
+  const rows = [
+    {
+      id: 'alloc',
+      label: 'Allocated',
+      cell: (/** @type {string} */ w) => <input aria-label={`Allocated ${w}`} defaultValue="" />
+    }
+  ];
+
+  it('off: "This week" stays under the date, the trailing flag is ignored, no top line', () => {
+    renderGrid({ weeks: cols, rows });
+    const head = screen.getByTestId('head-2026-08-31');
+    expect([...head.children].map((c) => c.textContent)).toEqual(['W36', '31 Aug', 'This week']);
+    // Without the opt-in a trailing column is just another column.
+    expect(screen.getByTestId('head-2026-12')).toHaveTextContent('W');
+  });
+
+  it('on, Weekly: one header shape, "This week" first; the later months are not in Weekly', () => {
+    renderGrid({ compactHeaders: true, weeks: cols, rows });
+    const head = screen.getByTestId('head-2026-08-31');
+    expect([...head.children].map((c) => c.textContent)).toEqual(['This week', 'W36', '31 Aug']);
+    const next = screen.getByTestId('head-2026-09-07');
+    expect([...next.children].map((c) => c.textContent)).toEqual(['', 'W37', '07 Sep']);
+    // The page's month columns belong to Monthly: Weekly is the weeks.
+    expect(screen.queryByTestId('head-2026-12')).toBeNull();
+    expect(screen.queryByLabelText('Allocated 2026-12')).toBeNull();
+    const order = [...document.querySelectorAll('thead th[data-week], thead th[data-month]')].map(
+      (th) => th.getAttribute('data-week') ?? th.getAttribute('data-month')
+    );
+    expect(order).toEqual([...WEEKS]);
+  });
+
+  it('on, Monthly: the weeks group into months, the later months stay editable columns', () => {
+    renderGrid({ compactHeaders: true, weeks: cols, rows, editable: true, viewKey: 'compactTest' });
+    fireEvent.click(screen.getByRole('button', { name: /Monthly/ }));
+    expect(screen.queryByLabelText('Allocated 2026-08-31')).toBeNull();
+    expect(screen.getByLabelText('Allocated 2026-12')).toBeInTheDocument();
+    expect(screen.getByLabelText('Allocated 2027-01')).toBeInTheDocument();
+    // Weeks (grouped into months) first, then the later months, same header shape.
+    const dec = screen.getByTestId('head-2026-12');
+    expect([...dec.children].map((c) => c.textContent)).toEqual(['', 'Dec', 'W50-W53']);
+    // The week group reads its month over its weeks, without the old week count.
+    const grouped = document.querySelector('thead th[data-month="2026-09"]');
+    expect(grouped?.textContent).toMatch(/^SepW3\d-W3\d$/);
+    expect(screen.getByTestId('grid-readonly')).toHaveTextContent(
+      'Confirm the later months in the columns after them'
+    );
+    window.localStorage.removeItem('paragon.weekGridView.compactTest');
+  });
+});

@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
 import { useSearchParams } from 'react-router-dom';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
-import MonthlyCapacityEntry from './inventory/MonthlyCapacityEntry';
 import PageHeader from '@components/ui-v2/PageHeader';
 import { OrderNotFound, PoFilterBanner, usePoDrillFilter } from './orders/PoDrillFilter';
 import PageMetaLine from '@components/ui-v2/PageMetaLine';
@@ -13,6 +12,7 @@ import SubTabs from '@components/ui-v2/SubTabs';
 import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
 import WeekGrid from '@components/ui-v2/WeekGrid';
+import GroupedNumberInput from '@components/ui-v2/GroupedNumberInput';
 import { useWeekGridView } from '@components/ui-v2/weekGridView';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
@@ -20,9 +20,11 @@ import EmptyState from '@components/ui-v2/EmptyState';
 import NoSupplierIdentity from '@components/ui-v2/NoSupplierIdentity';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
+import { useToast } from '@hooks/useToast';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { formatDate, formatDateTime } from '@lib/format';
-import { useCapacityDecisions, useCapacityPlans } from '@services/query/hooks';
+import { useCapacityDecisions, useCapacityHeadsUp, useCapacityPlans } from '@services/query/hooks';
+import { useCapacityMonthCommand } from '@services/query/commandHooks';
 /** @import { CapacityPlan, CapacityReason } from '@services/data/types' */
 /** @import { CapacityRefusal } from '@services/transitions/capacityRules' */
 import { useActiveReasonCodes, useReasonLabel } from './admin/reasonCodeDisplay';
@@ -33,6 +35,11 @@ import {
   planStatus
 } from '@services/transitions/capacityRules';
 import { readStockNumber } from '@services/transitions/inventoryRules';
+import {
+  capacityMonthRefusal,
+  isMonthlyEntryMonth,
+  mondaysOfMonth
+} from '@services/transitions/capacityHeadsUpRules';
 import { isoWeek } from '@services/engine/dates';
 import {
   CapacityStatusPill,
@@ -44,6 +51,12 @@ import {
   useInventoryRunner
 } from './inventory/inventoryDisplay';
 import { ReEntryPill, usePlanningGroupLabel } from './inventory/planningGroupDisplay';
+import {
+  capacityDraftKey,
+  clearCapacityDraft,
+  readCapacityDraft,
+  saveCapacityDraft
+} from './inventory/capacityDraft';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SUPPLIER CAPACITY CONFIRMATION — REQ-E08-04.
@@ -78,12 +91,24 @@ import { ReEntryPill, usePlanningGroupLabel } from './inventory/planningGroupDis
 // is narrowed to the supplier's own decisions; the entry flow is unchanged.
 //
 // INV-D2 (BL-65, Inventory UX S-05) — capacity stays one value per week. Under
-// the Allocated and Additional capacity labels, "Copy W36 to all weeks" copies
-// the FIRST week's figure into every other week of that row, in the form only:
-// nothing is sent until Submit, which runs the same verb and rules (a week now
-// below the LTP still needs a reason). The other row is untouched. Weekly view
-// only, and only while the seat can submit; a week already holding that figure
-// keeps its additional-capacity confirmation, a changed one loses it (CAP-3).
+// the Allocated label, "Copy W36 to all weeks" copies the FIRST week's figure
+// into the other weeks of that row (never into a month column: a weekly figure
+// is not a monthly total), in the form only: nothing is sent until Submit, which
+// runs the same verb and rules (a week now below the LTP still needs a reason).
+// The Additional capacity row has no copy. Both rows have "Clear all", which
+// empties every editable cell of the row, weeks and months, in the form only.
+// Weekly view only, and only while the seat can submit.
+//
+// MONTHS IN THE GRID (owner decision, supersedes CAP-2 BR-05 "Monthly is read
+// only" for the later months, and the separate "capacity by month" form of
+// PEX-4 / BL-269): the months the weekly entry does not cover are columns of
+// this one table, after the weeks. One Submit sends the weeks through
+// `submitCapacity` and any typed months through the monthly verb; no month typed
+// means no monthly call. If the weekly call fails nothing more is sent; if only
+// the monthly call fails the weeks stay submitted and the month shows why.
+//
+// SAVE AS DRAFT — every unsaved edit is kept in this browser per supplier and
+// planning group (`capacityDraft.js`). A draft dispatches nothing.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -107,6 +132,39 @@ const draftFrom = (plan) =>
     reason: w.entry?.reason ?? '',
     note: w.entry?.note ?? ''
   }));
+
+/** @typedef {{ allocated: string; upside: string }} MonthDraft */
+/** @type {MonthDraft} */
+const BLANK_MONTH = { allocated: '', upside: '' };
+
+/**
+ * One later month, as the table draws it.
+ * @typedef {object} LaterMonth
+ * @property {string} month YYYY-MM
+ * @property {string} range `W50-W53`, the Mondays outside the weekly horizon
+ * @property {number} demand The LTP of those weeks
+ * @property {MonthDraft} submitted What is in force for the month now
+ */
+
+/**
+ * @param {readonly LaterMonth[]} months
+ * @returns {Record<string, MonthDraft>}
+ */
+const monthsFrom = (months) => Object.fromEntries(months.map((m) => [m.month, { ...m.submitted }]));
+
+/**
+ * `Dec 2026` for a `YYYY-MM`.
+ * @param {string} month
+ * @param {string} lang
+ */
+const monthLabel = (month, lang) => {
+  const [y, m] = month.split('-').map(Number);
+  return new Intl.DateTimeFormat(lang.startsWith('id') ? 'id-ID' : 'en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC'
+  }).format(Date.UTC(y, m - 1, 1));
+};
 
 /**
  * CAP-1 C-03 — which field of the named week a refusal sends the supplier to.
@@ -169,7 +227,8 @@ const RefusalLine = ({ refusalKey, week, target }) => {
 
 /** @type {React.FC} */
 const SupplierCapacity = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { toast } = useToast();
   const groupLabel = usePlanningGroupLabel();
   // BL-32 — the administrator's list in force: only active codes are offered.
   const capacityReasons = useActiveReasonCodes('capacityShortfall');
@@ -177,6 +236,8 @@ const SupplierCapacity = () => {
   const { identity } = useCurrentIdentity();
   const plansQuery = useCapacityPlans();
   const decisionsQuery = useCapacityDecisions();
+  const headsQuery = useCapacityHeadsUp();
+  const monthCommand = useCapacityMonthCommand();
   const confirm = useVerbAvailability('capacity:confirm');
   const { run, pending } = useInventoryRunner();
   const [params] = useSearchParams();
@@ -184,8 +245,22 @@ const SupplierCapacity = () => {
   // params elsewhere) pre-selects the group for "capacity confirmations due".
   const [group, setGroup] = useState(/** @type {string | null} */ (params.get('group')));
   const [draft, setDraft] = useState(/** @type {WeekDraft[]} */ ([]));
+  const [monthDraft, setMonthDraft] = useState(/** @type {Record<string, MonthDraft>} */ ({}));
+  // What was last kept (submitted, or saved as a draft), as a string, so "unsaved edits" is a comparison.
+  const [kept, setKept] = useState('');
+  const [draftInfo, setDraftInfo] = useState(
+    /** @type {{ savedAt: string; newer: boolean } | null} */ (null)
+  );
+  const [draftProblem, setDraftProblem] = useState(
+    /** @type {'' | 'unreadable' | 'refused'} */ ('')
+  );
+  const [monthError, setMonthError] = useState(
+    /** @type {{ month: string; text: string } | null} */ (null)
+  );
   // CAP-2 BR-05 — Monthly is read only, so the refusal's week is not a link there.
-  const [gridView] = useWeekGridView(VIEW_KEY);
+  const [gridView, setGridView] = useWeekGridView(VIEW_KEY);
+  // After the weeks are submitted without the months, the callout says what is next.
+  const [weeksJustSent, setWeeksJustSent] = useState(false);
   const nowIso = inventoryNow();
   const crumb = [t('hub.nav.section.planning'), t('inv.capacity.sup.title')];
 
@@ -204,12 +279,84 @@ const SupplierCapacity = () => {
   const drillWeeks = drill.kind === 'filtered' ? drill.weeks : null;
   const plan = plans.find((p) => p.planningGroupId === (group ?? drillGroup)) ?? plans[0] ?? null;
 
+  // The months after the weekly horizon that are entered by month, each with the
+  // weeks it covers outside the horizon (a month that starts inside the 13 weeks
+  // covers only its later Mondays: Nov reads `W49`).
+  const laterMonths = useMemo(() => {
+    if (!plan) return /** @type {LaterMonth[]} */ ([]);
+    const horizon = plan.weeks.map((w) => w.week);
+    const row = (headsQuery.data?.items ?? []).find(
+      (r) => r.supplierId === plan.supplierId && r.planningGroupId === plan.planningGroupId
+    );
+    return (row?.months ?? [])
+      .filter((m) => isMonthlyEntryMonth(m.month, horizon))
+      .map((m) => {
+        const all = mondaysOfMonth(m.month, horizon[0]);
+        const outside = all.filter((d) => !horizon.includes(d));
+        const inside = plan.weeks
+          .filter((w) => all.includes(w.week))
+          .reduce((n, w) => n + w.demand, 0);
+        const first = outside[0] ? `W${isoWeek(outside[0])}` : '';
+        const last = outside.length > 1 ? `W${isoWeek(outside[outside.length - 1])}` : '';
+        return {
+          month: m.month,
+          range: last ? `${first}-${last}` : first,
+          demand: Math.max(0, m.demand - inside),
+          submitted: {
+            allocated: m.source === 'monthly' && m.capacity !== null ? String(m.capacity) : '',
+            upside:
+              m.source === 'monthly' && m.be !== null && m.capacity !== null && m.be > m.capacity
+                ? String(m.be - m.capacity)
+                : ''
+          }
+        };
+      });
+  }, [plan, headsQuery.data]);
+
+  const draftKey = plan ? capacityDraftKey(plan.supplierId, plan.planningGroupId) : null;
+  /** @param {WeekDraft[]} w @param {Record<string, MonthDraft>} m */
+  const snapshotOf = (w, m) =>
+    JSON.stringify({ w, m: laterMonths.map((x) => m[x.month] ?? BLANK_MONTH) });
+
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the draft when the group or its latest submission changes
-    if (plan) setDraft(draftFrom(plan));
-    // Reset the form when the group or its latest submission changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the plan's identity and latest submission, not the object
-  }, [plan?.planningGroupId, plan?.latest?.id, plansQuery.dataUpdatedAt]);
+    if (!plan || !draftKey) return;
+    const submittedWeeks = draftFrom(plan);
+    const submittedMonths = monthsFrom(laterMonths);
+    const stored = readCapacityDraft(draftKey, plan.weeks.length);
+    if (stored.kind === 'ok') {
+      const d = stored.draft;
+      const months = { ...submittedMonths };
+      for (const m of laterMonths)
+        if (d.months[m.month]) months[m.month] = { ...d.months[m.month] };
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the form re-opens on the kept draft
+      setDraft(/** @type {WeekDraft[]} */ (d.weeks));
+      setMonthDraft(months);
+      setKept(
+        JSON.stringify({
+          w: d.weeks,
+          m: laterMonths.map((x) => months[x.month] ?? BLANK_MONTH)
+        })
+      );
+      setDraftInfo({
+        savedAt: d.savedAt,
+        newer: d.partial !== true && d.basedOn !== (plan.latest?.id ?? null)
+      });
+      setDraftProblem('');
+    } else {
+      setDraft(submittedWeeks);
+      setMonthDraft(submittedMonths);
+      setKept(
+        JSON.stringify({
+          w: submittedWeeks,
+          m: laterMonths.map((x) => submittedMonths[x.month] ?? BLANK_MONTH)
+        })
+      );
+      setDraftInfo(null);
+      setDraftProblem(stored.kind === 'unreadable' ? 'unreadable' : '');
+    }
+    // Reset the form when the group, its latest submission or the months change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the plan's identity, its latest submission and the month read, not the objects
+  }, [plan?.planningGroupId, plan?.latest?.id, plansQuery.dataUpdatedAt, laterMonths]);
 
   if (!identity.supplierId) return <NoSupplierIdentity />;
   if (plansQuery.isPending || drill.kind === 'pending') return <LoadingState breadcrumb={crumb} />;
@@ -270,6 +417,55 @@ const SupplierCapacity = () => {
     plan.weeks.map((w) => w.week)
   );
   const held = confirm.kind === 'held';
+
+  // The later months: what is typed, the LTP check on it, and what Submit would send.
+  const monthRows = laterMonths.map((m) => {
+    const d = monthDraft[m.month] ?? BLANK_MONTH;
+    const allocated = readStockNumber(d.allocated);
+    const upside = readStockNumber(d.upside);
+    const stated =
+      allocated.ok && allocated.value !== null
+        ? {
+            allocated: allocated.value,
+            upside: upside.ok && upside.value !== null ? upside.value : undefined
+          }
+        : null;
+    return { ...m, d, allocated, upside, stated, level: ltpCapacityLevel(m.demand, stated) };
+  });
+  /** @type {{ month: string; allocated: number; upside?: number }[]} */
+  const monthEntries = [];
+  /** @type {{ key: string; month: string } | null} */
+  let monthIssue = null;
+  for (const m of monthRows) {
+    const a = m.d.allocated.trim();
+    const u = m.d.upside.trim();
+    if (a === '' && u === '') continue;
+    if (a === '') {
+      monthIssue ??= { key: 'monthNeedsCapacity', month: m.month };
+    } else if (
+      !m.allocated.ok ||
+      m.allocated.value === null ||
+      (u !== '' && (!m.upside.ok || m.upside.value === null))
+    ) {
+      monthIssue ??= { key: 'monthInvalid', month: m.month };
+    } else {
+      monthEntries.push({
+        month: m.month,
+        allocated: m.allocated.value,
+        ...(u !== '' && m.upside.ok && m.upside.value !== null ? { upside: m.upside.value } : {})
+      });
+    }
+  }
+  if (!monthIssue && monthEntries.length > 0) {
+    const generic = capacityMonthRefusal(
+      monthEntries,
+      laterMonths.map((m) => m.month)
+    );
+    if (generic)
+      monthIssue = { key: 'monthInvalid', month: generic.match(/\d{4}-\d{2}/)?.[0] ?? '' };
+  }
+  const unsaved = snapshotOf(draft, monthDraft) !== kept;
+
   // INV-D8 — PTI's acceptances on this group, by week (the read is the supplier's own).
   const accepted = new Map(
     (decisionsQuery.data?.items ?? [])
@@ -284,25 +480,27 @@ const SupplierCapacity = () => {
   const update = (i, patch) =>
     setDraft((prev) => prev.map((d, j) => (j === i ? { ...d, ...patch } : d)));
 
-  // INV-D2 — the first week is the source; the label names it.
-  const firstWeek = plan.weeks.length > 0 ? `W${isoWeek(plan.weeks[0].week)}` : '';
   /**
-   * @param {'allocated' | 'upside'} field
-   * @param {string} rowLabel
+   * @param {string} month
+   * @param {Partial<MonthDraft>} patch
    */
-  const copyAction = (field, rowLabel) => {
-    if (!held || plan.weeks.length < 2) return undefined;
-    const source = (draft[0]?.[field] ?? '').trim();
+  const updateMonth = (month, patch) => {
+    setMonthDraft((prev) => ({ ...prev, [month]: { ...(prev[month] ?? BLANK_MONTH), ...patch } }));
+    setMonthError((e) => (e?.month === month ? null : e));
+  };
+
+  // INV-D2 — the first week is the source; the label names it. Allocated only,
+  // and the weeks only: a weekly figure is not a monthly total.
+  const firstWeek = plan.weeks.length > 0 ? `W${isoWeek(plan.weeks[0].week)}` : '';
+  /** @param {string} rowLabel */
+  const copyAction = (rowLabel) => {
+    if (!held || plan.weeks.length < 2) return null;
+    const source = (draft[0]?.allocated ?? '').trim();
     const read = readStockNumber(source);
     const value = read.ok ? read.value : null;
     const copy = () =>
       setDraft((prev) =>
-        prev.map((d, j) => {
-          if (j === 0 || d[field] === source) return d;
-          return field === 'upside'
-            ? { ...d, upside: source, upsideConfirmed: false }
-            : { ...d, allocated: source };
-        })
+        prev.map((d, j) => (j === 0 || d.allocated === source ? d : { ...d, allocated: source }))
       );
     return (
       <Button
@@ -310,7 +508,7 @@ const SupplierCapacity = () => {
         className="!px-2 !py-1 text-xs text-left"
         disabled={value === null}
         onClick={copy}
-        data-testid={`capacity-copy-${field}`}
+        data-testid="capacity-copy-allocated"
         aria-label={
           value !== null
             ? t('inv.capacity.copyToAllFor', {
@@ -326,16 +524,233 @@ const SupplierCapacity = () => {
     );
   };
 
-  const submit = () =>
-    void run(
-      {
-        verb: 'submitCapacity',
+  // The same for the later months: the first month's figure into the other months
+  // of the Allocated row (never the weeks). Shown in both views, since the months
+  // are editable in both.
+  /** @param {string} rowLabel */
+  const copyMonthsAction = (rowLabel) => {
+    if (!held || monthRows.length < 2) return undefined;
+    const first = monthLabel(monthRows[0].month, i18n.language ?? 'en').split(' ')[0];
+    const source = monthRows[0].d.allocated.trim();
+    const read = readStockNumber(source);
+    const value = read.ok ? read.value : null;
+    return (
+      <Button
+        variant="outline"
+        className="!px-2 !py-1 text-xs text-left"
+        disabled={value === null}
+        onClick={() =>
+          setMonthDraft((prev) =>
+            Object.fromEntries(
+              laterMonths.map((m, j) => [
+                m.month,
+                j === 0
+                  ? (prev[m.month] ?? BLANK_MONTH)
+                  : { ...(prev[m.month] ?? BLANK_MONTH), allocated: source }
+              ])
+            )
+          )
+        }
+        data-testid="capacity-copy-months"
+        aria-label={
+          value !== null
+            ? t('inv.capacity.copyToAllMonthsFor', { month: first, row: rowLabel, qty: qty(value) })
+            : t('inv.capacity.copyToAllMonthsEmpty', { month: first, row: rowLabel })
+        }
+      >
+        {t('inv.capacity.copyToAllMonths', { month: first })}
+      </Button>
+    );
+  };
+
+  /**
+   * "Clear all" empties every editable cell of the row — the weeks in Weekly,
+   * the later months in Monthly — in the form only. Clearing additional capacity clears its confirmations too
+   * (CAP-3: a new figure is a new promise).
+   * @param {'allocated' | 'upside'} field
+   * @param {string} rowLabel
+   * @param {'weeks' | 'months'} [scope]
+   */
+  const clearAction = (field, rowLabel, scope = 'weeks') => {
+    if (!held) return null;
+    // Offered only when there is something in the row to clear.
+    const hasValue =
+      scope === 'weeks'
+        ? draft.some((d) => d[field].trim() !== '')
+        : laterMonths.some((m) => (monthDraft[m.month]?.[field] ?? '').trim() !== '');
+    if (!hasValue) return null;
+    const clear = () => {
+      if (scope === 'weeks')
+        setDraft((prev) =>
+          prev.map((d) =>
+            field === 'allocated'
+              ? { ...d, allocated: '' }
+              : { ...d, upside: '', upsideConfirmed: false }
+          )
+        );
+      else {
+        setMonthDraft((prev) =>
+          Object.fromEntries(
+            laterMonths.map((m) => [m.month, { ...(prev[m.month] ?? BLANK_MONTH), [field]: '' }])
+          )
+        );
+        setMonthError(null);
+      }
+    };
+    return (
+      <Button
+        variant="secondary"
+        className="!px-2 !py-1 text-xs text-left"
+        onClick={clear}
+        data-testid={
+          scope === 'weeks' ? `capacity-clear-${field}` : `capacity-clear-months-${field}`
+        }
+        aria-label={t('inv.capacity.clearAllFor', { row: rowLabel })}
+      >
+        {t('inv.capacity.clearAll')}
+      </Button>
+    );
+  };
+
+  /**
+   * @param {'allocated' | 'upside'} field
+   * @param {string} rowLabel
+   */
+  const rowActions = (field, rowLabel) => {
+    const copy = field === 'allocated' ? copyAction(rowLabel) : null;
+    const clear = clearAction(field, rowLabel);
+    return held && (copy || clear) ? (
+      <div className="flex flex-wrap gap-1.5">
+        {copy}
+        {clear}
+      </div>
+    ) : undefined;
+  };
+
+  /**
+   * What sits under a row's label in Monthly: the copy (Allocated only) and "Clear all" for the months.
+   * @param {'allocated' | 'upside'} field
+   * @param {string} rowLabel
+   */
+  const monthsActions = (field, rowLabel) => {
+    const copy = field === 'allocated' ? copyMonthsAction(rowLabel) : null;
+    const clear = clearAction(field, rowLabel, 'months');
+    return held && monthRows.length > 0 && (copy || clear) ? (
+      <div className="flex flex-wrap gap-1.5">
+        {copy}
+        {clear}
+      </div>
+    ) : undefined;
+  };
+
+  // The months still to confirm: no capacity in force and none typed.
+  const monthsToConfirm = monthRows.filter(
+    (m) => m.submitted.allocated === '' && m.d.allocated.trim() === ''
+  ).length;
+
+  const weeklyVars = /** @type {const} */ ({
+    verb: 'submitCapacity',
+    supplierId: plan.supplierId,
+    planningGroupId: plan.planningGroupId,
+    weeks: payloadWeeks
+  });
+
+  const submit = async () => {
+    setMonthError(null);
+    if (monthEntries.length === 0) {
+      // No month typed: the weekly Submit, exactly as before, and no monthly call.
+      const r = await run(weeklyVars, t('inv.capacity.toast.submitted'));
+      if (r.ok && draftKey) {
+        clearCapacityDraft(draftKey);
+        setDraftInfo(null);
+      }
+      // The weeks are in; the months are the next step.
+      if (r.ok) setWeeksJustSent(true);
+      return;
+    }
+    // The weeks are already in force and untouched (the usual second step: the
+    // months, from Monthly view): send the months only, not a duplicate weekly row.
+    const weeksUntouched =
+      Boolean(plan.latest) && snapshotOf(draft, {}) === snapshotOf(draftFrom(plan), {});
+    if (!weeksUntouched) {
+      const weekly = await run(weeklyVars);
+      if (!weekly.ok) {
+        // The weekly call failed: nothing more is sent.
+        toast({ variant: 'warning', title: t('inv.toast.refused'), description: weekly.reason });
+        return;
+      }
+    }
+    /** @type {string | null} */
+    let failed = null;
+    try {
+      const res = await monthCommand.mutateAsync({
         supplierId: plan.supplierId,
         planningGroupId: plan.planningGroupId,
-        weeks: payloadWeeks
-      },
-      t('inv.capacity.toast.submitted')
-    );
+        months: monthEntries
+      });
+      if (res.status === 'failed') failed = res.reason ?? t('inv.refusal.generic');
+    } catch {
+      failed = t('inv.refusal.generic');
+    }
+    if (failed === null) {
+      if (draftKey) clearCapacityDraft(draftKey);
+      setDraftInfo(null);
+      toast({ variant: 'success', title: t('inv.capacity.toast.submittedMonths') });
+      return;
+    }
+    // Weeks went, the months did not: keep what failed in the draft, say where.
+    const month = failed.match(/\d{4}-\d{2}/)?.[0] ?? monthEntries[0].month;
+    const text = t('inv.capacity.monthRefused', {
+      month: monthLabel(month, i18n.language ?? 'en'),
+      reason: failed
+    });
+    setMonthError({ month, text });
+    if (draftKey)
+      saveCapacityDraft(draftKey, {
+        basedOn: null,
+        partial: true,
+        weeks: draft,
+        months: monthDraft
+      });
+    toast({ variant: 'warning', title: t('inv.toast.refused'), description: text });
+  };
+
+  const saveDraft = () => {
+    if (!draftKey) return;
+    const rec = saveCapacityDraft(draftKey, {
+      basedOn: plan.latest?.id ?? null,
+      weeks: draft,
+      months: monthDraft
+    });
+    if (!rec) {
+      setDraftProblem('refused');
+      return;
+    }
+    setDraftProblem('');
+    setDraftInfo({ savedAt: rec.savedAt, newer: false });
+    setKept(snapshotOf(draft, monthDraft));
+  };
+
+  const discardDraft = () => {
+    if (draftKey) clearCapacityDraft(draftKey);
+    const weeks = draftFrom(plan);
+    const months = monthsFrom(laterMonths);
+    setDraft(weeks);
+    setMonthDraft(months);
+    setKept(snapshotOf(weeks, months));
+    setDraftInfo(null);
+    setDraftProblem('');
+    setMonthError(null);
+  };
+
+  const monthIssueText = monthIssue
+    ? t(`inv.capacity.refusal.${monthIssue.key}`, {
+        month: monthIssue.month ? monthLabel(monthIssue.month, i18n.language ?? 'en') : ''
+      })
+    : null;
+  /** @param {string} week @param {number} i */
+  const monthAt = (week, i) =>
+    monthRows[i - rows.length] ?? monthRows.find((m) => m.month === week);
 
   return (
     <AppShellV2>
@@ -396,6 +811,57 @@ const SupplierCapacity = () => {
         </span>
       </div>
 
+      {gridView === 'weekly' && monthsToConfirm > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-action bg-bg-surface px-3 py-2 mb-3 text-sm text-text-primary"
+          data-testid="capacity-months-guide"
+          data-just-sent={weeksJustSent ? 'true' : undefined}
+        >
+          <span>
+            {t(weeksJustSent ? 'inv.capacity.guide.next' : 'inv.capacity.guide.todo', {
+              count: monthsToConfirm
+            })}
+          </span>
+          <Button
+            variant="outline"
+            className="!px-3 !py-1 text-sm"
+            onClick={() => setGridView('monthly')}
+            data-testid="capacity-months-guide-open"
+          >
+            {t('inv.capacity.guide.open')}
+          </Button>
+        </div>
+      )}
+      {draftInfo && (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-border-subtle bg-bg-hover px-3 py-2 mb-3 text-sm text-text-primary"
+          data-testid="capacity-draft-banner"
+        >
+          <span>{t('inv.capacity.draft.saved', { when: formatDateTime(draftInfo.savedAt) })}</span>
+          {draftInfo.newer && (
+            <span className="text-warning-hover" data-testid="capacity-draft-newer">
+              {t('inv.capacity.draft.newer')}
+            </span>
+          )}
+          <Button
+            variant="secondary"
+            className="!px-2 !py-1 text-xs"
+            onClick={discardDraft}
+            data-testid="capacity-draft-discard"
+          >
+            {t('inv.capacity.draft.discard')}
+          </Button>
+        </div>
+      )}
+      {draftProblem === 'unreadable' && (
+        <p
+          className="text-sm text-warning-hover mb-3"
+          role="status"
+          data-testid="capacity-draft-unreadable"
+        >
+          {t('inv.capacity.draft.unreadable')}
+        </p>
+      )}
       {/* REQ-E08-04 BR-05 (BL-62) — the field is explained where it is entered. */}
       <p className="text-xs text-text-tertiary mb-2" data-testid="capacity-upside-help">
         {t('inv.capacity.upsideHelp')}
@@ -413,16 +879,25 @@ const SupplierCapacity = () => {
           testId="capacity-grid"
           viewKey={VIEW_KEY}
           editable={held}
-          weeks={rows.map(({ w, below }) => ({
-            week: w.week,
-            gap: below,
-            drill: drillWeeks?.includes(w.week) ?? false,
-            testId: `capacity-week-${w.week}`,
-            headerAttrs: { 'data-drill-week': drillWeeks?.includes(w.week) ? 'true' : undefined },
-            marker: w.needsReEntry ? (
-              <ReEntryPill testId={`capacity-reentry-${w.week}`} />
-            ) : undefined
-          }))}
+          compactHeaders
+          weeks={[
+            ...rows.map(({ w, below }) => ({
+              week: w.week,
+              gap: below,
+              drill: drillWeeks?.includes(w.week) ?? false,
+              testId: `capacity-week-${w.week}`,
+              headerAttrs: { 'data-drill-week': drillWeeks?.includes(w.week) ? 'true' : undefined },
+              marker: w.needsReEntry ? (
+                <ReEntryPill testId={`capacity-reentry-${w.week}`} />
+              ) : undefined
+            })),
+            ...monthRows.map((m) => ({
+              week: m.month,
+              trailing: true,
+              range: m.range,
+              testId: `capacity-month-col-${m.month}`
+            }))
+          ]}
           rows={[
             {
               id: 'ltp',
@@ -431,65 +906,103 @@ const SupplierCapacity = () => {
               combine: 'sum',
               value: (_w, i) => rows[i].ltp,
               format: qty,
-              cell: (week, i) => (
-                <Data data-testid={`capacity-ltp-qty-${week}`}>{qty(rows[i].ltp)}</Data>
-              )
+              cell: (week, i) => {
+                const m = i >= rows.length ? monthAt(week, i) : null;
+                return m ? (
+                  <Data data-testid={`capacity-ltp-qty-${m.month}`}>{qty(m.demand)}</Data>
+                ) : (
+                  <Data data-testid={`capacity-ltp-qty-${week}`}>{qty(rows[i].ltp)}</Data>
+                );
+              }
             },
             {
               id: 'allocated',
               label: <TermLabel term="allocatedCapacity" />,
               unit: plan.uom,
-              action: copyAction('allocated', t('inv.capacity.row.allocated')),
+              action: rowActions('allocated', t('inv.capacity.row.allocated')),
+              monthsAction: monthsActions('allocated', t('inv.capacity.row.allocated')),
               // CAP-2 — the month sums what is typed, as the BE and pill do.
               combine: 'sum',
               value: (_w, i) => rows[i].stated?.allocated ?? null,
               format: qty,
-              cell: (week, i) => (
-                <input
-                  id={`capacity-allocated-input-${week}`}
-                  aria-label={t('inv.capacity.allocatedFor', { week: formatDate(week) })}
-                  inputMode="decimal"
-                  className={gridInputClass}
-                  disabled={!held}
-                  value={rows[i].d.allocated}
-                  onChange={(e) => update(i, { allocated: e.target.value })}
-                />
-              )
+              cell: (week, i) => {
+                const m = i >= rows.length ? monthAt(week, i) : null;
+                if (m)
+                  return (
+                    <GroupedNumberInput
+                      id={`capacity-allocated-input-${m.month}`}
+                      aria-label={t('inv.capacity.allocatedForMonth', {
+                        month: monthLabel(m.month, i18n.language ?? 'en')
+                      })}
+                      className={gridInputClass}
+                      disabled={!held}
+                      value={m.d.allocated}
+                      onChange={(v) => updateMonth(m.month, { allocated: v })}
+                    />
+                  );
+                return (
+                  <GroupedNumberInput
+                    id={`capacity-allocated-input-${week}`}
+                    aria-label={t('inv.capacity.allocatedFor', { week: formatDate(week) })}
+                    className={gridInputClass}
+                    disabled={!held}
+                    value={rows[i].d.allocated}
+                    onChange={(v) => update(i, { allocated: v })}
+                  />
+                );
+              }
             },
             {
               id: 'upside',
               label: <TermLabel term="additionalCapacity" />,
               unit: plan.uom,
-              action: copyAction('upside', t('inv.capacity.row.upside')),
+              action: rowActions('upside', t('inv.capacity.row.upside')),
+              monthsAction: monthsActions('upside', t('inv.capacity.row.upside')),
               combine: 'sum',
               value: (_w, i) => rows[i].stated?.upside ?? null,
               format: qty,
-              cell: (week, i) => (
-                <div className="space-y-1">
-                  <input
-                    aria-label={t('inv.capacity.upsideFor', { week: formatDate(week) })}
-                    inputMode="decimal"
-                    className={gridInputClass}
-                    disabled={!held}
-                    value={rows[i].d.upside}
-                    onChange={(e) => update(i, { upside: e.target.value, upsideConfirmed: false })}
-                  />
-                  {rows[i].level === 'needsAdditional' && (
-                    <label className="flex items-start gap-1 text-xs text-text-secondary">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 accent-action"
-                        aria-label={t('inv.capacity.confirmUpsideFor', { week: formatDate(week) })}
-                        data-testid={`capacity-confirm-upside-${week}`}
-                        disabled={!held}
-                        checked={rows[i].d.upsideConfirmed}
-                        onChange={(e) => update(i, { upsideConfirmed: e.target.checked })}
-                      />
-                      <span aria-hidden="true">{t('inv.capacity.confirmUpside')}</span>
-                    </label>
-                  )}
-                </div>
-              )
+              cell: (week, i) => {
+                const m = i >= rows.length ? monthAt(week, i) : null;
+                if (m)
+                  return (
+                    <GroupedNumberInput
+                      aria-label={t('inv.capacity.upsideForMonth', {
+                        month: monthLabel(m.month, i18n.language ?? 'en')
+                      })}
+                      className={gridInputClass}
+                      disabled={!held}
+                      value={m.d.upside}
+                      onChange={(v) => updateMonth(m.month, { upside: v })}
+                    />
+                  );
+                return (
+                  <div className="space-y-1">
+                    <GroupedNumberInput
+                      aria-label={t('inv.capacity.upsideFor', { week: formatDate(week) })}
+                      className={gridInputClass}
+                      disabled={!held}
+                      value={rows[i].d.upside}
+                      onChange={(v) => update(i, { upside: v, upsideConfirmed: false })}
+                    />
+                    {rows[i].level === 'needsAdditional' && (
+                      <label className="flex items-start gap-1 text-xs text-text-secondary">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-action"
+                          aria-label={t('inv.capacity.confirmUpsideFor', {
+                            week: formatDate(week)
+                          })}
+                          data-testid={`capacity-confirm-upside-${week}`}
+                          disabled={!held}
+                          checked={rows[i].d.upsideConfirmed}
+                          onChange={(e) => update(i, { upsideConfirmed: e.target.checked })}
+                        />
+                        <span aria-hidden="true">{t('inv.capacity.confirmUpside')}</span>
+                      </label>
+                    )}
+                  </div>
+                );
+              }
             },
             {
               id: 'be',
@@ -502,9 +1015,10 @@ const SupplierCapacity = () => {
               },
               format: qty,
               cell: (week, i) => {
-                const stated = rows[i].stated;
+                const m = i >= rows.length ? monthAt(week, i) : null;
+                const stated = m ? m.stated : rows[i].stated;
                 return (
-                  <span data-testid={`capacity-be-${week}`}>
+                  <span data-testid={`capacity-be-${m ? m.month : week}`}>
                     {stated ? (
                       <Data>{qty(stated.allocated + (stated.upside ?? 0))}</Data>
                     ) : (
@@ -525,13 +1039,18 @@ const SupplierCapacity = () => {
               monthCell: (level, m) => (
                 <LtpCheckPill level={level} testId={`capacity-ltp-month-${m.key}`} />
               ),
-              cell: (week, i) => (
-                <LtpCheckPill
-                  level={rows[i].level}
-                  confirmed={rows[i].d.upsideConfirmed}
-                  testId={`capacity-ltp-${week}`}
-                />
-              )
+              cell: (week, i) => {
+                const m = i >= rows.length ? monthAt(week, i) : null;
+                return m ? (
+                  <LtpCheckPill level={m.level} testId={`capacity-ltp-later-${m.month}`} />
+                ) : (
+                  <LtpCheckPill
+                    level={rows[i].level}
+                    confirmed={rows[i].d.upsideConfirmed}
+                    testId={`capacity-ltp-${week}`}
+                  />
+                );
+              }
             },
             {
               // C-02 — the row is always present, so the grid never jumps.
@@ -548,6 +1067,20 @@ const SupplierCapacity = () => {
                 return d.note.trim() ? `${name} — ${d.note.trim()}` : name;
               },
               cell: (week, i) => {
+                // A later month states no reason: a dash, or why its save was refused.
+                if (i >= rows.length) {
+                  const m = monthAt(week, i);
+                  return monthError && m && monthError.month === m.month ? (
+                    <span
+                      className="text-xs text-warning-hover break-words"
+                      data-testid={`capacity-month-error-${m.month}`}
+                    >
+                      {monthError.text}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-text-tertiary">—</span>
+                  );
+                }
                 const { d, below } = rows[i];
                 return below ? (
                   <div className={REASON_CELL}>
@@ -617,6 +1150,34 @@ const SupplierCapacity = () => {
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
+        {!refusal && monthIssueText && (
+          <p
+            role="status"
+            className="text-sm text-warning-hover"
+            data-testid="capacity-month-refusal"
+          >
+            {monthIssueText}
+            {gridView === 'weekly' && (
+              <Button
+                variant="outline"
+                className="ml-2 !px-2 !py-1 text-xs"
+                onClick={() => setGridView('monthly')}
+                data-testid="capacity-month-refusal-open"
+              >
+                {t('inv.capacity.guide.open')}
+              </Button>
+            )}
+          </p>
+        )}
+        {draftProblem === 'refused' && (
+          <p
+            role="status"
+            className="text-sm text-warning-hover"
+            data-testid="capacity-draft-refused"
+          >
+            {t('inv.capacity.draft.refused')}
+          </p>
+        )}
         {refusal && (
           <p role="status" className="text-sm text-warning-hover" data-testid="capacity-refusal">
             <RefusalLine
@@ -633,20 +1194,38 @@ const SupplierCapacity = () => {
           </p>
         )}
         {held ? (
-          <Button
-            variant="outline"
-            disabled={pending || refusal !== null}
-            onClick={submit}
-            data-testid="capacity-submit"
-          >
-            {t('inv.capacity.submit')}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              disabled={!unsaved}
+              onClick={saveDraft}
+              data-testid="capacity-save-draft"
+            >
+              {t('inv.capacity.saveDraft')}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={
+                pending || monthCommand.isPending || refusal !== null || monthIssue !== null
+              }
+              onClick={() => void submit()}
+              data-testid="capacity-submit"
+            >
+              {t('inv.capacity.submit')}
+            </Button>
+          </>
         ) : (
           <HandoffNotice availability={confirm} testId="handoff-capacity-confirm" />
         )}
       </div>
-      {/* PEX-4 (BL-269) — capacity by month for the months after the weekly entry. */}
-      <MonthlyCapacityEntry plan={plan} />
+      {held && (
+        <p
+          className="mt-2 text-right text-xs text-text-tertiary"
+          data-testid="capacity-submit-hint"
+        >
+          {t('inv.capacity.submitHint')}
+        </p>
+      )}
     </AppShellV2>
   );
 };
