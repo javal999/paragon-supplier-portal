@@ -44,13 +44,25 @@ const DAY_MS = 86_400_000;
  */
 export const dayOf = (iso) => iso.slice(0, 10);
 
+// Pure calendar arithmetic, called many thousands of times per page render by the
+// read models, so results are memoised (bounded; a throw is never cached).
+/** @type {Map<string, string>} */
+const addDaysMemo = new Map();
+
 /**
  * @param {string} day
  * @param {number} n
  * @returns {string}
  */
-export const addDays = (day, n) =>
-  new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10);
+export const addDays = (day, n) => {
+  const key = `${day}|${n}`;
+  const hit = addDaysMemo.get(key);
+  if (hit !== undefined) return hit;
+  const out = new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10);
+  if (addDaysMemo.size >= 100_000) addDaysMemo.clear();
+  addDaysMemo.set(key, out);
+  return out;
+};
 
 /**
  * Whole days from `from` to `to` (both `YYYY-MM-DD`).
