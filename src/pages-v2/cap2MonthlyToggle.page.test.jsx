@@ -64,7 +64,7 @@ const planOf = (id) =>
  * @returns {string[]}
  */
 const monthColumns = (grid) =>
-  [...grid.querySelectorAll('thead th[data-month]')].map(
+  [...grid.querySelectorAll('thead th[data-month]:not([data-trailing])')].map(
     (h) => /** @type {string} */ (h.getAttribute('data-month'))
   );
 
@@ -104,11 +104,10 @@ describe('CAP-2 supplier Capacity (Table C) — Monthly', () => {
     );
     // BR-04 — the header names the month, its week count and first–last Monday.
     const head = screen.getByTestId('capacity-grid-month-2026-10');
-    expect(head).toHaveTextContent('Oct 2026');
-    expect(head).toHaveTextContent('5 wk');
-    // BL-186 — the grid's own short date: `28 Sep`, never the portal's `28 Sept`.
-    expect(head).toHaveTextContent('28 Sep – 26 Oct');
-    expect(head).not.toHaveTextContent('Sept');
+    // Months in the grid: the supplier page's month group reads the month name
+    // over its weeks (`Oct` over `W40-W44`: Mon 28 Sep to Mon 26 Oct), with no
+    // week count and no date range.
+    expect([...head.children].map((c) => c.textContent)).toEqual(['', 'Oct', 'W40-W44']);
     expect(head).not.toHaveAttribute('data-partial');
   });
 
@@ -158,13 +157,19 @@ describe('CAP-2 supplier Capacity (Table C) — Monthly', () => {
     expect(grid.querySelectorAll('input, select').length).toBeGreaterThan(0);
     toMonthly('capacity-grid');
     // BL-233 — the row labels' (i) buttons explain; they edit nothing.
+    // Months in the grid: the LATER months stay editable in Monthly (owner
+    // decision, supersedes BR-05 for them); nothing else is a control.
+    // The later months' own controls: their inputs, and Copy to all months / Clear all.
+    const isLaterMonth = (/** @type {Element} */ el) =>
+      /for [A-Z][a-z]{2} \d{4}$/.test(el.getAttribute('aria-label') ?? '') ||
+      /^capacity-(copy-months|clear-months-)/.test(el.getAttribute('data-testid') ?? '');
     const controls = [...grid.querySelectorAll('input, select, textarea, button')].filter(
-      (el) => el.closest('[data-testid^="term-tip-"]') === null
+      (el) => el.closest('[data-testid^="term-tip-"]') === null && !isLaterMonth(el)
     );
     expect(controls).toHaveLength(0);
-    expect(screen.queryAllByRole('textbox')).toHaveLength(0);
+    expect(screen.queryAllByRole('textbox').filter((el) => !isLaterMonth(el))).toHaveLength(0);
     expect(screen.getByTestId('capacity-grid-readonly')).toHaveTextContent(
-      'Switch to Weekly to edit.'
+      'Switch to Weekly to edit them.'
     );
     expect(screen.queryByTestId('capacity-refusal-week')).toBeNull();
     expect(screen.getByTestId('capacity-refusal')).toHaveTextContent(

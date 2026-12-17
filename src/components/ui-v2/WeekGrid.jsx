@@ -66,6 +66,8 @@ import { combineWeeks, groupWeeksByMonth, weekHeaderDate } from '@lib/weekMonths
  * @property {boolean} [danger] Tint the whole column red (a period above BE).
  * @property {boolean} [drill] G-08 — draw the 1 px action-blue inset ring.
  * @property {boolean} [month] CAP-2 BR-07 — this column is one of the table's OWN month periods. In Monthly the grid shows exactly these columns, header `Oct 2026`, and calls the row's `cell` with the month key; Weekly leaves them out. Without any month column, Monthly groups the weeks (BR-02) as before.
+ * @property {boolean} [trailing] MONTHS IN THE GRID (opt-in with `compactHeaders`) — one of the page's own month columns after the weeks (`week` is the month, `YYYY-MM`; list them last). Shown in MONTHLY only (Weekly is the weeks), its `cell` is called with the month key, and the weeks above it group into read-only months as usual.
+ * @property {string} [range] A trailing column's weeks beneath its month name, e.g. `W50-W53`.
  * @property {React.ReactNode} [marker] G-09 — shown in the header, under the date.
  * @property {string} [testId] `data-testid` of the week's header cell.
  * @property {Record<string, string | undefined>} [headerAttrs] Extra `data-*` attributes on the header cell.
@@ -87,6 +89,7 @@ import { combineWeeks, groupWeeksByMonth, weekHeaderDate } from '@lib/weekMonths
  * @property {(n: number) => string} [format] How a combined number is written; `formatNumber` by default.
  * @property {(value: any, month: WeekMonth) => React.ReactNode} [monthCell] Draws the combined value; for `status` it draws the worst status (the week count is added by the grid).
  * @property {React.ReactNode} [monthNote] A line under the label in Monthly only.
+ * @property {React.ReactNode} [monthsAction] A control under the label in MONTHLY only, for the page's trailing month columns (with `compactHeaders`); e.g. "Copy Nov to all months".
  * @property {React.ReactNode} [action] INV-D2 (BL-65) — a control under the label in Weekly only (Monthly is read only, BR-05).
  */
 
@@ -101,6 +104,7 @@ import { combineWeeks, groupWeeksByMonth, weekHeaderDate } from '@lib/weekMonths
  * @property {string} [className] Extra classes on the scroll container.
  * @property {string} [viewKey] CAP-2 BR-01 — remembers the Weekly/Monthly choice under this page key.
  * @property {boolean} [editable] The weekly view takes input; Monthly then says "Switch to Weekly to edit." (BR-05).
+ * @property {boolean} [compactHeaders] Opt-in, so no other page changes: every column header has the same four-line shape, with "This week" on its own line ABOVE the week (an empty line for the other columns), and a month column reads its month name over `W{first}-W{last}`, with no "Partial" pill and no "This month" line. Also turns on `trailing` columns.
  */
 
 const LABEL_COL =
@@ -129,6 +133,19 @@ const columnClass = (c) =>
 const DASH = <span className="text-text-tertiary">—</span>;
 
 /**
+ * `Oct` for a `YYYY-MM` month, in the reader's language.
+ * @param {string} key
+ * @param {string} lang
+ */
+const monthShort = (key, lang) => {
+  const [y, m] = key.split('-').map(Number);
+  return new Intl.DateTimeFormat(lang.startsWith('id') ? 'id-ID' : 'en-US', {
+    month: 'short',
+    timeZone: 'UTC'
+  }).format(Date.UTC(y, m - 1, 1));
+};
+
+/**
  * `Oct 2026` for a `YYYY-MM` month, in the reader's language.
  * @param {string} key
  * @param {string} lang
@@ -155,7 +172,8 @@ const WeekGrid = ({
   testId,
   className = '',
   viewKey,
-  editable = false
+  editable = false,
+  compactHeaders = false
 }) => {
   const { t, i18n } = useTranslation();
   /**
@@ -174,9 +192,62 @@ const WeekGrid = ({
   // page's `cell` draws them, so a month period keeps its inputs); a table
   // without them groups its weeks into months (BR-02) as before.
   const ownMonths = weeks.filter((c) => c.month);
+  // Months in the grid: the trailing columns are not weeks, so the weeks above
+  // them group into months without them (they come last, so indexes still match).
+  const tail = compactHeaders ? weeks.filter((c) => c.trailing) : [];
+  const weekCols = weeks.filter((c) => !c.trailing || !compactHeaders);
   const ownMonthView = monthly && ownMonths.length > 0;
-  const months = monthly && !ownMonthView ? groupWeeksByMonth(weeks.map((c) => c.week)) : [];
+  const months = monthly && !ownMonthView ? groupWeeksByMonth(weekCols.map((c) => c.week)) : [];
   const currentMonth = current ? current.slice(0, 7) : null;
+
+  /**
+   * The fixed first header line: "This week" for the current week, empty for
+   * every other column, so all headers are one height.
+   * @param {boolean} on
+   */
+  const topLine = (on) =>
+    compactHeaders ? (
+      <div className="h-4 text-xs leading-4 text-action-hover whitespace-nowrap">
+        {on ? t('weekGrid.thisWeek') : null}
+      </div>
+    ) : null;
+
+  /**
+   * @param {WeekGridRow} r
+   * @param {WeekGridColumn} c
+   * @param {number} i
+   */
+  const tailCell = (r, c, i) => (
+    <td
+      key={`tail-${c.week}`}
+      data-testid={testId ? `${testId}-${r.id}-tail-${c.week}` : undefined}
+      className={`${columnClass(c)} border-b border-border-subtle px-2 py-2 align-top ${
+        (r.align ?? 'end') === 'end' ? 'text-right' : 'text-left'
+      }`}
+    >
+      {r.cell(c.week, i)}
+    </td>
+  );
+
+  /** @param {WeekGridColumn} c */
+  const tailHeader = (c) => (
+    <th
+      key={`tail-${c.week}`}
+      scope="col"
+      data-month={c.week}
+      data-trailing="true"
+      data-testid={c.testId}
+      className={`${columnClass(c)} bg-bg-hover border-b border-border-subtle px-3 py-2 text-right align-bottom font-normal border-t-2 border-t-transparent`}
+    >
+      {topLine(false)}
+      <div className="font-semibold whitespace-nowrap">
+        {monthShort(c.week, i18n.language ?? 'en')}
+      </div>
+      <Data as="div" className="text-xs text-text-secondary whitespace-nowrap">
+        {c.range}
+      </Data>
+    </th>
+  );
 
   const measure = useCallback(() => {
     const el = scrollRef.current;
@@ -325,7 +396,7 @@ const WeekGrid = ({
             className="mr-auto text-xs text-text-secondary"
             data-testid={testId ? `${testId}-readonly` : undefined}
           >
-            {t('weekGrid.monthlyReadOnly')}
+            {t(tail.length > 0 ? 'weekGrid.monthlyReadOnlyMonths' : 'weekGrid.monthlyReadOnly')}
           </p>
         ) : null}
         <div
@@ -400,56 +471,79 @@ const WeekGrid = ({
                     );
                   })
                 : monthly
-                  ? months.map((m) => {
-                      const c = monthColumn(m);
-                      const isCurrent = current !== null && m.weeks.includes(current);
-                      return (
-                        <th
-                          key={m.key}
-                          scope="col"
-                          data-month={m.key}
-                          data-current={isCurrent ? 'true' : undefined}
-                          data-gap={c.gap ? 'true' : undefined}
-                          data-partial={m.partial ? 'true' : undefined}
-                          data-testid={testId ? `${testId}-month-${m.key}` : undefined}
-                          className={`${columnClass(c)} ${c.gap ? '' : 'bg-bg-hover'} border-b border-border-subtle px-3 py-2 text-right align-bottom font-normal ${
-                            isCurrent
-                              ? 'border-t-2 border-t-action'
-                              : 'border-t-2 border-t-transparent'
-                          }`}
-                        >
-                          <div className="font-semibold whitespace-nowrap">
-                            {monthName(m.key, i18n.language ?? 'en')}
-                          </div>
-                          <div className="text-xs text-text-secondary whitespace-nowrap">
-                            {t('weekGrid.month.weeks', { count: m.weeks.length })}
-                          </div>
-                          <Data as="div" className="text-xs text-text-secondary">
-                            {m.weeks.length > 1
-                              ? `${shortDate(m.firstMonday)} – ${shortDate(m.lastMonday)}`
-                              : shortDate(m.firstMonday)}
-                          </Data>
-                          {isCurrent ? (
-                            <div className="text-xs text-action-hover whitespace-nowrap">
-                              {t('weekGrid.thisMonth')}
-                            </div>
-                          ) : null}
-                          {m.partial ? (
-                            <div
-                              className="mt-1"
-                              data-testid={testId ? `${testId}-partial-${m.key}` : undefined}
-                            >
-                              <StatusPill variant="neutral">
-                                {t('weekGrid.month.partial')}
-                              </StatusPill>
-                            </div>
-                          ) : null}
-                          {c.marker ? <div className="mt-1 [&>span]:ml-0">{c.marker}</div> : null}
-                        </th>
-                      );
-                    })
+                  ? [
+                      ...months.map((m) => {
+                        const c = monthColumn(m);
+                        const isCurrent = current !== null && m.weeks.includes(current);
+                        return (
+                          <th
+                            key={m.key}
+                            scope="col"
+                            data-month={m.key}
+                            data-current={isCurrent ? 'true' : undefined}
+                            data-gap={c.gap ? 'true' : undefined}
+                            data-partial={m.partial ? 'true' : undefined}
+                            data-testid={testId ? `${testId}-month-${m.key}` : undefined}
+                            className={`${columnClass(c)} ${c.gap ? '' : 'bg-bg-hover'} border-b border-border-subtle px-3 py-2 text-right align-bottom font-normal ${
+                              isCurrent
+                                ? 'border-t-2 border-t-action'
+                                : 'border-t-2 border-t-transparent'
+                            }`}
+                          >
+                            {compactHeaders ? (
+                              <>
+                                {topLine(false)}
+                                <div className="font-semibold whitespace-nowrap">
+                                  {monthShort(m.key, i18n.language ?? 'en')}
+                                </div>
+                                <Data
+                                  as="div"
+                                  className="text-xs text-text-secondary whitespace-nowrap"
+                                >
+                                  {m.weeks.length > 1
+                                    ? `W${isoWeek(m.firstMonday)}-W${isoWeek(m.lastMonday)}`
+                                    : `W${isoWeek(m.firstMonday)}`}
+                                </Data>
+                              </>
+                            ) : (
+                              <>
+                                <div className="font-semibold whitespace-nowrap">
+                                  {monthName(m.key, i18n.language ?? 'en')}
+                                </div>
+                                <div className="text-xs text-text-secondary whitespace-nowrap">
+                                  {t('weekGrid.month.weeks', { count: m.weeks.length })}
+                                </div>
+                                <Data as="div" className="text-xs text-text-secondary">
+                                  {m.weeks.length > 1
+                                    ? `${shortDate(m.firstMonday)} – ${shortDate(m.lastMonday)}`
+                                    : shortDate(m.firstMonday)}
+                                </Data>
+                                {isCurrent ? (
+                                  <div className="text-xs text-action-hover whitespace-nowrap">
+                                    {t('weekGrid.thisMonth')}
+                                  </div>
+                                ) : null}
+                              </>
+                            )}
+                            {m.partial && !compactHeaders ? (
+                              <div
+                                className="mt-1"
+                                data-testid={testId ? `${testId}-partial-${m.key}` : undefined}
+                              >
+                                <StatusPill variant="neutral">
+                                  {t('weekGrid.month.partial')}
+                                </StatusPill>
+                              </div>
+                            ) : null}
+                            {c.marker ? <div className="mt-1 [&>span]:ml-0">{c.marker}</div> : null}
+                          </th>
+                        );
+                      }),
+                      ...tail.map(tailHeader)
+                    ]
                   : weeks.map((c) => {
                       if (c.month) return null;
+                      if (compactHeaders && c.trailing) return null;
                       const isCurrent = c.week === current;
                       return (
                         <th
@@ -466,13 +560,14 @@ const WeekGrid = ({
                               : 'border-t-2 border-t-transparent'
                           }`}
                         >
+                          {topLine(isCurrent)}
                           <Data as="div" className="font-semibold">
                             {`W${isoWeek(c.week)}`}
                           </Data>
                           <Data as="div" className="text-xs text-text-secondary whitespace-nowrap">
                             {shortDate(c.week)}
                           </Data>
-                          {isCurrent ? (
+                          {isCurrent && !compactHeaders ? (
                             <div className="text-xs text-action-hover whitespace-nowrap">
                               {t('weekGrid.thisWeek')}
                             </div>
@@ -499,6 +594,9 @@ const WeekGrid = ({
                     ) : null}
                   </span>
                   {!monthly && r.action ? <div className="mt-2">{r.action}</div> : null}
+                  {monthly && compactHeaders && tail.length > 0 && r.monthsAction ? (
+                    <div className="mt-2">{r.monthsAction}</div>
+                  ) : null}
                   {monthly && r.monthNote ? (
                     <span
                       className="block mt-1 text-xs font-normal text-text-tertiary break-words"
@@ -523,19 +621,24 @@ const WeekGrid = ({
                       ) : null
                     )
                   : monthly
-                    ? months.map((m) => (
-                        <td
-                          key={m.key}
-                          data-testid={testId ? `${testId}-${r.id}-${m.key}` : undefined}
-                          className={`${columnClass(monthColumn(m))} border-b border-border-subtle px-2 py-2 align-top ${
-                            (r.align ?? 'end') === 'end' ? 'text-right' : 'text-left'
-                          }`}
-                        >
-                          {monthCellOf(r, m)}
-                        </td>
-                      ))
+                    ? [
+                        ...months.map((m) => (
+                          <td
+                            key={m.key}
+                            data-testid={testId ? `${testId}-${r.id}-${m.key}` : undefined}
+                            className={`${columnClass(monthColumn(m))} border-b border-border-subtle px-2 py-2 align-top ${
+                              (r.align ?? 'end') === 'end' ? 'text-right' : 'text-left'
+                            }`}
+                          >
+                            {monthCellOf(r, m)}
+                          </td>
+                        )),
+                        ...weeks.map((c, i) =>
+                          compactHeaders && c.trailing ? tailCell(r, c, i) : null
+                        )
+                      ]
                     : weeks.map((c, i) =>
-                        c.month ? null : (
+                        c.month || (compactHeaders && c.trailing) ? null : (
                           <td
                             key={c.week}
                             className={`${columnClass(c)} border-b border-border-subtle px-2 py-2 align-top ${

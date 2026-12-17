@@ -72,6 +72,9 @@ const planOf = (id) =>
 const reasonName = (code) =>
   i18n.t(`${BUILT_IN_LABEL_PREFIX.capacityShortfall}${code}`, { defaultValue: code });
 
+/** The figure fields show thousands separators (90,000); the figure itself is the digits. */
+const plain = (/** @type {string} */ v) => v.replace(/,/g, '');
+
 describe('CAP-1 Table A — Demand forecast SKU detail, same figures', () => {
   it('every metric × week cell equals the value the week row showed', async () => {
     const v = /** @type {import('@services/data/types').DemandForecastView} */ (
@@ -256,10 +259,10 @@ describe('CAP-1 Table C — supplier Capacity', () => {
     for (const w of plan.weeks) {
       expect(cellAt(grid, 'ltp', w.week)).toHaveTextContent(qty(w.demand));
       expect(cellAt(grid, 'allocated', w.week).querySelector('input')).toHaveValue(
-        w.entry ? String(w.entry.allocated) : ''
+        w.entry ? qty(w.entry.allocated) : ''
       );
       expect(cellAt(grid, 'upside', w.week).querySelector('input')).toHaveValue(
-        w.entry?.upside !== undefined ? String(w.entry.upside) : ''
+        w.entry?.upside !== undefined ? qty(w.entry.upside) : ''
       );
       expect(cellAt(grid, 'be', w.week)).toHaveTextContent(
         w.entry ? qty(w.entry.allocated + (w.entry.upside ?? 0)) : '—'
@@ -292,10 +295,14 @@ describe('CAP-1 Table C — supplier Capacity', () => {
      */
     const copyLabel = (row, v) =>
       v === undefined ? [] : [`Copy ${w1} to all weeks: ${row}, ${qty(v)}`];
+    // Months in the grid: the later months follow the weeks in each row (their
+    // cells are filtered out below, so this walk stays about the weeks); the
+    // Additional capacity row has no copy, and both rows open with "Clear all".
     const expected = [
       ...copyLabel('Allocated', plan.weeks[0].entry?.allocated),
+      'Clear all: Allocated',
       ...weeks.map((w) => `Allocated capacity for the week of ${w}`),
-      ...copyLabel('Additional capacity', plan.weeks[0].entry?.upside),
+      'Clear all: Additional capacity',
       ...weeks.map((w) => `Additional capacity for the week of ${w}`),
       ...reasonWeeks.map((w) => `Reason for the week of ${w}`)
     ];
@@ -312,7 +319,8 @@ describe('CAP-1 Table C — supplier Capacity', () => {
     // BL-233 — each row label's (i) is focusable too (BR-09: it opens on focus),
     // so the walk also passes the (i) buttons; the edit order is unchanged.
     /** @param {string | null} label */
-    const isTip = (label) => label?.startsWith('What “') ?? false;
+    const isTip = (label) =>
+      (label?.startsWith('What “') ?? false) || /(for| ) [A-Z][a-z]{2} \d{4}$/.test(label ?? '');
     /** @type {(string | null)[]} */
     const visited = [];
     while (visited.filter((l) => !isTip(l)).length < expected.length && visited.length < 80) {
@@ -323,7 +331,7 @@ describe('CAP-1 Table C — supplier Capacity', () => {
     expect(visited.filter(isTip)).toEqual(
       expect.arrayContaining(['What “Allocated” means', 'What “Additional capacity” means'])
     );
-    // Shift+Tab walks back the same way: from the first reason select to Additional W48.
+    // Shift+Tab walks back one stop, to what was visited just before.
     await user.tab({ shift: true });
     expect(document.activeElement?.getAttribute('aria-label')).toBe(visited[visited.length - 2]);
     // C-AC1 — Enter in Allocated W36 moves to Allocated W37.
@@ -469,8 +477,8 @@ describe('CAP-1 C-AC4 — after a supplier submits, PTI Capacity shows the same 
     // What the supplier sends, week by week, read off the form itself.
     const sent = before.weeks.map((w) => ({
       week: w.week,
-      allocated: Number(field('Allocated capacity', w.week).value),
-      upside: field('Additional capacity', w.week).value,
+      allocated: Number(plain(field('Allocated capacity', w.week).value)),
+      upside: plain(field('Additional capacity', w.week).value),
       reason:
         /** @type {HTMLSelectElement | null} */ (
           document.getElementById(`capacity-reason-input-${w.week}`)
