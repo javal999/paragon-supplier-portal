@@ -78,19 +78,17 @@ describe('UCX-P4 · Last confirmed and Last changed', () => {
 });
 
 describe('UCX-D17 · one confirmation per material each week', () => {
-  it('a packaging material needs BOTH its stock and its feedstock in the cycle', () => {
+  it('feedstock is OPTIONAL (owner decision 2026-12-17): stock alone confirms any material', () => {
+    // Changes UCX-D17's reading that a packaging material needed BOTH halves.
     expect(
       materialConfirmed({ stockUpdated: true, feedstockUpdated: true, feedstockApplies: true })
     ).toBe(true);
     expect(
       materialConfirmed({ stockUpdated: true, feedstockUpdated: false, feedstockApplies: true })
-    ).toBe(false);
+    ).toBe(true);
     expect(
       materialConfirmed({ stockUpdated: false, feedstockUpdated: true, feedstockApplies: true })
     ).toBe(false);
-  });
-
-  it('a raw material has no feedstock half, so stock alone confirms it', () => {
     expect(
       materialConfirmed({ stockUpdated: true, feedstockUpdated: false, feedstockApplies: false })
     ).toBe(true);
@@ -107,14 +105,14 @@ describe('UCX-D17 · one confirmation per material each week', () => {
       { materialCode: 'B', materialType: /** @type {const} */ ('VERP') },
       { materialCode: 'C', materialType: /** @type {const} */ ('ROH') }
     ];
-    // A: both halves; B: stock only (feedstock missing); C: stock only (no feedstock half).
+    // Each material counts once on its stock alone; feedstock holds none back.
     expect(
       weeklyProgress({
         positions,
         stockUpdated: ['A', 'B', 'C'],
         feedstockUpdated: ['A']
       })
-    ).toEqual({ confirmed: 2, total: 3 });
+    ).toEqual({ confirmed: 3, total: 3 });
     // No stock update carries nothing forward.
     expect(weeklyProgress({ positions, stockUpdated: [], feedstockUpdated: ['A'] })).toEqual({
       confirmed: 0,

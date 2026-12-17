@@ -1,11 +1,13 @@
 /** @import React from 'react' */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Download, Upload, X } from 'lucide-react';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
 import PageHeader from '@components/ui-v2/PageHeader';
 import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
+import NumberInput from '@components/ui-v2/NumberInput';
 import StatusPill from '@components/ui-v2/StatusPill';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
@@ -15,8 +17,9 @@ import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useRefusalText } from '@hooks/useRefusalText';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
-import { formatDate, formatDateTime } from '@lib/format';
+import { formatDate, formatDateTime, formatNumber } from '@lib/format';
 import { isoWeek } from '@services/engine/dates';
+import { sdcClock } from '@services/sdc/clock';
 /** @import { InventoryPosition, PurchaseOrder } from '@services/data/types' */
 import {
   useCapacityPlans,
@@ -31,6 +34,7 @@ import {
   useInventoryCommand
 } from '@services/query/commandHooks';
 import { isAwaitingResponse } from '@services/data/poResponseProjection';
+import { parseWorkbook } from '@services/sdc/parseWorkbook';
 import { planStatus } from '@services/transitions/capacityRules';
 import {
   FEEDSTOCK_RULES,
@@ -41,7 +45,27 @@ import { updateCycleSettings } from '@services/transitions/inventoryConfig';
 import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
 import { weeklyUpdateStatus } from '@services/transitions/updateCycle';
 import { daConfirmationDueAt, daStockCutoffAt } from '@services/transitions/daConfirmationRules';
-import { dayOf, incomingTotals, productionProblem } from '@services/transitions/inventoryRules';
+import { dayOf } from '@services/transitions/inventoryRules';
+import {
+  declareFiguresOf,
+  isBlankRun,
+  qtyOf,
+  rowFormOf,
+  rowProblemOf,
+  runsTotal,
+  sameRow
+} from '@services/transitions/weeklyConfirmationForm';
+/** @import { RowForm, RunForm } from '@services/transitions/weeklyConfirmationForm' */
+import {
+  readWeeklyDraft,
+  weeklyDraftKey,
+  writeWeeklyDraft
+} from '@services/transitions/weeklyDraft';
+import {
+  readTemplateRows,
+  templateFileName,
+  templateRowsOf
+} from '@services/transitions/weeklyTemplate';
 import {
   capacityLastChanged,
   carriedForwardItems,
@@ -56,22 +80,30 @@ import { usePlanningGroupLabel } from './inventory/planningGroupDisplay';
 import { foresightPublishedInWeek } from './demandAnticipation/DaConfirmationPanel';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SUPPLIER · WEEKLY CONFIRMATION — UCX-P4 v2 (BL-365), PSC-1.
+// SUPPLIER · WEEKLY CONFIRMATION — UCX-P4 v2 (BL-365), PSC-1; reshaped by the
+// owner decision of 2026-12-17 (one-tap confirm, Excel upload, several
+// production runs, save as draft).
 //
 // The one weekly page (UCX-F2, UCX-F11, UCX-F30): the weekly items in one
 // table, ONE confirmation per material each week — stock on hand, in
 // production and feedstock (UCX-D17) — with a "Last confirmed" date. Capacity
 // keeps its own 13-week page and shows only its status and "Last changed" date
-// here. "Confirm the week" carries ONLY the demand anticipation, the due POs
-// and the Foresight periods (UCX-D17); stock, in production, feedstock and
-// capacity are never carried.
+// here. "Confirm the week" confirms every material not yet confirmed (or edited)
+// from the figures on screen and THEN carries ONLY the demand anticipation, the
+// due POs and the Foresight periods (UCX-D17); stock, in production, feedstock
+// and capacity are never carried. FEEDSTOCK IS OPTIONAL (2026-12-17): a blank
+// feedstock leaves the figure on record as it is and does not hold a material
+// back — this changes UCX-D17's reading that a packaging material counted only
+// once its feedstock was confirmed.
 //
 // THE WRITE PATH IS THE EXISTING ONE (UCX-D18): a material confirm dispatches
-// the stock declaration verb (`t_inventorydeclaration_declare`) and, for a
-// packaging material, the feedstock confirmation verb (`t_feedstock_confirm`);
-// the week confirm dispatches the PSC-1 DA confirmation (`t_daconfirmation_confirm`).
-// This page adds NO verb, and a refusal from any of them is rendered on its own
-// row rather than swallowed.
+// the stock declaration verb (`t_inventorydeclaration_declare`, with every
+// production run in `inProductionRuns`) and, for a packaging material with a
+// feedstock figure, the feedstock confirmation verb (`t_feedstock_confirm`); the
+// week confirm dispatches the PSC-1 DA confirmation (`t_daconfirmation_confirm`).
+// The Excel upload and the draft add NO verb: the upload goes through the same
+// material confirm, and a draft dispatches nothing. A refusal from any verb is
+// rendered on its own row rather than swallowed.
 //
 // THE SUPPLIER DA VIEW STAYS OFF (DRC-D10, UCX-D2): `SUPPLIER_DA_VIEW_ENABLED`
 // is untouched, and this page never renders a published DA figure. The read it
@@ -81,27 +113,16 @@ import { foresightPublishedInWeek } from './demandAnticipation/DaConfirmationPan
 // ─────────────────────────────────────────────────────────────────────────────
 
 const INPUT_CLASS =
-  'w-28 px-2 py-1 text-sm text-right font-mono text-text-primary bg-white border border-border-input rounded-md focus:outline-none focus:border-action';
+  'w-28 px-2 py-1 text-sm text-right font-mono text-text-primary bg-white border rounded-md focus:outline-none focus:border-action';
+const RUN_QTY_CLASS =
+  'w-28 px-2 py-1 text-sm text-right font-mono text-text-primary bg-white border rounded-md focus:outline-none focus:border-action';
 const DATE_CLASS =
-  'px-2 py-1 text-sm font-mono text-text-primary bg-white border border-border-input rounded-md focus:outline-none focus:border-action';
+  'px-2 py-1 text-sm font-mono text-text-primary bg-white border rounded-md focus:outline-none focus:border-action';
+const LINK_BUTTON_CLASS =
+  'text-xs text-action-hover hover:underline bg-transparent border-0 p-0 cursor-pointer';
 
-/**
- * One row's unsaved edits. Every figure is a string while it is in a form.
- * @typedef {{ soh: string; inProduction: string; completion: string; feedstock: string }} RowDraft
- */
-
-/**
- * A typed quantity: null when empty or not a number of 0 or more (UCX-R5: a
- * prefilled figure the actor leaves alone is still the figure in force).
- * @param {string} text
- * @returns {number | null}
- */
-const qtyOf = (text) => {
-  const trimmed = text.trim();
-  if (trimmed === '') return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
+/** @param {boolean} bad */
+const borderOf = (bad) => (bad ? 'border-danger' : 'border-border-input');
 
 /**
  * `W36` for a week's Monday.
@@ -116,6 +137,17 @@ const weekLabel = (week) => `W${isoWeek(week)}`;
 const weekEndOf = (week) =>
   new Date(Date.parse(`${week}T00:00:00.000Z`) + 7 * 24 * 3_600_000).toISOString().slice(0, 10);
 
+/**
+ * The banner above the card: one result or one error, with a Close.
+ * @typedef {{
+ *   kind: 'good' | 'bad' | 'info';
+ *   title: string;
+ *   body?: string;
+ *   lines?: string[];
+ *   testId?: string;
+ * }} Banner
+ */
+
 /** The stock-and-feedstock table's head, extracted to keep JSX nesting shallow. @type {React.FC} */
 const StockHead = () => {
   const { t } = useTranslation();
@@ -124,9 +156,9 @@ const StockHead = () => {
       <tr className="text-label text-text-tertiary uppercase">
         <th className="text-left py-1">{t('wk.col.material')}</th>
         <th className="text-right py-1">{t('wk.col.soh')}</th>
-        <th className="text-right py-1">{t('wk.col.inProduction')}</th>
+        <th className="text-left py-1 pl-4">{t('wk.col.inProduction')}</th>
         <th className="text-right py-1">{t('wk.col.feedstock')}</th>
-        <th className="text-left py-1">{t('wk.col.lastConfirmed')}</th>
+        <th className="text-left py-1 pl-4">{t('wk.col.lastConfirmed')}</th>
         <th className="text-left py-1">{t('wk.col.status')}</th>
         <th className="text-right py-1">{t('wk.col.action')}</th>
       </tr>
@@ -152,6 +184,106 @@ const CapacityHead = () => {
   );
 };
 
+/**
+ * The In production cell (change 4): none → "+ Add production"; one run on one
+ * line; two or more collapsed to their total, opened to one editable line each.
+ * @type {React.FC<{
+ *   code: string;
+ *   runs: readonly RunForm[];
+ *   open: boolean;
+ *   bad: boolean;
+ *   onToggle: () => void;
+ *   onRuns: (runs: RunForm[]) => void;
+ * }>}
+ */
+const RunsCell = ({ code, runs, open, bad, onToggle, onRuns }) => {
+  const { t } = useTranslation();
+  const multi = runs.length > 1;
+  /**
+   * @param {number} i
+   * @param {Partial<RunForm>} change
+   */
+  const patch = (i, change) => onRuns(runs.map((r, j) => (j === i ? { ...r, ...change } : r)));
+  /** @param {number} i */
+  const remove = (i) => onRuns(runs.filter((_, j) => j !== i));
+  const add = () => onRuns([...runs, { qty: '', date: '' }]);
+  return (
+    <div className="space-y-1.5 min-w-[17rem]" data-testid={`weekly-runs-${code}`}>
+      {multi && (
+        <button
+          type="button"
+          className="w-full flex items-center justify-between gap-3 px-2 py-1 border border-border-subtle rounded-md bg-bg-hover text-sm"
+          onClick={onToggle}
+          aria-expanded={open}
+          data-testid={`weekly-runs-toggle-${code}`}
+        >
+          <Data
+            className="font-bold text-text-primary"
+            data-testid={`weekly-production-${code}`}
+            aria-label={t('wk.field.runsTotalFor', { material: code })}
+          >
+            {formatNumber(runsTotal(runs))}
+          </Data>
+          <span className="text-xs text-action-hover">
+            {t(open ? 'wk.run.hide' : 'wk.run.see', { count: runs.length })}
+          </span>
+        </button>
+      )}
+      {(!multi || open) &&
+        runs.map((run, i) => {
+          const qty = qtyOf(run.qty);
+          const qtyBad = bad && !isBlankRun(run) && qty === null;
+          const dateBad = bad && !isBlankRun(run) && (qty ?? 0) > 0 && run.date.trim() === '';
+          return (
+            // A run has no id of its own: the index is its identity while it is in a form.
+            // eslint-disable-next-line react/no-array-index-key
+            <div key={i} className="flex items-center gap-1.5">
+              <NumberInput
+                placeholder={t('wk.run.qty')}
+                className={`${RUN_QTY_CLASS} ${borderOf(qtyBad)}`}
+                aria-label={t('wk.field.runQtyFor', { material: code, n: i + 1 })}
+                aria-invalid={qtyBad || undefined}
+                aria-describedby={qtyBad ? `weekly-problem-${code}` : undefined}
+                data-testid={multi ? `weekly-run-qty-${code}-${i}` : `weekly-production-${code}`}
+                value={run.qty}
+                onChange={(v) => patch(i, { qty: v })}
+              />
+              <input
+                type="date"
+                className={`${DATE_CLASS} ${borderOf(dateBad)}`}
+                aria-label={t('wk.field.runDateFor', { material: code, n: i + 1 })}
+                aria-invalid={dateBad || undefined}
+                aria-describedby={dateBad ? `weekly-problem-${code}` : undefined}
+                data-testid={multi ? `weekly-run-date-${code}-${i}` : `weekly-completion-${code}`}
+                value={run.date}
+                onChange={(e) => patch(i, { date: e.target.value })}
+              />
+              <button
+                type="button"
+                className="p-1 text-text-tertiary hover:text-text-primary"
+                aria-label={t('wk.run.remove')}
+                data-testid={`weekly-run-remove-${code}-${i}`}
+                onClick={() => remove(i)}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+          );
+        })}
+      {(!multi || open) && (
+        <button
+          type="button"
+          className={LINK_BUTTON_CLASS}
+          data-testid={`weekly-run-add-${code}`}
+          onClick={add}
+        >
+          {t(runs.length === 0 ? 'wk.run.add' : 'wk.run.addAnother')}
+        </button>
+      )}
+    </div>
+  );
+};
+
 /** @type {React.FC} */
 const SupplierWeekly = () => {
   const { t } = useTranslation();
@@ -170,25 +302,49 @@ const SupplierWeekly = () => {
   const feedstockAvailability = useVerbAvailability('feedstock:confirm');
   const daAvailability = useVerbAvailability('da:confirm');
   const refusalText = useRefusalText();
-  const [drafts, setDrafts] = useState(/** @type {Record<string, Partial<RowDraft>>} */ ({}));
+  const fileRef = useRef(/** @type {HTMLInputElement | null} */ (null));
+  /** Unsaved AND drafted figures, per material: what the table shows. */
+  const [edits, setEdits] = useState(/** @type {Record<string, RowForm>} */ ({}));
+  /** The saved draft (also in localStorage), per supplier and week. */
+  const [draft, setDraft] = useState(
+    /** @type {{ key: string | null; rows: Record<string, RowForm>; savedAt: string | null; unreadable: boolean }} */ ({
+      key: null,
+      rows: {},
+      savedAt: null,
+      unreadable: false
+    })
+  );
   const [refusals, setRefusals] = useState(/** @type {Record<string, string>} */ ({}));
-  const [weekRefusal, setWeekRefusal] = useState(/** @type {string | null} */ (null));
+  const [invalid, setInvalid] = useState(/** @type {string[]} */ ([]));
+  const [openRuns, setOpenRuns] = useState(/** @type {Record<string, boolean>} */ ({}));
+  const [banner, setBanner] = useState(/** @type {Banner | null} */ (null));
   const [weekDone, setWeekDone] = useState(/** @type {string | null} */ (null));
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [working, setWorking] = useState(false);
 
   const nowIso = inventoryNow();
   const calendar = hubWorkingCalendar();
   const settings = updateCycleSettings();
   const crumb = [t('hub.nav.section.planning'), t('hub.nav.sup.weekly')];
 
-  /** @param {string} code */
-  const clearDraft = (code) =>
-    setDrafts((d) => {
-      const next = { ...d };
-      delete next[code];
-      return next;
+  // The draft belongs to ONE supplier and ONE week: it is read when that pair is
+  // first known and again whenever it changes (another seat, another week).
+  const draftKey =
+    supplierId && !publication.isPending
+      ? weeklyDraftKey(supplierId, publication.data?.week ?? 'none')
+      : null;
+  if (draftKey !== null && draft.key !== draftKey) {
+    const stored = readWeeklyDraft(draftKey);
+    setDraft({
+      key: draftKey,
+      rows: stored.rows,
+      savedAt: stored.savedAt,
+      unreadable: stored.status === 'unreadable'
     });
-  /** @param {string} code @param {string} text */
-  const setRefusal = (code, text) => setRefusals((r) => ({ ...r, [code]: text }));
+    setEdits(stored.rows);
+  }
+
   /** @param {string} code */
   const clearRefusal = (code) =>
     setRefusals((r) => {
@@ -196,6 +352,27 @@ const SupplierWeekly = () => {
       delete next[code];
       return next;
     });
+  /** @param {string[]} codes */
+  const markValid = (codes) => setInvalid((list) => list.filter((c) => !codes.includes(c)));
+
+  /**
+   * A material left the draft (it was confirmed) or the draft was emptied.
+   * @param {readonly string[]} codes
+   */
+  const leaveDraft = (codes) => {
+    setEdits((prev) => {
+      const next = { ...prev };
+      for (const c of codes) delete next[c];
+      return next;
+    });
+    setDraft((d) => {
+      if (d.key === null || codes.every((c) => d.rows[c] === undefined)) return d;
+      const rows = { ...d.rows };
+      for (const c of codes) delete rows[c];
+      writeWeeklyDraft(d.key, { savedAt: d.savedAt ?? '', rows });
+      return { ...d, rows, savedAt: Object.keys(rows).length === 0 ? null : d.savedAt };
+    });
+  };
 
   if (!supplierId) return <NoSupplierIdentity />;
   if (inventory.isPending || capacity.isPending || publication.isPending)
@@ -253,28 +430,12 @@ const SupplierWeekly = () => {
     settings,
     dailyFeedstock
   );
-  const progress = weeklyProgress({
-    positions: own,
-    stockUpdated: stock.updated,
-    feedstockUpdated: feedstockStatus.updated
-  });
+  const progress = weeklyProgress({ positions: own, stockUpdated: stock.updated });
 
-  /** The page's prefill: the figures of the last confirmation (or the stock record). */
-  const prefillOf = (/** @type {InventoryPosition} */ p) => {
-    const production = p.incoming.filter((i) => i.source === 'production');
-    const dates = production
-      .map((i) => i.date)
-      .filter(/** @returns {d is string} */ (d) => typeof d === 'string' && d !== '')
-      .sort();
-    return /** @type {RowDraft} */ ({
-      soh: p.supplierSoh === null ? '' : String(p.supplierSoh),
-      inProduction: String(incomingTotals(p.incoming).inProduction),
-      completion: dates.length > 0 ? dates[dates.length - 1] : '',
-      feedstock: p.feedstock ? String(p.feedstock.feedstockQty) : ''
-    });
-  };
-  /** @param {InventoryPosition} p */
-  const draftOf = (p) => ({ ...prefillOf(p), ...drafts[p.materialCode] });
+  /** The figures the table shows for a material: its edits, else its last confirmation. */
+  const formOf = (/** @type {InventoryPosition} */ p) => edits[p.materialCode] ?? rowFormOf(p);
+  /** The figures an edit is measured against: the saved draft, else the last confirmation. */
+  const baseOf = (/** @type {InventoryPosition} */ p) => draft.rows[p.materialCode] ?? rowFormOf(p);
   /** @param {InventoryPosition} p */
   const confirmedNow = (p) =>
     materialConfirmed({
@@ -282,102 +443,143 @@ const SupplierWeekly = () => {
       feedstockUpdated: feedstockStatus.updated.includes(p.materialCode),
       feedstockApplies: feedstockApplies(p)
     });
+  /** Edited since the last save (or since the last confirmation, with no draft). @param {InventoryPosition} p */
+  const unsavedNow = (p) => edits[p.materialCode] !== undefined && !sameRow(formOf(p), baseOf(p));
+  /** The figures on screen differ from the last confirmation. @param {InventoryPosition} p */
+  const differsNow = (p) => !sameRow(formOf(p), rowFormOf(p));
   /** @param {InventoryPosition} p */
-  const changedNow = (p) => {
-    const d = draftOf(p);
-    const pre = prefillOf(p);
-    /** @param {string} a @param {string} b */
-    const same = (a, b) => qtyOf(a) === qtyOf(b) && (qtyOf(a) !== null || a.trim() === b.trim());
-    if (!same(d.soh, pre.soh) || !same(d.inProduction, pre.inProduction)) return true;
-    if (feedstockApplies(p) && !same(d.feedstock, pre.feedstock)) return true;
-    return (qtyOf(d.inProduction) ?? 0) > 0 && d.completion !== pre.completion;
-  };
+  const draftedNow = (p) => draft.rows[p.materialCode] !== undefined;
   /** @param {InventoryPosition} p */
-  const rowProblem = (p) => {
-    const d = draftOf(p);
-    if (qtyOf(d.soh) === null) return t('wk.hint.invalid');
-    if (qtyOf(d.inProduction) === null) return t('wk.hint.invalid');
-    if (feedstockApplies(p) && qtyOf(d.feedstock) === null) return t('wk.hint.feedstockMissing');
-    const production = productionProblem(
-      qtyOf(d.inProduction),
-      d.completion,
-      /** @type {const} */ ('manual')
-    );
-    if (production?.reason === 'productionDateMissing') return t('wk.hint.completion');
-    if (production?.reason === 'invalidDate') return t('wk.hint.invalid');
-    return null;
-  };
+  const statusOf = (p) =>
+    unsavedNow(p)
+      ? 'changed'
+      : draftedNow(p)
+        ? 'draft'
+        : confirmedNow(p)
+          ? 'confirmed'
+          : 'toConfirm';
+  /** @param {InventoryPosition} p */
+  const problemOf = (p) => rowProblemOf(formOf(p));
 
   const heldStock = stockAvailability.kind === 'held';
   const heldFeedstock = feedstockAvailability.kind === 'held';
   const heldDa = daAvailability.kind === 'held';
-  const rowPending = stockCommand.isPending || feedstockCommand.isPending;
+  const anyFeedstock = own.some(feedstockApplies);
+  // EVERY entrance that writes is held by every verb it dispatches (the
+  // ENTRANCE is the unit): the week button and the upload each need the stock
+  // verb, the feedstock verb where a packaging material is held, and — for the
+  // week — the DA confirmation.
+  const heldWrite = heldStock && (heldFeedstock || !anyFeedstock);
   const today = dayOf(nowIso);
+  const busy = working || stockCommand.isPending || feedstockCommand.isPending;
 
-  /** @param {InventoryPosition} p */
-  const confirmMaterial = async (p) => {
-    const d = draftOf(p);
-    const soh = qtyOf(d.soh);
-    const inProduction = qtyOf(d.inProduction);
-    const feed = qtyOf(d.feedstock);
-    if (soh === null || inProduction === null) return;
-    if (feedstockApplies(p) && feed === null) return;
-    if (productionProblem(inProduction, d.completion, 'manual') !== null) return;
-    clearRefusal(p.materialCode);
-    const runs = p.incoming.filter((i) => i.source === 'production');
-    const runsUnchanged = inProduction === incomingTotals(p.incoming).inProduction;
-    const result = await stockCommand.mutateAsync({
-      verb: 'declare',
-      channel: 'manual',
-      supplierId,
-      materialCode: p.materialCode,
-      totalQty: soh,
-      inProductionQty: inProduction,
-      ...(inProduction > 0 ? { productionCompletionDate: d.completion } : {}),
-      // BL-358 — an unchanged figure keeps the runs it already has (a single
-      // pair would silently collapse them); a changed one is the replacement
-      // MAT-D4 describes, written as the single pair above.
-      ...(runsUnchanged && runs.length > 0
-        ? {
-            inProductionRuns: runs.map((r) => ({
-              quantity: r.quantity,
-              ...(r.date ? { completionDate: r.date } : {})
-            }))
-          }
-        : {})
-    });
-    if (result.status === 'failed') {
-      setRefusal(
-        p.materialCode,
-        t('wk.refusal.row', {
-          reason: refusalText(result.reason) ?? result.reason ?? t('inv.refusal.generic')
-        })
-      );
-      return;
-    }
-    if (feedstockApplies(p) && feed !== null) {
-      const feedResult = await feedstockCommand.mutateAsync({
+  /** @param {string | null | undefined} reason */
+  const reasonText = (reason) =>
+    refusalText(reason ?? undefined) ?? reason ?? t('inv.refusal.generic');
+
+  /**
+   * Write one material's figures through the existing verbs.
+   * @param {InventoryPosition} p
+   * @param {RowForm} form a VALID form
+   * @returns {Promise<{ ok: true } | { ok: false; reason: string }>}
+   */
+  const writeMaterial = async (p, form) => {
+    try {
+      const figures = declareFiguresOf(form);
+      const result = await stockCommand.mutateAsync({
+        verb: 'declare',
+        channel: 'manual',
         supplierId,
         materialCode: p.materialCode,
-        feedstockQty: feed,
-        confirmedOn: today,
-        note: ''
+        ...figures
       });
-      if (feedResult.status === 'failed') {
-        const code = feedstockRefusalOf(feedResult.reason ?? undefined);
-        setRefusal(
-          p.materialCode,
-          t('wk.refusal.row', {
+      if (result.status === 'failed') return { ok: false, reason: reasonText(result.reason) };
+      if (feedstockApplies(p) && form.feedstock.trim() !== '') {
+        const feedResult = await feedstockCommand.mutateAsync({
+          supplierId,
+          materialCode: p.materialCode,
+          feedstockQty: qtyOf(form.feedstock) ?? 0,
+          confirmedOn: today,
+          note: ''
+        });
+        if (feedResult.status === 'failed') {
+          const code = feedstockRefusalOf(feedResult.reason ?? undefined);
+          return {
+            ok: false,
             reason:
               code === null
-                ? (refusalText(feedResult.reason) ?? feedResult.reason ?? t('inv.refusal.generic'))
+                ? reasonText(feedResult.reason)
                 : t(`fsConfirm.refusal.${code}`, { max: FEEDSTOCK_RULES.noteMaxLength })
-          })
-        );
-        return;
+          };
+        }
       }
+      return { ok: true };
+    } catch (err) {
+      // A scope refusal is thrown, not returned.
+      const code = /** @type {{ code?: string } | null} */ (err)?.code;
+      return {
+        ok: false,
+        reason: code === 'SCOPE_DENIED' ? t('inv.refusal.notAssigned') : t('inv.refusal.generic')
+      };
     }
-    clearDraft(p.materialCode);
+  };
+
+  /** The row's own button. @param {InventoryPosition} p */
+  const confirmMaterial = async (p) => {
+    const form = formOf(p);
+    clearRefusal(p.materialCode);
+    setBanner(null);
+    if (rowProblemOf(form) !== null) {
+      setInvalid((list) => [...new Set([...list, p.materialCode])]);
+      return;
+    }
+    markValid([p.materialCode]);
+    const result = await writeMaterial(p, form);
+    if (!result.ok) {
+      setRefusals((r) => ({
+        ...r,
+        [p.materialCode]: t('wk.refusal.row', { reason: result.reason })
+      }));
+      return;
+    }
+    leaveDraft([p.materialCode]);
+  };
+
+  // ── Save as draft (change 5): nothing is sent, nothing is confirmed ────────
+  const unsavedCodes = own.filter(unsavedNow).map((p) => p.materialCode);
+  const draftCodes = Object.keys(draft.rows);
+  const saveDraft = () => {
+    if (draft.key === null || unsavedCodes.length === 0) return;
+    const rows = { ...draft.rows };
+    for (const p of own.filter(unsavedNow)) {
+      // Back to the last confirmed figures is no draft at all.
+      if (sameRow(formOf(p), rowFormOf(p))) delete rows[p.materialCode];
+      else rows[p.materialCode] = formOf(p);
+    }
+    const savedAt = sdcClock.now();
+    const stored = writeWeeklyDraft(draft.key, { savedAt, rows });
+    if (!stored) {
+      setBanner({ kind: 'bad', title: t('wk.draft.saveFailed') });
+      return;
+    }
+    setBanner(null);
+    setDraft({
+      ...draft,
+      rows,
+      savedAt: Object.keys(rows).length === 0 ? null : savedAt,
+      unreadable: false
+    });
+  };
+  const discardDraft = () => {
+    if (draft.key === null) return;
+    writeWeeklyDraft(draft.key, { savedAt: '', rows: {} });
+    setEdits((prev) => {
+      const next = { ...prev };
+      for (const c of draftCodes) delete next[c];
+      return next;
+    });
+    markValid(draftCodes);
+    setDraft({ ...draft, rows: {}, savedAt: null, unreadable: false });
   };
 
   const plans = (capacity.data?.items ?? []).filter((p) => p.supplierId === supplierId);
@@ -404,8 +606,6 @@ const SupplierWeekly = () => {
     foresightCount: foresight.length
   });
 
-  /** @param {string} materialCode */
-  const positionOf = (materialCode) => own.find((p) => p.materialCode === materialCode);
   const publishedOwn =
     pub === null
       ? []
@@ -413,61 +613,192 @@ const SupplierWeekly = () => {
           [...pub.materialCodes],
           own.map((p) => p.materialCode)
         );
-  const publishedSohValid = publishedOwn.every((code) => {
-    const position = positionOf(code);
-    return position !== undefined && qtyOf(draftOf(position).soh) !== null;
-  });
-  // A published material with an UNSAVED edit must be confirmed first: the DA
-  // confirmation names the figure in force, and the stock record is what makes
-  // it the figure in force (PSC-1 BR-06 — the stock page is the one writer).
-  const publishedRowsSaved = publishedOwn.every((code) => {
-    const position = positionOf(code);
-    return position !== undefined && !changedNow(position);
-  });
-  const allConfirmed = progress.total > 0 && progress.confirmed === progress.total;
   const weekConfirmed = weekDone ?? pub?.confirmedAt ?? null;
-  const weekDisabled =
-    !heldDa ||
-    pub === null ||
-    weekConfirmed !== null ||
-    !allConfirmed ||
-    !publishedRowsSaved ||
-    !publishedSohValid ||
-    daConfirm.isPending;
+  const weekDisabled = !heldDa || !heldWrite || pub === null || weekConfirmed !== null || busy;
 
-  const weekBlocked = !heldDa
-    ? null
-    : pub === null
-      ? t('wk.week.noPublication')
-      : !allConfirmed || !publishedRowsSaved
-        ? t('wk.week.blocked')
-        : !publishedSohValid
-          ? t('wk.hint.invalid')
-          : null;
-
+  // ── Confirm the week (change 2): every material still to confirm, then the week ─
   const confirmWeek = async () => {
     if (weekDisabled || pub === null) return;
-    /** @type {{ materialCode: string; soh: number }[]} */
-    const soh = [];
-    for (const code of publishedOwn) {
-      const position = positionOf(code);
-      const value = position ? qtyOf(draftOf(position).soh) : null;
-      if (value === null) return;
-      soh.push({ materialCode: code, soh: value });
-    }
-    if (soh.length === 0) return;
-    setWeekRefusal(null);
-    const result = await daConfirm.mutateAsync({
-      supplierId,
-      week: pub.week,
-      publicationId: pub.publicationId,
-      soh
-    });
-    if (result.status === 'failed') {
-      setWeekRefusal(refusalText(result.reason) ?? result.reason ?? t('wk.week.failed'));
+    setBanner(null);
+    setRefusals({});
+    const targets = own.filter((p) => !confirmedNow(p) || differsNow(p));
+    const forms = new Map(own.map((p) => [p.materialCode, formOf(p)]));
+    const bad = targets.filter((p) => rowProblemOf(formOf(p)) !== null);
+    if (bad.length > 0) {
+      setInvalid(bad.map((p) => p.materialCode));
+      setBanner({
+        kind: 'bad',
+        title: t('wk.msg.nothing'),
+        lines: bad.map((p) =>
+          t('wk.msg.line', {
+            material: p.materialCode,
+            problem: t(`wk.problem.${rowProblemOf(formOf(p))}`)
+          })
+        ),
+        testId: 'weekly-message-invalid'
+      });
       return;
     }
-    setWeekDone(pub.week);
+    setInvalid([]);
+    setWorking(true);
+    try {
+      let done = 0;
+      let failed = 0;
+      for (const p of targets) {
+        const form = forms.get(p.materialCode) ?? formOf(p);
+        const result = await writeMaterial(p, form);
+        if (result.ok) {
+          done += 1;
+          leaveDraft([p.materialCode]);
+        } else {
+          failed += 1;
+          setRefusals((r) => ({
+            ...r,
+            [p.materialCode]: t('wk.refusal.row', { reason: result.reason })
+          }));
+        }
+      }
+      if (failed > 0) {
+        setBanner({
+          kind: 'bad',
+          title: t('wk.msg.partialTitle'),
+          body: t('wk.msg.partialBody', { done, failed }),
+          testId: 'weekly-message-partial'
+        });
+        return;
+      }
+      /** @type {{ materialCode: string; soh: number }[]} */
+      const soh = [];
+      for (const code of publishedOwn) {
+        const value = qtyOf(forms.get(code)?.soh ?? '');
+        if (value === null) return;
+        soh.push({ materialCode: code, soh: value });
+      }
+      if (soh.length === 0) {
+        setBanner({ kind: 'bad', title: t('wk.week.noPublication') });
+        return;
+      }
+      const result = await daConfirm.mutateAsync({
+        supplierId,
+        week: pub.week,
+        publicationId: pub.publicationId,
+        soh
+      });
+      if (result.status === 'failed') {
+        setBanner({
+          kind: 'bad',
+          title: t('wk.week.failed'),
+          body: reasonText(result.reason),
+          testId: 'weekly-week-refusal'
+        });
+        return;
+      }
+      setWeekDone(pub.week);
+      setBanner({
+        kind: 'good',
+        title: t('wk.week.done', { week: isoWeek(pub.week) }),
+        body: t('wk.week.sees'),
+        testId: 'weekly-week-done'
+      });
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  // ── Template download and upload (change 3) ────────────────────────────────
+  const downloadTemplate = async () => {
+    const { writeWeeklyTemplate } = await import('@services/sdc/writeWeeklyTemplate');
+    const blob = await writeWeeklyTemplate({
+      headers: [
+        t('wk.tpl.code'),
+        t('wk.tpl.description'),
+        t('wk.tpl.soh'),
+        t('wk.tpl.qty'),
+        t('wk.tpl.date'),
+        t('wk.tpl.feedstock')
+      ],
+      rows: templateRowsOf(
+        own.map((p) => ({
+          materialCode: p.materialCode,
+          materialLabel: p.materialLabel,
+          form: rowFormOf(p)
+        }))
+      ),
+      sheetName: t('wk.tpl.sheet'),
+      instructionSheetName: t('wk.tpl.instructionsSheet'),
+      instructionLines: [t('wk.tpl.i1'), t('wk.tpl.i2'), t('wk.tpl.i3'), t('wk.tpl.i4')]
+    });
+    if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = templateFileName(pub === null ? isoWeek(today) : isoWeek(pub.week));
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  /** @param {File | undefined} file */
+  const handleFile = async (file) => {
+    if (!file || !heldWrite) return;
+    setBanner(null);
+    if (!file.name.toLowerCase().endsWith('.xlsx')) {
+      setBanner({
+        kind: 'bad',
+        title: t('wk.upload.error.notXlsx'),
+        testId: 'weekly-upload-error'
+      });
+      return;
+    }
+    setWorking(true);
+    try {
+      const book = await parseWorkbook(file);
+      if (!book.ok) {
+        setBanner({
+          kind: 'bad',
+          title: t(
+            book.reason === 'EMPTY_SHEET' ? 'wk.upload.error.empty' : 'wk.upload.error.unreadable'
+          ),
+          testId: 'weekly-upload-error'
+        });
+        return;
+      }
+      const read = readTemplateRows(
+        book.rows.map((r) => book.headers.map((h) => r[h] ?? '')),
+        own.map((p) => p.materialCode)
+      );
+      /** @type {string[]} */
+      const lines = [];
+      /** @param {number} row @param {string} material @param {string} reason */
+      const refusedLine = (row, material, reason) =>
+        material === ''
+          ? t('wk.upload.refusedNoCode', { row, reason })
+          : t('wk.upload.refused', { row, material, reason });
+      for (const r of read.refused)
+        lines.push(refusedLine(r.row, r.materialCode, t(`wk.problem.${r.reason}`)));
+      let done = 0;
+      for (const m of read.accepted) {
+        const p = own.find((x) => x.materialCode === m.materialCode);
+        if (!p) continue;
+        const result = await writeMaterial(p, m.form);
+        if (result.ok) {
+          done += 1;
+          clearRefusal(p.materialCode);
+          leaveDraft([p.materialCode]);
+        } else lines.push(refusedLine(m.row, m.materialCode, result.reason));
+      }
+      markValid(own.map((p) => p.materialCode));
+      setUploadOpen(false);
+      setBanner({
+        kind: done > 0 ? 'good' : 'bad',
+        title: done > 0 ? t('wk.upload.done', { count: done }) : t('wk.upload.nothing'),
+        ...(lines.length > 0 ? { lines, body: t('wk.upload.fixHint') } : {}),
+        testId: 'weekly-upload-result'
+      });
+    } finally {
+      setWorking(false);
+    }
   };
 
   const confirmationDue = pub === null ? null : daConfirmationDueAt(pub.publishedAt, calendar);
@@ -475,21 +806,40 @@ const SupplierWeekly = () => {
 
   return (
     <AppShellV2>
-      <PageHeader breadcrumb={crumb} title={t('wk.title')} subtitle={t('wk.subtitle')} />
+      <PageHeader
+        breadcrumb={crumb}
+        title={t('wk.title')}
+        subtitle={t('wk.subtitle')}
+        actionsOnTitleLine
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              icon={Download}
+              data-testid="weekly-download"
+              onClick={() => void downloadTemplate()}
+            >
+              {t('wk.header.download')}
+            </Button>
+            <Button
+              variant="secondary"
+              icon={Upload}
+              disabled={!heldWrite || busy}
+              data-testid="weekly-upload-open"
+              onClick={() => setUploadOpen((open) => !open)}
+            >
+              {t('wk.header.upload')}
+            </Button>
+          </div>
+        }
+      />
       <div data-testid="supplier-weekly">
-        <p className="text-sm text-text-primary mb-3" data-testid="weekly-publication">
-          {pub === null ? (
-            t('wk.noPublication')
-          ) : (
-            <>
-              {t('wk.published', {
-                week: weekLabel(pub.week),
-                date: formatDate(pub.publishedAt)
-              })}
-            </>
-          )}
-        </p>
         <div className="flex flex-wrap items-center gap-2 mb-4">
+          {pub === null && (
+            <span className="text-sm text-text-primary" data-testid="weekly-publication">
+              {t('wk.noPublication')}
+            </span>
+          )}
           {confirmationDue !== null && (
             <span className="inline-flex items-center rounded-sm border border-warning/30 bg-warning-soft px-2 py-0.5 text-xs text-warning-hover">
               {t('wk.due.confirmation')} · <Data>{formatDateTime(confirmationDue)}</Data>
@@ -498,48 +848,175 @@ const SupplierWeekly = () => {
           <span className="inline-flex items-center rounded-sm border border-border-subtle bg-bg-hover px-2 py-0.5 text-xs text-text-secondary">
             {t('wk.due.stock')} · <Data>{formatDateTime(stockCutoff)}</Data>
           </span>
-          <span className="flex-1" />
-          <span data-testid="weekly-count">
-            <StatusPill variant={progress.confirmed === progress.total ? 'success' : 'warning'}>
-              {t('wk.count', { confirmed: progress.confirmed, total: progress.total })}
-            </StatusPill>
-          </span>
         </div>
 
+        {banner !== null && (
+          <div
+            role={banner.kind === 'bad' ? 'alert' : 'status'}
+            data-testid="weekly-message"
+            className={`flex items-start gap-3 rounded-md px-4 py-3 mb-4 text-sm ${
+              banner.kind === 'good'
+                ? 'bg-success-soft text-success'
+                : banner.kind === 'bad'
+                  ? 'bg-danger-soft text-danger'
+                  : 'bg-action-soft text-action-hover'
+            }`}
+          >
+            <div className="flex-1 space-y-1" data-testid={banner.testId}>
+              <p className="font-semibold">{banner.title}</p>
+              {banner.lines?.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              {banner.body !== undefined && <p>{banner.body}</p>}
+            </div>
+            <button
+              type="button"
+              className="underline bg-transparent border-0 cursor-pointer"
+              data-testid="weekly-message-close"
+              onClick={() => setBanner(null)}
+            >
+              {t('wk.msg.close')}
+            </button>
+          </div>
+        )}
+
         <section className="bg-bg-surface border border-border-subtle rounded-lg shadow-sm mb-4">
-          <header className="px-4 py-3 border-b border-border-subtle">
+          <header className="px-4 py-3 border-b border-border-subtle flex flex-wrap items-center gap-3">
             <h2 className="text-section text-text-primary">{t('wk.table.title')}</h2>
+            <span data-testid="weekly-count">
+              <StatusPill variant={progress.confirmed === progress.total ? 'success' : 'warning'}>
+                {t('wk.count', { confirmed: progress.confirmed, total: progress.total })}
+              </StatusPill>
+            </span>
+            <span className="flex-1" />
+            <Button
+              variant="secondary"
+              disabled={unsavedCodes.length === 0 || busy}
+              data-testid="weekly-save-draft"
+              onClick={saveDraft}
+            >
+              {t('wk.draft.save')}
+            </Button>
+            <Button
+              variant="outline"
+              disabled={weekDisabled}
+              data-testid="weekly-confirm-week"
+              onClick={() => void confirmWeek()}
+            >
+              {t('wk.week.confirm')}
+            </Button>
           </header>
           <div className="px-4 py-3 space-y-3">
             {!heldStock && (
               <HandoffNotice availability={stockAvailability} testId="handoff-weekly-stock" />
             )}
-            {!heldFeedstock && (
+            {!heldFeedstock && anyFeedstock && (
               <HandoffNotice
                 availability={feedstockAvailability}
                 testId="handoff-weekly-feedstock"
               />
             )}
+            {!heldDa && <HandoffNotice availability={daAvailability} testId="handoff-weekly-da" />}
+
+            {uploadOpen && (
+              <div
+                className={`flex flex-wrap items-center gap-3 rounded-lg border-2 border-dashed p-4 ${
+                  dragging ? 'border-action bg-action-soft' : 'border-border-input bg-bg-hover'
+                }`}
+                data-testid="weekly-upload-panel"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragging(false);
+                  void handleFile(e.dataTransfer.files[0]);
+                }}
+              >
+                <div className="flex-1 basis-80 space-y-1">
+                  <p className="text-sm font-semibold text-text-primary">{t('wk.upload.title')}</p>
+                  <p className="text-sm text-text-secondary">{t('wk.upload.hint')}</p>
+                </div>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".xlsx"
+                  className="hidden"
+                  data-testid="weekly-upload-file"
+                  aria-label={t('wk.upload.choose')}
+                  onChange={(e) => {
+                    const input = e.target;
+                    // Cleared once read, so choosing the same file again re-runs it.
+                    void handleFile(input.files?.[0]).then(() => {
+                      input.value = '';
+                    });
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  data-testid="weekly-upload-choose"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {t('wk.upload.choose')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  data-testid="weekly-upload-cancel"
+                  onClick={() => setUploadOpen(false)}
+                >
+                  {t('wk.upload.cancel')}
+                </Button>
+                {busy && (
+                  <p className="basis-full text-sm text-text-tertiary">{t('wk.upload.reading')}</p>
+                )}
+              </div>
+            )}
+
+            {draft.unreadable && (
+              <p className="text-sm text-danger" role="alert" data-testid="weekly-draft-unreadable">
+                {t('wk.draft.unreadable')}
+              </p>
+            )}
+            {draftCodes.length > 0 && draft.savedAt !== null && (
+              <div
+                className="flex flex-wrap items-center gap-3 rounded-md bg-bg-hover px-3 py-2 text-sm text-text-secondary"
+                data-testid="weekly-draft-line"
+              >
+                <span>{t('wk.draft.line', { when: formatDateTime(draft.savedAt) })}</span>
+                <span className="text-xs text-text-tertiary">{t('wk.draft.browser')}</span>
+                <button
+                  type="button"
+                  className="text-action-hover underline bg-transparent border-0 p-0 cursor-pointer"
+                  data-testid="weekly-draft-discard"
+                  onClick={discardDraft}
+                >
+                  {t('wk.draft.discard')}
+                </button>
+              </div>
+            )}
+
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <StockHead />
                 <tbody>
                   {own.map((p) => {
-                    const d = draftOf(p);
-                    const isConfirmed = confirmedNow(p);
-                    const changed = changedNow(p);
-                    const problem = rowProblem(p);
-                    const status = changed ? 'changed' : isConfirmed ? 'confirmed' : 'toConfirm';
+                    const form = formOf(p);
+                    const status = statusOf(p);
+                    const problem = problemOf(p);
+                    const marked = invalid.includes(p.materialCode);
                     const last = lastConfirmedAt(p.lastUpdatedAt, p.feedstock?.recordedAt ?? null);
                     const rowHeld = heldStock && (!feedstockApplies(p) || heldFeedstock);
-                    // BL-358 — while the in-production figure is unchanged, its
-                    // runs are written back as they are; the pair's date cannot
-                    // change them, so it is shown read-only. A CHANGED figure
-                    // replaces the runs with MAT-D4's single pair, and its
-                    // completion date becomes editable.
-                    const runs = p.incoming.filter((i) => i.source === 'production');
-                    const runsUnchanged =
-                      qtyOf(d.inProduction) === incomingTotals(p.incoming).inProduction;
+                    /** @param {Partial<RowForm>} patch */
+                    const edit = (patch) => {
+                      markValid([p.materialCode]);
+                      setEdits((prev) => ({
+                        ...prev,
+                        [p.materialCode]: { ...(prev[p.materialCode] ?? rowFormOf(p)), ...patch }
+                      }));
+                    };
                     return (
                       <tr
                         key={p.materialCode}
@@ -553,116 +1030,47 @@ const SupplierWeekly = () => {
                           <span className="ml-2 text-text-primary">{p.materialLabel}</span>
                         </td>
                         <td className="py-1.5 text-right whitespace-nowrap">
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            inputMode="decimal"
-                            className={INPUT_CLASS}
+                          <NumberInput
+                            className={`${INPUT_CLASS} ${borderOf(marked && problem === 'sohInvalid')}`}
                             aria-label={t('wk.field.sohFor', { material: p.materialCode })}
-                            data-testid={`weekly-soh-${p.materialCode}`}
-                            value={d.soh}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [p.materialCode]: {
-                                  ...prefillOf(p),
-                                  ...prev[p.materialCode],
-                                  soh: e.target.value
-                                }
-                              }))
+                            aria-invalid={(marked && problem === 'sohInvalid') || undefined}
+                            aria-describedby={
+                              marked && problem === 'sohInvalid'
+                                ? `weekly-problem-${p.materialCode}`
+                                : undefined
                             }
+                            data-testid={`weekly-soh-${p.materialCode}`}
+                            value={form.soh}
+                            onChange={(v) => edit({ soh: v })}
                           />
                         </td>
-                        <td className="py-1.5 text-right whitespace-nowrap">
-                          <input
-                            type="number"
-                            min={0}
-                            step="any"
-                            inputMode="decimal"
-                            className={INPUT_CLASS}
-                            aria-label={t('wk.field.inProductionFor', {
-                              material: p.materialCode
-                            })}
-                            data-testid={`weekly-production-${p.materialCode}`}
-                            value={d.inProduction}
-                            onChange={(e) =>
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [p.materialCode]: {
-                                  ...prefillOf(p),
-                                  ...prev[p.materialCode],
-                                  inProduction: e.target.value
-                                }
-                              }))
+                        <td className="py-1.5 pl-4">
+                          <RunsCell
+                            code={p.materialCode}
+                            runs={form.runs}
+                            open={openRuns[p.materialCode] === true}
+                            bad={marked}
+                            onToggle={() =>
+                              setOpenRuns((o) => ({ ...o, [p.materialCode]: !o[p.materialCode] }))
                             }
+                            onRuns={(runs) => {
+                              if (runs.length > form.runs.length)
+                                setOpenRuns((o) => ({ ...o, [p.materialCode]: true }));
+                              edit({ runs });
+                            }}
                           />
-                          {(qtyOf(d.inProduction) ?? 0) > 0 && (
-                            <div className="mt-1">
-                              {runs.length > 0 && runsUnchanged ? (
-                                <>
-                                  <Data
-                                    className="text-xs text-text-tertiary"
-                                    data-testid={`weekly-completion-${p.materialCode}`}
-                                  >
-                                    {formatDate(d.completion)}
-                                  </Data>
-                                  <div className="text-xs text-text-tertiary mt-0.5 max-w-xs whitespace-normal">
-                                    {t('wk.hint.runs', { count: runs.length })}
-                                  </div>
-                                </>
-                              ) : (
-                                <>
-                                  <input
-                                    type="date"
-                                    className={DATE_CLASS}
-                                    aria-label={t('wk.field.completionFor', {
-                                      material: p.materialCode
-                                    })}
-                                    data-testid={`weekly-completion-${p.materialCode}`}
-                                    value={d.completion}
-                                    onChange={(e) =>
-                                      setDrafts((prev) => ({
-                                        ...prev,
-                                        [p.materialCode]: {
-                                          ...prefillOf(p),
-                                          ...prev[p.materialCode],
-                                          completion: e.target.value
-                                        }
-                                      }))
-                                    }
-                                  />
-                                  <div className="text-xs text-text-tertiary mt-0.5">
-                                    {t('wk.hint.completion')}
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          )}
                         </td>
                         <td className="py-1.5 text-right whitespace-nowrap">
                           {feedstockApplies(p) ? (
-                            <input
-                              type="number"
-                              min={0}
-                              step="any"
-                              inputMode="decimal"
-                              className={INPUT_CLASS}
+                            <NumberInput
+                              placeholder={t('wk.feedstock.optional')}
+                              className={`${INPUT_CLASS} ${borderOf(marked && problem === 'feedstockInvalid')}`}
                               aria-label={t('wk.field.feedstockFor', {
                                 material: p.materialCode
                               })}
                               data-testid={`weekly-feedstock-${p.materialCode}`}
-                              value={d.feedstock}
-                              onChange={(e) =>
-                                setDrafts((prev) => ({
-                                  ...prev,
-                                  [p.materialCode]: {
-                                    ...prefillOf(p),
-                                    ...prev[p.materialCode],
-                                    feedstock: e.target.value
-                                  }
-                                }))
-                              }
+                              value={form.feedstock}
+                              onChange={(v) => edit({ feedstock: v })}
                             />
                           ) : (
                             <span className="text-xs text-text-tertiary">
@@ -670,7 +1078,7 @@ const SupplierWeekly = () => {
                             </span>
                           )}
                         </td>
-                        <td className="py-1.5 whitespace-nowrap">
+                        <td className="py-1.5 pl-4 whitespace-nowrap">
                           <Data
                             className="text-xs text-text-tertiary"
                             data-testid={`weekly-last-${p.materialCode}`}
@@ -686,14 +1094,12 @@ const SupplierWeekly = () => {
                                   ? 'success'
                                   : status === 'changed'
                                     ? 'info'
-                                    : 'warning'
+                                    : status === 'draft'
+                                      ? 'neutral'
+                                      : 'warning'
                               }
                             >
-                              {status === 'confirmed'
-                                ? t('wk.status.confirmed')
-                                : status === 'changed'
-                                  ? t('wk.status.changed')
-                                  : t('wk.status.toConfirm')}
+                              {t(`wk.status.${status}`)}
                             </StatusPill>
                           </span>
                           {refusals[p.materialCode] !== undefined && (
@@ -707,27 +1113,26 @@ const SupplierWeekly = () => {
                           )}
                         </td>
                         <td className="py-1.5 text-right whitespace-nowrap">
-                          {problem !== null && (
-                            <p className="text-xs text-warning-hover mb-1 max-w-xs whitespace-normal">
-                              {problem}
+                          {marked && problem !== null && (
+                            <p
+                              className="text-xs text-danger mb-1 max-w-xs whitespace-normal"
+                              id={`weekly-problem-${p.materialCode}`}
+                              data-testid={`weekly-problem-${p.materialCode}`}
+                            >
+                              {t(`wk.problem.${problem}`)}
                             </p>
                           )}
                           <Button
                             variant="outline"
                             className="!px-3 !py-1 text-xs"
-                            disabled={
-                              !rowHeld ||
-                              rowPending ||
-                              problem !== null ||
-                              (isConfirmed && !changed)
-                            }
+                            disabled={!rowHeld || busy || status === 'confirmed'}
                             aria-label={t('wk.action.confirmFor', {
                               material: p.materialCode
                             })}
                             data-testid={`weekly-confirm-${p.materialCode}`}
                             onClick={() => void confirmMaterial(p)}
                           >
-                            {changed ? t('wk.action.confirmChanged') : t('wk.action.confirm')}
+                            {t('wk.action.confirm')}
                           </Button>
                         </td>
                       </tr>
@@ -737,7 +1142,6 @@ const SupplierWeekly = () => {
               </table>
             </div>
             <p className="text-xs text-text-tertiary">{t('wk.hint.prefill')}</p>
-            <p className="text-xs text-text-tertiary">{t('wk.hint.feedstock')}</p>
           </div>
         </section>
 
@@ -861,35 +1265,6 @@ const SupplierWeekly = () => {
               </div>
             ))}
           </dl>
-        </section>
-
-        <section className="bg-bg-surface border border-border-subtle rounded-lg shadow-sm px-4 py-3 space-y-2">
-          {!heldDa && <HandoffNotice availability={daAvailability} testId="handoff-weekly-da" />}
-          {weekConfirmed !== null ? (
-            <div data-testid="weekly-week-done">
-              <StatusPill variant="success">
-                {t('wk.week.done', { week: weekLabel(weekConfirmed) })}
-              </StatusPill>
-              <p className="text-sm text-text-secondary mt-1">{t('wk.week.sees')}</p>
-            </div>
-          ) : (
-            <>
-              <p className="text-sm text-text-secondary">{weekBlocked ?? t('wk.week.ready')}</p>
-              {weekRefusal !== null && (
-                <p className="text-sm text-danger" role="alert" data-testid="weekly-week-refusal">
-                  {weekRefusal}
-                </p>
-              )}
-              <Button
-                variant="outline"
-                disabled={weekDisabled}
-                data-testid="weekly-confirm-week"
-                onClick={() => void confirmWeek()}
-              >
-                {t('wk.week.confirm')}
-              </Button>
-            </>
-          )}
         </section>
       </div>
     </AppShellV2>
