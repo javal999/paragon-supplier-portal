@@ -104,12 +104,20 @@ function instantAt(date, hour, cal) {
   return Date.parse(`${date}T00:00:00.000Z`) + (hour - cal.utcOffsetHours) * HOUR_MS;
 }
 
+/** @type {Map<string, string>} Memo: pure and hot (a throw is never cached). */
+const nextDateMemo = new Map();
+
 /**
  * @param {string} date
  * @returns {string}
  */
 function nextDate(date) {
-  return new Date(Date.parse(`${date}T00:00:00.000Z`) + DAY_MS).toISOString().slice(0, 10);
+  const hit = nextDateMemo.get(date);
+  if (hit !== undefined) return hit;
+  const out = new Date(Date.parse(`${date}T00:00:00.000Z`) + DAY_MS).toISOString().slice(0, 10);
+  if (nextDateMemo.size >= 100_000) nextDateMemo.clear();
+  nextDateMemo.set(date, out);
+  return out;
 }
 
 /**
