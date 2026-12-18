@@ -149,7 +149,7 @@ describe('BL-233 wave 4 — /supplier/forecasts', () => {
       ])
     );
     expect(tipped.some((l) => /^Commitment \(\w+\)$/.test(l))).toBe(true);
-    expect(tipped.some((l) => /^Upside \(\w+\)$/.test(l))).toBe(true);
+    expect(tipped.some((l) => /^Additional capacity \(\w+\)$/.test(l))).toBe(true);
     // The corner names the label column and carries no (i).
     const corner = /** @type {HTMLElement} */ (
       screen.getByTestId('fc-sup-grid-PK-PETB-8801').querySelector('th[data-label-col]')

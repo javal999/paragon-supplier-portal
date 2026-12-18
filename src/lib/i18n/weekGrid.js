@@ -20,7 +20,9 @@ export const weekGridEn = {
   // CAP-2 BR-03 — under a month's worst status: how many of its weeks hold it.
   'weekGrid.month.weeksOf': '{{count}} of {{of}} wk',
   // CAP-2 BR-05 — an editable grid in Monthly.
-  'weekGrid.monthlyReadOnly': 'Switch to Weekly to edit.'
+  'weekGrid.monthlyReadOnly': 'Switch to Weekly to edit.',
+  'weekGrid.monthlyReadOnlyMonths':
+    'The weeks are read only here. Switch to Weekly to edit them. Confirm the later months in the columns after them.'
 };
 
 /** @type {Record<string, string>} */
@@ -34,5 +36,7 @@ export const weekGridId = {
   'weekGrid.month.partial': 'Sebagian',
   'weekGrid.thisMonth': 'Bulan ini',
   'weekGrid.month.weeksOf': '{{count}} dari {{of}} mg',
-  'weekGrid.monthlyReadOnly': 'Beralih ke Mingguan untuk mengubah.'
+  'weekGrid.monthlyReadOnly': 'Beralih ke Mingguan untuk mengubah.',
+  'weekGrid.monthlyReadOnlyMonths':
+    'Minggu hanya dapat dibaca di sini. Beralih ke Mingguan untuk mengubahnya. Konfirmasi bulan-bulan berikutnya di kolom setelahnya.'
 };

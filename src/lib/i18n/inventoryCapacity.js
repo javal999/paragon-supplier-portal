@@ -501,7 +501,36 @@ export const inventoryCapacityEn = {
   'inv.capacity.refusal.reasonRequired': 'The week of {{week}} is below the LTP. Choose a reason.',
   'inv.capacity.refusal.noteRequired':
     'Add a note for the reason in the week of {{week}}: Force Majeure, Discontinued and Other need one.',
-  'inv.capacity.submit': 'Submit capacity',
+  'inv.capacity.submit': 'Confirm capacity',
+  // Months in the grid, Clear all, Save as draft.
+  'inv.capacity.copyToAllMonths': 'Copy {{month}} to all months',
+  'inv.capacity.copyToAllMonthsFor': 'Copy {{month}} to all months: {{row}}, {{qty}}',
+  'inv.capacity.copyToAllMonthsEmpty':
+    'Copy {{month}} to all months: {{row}} (enter the {{month}} figure first)',
+  'inv.capacity.guide.todo': 'Next: confirm the next {{count}} months in Monthly view.',
+  'inv.capacity.guide.next':
+    'The weeks are submitted. Next: confirm the next {{count}} months in Monthly view.',
+  'inv.capacity.guide.open': 'Open Monthly view',
+  'inv.capacity.clearAll': 'Clear all',
+  'inv.capacity.clearAllFor': 'Clear all: {{row}}',
+  'inv.capacity.allocatedForMonth': 'Allocated capacity for {{month}}',
+  'inv.capacity.upsideForMonth': 'Additional capacity for {{month}}',
+  'inv.capacity.saveDraft': 'Save as draft',
+  'inv.capacity.submitHint':
+    'Submit sends the weeks and any months you filled in, in one step. A draft stays on this browser and sends nothing.',
+  'inv.capacity.toast.submittedMonths': 'Capacity submitted: the weeks and the months',
+  'inv.capacity.refusal.monthInvalid': 'The figure for {{month}} is not a valid number.',
+  'inv.capacity.refusal.monthNeedsCapacity':
+    'Enter the allocated capacity for {{month}} before its additional capacity.',
+  'inv.capacity.monthRefused': 'The weeks were submitted. {{month}} was not: {{reason}}',
+  'inv.capacity.draft.saved': 'Draft saved {{when}}. Not sent to PTI yet.',
+  'inv.capacity.draft.discard': 'Discard draft',
+  'inv.capacity.draft.newer':
+    'This draft was saved before a newer submission. Review it before you submit.',
+  'inv.capacity.draft.unreadable':
+    'The saved draft could not be read. The submitted figures are shown.',
+  'inv.capacity.draft.refused':
+    'This browser did not keep the draft. Allow site data and try again.',
   'inv.capacity.toast.submitted': 'Capacity submitted',
 
   'inv.risk.high': 'High',
@@ -1239,7 +1268,36 @@ export const inventoryCapacityId = {
   'inv.capacity.refusal.reasonRequired': 'Minggu mulai {{week}} di bawah LTP. Pilih alasan.',
   'inv.capacity.refusal.noteRequired':
     'Tambahkan catatan untuk alasan pada minggu mulai {{week}}: Keadaan kahar, Dihentikan, dan Lainnya memerlukannya.',
-  'inv.capacity.submit': 'Kirim kapasitas',
+  'inv.capacity.submit': 'Konfirmasi kapasitas',
+  // Bulan di dalam tabel, Hapus semua, Simpan sebagai draf.
+  'inv.capacity.copyToAllMonths': 'Salin {{month}} ke semua bulan',
+  'inv.capacity.copyToAllMonthsFor': 'Salin {{month}} ke semua bulan: {{row}}, {{qty}}',
+  'inv.capacity.copyToAllMonthsEmpty':
+    'Salin {{month}} ke semua bulan: {{row}} (isi dulu angka {{month}})',
+  'inv.capacity.guide.todo': 'Berikutnya: konfirmasi {{count}} bulan ke depan di tampilan Bulanan.',
+  'inv.capacity.guide.next':
+    'Minggu sudah dikirim. Berikutnya: konfirmasi {{count}} bulan ke depan di tampilan Bulanan.',
+  'inv.capacity.guide.open': 'Buka tampilan Bulanan',
+  'inv.capacity.clearAll': 'Hapus semua',
+  'inv.capacity.clearAllFor': 'Hapus semua: {{row}}',
+  'inv.capacity.allocatedForMonth': 'Kapasitas dialokasikan untuk {{month}}',
+  'inv.capacity.upsideForMonth': 'Kapasitas tambahan untuk {{month}}',
+  'inv.capacity.saveDraft': 'Simpan sebagai draf',
+  'inv.capacity.submitHint':
+    'Kirim mengirim minggu dan bulan yang Anda isi sekaligus. Draf hanya tersimpan di peramban ini dan tidak mengirim apa pun.',
+  'inv.capacity.toast.submittedMonths': 'Kapasitas terkirim: minggu dan bulan',
+  'inv.capacity.refusal.monthInvalid': 'Angka untuk {{month}} bukan angka yang valid.',
+  'inv.capacity.refusal.monthNeedsCapacity':
+    'Isi kapasitas dialokasikan untuk {{month}} sebelum kapasitas tambahannya.',
+  'inv.capacity.monthRefused': 'Minggu sudah terkirim. {{month}} belum: {{reason}}',
+  'inv.capacity.draft.saved': 'Draf tersimpan {{when}}. Belum dikirim ke PTI.',
+  'inv.capacity.draft.discard': 'Buang draf',
+  'inv.capacity.draft.newer':
+    'Draf ini disimpan sebelum ada pengiriman yang lebih baru. Periksa dulu sebelum mengirim.',
+  'inv.capacity.draft.unreadable':
+    'Draf tersimpan tidak dapat dibaca. Angka yang sudah dikirim ditampilkan.',
+  'inv.capacity.draft.refused':
+    'Peramban ini tidak menyimpan draf. Izinkan data situs lalu coba lagi.',
   'inv.capacity.toast.submitted': 'Kapasitas terkirim',
 
   'inv.risk.high': 'Tinggi',

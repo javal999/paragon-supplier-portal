@@ -1039,7 +1039,7 @@ describe('REQ-E06-02 BR-06 — spreadsheet: download, template and row-by-row up
     'Unit',
     'Committed quantity',
     'Commitment date (YYYY-MM-DD)',
-    'Upside quantity',
+    'Additional capacity',
     'Reason (capacity, material, logistics, quality, force-majeure, discontinued, other)',
     'Note'
   ];

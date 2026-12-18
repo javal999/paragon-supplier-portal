@@ -14,6 +14,8 @@ export default defineConfig({
     // Paradise stage 5b: lucide-react -> paradise/adapters/lucide-react.jsx. Remove this entry to undo.
     alias: [
       { find: /^lucide-react$/, replacement: fileURLToPath(new URL('./paradise/adapters/lucide-react.jsx', import.meta.url)) },
+      // PERF: the adapter re-exports lucide's ESM barrel, which is ~1,700 files read per test process (3.1 s measured). The single-file CJS build exports the same names (97 ms).
+      { find: /^lucide-react\/dist\/esm\/lucide-react\.mjs$/, replacement: fileURLToPath(new URL('./node_modules/lucide-react/dist/cjs/lucide-react.js', import.meta.url)) },
       ...Object.entries(ALIASES).map(([find, replacement]) => ({ find, replacement }))
     ]
   },
