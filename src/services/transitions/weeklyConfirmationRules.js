@@ -91,14 +91,15 @@ export const feedstockApplies = (position) => position.materialType === 'VERP';
 
 /**
  * Does one material count as confirmed for the week? The stock figure must be
- * accepted in the current cycle AND, where feedstock applies (a packaging
- * material), its feedstock confirmation must be in the current cycle too —
- * one confirmation per material covers all three figures (UCX-D17).
- * @param {{ readonly stockUpdated: boolean; readonly feedstockUpdated: boolean; readonly feedstockApplies: boolean }} facts
+ * accepted in the current cycle (one confirmation per material covers all three
+ * figures — UCX-D17). Owner decision 2026-12-17: feedstock is OPTIONAL, so a
+ * packaging material no longer waits for its feedstock confirmation — a blank
+ * feedstock leaves the figure on record as it is. (This changes the UCX-D17
+ * reading that a packaging material counted only once feedstock was confirmed.)
+ * @param {{ readonly stockUpdated: boolean; readonly feedstockUpdated?: boolean; readonly feedstockApplies?: boolean }} facts
  * @returns {boolean}
  */
-export const materialConfirmed = ({ stockUpdated, feedstockUpdated, feedstockApplies }) =>
-  stockUpdated && (!feedstockApplies || feedstockUpdated);
+export const materialConfirmed = ({ stockUpdated }) => stockUpdated;
 
 /**
  * The page's counter: how many of the supplier's materials are confirmed for
@@ -106,23 +107,15 @@ export const materialConfirmed = ({ stockUpdated, feedstockUpdated, feedstockApp
  * @param {{
  *   readonly positions: readonly Pick<InventoryPosition, 'materialCode' | 'materialType'>[];
  *   readonly stockUpdated: readonly string[];
- *   readonly feedstockUpdated: readonly string[];
+ *   readonly feedstockUpdated?: readonly string[];
  * }} facts
  * @returns {{ readonly confirmed: number; readonly total: number }}
  */
-export function weeklyProgress({ positions, stockUpdated, feedstockUpdated }) {
+export function weeklyProgress({ positions, stockUpdated }) {
   const stock = new Set(stockUpdated);
-  const feedstock = new Set(feedstockUpdated);
   let confirmed = 0;
   for (const p of positions) {
-    if (
-      materialConfirmed({
-        stockUpdated: stock.has(p.materialCode),
-        feedstockUpdated: feedstock.has(p.materialCode),
-        feedstockApplies: feedstockApplies(p)
-      })
-    )
-      confirmed += 1;
+    if (materialConfirmed({ stockUpdated: stock.has(p.materialCode) })) confirmed += 1;
   }
   return { confirmed, total: positions.length };
 }

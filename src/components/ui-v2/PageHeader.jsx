@@ -11,6 +11,7 @@ import { useHubRole } from '../layout-v2/hubRole';
  * @property {string} [subtitle]
  * @property {React.ReactNode} [actions]
  * @property {number} [count] How many items the page lists, shown as a pill beside the title.
+ * @property {boolean} [actionsOnTitleLine] Put `actions` on the title's own line, at the far right, instead of beside the whole block.
  */
 
 // The section label comes from the menu, never from the page (NV-05): a page
@@ -43,7 +44,7 @@ const SectionCrumb = ({ fallback }) => {
  * @param {PageHeaderProps} props
  * @returns {React.ReactNode}
  */
-const PageHeader = ({ breadcrumb, title, subtitle, actions, count }) => {
+const PageHeader = ({ breadcrumb, title, subtitle, actions, count, actionsOnTitleLine }) => {
   const inRouter = useInRouterContext();
   // BL-31 (WCAG 1.4.10): wraps, so at narrow widths the actions drop below the
   // title instead of squeezing the h1 to zero width.
@@ -53,7 +54,13 @@ const PageHeader = ({ breadcrumb, title, subtitle, actions, count }) => {
         <div className="text-eyebrow text-text-tertiary uppercase">
           {inRouter ? <SectionCrumb fallback={breadcrumb} /> : breadcrumb.join(' · ')}
         </div>
-        <div className="flex items-center gap-3 mt-1">
+        <div
+          className={
+            actionsOnTitleLine
+              ? 'flex flex-wrap items-center justify-between gap-x-4 gap-y-2 mt-1'
+              : 'flex items-center gap-3 mt-1'
+          }
+        >
           <h1 className="text-title text-text-primary">{title}</h1>
           {typeof count === 'number' && (
             <span
@@ -63,12 +70,13 @@ const PageHeader = ({ breadcrumb, title, subtitle, actions, count }) => {
               {count}
             </span>
           )}
+          {actionsOnTitleLine && actions ? <div className="ml-auto">{actions}</div> : null}
         </div>
         {subtitle ? (
           <p className="text-base text-text-secondary mt-2 max-w-prose">{subtitle}</p>
         ) : null}
       </div>
-      {actions ? <div className="shrink-0">{actions}</div> : null}
+      {actions && !actionsOnTitleLine ? <div className="shrink-0">{actions}</div> : null}
     </div>
   );
 };
