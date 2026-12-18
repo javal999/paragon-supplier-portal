@@ -260,12 +260,17 @@ flowchart LR
   query["<b>services/query</b><br/><i>TanStack Query hooks</i>"]
   ctx["<b>DataServiceContext</b><br/><i>IDataService seam</i>"]
   mock["<b>mockDataService</b><br/><i>in-memory fixtures</i>"]
+  log["<b>withCommandLog</b><br/><i>?ut=1 only: saves and replays commands</i>"]
+  ls["<b>localStorage</b><br/><i>command log, capacity and weekly drafts</i>"]
   http["<b>httpDataService</b><br/><i>designed, not built</i>"]
   cmd["<b>transitions</b><br/><i>flows + dispatcher</i>"]
   sap["<b>SAP S/4HANA · TMS</b><br/><i>not connected</i>"]
 
   gate --> pages --> query --> ctx
   ctx --> mock
+  ctx -.-> log -.-> mock
+  log -.-> ls
+  pages -.-> ls
   ctx -.-> http -.-> sap
   mock --> cmd
 
@@ -275,7 +280,8 @@ flowchart LR
   classDef missing fill:#fbeaea,stroke:#a32222,color:#6b1616
   class pages,query,ctx,cmd own
   class gate vendor
-  class mock store
+  class mock,ls store
+  class log own
   class http,sap missing
 ```
 
@@ -298,6 +304,9 @@ there is no real data.
 | Shared UI | [`src/components/ui-v2/`](src/components/ui-v2/) | `Button` has no `'primary'` variant, so a solid button is a type error |
 | Data seam | [`src/services/data/`](src/services/data/) | `IDataService` typedef in `types.js`; the mock in `mock/` |
 | State machines | [`src/services/transitions/`](src/services/transitions/) | Flows, business roles, dispatcher, cascades |
+| Browser storage | `localStorage` | Prototype only. The user-test command log (`withCommandLog.js`, wraps the service only under `?ut=1`) and two drafts: capacity (`capacityDraft.js`) and weekly (`weeklyDraft.js`). A draft sends no command. Replaced by a database when `httpDataService` lands |
+| File intake | [`src/services/sdc/`](src/services/sdc/), `src/services/transitions/` | `.xlsx` parse and template write (`parseWorkbook.js`, `writeWeeklyTemplate.js`, dependency `write-excel-file`), the SAP wide LTP file (`ltpSapFile.js`). Files are read in the browser; nothing is uploaded to a server |
+| Gate return link | `gate/handler.js` | The gate page carries the opened link in a `next` field and returns to it after sign-in; `safeNext` accepts only a path on this site |
 | Forecast engine | [`src/services/engine/`](src/services/engine/) | In-house demand and material forecast, on synthetic data |
 | Contracts | [`docs/contracts/`](docs/contracts/) + [`src/services/contracts/`](src/services/contracts/) | Prose contracts C1–C12, pinned to code by tests |
 | Strings | [`src/lib/i18n.js`](src/lib/i18n.js) + [`src/lib/i18n/`](src/lib/i18n/) | English and Bahasa Indonesia; parity enforced by `fragments.test.js` |
