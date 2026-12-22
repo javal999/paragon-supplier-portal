@@ -1009,7 +1009,7 @@ describe('Home tasks', () => {
     );
   });
 
-  it('supplier: the weekly stock status, capacity confirmations due, and its own alerts', async () => {
+  it('supplier: the weekly stock status, capacity confirmations due, and its alerts as lane rows', async () => {
     renderWithProviders(<SupplierHome />, { identity: SUPPLIER });
     // Inventory UX S-02 — a manual supplier's out-of-date figures sit on the
     // one weekly row, not on a separate "Stock figures to update" row.
@@ -1020,9 +1020,26 @@ describe('Home tasks', () => {
     expect(await screen.findByTestId('home-task-capacity-due')).toHaveTextContent(
       'Capacity confirmations due'
     );
-    const alerts = await screen.findByTestId('supplier-home-alerts');
-    expect(alerts).toHaveTextContent('Your stock figures are out of date');
-    expect(alerts).not.toHaveTextContent('PTI stock is below');
+    // The alerts are rows of the lanes now: no block of their own, and no row
+    // for the stale-figure alert (the weekly row above already says it).
+    expect(screen.queryByTestId('supplier-home-alerts')).toBeNull();
+    expect(screen.queryByTestId('home-task-alert-staleData')).toBeNull();
+    expect(screen.queryByText('Your stock figures are out of date')).toBeNull();
+    expect(screen.queryByText(/PTI stock is below/)).toBeNull();
+    // Named rows, each in the lane it belongs to; the coverage row says why in
+    // the page's own reason line (cover against lead time).
+    const stockLane = await screen.findByTestId('home-lane-stock');
+    expect(within(stockLane).getByTestId('home-task-alert-coverage')).toHaveTextContent(
+      /PK-PETB-8802 · Cover 4 days · Lead time 14 days/
+    );
+    expect(within(stockLane).getByTestId('home-task-alert-capacityBelowDemand')).toHaveTextContent(
+      'Rigid plastic packaging'
+    );
+    expect(
+      within(screen.getByTestId('home-lane-forecast')).getByTestId(
+        'home-task-alert-commitmentBelowForecast'
+      )
+    ).toHaveTextContent('PK-PETB-8801');
   });
 });
 

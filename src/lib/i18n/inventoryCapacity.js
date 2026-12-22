@@ -699,7 +699,6 @@ export const inventoryCapacityEn = {
   'supplierAsk.reply.text': 'Your answer',
   'supplierAsk.reply.date': 'Date (optional)',
   'supplierAsk.reply.submit': 'Send answer',
-  'inv.alerts.sup.title': 'Alerts about your materials',
   'inv.alerts.sup.rule.supplierBelowRop':
     'Your stock is below the reorder point PTI’s system calculated for you (ROP Supplier)',
   'inv.alerts.sup.rule.staleData': 'Your stock figures are out of date',
@@ -1467,7 +1466,6 @@ export const inventoryCapacityId = {
   'supplierAsk.reply.text': 'Jawaban Anda',
   'supplierAsk.reply.date': 'Tanggal (opsional)',
   'supplierAsk.reply.submit': 'Kirim jawaban',
-  'inv.alerts.sup.title': 'Peringatan tentang material Anda',
   'inv.alerts.sup.rule.supplierBelowRop':
     'Stok Anda di bawah titik pemesanan ulang yang dihitung sistem PTI untuk Anda (ROP Supplier)',
   'inv.alerts.sup.rule.staleData': 'Angka stok Anda kedaluwarsa',
