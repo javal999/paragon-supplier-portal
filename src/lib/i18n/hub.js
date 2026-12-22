@@ -146,6 +146,7 @@ export const hubEn = {
   'hub.home.severity.critical': 'Urgent',
   'hub.home.severity.warning': 'Due soon',
   'hub.home.severity.info': 'To review',
+  'hub.home.severity.upcoming': 'Upcoming',
   // Why a task row has its severity (taskSeverity.js), worded as the order
   // and chase pages word it.
   'hub.home.due': 'Due {{date}}',
@@ -378,6 +379,7 @@ export const hubId = {
   'hub.home.severity.critical': 'Mendesak',
   'hub.home.severity.warning': 'Segera',
   'hub.home.severity.info': 'Untuk ditinjau',
+  'hub.home.severity.upcoming': 'Mendatang',
   'hub.home.due': 'Jatuh tempo {{date}}',
   'hub.home.overdueBy_other': 'Terlambat {{count}} hari',
   'hub.home.noDeadline': 'Tidak ada tenggat tercatat',

@@ -51,6 +51,8 @@ export const URGENT_CAP = 3;
  *            deadline has not passed) the cover and lead time. Null when not eligible.
  * `deadline`:  The oldest line item's deadline as a Jakarta day, or null when none is on record.
  * `rank`:  1-based position among the eligible tasks; null when not eligible.
+ * `stockOutDay`:  The projected stock-out day (today + whole days of cover) of the
+ *                 material that speaks for the task; null when none does.
  *
  * @typedef {{
  *   readonly id: string;
@@ -63,6 +65,7 @@ export const URGENT_CAP = 3;
  *   readonly overdueDays: number;
  *   readonly cover: StockCover | null;
  *   readonly stockOutGapDays: number;
+ *   readonly stockOutDay: string | null;
  * }} SeverityResult
  */
 
@@ -128,7 +131,8 @@ function assess(task, today) {
     deadline,
     overdueDays,
     cover,
-    stockOutGapDays
+    stockOutGapDays,
+    stockOutDay: cover === null ? null : addDays(today, Math.floor(cover.daysOfCover))
   };
 }
 

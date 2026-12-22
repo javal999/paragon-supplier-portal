@@ -1,7 +1,6 @@
 /** @import React from 'react' */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { usePlanningGroupLabel } from './inventory/planningGroupDisplay';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
 import PageHeader from '@components/ui-v2/PageHeader';
@@ -43,6 +42,7 @@ import TaskList from './home/TaskList';
 /** @import { UnratedTask } from './home/severityDisplay' */
 import { withSeverity } from './home/severityDisplay';
 import { oneRecordOrFiltered } from './home/taskTargets';
+import { supplierAlertTasks } from './home/supplierAlertTasks';
 import { responseDeadline } from '@services/data/poResponseProjection';
 import { effectiveDeadline } from '@services/transitions/rfxRules';
 import { awaitsSupplierAnswer } from '@services/transitions/fulfilmentRules';
@@ -50,11 +50,9 @@ import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
 import { useCallOffViews } from './callOffs/callOffDisplay';
 import { planStatus } from '@services/transitions/capacityRules';
 import { positionRisk, stockFreshness } from '@services/transitions/inventoryRules';
-import { alertHref } from '@services/transitions/inventoryAlertRules';
 import { deadlineState } from '@services/transitions/forecastRules';
 import { forecastNow } from './forecasts/forecastDisplay';
-import Data from '@components/ui-v2/Data';
-import { RiskPill, inventoryNow } from './inventory/inventoryDisplay';
+import { inventoryNow } from './inventory/inventoryDisplay';
 import { sdcClock } from '@services/sdc/clock';
 import { deepLink, sharedValue } from '@lib/deepLink';
 import WeeklyUpdatePanel, {
@@ -103,7 +101,6 @@ const SupplierHome = () => {
   const stock = useInventory();
   const capacity = useCapacityPlans();
   const alerts = useInventoryAlerts();
-  const openAlerts = (alerts.data?.items ?? []).filter((a) => a.status === 'open');
   // REQ-E06-01 / REQ-E06-03 BR-06 — new versions and commitment reminders.
   const forecastLines = useForecastCommitments();
   const forecastVersions = useForecastVersions();
@@ -598,8 +595,15 @@ const SupplierHome = () => {
           to: deepLink('/supplier/documents', { status: 'awaiting-upload' })
         }
       ];
+      // The inventory alerts are rows of the lanes, rated like every other row.
+      const alertRows = supplierAlertTasks({
+        alerts: alerts.data?.items ?? [],
+        t,
+        coverOf,
+        groupLabel
+      });
       return [
-        ...withSeverity(rated, nowIso, t).map((task) =>
+        ...withSeverity([...rated, ...alertRows], nowIso, t).map((task) =>
           sourcingDetail[task.id]
             ? { ...task, detail: sourcingDetail[task.id] }
             : // S-02 — the weekly row's second line is the panel's: "2 out of
@@ -632,6 +636,8 @@ const SupplierHome = () => {
       callOffs.nowIso,
       missingAsn.data,
       stock.data,
+      alerts.data,
+      groupLabel,
       capacity.data,
       forecastLines.data,
       forecastVersions.data,
@@ -679,37 +685,6 @@ const SupplierHome = () => {
       {/* Inventory UX S-04 (INV-D9) — PTI's asks first, above the To do lanes. */}
       <PtiAsksBlock supplierId={supplierId} />
       <TaskList tasks={tasks} lanes={lanes} seatAtoms={seatAtoms} scope="lanes" />
-      {openAlerts.length > 0 && (
-        <section className="mt-6" data-testid="supplier-home-alerts">
-          <h2 className="text-section text-text-primary mb-2">{t('inv.alerts.sup.title')}</h2>
-          <ul className="bg-bg-surface border border-border-subtle rounded-lg divide-y divide-border-subtle">
-            {openAlerts.map((a) => (
-              <li key={a.key} className="px-4 py-3 flex flex-wrap items-center gap-3">
-                <RiskPill riskClass={a.riskClass} />
-                <span className="text-sm text-text-primary">
-                  {t(`inv.alerts.sup.rule.${a.rule}`)}
-                </span>
-                <span className="text-xs text-text-secondary">
-                  {a.rule === 'capacityBelowDemand' ? (
-                    groupLabel(a.subject)
-                  ) : (
-                    <Data>{a.subject}</Data>
-                  )}
-                </span>
-                <Link to={alertHref(a, 'supplier')} className="text-sm text-action hover:underline">
-                  {t(
-                    a.rule === 'capacityBelowDemand'
-                      ? 'inv.alerts.openCapacity'
-                      : a.rule === 'commitmentBelowForecast'
-                        ? 'inv.alerts.openCommitments'
-                        : 'inv.alerts.openInventory'
-                  )}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
     </AppShellV2>
   );
 };
