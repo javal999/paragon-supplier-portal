@@ -3,6 +3,7 @@
 /** @import { PurchaseOrder } from '@services/data/types' */
 import { CheckCircle2, ChevronRight } from 'lucide-react';
 import Data from '@components/ui-v2/Data';
+import { formatNumber } from '@lib/format';
 import { fmtDate } from '../utils';
 
 /**
@@ -52,7 +53,7 @@ const ConfirmedSummary = ({ selected, confirmedAt, deliveryDate, totalConfirmedQ
         <dd className="text-sm font-bold text-text-primary">
           <Data>
             {totalConfirmedQty !== null
-              ? `${totalConfirmedQty.toLocaleString()} ${t('supplierOrders.units')}`
+              ? `${formatNumber(totalConfirmedQty)} ${t('supplierOrders.units')}`
               : '—'}
           </Data>
         </dd>

@@ -33,7 +33,7 @@ import { useRefusalText } from '@hooks/useRefusalText';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import FilterChipsBar from '@components/ui-v2/FilterChipsBar';
-import { formatDate, formatDateTime } from '@lib/format';
+import { formatDate, formatDateTime, formatNumber } from '@lib/format';
 import { statusTone } from '@lib/statusTone';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
 import { useASNs, useGoodsReceipts } from '@services/query/hooks';
@@ -64,8 +64,10 @@ import ReceiptToleranceNote from './receipts/ReceiptToleranceNote';
  */
 const sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
 
+// A quantity in the reader's language (BL-138): "1,234" in English, "1.234"
+// in Indonesian. It was hard-coded to en-US, so Indonesian readers saw "1,234".
 /** @param {number} n */
-const qty = (n) => n.toLocaleString('en-US');
+const qty = (n) => formatNumber(n);
 
 /**
  * The quality result a supplier may see: the rolled-up disposition, or pending.

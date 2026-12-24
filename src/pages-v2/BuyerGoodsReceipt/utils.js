@@ -14,12 +14,9 @@
 import { DAY_MS, TODAY } from './const';
 import { grStatusNeedsAction } from '../widgets/buyerDerivations';
 
-/**
- * A quantity or count in Indonesian grouping (`1.250`).
- * @param {number} n
- * @returns {string}
- */
-export const formatNumber = (n) => new Intl.NumberFormat('id-ID').format(n);
+// A quantity or count in the reader's language (BL-138): "1,250" in English,
+// "1.250" in Indonesian. It was hard-coded to id-ID, so English readers saw "1.250".
+export { formatNumber } from '@lib/format';
 
 /**
  * A receipt date as `20 May 2026`, or an em dash when there is none.

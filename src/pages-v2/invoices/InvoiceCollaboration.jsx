@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
 import Data from '@components/ui-v2/Data';
 import StatusPill from '@components/ui-v2/StatusPill';
-import { formatDate } from '@lib/format';
+import { formatDate, formatNumber } from '@lib/format';
 /** @import { StatusTone } from '@lib/statusTone' */
 /** @import { Invoice, InvoiceLine, InvoiceMatchStatus } from '@services/data/types' */
 import { normalizeQty } from '@lib/localeNumber';
@@ -209,7 +209,7 @@ export const InvoiceLinesSection = ({
                         <div className="text-text-primary">{l.description}</div>
                       </td>
                       <td className="py-1.5 pr-2 text-right whitespace-nowrap">
-                        <Data>{`${l.quantity.toLocaleString('en-US')} ${l.uom ?? ''}`}</Data>
+                        <Data>{`${formatNumber(l.quantity)} ${l.uom ?? ''}`}</Data>
                       </td>
                       <td className="py-1.5 pr-2 text-right whitespace-nowrap">
                         <Data>{fmtIdr(l.unitPrice)}</Data>
