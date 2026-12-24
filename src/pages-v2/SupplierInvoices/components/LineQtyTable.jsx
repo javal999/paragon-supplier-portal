@@ -3,6 +3,7 @@
 import Data from '@components/ui-v2/Data';
 import { useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
+import { formatNumber } from '@lib/format';
 import { fmtIdr, readQty } from '../../invoices/InvoiceCollaboration';
 import { inputCls } from '../const';
 import { lineKey, readLineAmount } from '../utils';
@@ -79,7 +80,7 @@ const LineQtyTable = ({ lines, entries, onChange, amounts, onAmountChange }) => 
                   {l.remaining !== null && (
                     <div className="mt-0.5 text-[length:var(--fs-label-3)] text-text-tertiary">
                       {t('fc.inv.new.upTo', {
-                        qty: `${l.remaining.toLocaleString('en-US')} ${l.uom ?? ''}`
+                        qty: `${formatNumber(l.remaining)} ${l.uom ?? ''}`
                       })}
                     </div>
                   )}
