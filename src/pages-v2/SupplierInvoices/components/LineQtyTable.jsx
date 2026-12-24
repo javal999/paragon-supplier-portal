@@ -4,7 +4,8 @@ import Data from '@components/ui-v2/Data';
 import { useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
 import { formatNumber } from '@lib/format';
-import { fmtIdr, readQty } from '../../invoices/InvoiceCollaboration';
+import { normalizeQty } from '@lib/localeNumber';
+import { fmtIdr } from '../../invoices/InvoiceCollaboration';
 import { inputCls } from '../const';
 import { lineKey, readLineAmount } from '../utils';
 import { LineAmountCell } from './AmountFields';
@@ -42,7 +43,8 @@ const LineQtyTable = ({ lines, entries, onChange, amounts, onAmountChange }) => 
           {lines.map((l) => {
             const key = lineKey(l);
             const raw = entries[key] ?? String(l.quantity);
-            const q = readQty(raw);
+            const parsed = normalizeQty(raw);
+            const q = parsed.ok ? parsed.value : Number.NaN;
             const bad = !(Number.isFinite(q) && q > 0);
             const over = !bad && l.remaining !== null && q > l.remaining;
             return (
@@ -89,7 +91,11 @@ const LineQtyTable = ({ lines, entries, onChange, amounts, onAmountChange }) => 
                       id={`invoice-qty-${key}-invalid`}
                       className="text-[length:var(--fs-label-3)] text-danger"
                     >
-                      {t('fc.inv.new.qtyInvalid')}
+                      {t(
+                        !parsed.ok && parsed.reason === 'AMBIGUOUS_QTY'
+                          ? 'fc.inv.new.qtyAmbiguous'
+                          : 'fc.inv.new.qtyInvalid'
+                      )}
                     </div>
                   )}
                   {over && (
