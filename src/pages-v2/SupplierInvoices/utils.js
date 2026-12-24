@@ -4,6 +4,7 @@
 import { CheckCircle2, Clock, FileText, Wallet } from 'lucide-react';
 import { formatDate, formatIDR } from '@lib/format';
 import { statusLabelKey } from '@lib/statusLabel';
+import { checkInvoicePrices } from '@services/transitions';
 import { readQty } from '../invoices/InvoiceCollaboration';
 import { readInvoiceAmount } from '../invoices/invoiceAmountModel';
 
@@ -103,6 +104,41 @@ export const applyEntries = (lines, entries) => {
   /** @type {InvoiceLine[]} */
   const clean = out.map(({ remaining: _r, ...l }) => l);
   return { lines: clean, valid };
+};
+
+/**
+ * A line without the amount an earlier version of the invoice stated for it.
+ * @param {InvoiceLine} l
+ * @returns {InvoiceLine}
+ */
+const withoutAmount = ({ billedAmount: _old, ...l }) => l;
+
+/**
+ * The lines a correction sends. The correction form takes one total, not an
+ * amount per line (!130-1), so the supplier neither sees nor changes the amounts
+ * the returned invoice stated per line (BL-75). An old amount goes back only
+ * where it still holds:
+ * - one line is billed at the total;
+ * - a line whose quantity did not change keeps its amount, while the lines add
+ *   up to the total;
+ * - a total left as it was, and now outside the tolerance, keeps every old
+ *   amount: they show which line is off.
+ * Otherwise no line states an amount. CR-12 then bills each one at quantity × PO
+ * unit price and checks the rest of the total on its own.
+ * @param {readonly InvoiceLine[]} returned  The lines of the returned invoice.
+ * @param {readonly InvoiceLine[]} corrected  The same lines with the typed quantities (`applyEntries`).
+ * @param {number} total  The corrected invoice total.
+ * @returns {InvoiceLine[]}
+ */
+export const correctionLines = (returned, corrected, total) => {
+  if (corrected.length === 1) return [{ ...corrected[0], billedAmount: total }];
+  /** @param {InvoiceLine[]} lines */
+  const check = (lines) => checkInvoicePrices({ amount: total, lines });
+  const old = [...corrected];
+  const unstated = corrected.map(withoutAmount);
+  const kept = corrected.map((l, i) => (l.quantity === returned[i].quantity ? l : unstated[i]));
+  if (check(kept).unsplit === null) return kept;
+  return check(unstated).held && check(old).unsplit === null ? old : unstated;
 };
 
 /**

@@ -247,6 +247,8 @@ export const fulfilmentCollaborationEn = {
   'fc.inv.new.upTo': 'Up to {{qty}}',
   'fc.inv.new.overInvoiced': 'More than was received and not yet invoiced.',
   'fc.inv.new.qtyInvalid': 'Enter a quantity greater than zero.',
+  'fc.inv.new.qtyAmbiguous':
+    'This can be read two ways — "1.500" means one thousand five hundred in Indonesian and one-point-five in English. Type it without separators: 1500.',
   'fc.inv.new.invoiceNumber': 'Invoice number',
   'fc.inv.new.duplicate': 'You already used this invoice number on another invoice.',
   'fc.inv.new.invoiceDate': 'Invoice date',
@@ -539,6 +541,8 @@ export const fulfilmentCollaborationId = {
   'fc.inv.new.upTo': 'Maksimal {{qty}}',
   'fc.inv.new.overInvoiced': 'Melebihi jumlah yang diterima dan belum ditagih.',
   'fc.inv.new.qtyInvalid': 'Isi kuantitas lebih dari nol.',
+  'fc.inv.new.qtyAmbiguous':
+    'Ini bisa dibaca dua cara — "1.500" berarti seribu lima ratus dalam bahasa Indonesia dan satu koma lima dalam bahasa Inggris. Ketik tanpa pemisah: 1500.',
   'fc.inv.new.invoiceNumber': 'Nomor faktur',
   'fc.inv.new.duplicate': 'Nomor faktur ini sudah Anda pakai pada faktur lain.',
   'fc.inv.new.invoiceDate': 'Tanggal faktur',

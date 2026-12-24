@@ -11,6 +11,7 @@ import Data from '@components/ui-v2/Data';
 import { expectedInvoiceValue } from '@services/transitions/fulfilmentRules';
 import { fmtIdr } from '../../invoices/InvoiceCollaboration';
 import { inputCls, labelCls } from '../const';
+import { correctionLines } from '../utils';
 import LineQtyTable from './LineQtyTable';
 import { FixAmountField } from './AmountFields';
 
@@ -60,7 +61,9 @@ const FixInvoicePanel = ({ fx, resubmitMutation, toast, failToast, setSelected, 
       {
         invoiceId: fixTarget.id,
         amount: fixAmountRead.value,
-        ...(fixTarget.lines.length > 0 ? { lines: fixRead.lines } : {}),
+        ...(fixTarget.lines.length > 0
+          ? { lines: correctionLines(fixTarget.lines, fixRead.lines, fixAmountRead.value) }
+          : {}),
         invoiceNumber,
         ...(fixDate ? { invoiceDate: fixDate } : {}),
         ...(fixTaxFile ? { taxInvoiceFile: fixTaxFile } : {})
