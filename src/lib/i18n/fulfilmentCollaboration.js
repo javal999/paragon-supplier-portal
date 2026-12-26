@@ -20,6 +20,8 @@ export const fulfilmentCollaborationEn = {
   'fc.asn.batchFor': 'Batch number for {{material}}',
   'fc.asn.expiryFor': 'Expiry date for {{material}}',
   'fc.asn.qty.invalid': 'Enter a quantity greater than zero.',
+  'fc.asn.qty.ambiguous':
+    'This can be read two ways — "1.500" means one thousand five hundred in Indonesian and one-point-five in English. Type it without separators: 1500.',
   'fc.asn.expiry.invalid': 'Enter a real expiry date, or leave it empty.',
   // BL-140 (owner ruling 2026-11-20) — a value-limit line (BL-49) ships only
   // against the released call-off (CR-04).
@@ -313,6 +315,8 @@ export const fulfilmentCollaborationId = {
   'fc.asn.batchFor': 'Nomor batch untuk {{material}}',
   'fc.asn.expiryFor': 'Tanggal kedaluwarsa untuk {{material}}',
   'fc.asn.qty.invalid': 'Isi kuantitas lebih dari nol.',
+  'fc.asn.qty.ambiguous':
+    'Ini bisa dibaca dua cara — "1.500" berarti seribu lima ratus dalam bahasa Indonesia dan satu koma lima dalam bahasa Inggris. Ketik tanpa pemisah: 1500.',
   'fc.asn.expiry.invalid': 'Isi tanggal kedaluwarsa yang valid, atau kosongkan.',
   // BL-140 (owner ruling 2026-11-20) — a value-limit line (BL-49) ships only
   // against the released call-off (CR-04).

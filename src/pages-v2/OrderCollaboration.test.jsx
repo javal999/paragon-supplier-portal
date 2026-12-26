@@ -8,7 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { renderWithProviders, BUYER, SUPPLIER } from '@test/test-utils';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { commandAuditSink } from '@services/data/mock/MockCommandService';
@@ -24,6 +24,9 @@ import SupplierOrderSummary from './SupplierOrderSummary';
 beforeEach(() => {
   purchaseOrderStore.reset();
   commandAuditSink.clear();
+});
+afterEach(async () => {
+  await i18n.changeLanguage('en');
 });
 
 const panel = () =>
@@ -78,6 +81,49 @@ describe('supplier — Adjust (REQ-E07-02 AC-02)', () => {
     ).toEqual([
       { lineId: 'li-008a', reasonCode: 'capacity', counterQty: 120000, counterDate: '2025-05-10' }
     ]);
+  });
+
+  // "120.000" is refused by design (CR-18): it reads as 120000 in Indonesian and
+  // as 120 in English. The form answered with the bound the number is inside of.
+  it.each([
+    {
+      lng: 'en',
+      twoWays: /^This can be read two ways .* Type it without separators: 1500\.$/,
+      bound: 'Enter a quantity above 0 and not more than 150000 PCS.'
+    },
+    {
+      lng: 'id',
+      twoWays: /^Ini bisa dibaca dua cara .* Ketik tanpa pemisah: 1500\.$/,
+      bound: 'Masukkan jumlah di atas 0 dan tidak lebih dari 150000 PCS.'
+    }
+  ])('a quantity that reads two ways says so, in $lng', async ({ lng, twoWays, bound }) => {
+    await i18n.changeLanguage(lng);
+    await openSupplierPo('PO-2025-00108');
+    fireEvent.click(panel().getByRole('button', { name: i18n.t('po.confirm.action') }));
+    fireEvent.click(panel().getByRole('button', { name: i18n.t('oc.action.adjust') }));
+    fireEvent.click(panel().getByRole('checkbox'));
+    fireEvent.change(panel().getByLabelText(i18n.t('oc.adjust.reason')), {
+      target: { value: 'capacity' }
+    });
+    const quantity = panel().getByLabelText(i18n.t('oc.adjust.qty'));
+    /** @param {string} value */
+    const type = (value) => fireEvent.change(quantity, { target: { value } });
+
+    for (const typed of ['120.000', '120,000']) {
+      type(typed);
+      expect(quantity).toHaveAccessibleDescription(twoWays);
+    }
+    // KNOWN-GOOD: an empty, a zero and a too-large quantity still name the bound.
+    for (const typed of ['', '0', '200000']) {
+      type(typed);
+      expect(quantity).toHaveAccessibleDescription(bound);
+    }
+    // KNOWN-GOOD: a plain number is read, says nothing, and can be sent.
+    const send = panel().getByRole('button', { name: i18n.t('oc.action.submitAdjust') });
+    expect(send).toBeDisabled();
+    type('120000');
+    expect(quantity).not.toHaveAccessibleDescription();
+    expect(send).not.toBeDisabled();
   });
 });
 
