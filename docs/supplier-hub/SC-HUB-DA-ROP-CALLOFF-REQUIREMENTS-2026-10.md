@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **Accepted 2026-10-19.** The owner approved every requirement, default, backlog row and decision in this file ("approve all", 2026-10-19). Wave 1 (BL-187, BL-192, BL-200, BL-201, BL-203) is built in GitLab MR !4 and wave 2 (BL-188, BL-190, BL-193, BL-195, BL-197) in MR !5 and wave 3 (BL-189, BL-191, BL-194 feedstock part, BL-196, BL-198, BL-199) in MR !6, and the what-if sandbox (BL-202) in MR !7, 2026-10-19; build decisions in sections 6a to 6d. Values tagged [Default] are starting values until the Material Planning team confirms them (section 4). **Amended 2026-11-18:** DRC-9a, DRC-9c and C4 are superseded by PSC-4; DRC-10 and B9 amended; DRC-15a extended by PSC-6; DRC-B28 adds CNY and Typhoon. **Amended 2026-12-28:** DRC-13 BR-01 (the need date) by CLO-1 and DRC-13 BR-07 (the remainder) by CLO-2, both in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`. |
+| Status | **Accepted 2026-10-19.** The owner approved every requirement, default, backlog row and decision in this file ("approve all", 2026-10-19). Wave 1 (BL-187, BL-192, BL-200, BL-201, BL-203) is built in GitLab MR !4 and wave 2 (BL-188, BL-190, BL-193, BL-195, BL-197) in MR !5 and wave 3 (BL-189, BL-191, BL-194 feedstock part, BL-196, BL-198, BL-199) in MR !6, and the what-if sandbox (BL-202) in MR !7, 2026-10-19; build decisions in sections 6a to 6d. Values tagged [Default] are starting values until the Material Planning team confirms them (section 4). **Amended 2026-11-18:** DRC-9a, DRC-9c and C4 are superseded by PSC-4; DRC-10 and B9 amended; DRC-15a extended by PSC-6; DRC-B28 adds CNY and Typhoon. **Amended 2026-12-28:** DRC-13 BR-01 (the need date) by CLO-1, DRC-13 BR-07 (the remainder) by CLO-2, and DRC-2 BR-02 (the safety order) and DRC-4 BR-02 (the shortfall) by CLO-7, all in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`. |
 | Date | 2026-10-19 |
 | Source meeting | Weekly SC Hub, 2026-10-14: DA, ROP and call-off. Cited as [MoM n] |
 | Other sources | *OSIP Playbook.pptx* (SharePoint, FSE Laboratory), cited [PPT n] by slide; *Framework OSIP PM 2026* (Google Sheets), cited [XLS sheet]. Neither is stored in this repository |
@@ -129,7 +129,7 @@ DRC-16 (daily FS reconcile) is merged into DRC-15a.
 
 **DRC-2 Rolling DA over the lead time**
 - BR-01. The horizon is the material's lead time (DRC-6), in weeks, rolling weekly [Owner, 2026-10-16, A3].
-- BR-02. DA(w) = LTP A(w). Week 1 also carries the safety order (DRC-7) [Default A1; PPT 7]. **Amended 2026-11-18:** LTP A is the baseline under model A; week 1 still carries the safety order (PSC-4 BR-02).
+- BR-02. DA(w) = LTP A(w). Week 1 also carries the safety order (DRC-7) [Default A1; PPT 7]. **Amended 2026-11-18:** LTP A is the baseline under model A; week 1 still carries the safety order (PSC-4 BR-02). **Amended 2026-12-28:** the safety order in week 1 is not mandatory every week [Owner, 2026-12-28; CLO-7 BR-01].
 - BR-03. Remainder(w) = DA(w) − call-off(w). It moves to the last week of the horizon. With the supplier's agreement, recorded on the move, it can go to the first week outside the horizon instead [Owner, 2026-10-16, A8].
 - BR-04. Each supplier has a carry-over limit. Its default is the quantity of the last 4 weeks of sales orders [Owner, 2026-10-16, A8; unit is a Default, see A8b].
 - BR-05. Additional PO = Σ DA over the horizon − OSPO; OSPO(w) = OSPO(w−1) − call-off of the previous week + the PO placed that week [Default A9; PPT 8, 9; Owner, 2026-10-19]. Only this reading chains the slides' OSPO 35, 30, 25 with their own call-offs (5, 10, 5) and POs (40, 5, 0).
@@ -140,7 +140,7 @@ DRC-16 (daily FS reconcile) is merged into DRC-15a.
 
 **DRC-4 Plan vs execution check**
 - BR-01. Over the horizon: gap = Total DA − Total OSPO [Team, 2026-10-28, A2; owner ruling 2026-10-28]. SOH, OSPR and PR are SAP MRP elements, shown as context. The earlier check, Total DA − (SOH + OSPO + OSPR + PR generated) [PPT 7], is kept as the variant `planCheckBasis: 'sohOspoOsprPr'`.
-- BR-02. Supply above DA is absorbed in the last week. A shortfall raises a PR recommendation for the planner [Owner, 2026-10-16, A4].
+- BR-02. Supply above DA is absorbed in the last week. A shortfall raises a PR recommendation for the planner [Owner, 2026-10-16, A4]. **Amended 2026-12-28:** a shortfall is shown and does not create a PR; ROP Order is the only source for a new PR [Owner, 2026-12-28; CLO-7 BR-03].
 - AC-01. PPT 7, on the `sohOspoOsprPr` variant: Total DA 761,888 = ROP Order 761,888; gap 0; PR generated −645,559. Under the default the same slide shows a gap of Total DA − OSPO 0.
 
 **DRC-6 Lead time breakdown** [XLS Guidance]

@@ -281,7 +281,7 @@
 - BR-01. The feedstock grace is the PO On Hold grace: 1 14-calendar-day clock that starts when the PO On Hold quantity first appears [Proposed]. The no-movement period stays 14 working days. [M1-A14; Q-21; Owner, 2026-11-18, BL-331; PEX-7 BR-02; PEX-7 BR-03]
 - BR-02. During the grace the feedstock quantity shows In grace; at the end it moves to PO On Hold or leaves the row by the decision. [M1-A14; Q-21; Owner, 2026-11-18, BL-331]
 - BR-03. The page shows PO ordered, DA, called off, DA not yet called off, ASNs requested, the 2 remainders, In grace, PO On Hold and Total OSPO, per supplier × material. [M1-A15; DRC-15a BR-01]
-- BR-04. Total OSPO = min(OSPO, DA not yet called off) + PO On Hold. [M1-A16; PEX-7 BR-01]
+- BR-04. Total OSPO = min(OSPO, DA not yet called off) + PO On Hold. [M1-A16; PEX-7 BR-01] **Amended 2026-12-28:** here and in BR-03, PO On Hold reads the plan up to the PO end date, with DA inside the lead time and LTP A after it [Owner, 2026-12-28; CLO-7 BR-04].
 - BR-05. In grace and PO On Hold are 2 columns, each with its date. "Not yet called off" links to the PO On Hold line and shows its option and status (PEX-9 BR-02). [M1-A17; Q-17; PEX-9 BR-02]
 - BR-06. Grace days are counted as days 1 to 14 inclusive; the quantity moves to PO On Hold on day 15. [Q-21; Proposed]
 - BR-07. A decision recorded before the grace ends takes effect at the end; the quantity stays in PO On Hold until then (PEX-8 BR-05). [PEX-8 BR-05]
