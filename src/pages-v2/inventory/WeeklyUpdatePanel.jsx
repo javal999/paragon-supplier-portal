@@ -5,9 +5,10 @@ import { Link } from 'react-router-dom';
 import { BellRing } from 'lucide-react';
 import Data from '@components/ui-v2/Data';
 import LivenessPill from '@components/ui-v2/LivenessPill';
-import { formatDateTime } from '@lib/format';
+import { formatDateTime, formatDeadlineShort } from '@lib/format';
 /** @import { CapacityPlan, InventoryPosition } from '@services/data/types' */
-import { useCapacityPlans } from '@services/query/hooks';
+import { useCapacityPlans, useSupplierWeeklyPublication } from '@services/query/hooks';
+import { daConfirmationDueAt } from '@services/transitions/daConfirmationRules';
 import { planStatus } from '@services/transitions/capacityRules';
 import { feedstockCycleStatus } from '@services/transitions/feedstockRules';
 import { stockSyncIntervalHours, updateCycleSettings } from '@services/transitions/inventoryConfig';
@@ -27,15 +28,16 @@ import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
 //
 //   · Manual supplier: Inventory UX S-02 (INV-D4) — ONE weekly status on the
 //     stock-update cutoff, the same two lines the To do Stock row shows
-//     (`useWeeklyStatusText`): "Weekly stock update · 2 of 4 sent · due Thu 3
+//     (`useWeeklyStatusText`): "Weekly stock update · 2 of 4 sent · due Tue 1
 //     Sept 23:59 WIB", then "2 out of date since 13 Aug" when any figure is
 //     past its update SLA. No SOP line (BL-149), no "Missed" strip.
 //     BL-236 (MR-1 BR-07, owner 2026-11-02): the weekly confirmation is the
-//     supplier's stock, capacity and feedstock in one visit, so two more lines
-//     follow, due at the same cutoff: capacity groups confirmed (a group with
-//     no submission, or one not covering the horizon, is still to confirm, as
-//     the To do counts it) and feedstock confirmed this cycle (daily for a
-//     supplier on a pull agreement, BR-b of `feedstockRules.js`).
+//     supplier's stock, capacity and feedstock in one visit. Since CLO-6 each
+//     item shows its own deadline: capacity on the weekly plan's Wednesday
+//     deadline (`daConfirmationDueAt`), and feedstock with the stock update
+//     (daily for a supplier on a pull agreement, BR-b of `feedstockRules.js`).
+//     Capacity shows groups confirmed (a group with no submission, or one not
+//     covering the horizon, is still to confirm, as the To do counts it).
 //     Below them, the materials still to send this cycle — each opening the
 //     stock entry form on that material. From 09:00 WIB on the working day
 //     before the cutoff, and again on the cutoff day, an in-hub reminder lists
@@ -83,7 +85,7 @@ export const stockEntryLink = (materialCode) =>
 const JAKARTA = 'Asia/Jakarta';
 
 /**
- * `headline`:  "Weekly stock update · 2 of 4 sent · due Thu 3 Sept 23:59 WIB".
+ * `headline`:  "Weekly stock update · 2 of 4 sent · due Tue 1 Sept 23:59 WIB".
  * `outOfDate`:  "2 out of date since 13 Aug", or null when every figure is current.
  * `sent`, `total`, `due`:  The headline's parts, for a render that sets the
  *   due date in the mono face (DP-3).
@@ -146,9 +148,9 @@ export function useWeeklyStatusText() {
 }
 
 /**
- * BL-236 — the two confirmations due with the stock update: capacity groups and
+ * BL-236 — the two confirmations in the weekly visit: capacity groups and
  * feedstock materials, each as confirmed of total. `null` when there is nothing
- * of that kind to confirm.
+ * of that kind to confirm; each item's own deadline is rendered beside it.
  * @typedef {{
  *     readonly capacity: { readonly confirmed: number; readonly total: number } | null;
  *     readonly feedstock: { readonly confirmed: number; readonly total: number; readonly daily: boolean } | null;
@@ -188,8 +190,8 @@ export function alsoDue(supplierId, plans, positions, nowIso) {
   };
 }
 
-/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; nowIso: string }>} */
-const AlsoDueLines = ({ supplierId, positions, nowIso }) => {
+/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; nowIso: string; stockCutoff: string; capacityDue: string | null }>} */
+const AlsoDueLines = ({ supplierId, positions, nowIso, stockCutoff, capacityDue }) => {
   const { t } = useTranslation();
   const plans = useCapacityPlans();
   const due = alsoDue(supplierId, plans.data?.items ?? [], positions, nowIso);
@@ -205,6 +207,13 @@ const AlsoDueLines = ({ supplierId, positions, nowIso }) => {
           >
             <span>
               {t('inv.weekly.capacity')} · {t('inv.weekly.capacityCount', due.capacity)}
+              {capacityDue !== null && (
+                <>
+                  {' · '}
+                  {t('inv.weekly.dueOn')}{' '}
+                  <Data data-testid="weekly-capacity-due">{formatDeadlineShort(capacityDue)}</Data>
+                </>
+              )}
             </span>
             {due.capacity.confirmed < due.capacity.total && (
               <Link to="/supplier/capacity" className="text-sm text-action-hover hover:underline">
@@ -226,6 +235,15 @@ const AlsoDueLines = ({ supplierId, positions, nowIso }) => {
                   : 'inv.weekly.feedstockCount',
                 due.feedstock
               )}
+              {' · '}
+              {due.feedstock.daily ? (
+                t('hub.home.dueToday')
+              ) : (
+                <>
+                  {t('inv.weekly.dueOn')}{' '}
+                  <Data data-testid="weekly-feedstock-due">{formatDeadlineShort(stockCutoff)}</Data>
+                </>
+              )}
             </span>
             {/* The feedstock list is the Stock page's "Feedstock to confirm" tab
                 (`?tab=feedstock`), not its default "My stock" tab. */}
@@ -245,8 +263,8 @@ const AlsoDueLines = ({ supplierId, positions, nowIso }) => {
   );
 };
 
-/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; view: WeeklyUpdateView; nowIso: string }>} */
-const ManualPanel = ({ supplierId, positions, view, nowIso }) => {
+/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; view: WeeklyUpdateView; nowIso: string; capacityDue: string | null }>} */
+const ManualPanel = ({ supplierId, positions, view, nowIso, capacityDue }) => {
   const { t } = useTranslation();
   const statusText = useWeeklyStatusText();
   const { status, reminder } = view;
@@ -279,7 +297,13 @@ const ManualPanel = ({ supplierId, positions, view, nowIso }) => {
           {t('inv.weekly.openWeekly')}
         </Link>
       </div>
-      <AlsoDueLines supplierId={supplierId} positions={positions} nowIso={nowIso} />
+      <AlsoDueLines
+        supplierId={supplierId}
+        positions={positions}
+        nowIso={nowIso}
+        stockCutoff={status.cycle.cutoff}
+        capacityDue={capacityDue}
+      />
       {reminder !== null && (
         <div
           role="status"
@@ -366,15 +390,21 @@ const ApiPanel = ({ positions }) => {
 
 /** @type {React.FC<WeeklyUpdatePanelProps>} */
 const WeeklyUpdatePanel = ({ supplierId, positions, nowIso }) => {
+  const publication = useSupplierWeeklyPublication();
   const own = positions.filter((p) => p.supplierId === supplierId);
   if (own.length === 0) return null;
   if (own.some((p) => p.apiConnected)) return <ApiPanel positions={own} />;
+  const capacityDue =
+    publication.data === null || publication.data === undefined
+      ? null
+      : daConfirmationDueAt(publication.data.publishedAt, hubWorkingCalendar());
   return (
     <ManualPanel
       supplierId={supplierId}
       positions={own}
       view={weeklyUpdateView(supplierId, own, nowIso)}
       nowIso={nowIso}
+      capacityDue={capacityDue}
     />
   );
 };

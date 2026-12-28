@@ -1010,8 +1010,6 @@ const FLIPS = {
     atDefault: '2026-09-07T12:00:00.000Z',
     afterChange: '2026-09-07T14:00:00.000Z'
   },
-  // MR-1 BR-03 (MAT-D7): on Wednesday 9 Sep the cycle closes on Thursday 10 Sep;
-  // with a Friday cutoff it closes on Friday 11 Sep.
   // MR-2 BR-05 (MAT-D9, AC-03): a delivery score of 90 with 50% update
   // compliance is 86 at weight 0.10, and 84 at 0.15.
   'compliance.scoreWeight': {
@@ -1020,23 +1018,26 @@ const FLIPS = {
     atDefault: 86,
     afterChange: 84
   },
+  // MR-1 BR-03 (MAT-D7): on Wednesday 9 Sep the cycle closes on Tuesday 15 Sep
+  // with the CLO-6 default; with a Friday cutoff it closes on Friday 11 Sep.
   'stockUpdate.cutoffDay': {
     to: 5,
     read: () =>
       updateCycleFor('2026-09-09T03:00:00.000Z', hubWorkingCalendar(), updateCycleSettings())
         .cutoff,
-    atDefault: '2026-09-10T16:59:00.000Z',
+    atDefault: '2026-09-15T16:59:00.000Z',
     afterChange: '2026-09-11T16:59:00.000Z'
   },
-  // MR-1 BR-03: an upload on Thursday at 18:00 WIB is inside the 23:59 cycle;
-  // with a 17:00 cutoff it falls in the next one (edge case 4).
+  // MR-1 BR-03: an upload on Thursday 3 Sep at 18:00 WIB is inside the cycle
+  // closing Tuesday 8 Sep 23:59 WIB; with a 17:00 cutoff that cycle closes at
+  // Tuesday 8 Sep 17:00 WIB (edge case 4).
   'stockUpdate.cutoffTime': {
     to: 1020,
     read: () =>
       updateCycleFor('2026-09-03T11:00:00.000Z', hubWorkingCalendar(), updateCycleSettings())
         .cutoff,
-    atDefault: '2026-09-03T16:59:00.000Z',
-    afterChange: '2026-09-10T10:00:00.000Z'
+    atDefault: '2026-09-08T16:59:00.000Z',
+    afterChange: '2026-09-08T10:00:00.000Z'
   },
   'stale.defaultDays': {
     to: 10,

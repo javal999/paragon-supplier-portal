@@ -641,7 +641,8 @@ const DEFS = /** @satisfies {readonly HubSettingDef[]} */ (
       defaultValue: 24
     },
     // MR-1 BR-03 (MAT-D7) — the weekly update cutoff for a manual supplier:
-    // Thursday 23:59 WIB. The day is ISO (Monday = 1); the time is minutes after midnight.
+    // Tuesday 23:59 WIB (owner, 2026-12-28; CLO-6). The day is ISO (Monday = 1);
+    // the time is minutes after midnight.
     {
       key: 'stockUpdate.cutoffDay',
       section: 'alerts',
@@ -650,7 +651,7 @@ const DEFS = /** @satisfies {readonly HubSettingDef[]} */ (
       integer: true,
       min: 1,
       max: 7,
-      defaultValue: 4
+      defaultValue: 2
     },
     {
       key: 'stockUpdate.cutoffTime',

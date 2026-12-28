@@ -111,7 +111,7 @@ describe('P-03 · days to impact is shown', () => {
     // no longer counts, so the impact runs to the next gap week, 19 Oct.
     expect(screen.getByTestId(`alert-impact-${CAPACITY}`)).toHaveTextContent('Impact in 49 days');
     expect(screen.getByTestId(`alert-impact-${STALE}`)).toHaveTextContent(
-      'Out of date for 17 days'
+      'Out of date for 12 days'
     );
     expect(screen.getByTestId(`alert-impact-${NEVER_SENT}`)).toHaveTextContent(
       EN['inv.alerts.impact.neverSent']

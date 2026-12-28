@@ -13,7 +13,7 @@ import BuyerInventory from './BuyerInventory';
 // Material B2 — the supplier's weekly-update panel, its reminders and the PTI
 // "This cycle" column (MR-1 d, AC-01, BR-06).
 //
-// The cycle under test closes on Thursday 10 Sep 2026 at 23:59 WIB (16:59Z).
+// The cycle under test closes on Tuesday 8 Sep 2026 at 23:59 WIB (16:59Z).
 // The inventory read is re-shaped through a proxy so each case controls
 // exactly which figures fall inside the cycle; the clock is the hub clock.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -64,14 +64,14 @@ afterEach(() => sdcClock.reset());
 
 describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
   it('2 of 3 updated: the missing material and the due time show, and it opens the entry form on that material', async () => {
-    sdcClock.set('2026-09-08T03:00:00.000Z'); // Tuesday 10:00 WIB
+    sdcClock.set('2026-09-03T03:00:00.000Z'); // Thursday 10:00 WIB, two working days before
     const { service, codes } = withRows([IN_CYCLE, IN_CYCLE, LAST_CYCLE]);
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER, service });
     const panel = await screen.findByTestId('weekly-update');
     const missing = codes()[2];
     // Inventory UX S-02 (INV-D4) — one status on the stock-update cutoff.
     expect(within(panel).getByTestId('weekly-status').textContent).toMatch(
-      /^Weekly stock update · 2 of 3 sent · due Thu 10 Sept? 23:59 WIB$/
+      /^Weekly stock update · 2 of 3 sent · due Tue 8 Sept? 23:59 WIB$/
     );
     expect(within(panel).getByTestId(`weekly-missing-${missing}`)).toBeTruthy();
     expect(within(panel).queryByTestId(`weekly-missing-${codes()[0]}`)).toBeNull();
@@ -96,7 +96,7 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER, service });
     const panel = await screen.findByTestId('weekly-update');
     expect(within(panel).getByTestId('weekly-status').textContent).toMatch(
-      /^Weekly stock update · 0 of 3 sent · due Thu 17 Sept? 23:59 WIB$/
+      /^Weekly stock update · 0 of 3 sent · due Tue 15 Sept? 23:59 WIB$/
     );
     expect(within(panel).getByTestId('weekly-out-of-date').textContent).toMatch(
       /^3 out of date since 3 Sept?$/
@@ -108,13 +108,13 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
   it('the in-hub reminder appears 1 working day before the cutoff (09:00 WIB) and not 2', async () => {
     const { service } = withRows([IN_CYCLE, IN_CYCLE, LAST_CYCLE]);
 
-    sdcClock.set('2026-09-08T03:00:00.000Z'); // Tuesday, 2 working days before
+    sdcClock.set('2026-09-03T03:00:00.000Z'); // Thursday 10:00 WIB, 2 working days before
     const first = renderWithProviders(<SupplierHome />, { identity: SUPPLIER, service });
     await screen.findByTestId('weekly-update');
     expect(screen.queryByTestId('weekly-reminder')).toBeNull();
     first.unmount();
 
-    sdcClock.set('2026-09-09T02:00:00.000Z'); // Wednesday 09:00 WIB, 1 working day before
+    sdcClock.set('2026-09-07T02:00:00.000Z'); // Monday 09:00 WIB, 1 working day before
     renderWithProviders(<SupplierHome />, { identity: SUPPLIER, service });
     expect((await screen.findByTestId('weekly-reminder')).textContent).toBe(
       'Reminder: materials still needing a stock figure before the cutoff: 1'
@@ -122,12 +122,12 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
     // S-02 — the To do Stock row says what the panel says, in the same words.
     const row = await screen.findByTestId('home-task-weekly-update');
     const status = screen.getByTestId('weekly-status').textContent ?? '';
-    expect(status).toMatch(/^Weekly stock update · 2 of 3 sent · due Thu 10 Sept? 23:59 WIB$/);
+    expect(status).toMatch(/^Weekly stock update · 2 of 3 sent · due Tue 8 Sept? 23:59 WIB$/);
     expect(row.textContent).toContain(status);
     expect(screen.queryByTestId('home-task-stale-stock')).toBeNull();
   });
 
-  it('BL-236: capacity and feedstock show beside the stock update, due at the same cutoff', async () => {
+  it('BL-236: capacity and feedstock show beside the stock update, each with its own deadline', async () => {
     sdcClock.set('2026-09-08T03:00:00.000Z'); // Tuesday 10:00 WIB
     const { service } = withRows([IN_CYCLE, IN_CYCLE, LAST_CYCLE], {
       feedstock: /** @type {InventoryPosition['feedstock']} */ (
@@ -140,13 +140,22 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
     });
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER, service });
     const panel = await screen.findByTestId('weekly-update');
-    expect((await within(panel).findByTestId('weekly-feedstock')).textContent).toBe(
+    expect((await within(panel).findByTestId('weekly-feedstock')).textContent).toContain(
       'Feedstock · 3 of 3 confirmed'
+    );
+    expect((await within(panel).findByTestId('weekly-feedstock')).textContent).toContain(
+      'due Tue 8 Sept 23:59 WIB'
     );
     expect((await within(panel).findByTestId('weekly-capacity')).textContent).toMatch(
       /^Capacity · \d+ of \d+ groups confirmed/
     );
+    expect((await within(panel).findByTestId('weekly-capacity')).textContent).toContain(
+      'due Tue 8 Sept 23:59 WIB'
+    );
     expect(within(panel).getByTestId('weekly-also-due').textContent).toContain(
+      'Also due this week'
+    );
+    expect(within(panel).getByTestId('weekly-also-due').textContent).not.toContain(
       'Also due by the same cutoff'
     );
   });
@@ -169,7 +178,7 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
   });
 
   it('every material updated: no reminder even on the cutoff day, and the panel says so', async () => {
-    sdcClock.set('2026-09-10T05:00:00.000Z'); // Thursday 12:00 WIB
+    sdcClock.set('2026-09-08T05:00:00.000Z'); // Tuesday 12:00 WIB, the cutoff day
     const { service } = withRows([IN_CYCLE, IN_CYCLE, IN_CYCLE]);
     renderWithProviders(<SupplierInventory />, { identity: SUPPLIER, service });
     expect(await screen.findByTestId('weekly-all-done')).toBeTruthy();
