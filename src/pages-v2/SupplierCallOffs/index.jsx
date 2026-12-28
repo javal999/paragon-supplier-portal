@@ -182,8 +182,10 @@ const SupplierCallOffs = () => {
         : statusFilter === 'missingAsn'
           ? allRows.filter((v) => openChaseIds.has(v.callOff.id))
           : allRows;
+  // BL-428 — read from every call-off, not the filtered rows: an act can move
+  // the open call-off out of the filter, and its panel must still show the next step.
   /** @type {CallOffView | null} */
-  const selected = rows.find((v) => v.callOff.id === effectiveSelectedId) ?? null;
+  const selected = allRows.find((v) => v.callOff.id === effectiveSelectedId) ?? null;
   // UCX-P3 — the open draft this call-off's mark step already created, if any.
   const draftAsn = selected ? draftForCallOff(asns, selected.callOff.id) : null;
   const listed = searchMaterials(
