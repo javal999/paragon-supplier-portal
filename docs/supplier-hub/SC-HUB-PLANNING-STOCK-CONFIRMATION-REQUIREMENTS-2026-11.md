@@ -269,6 +269,8 @@
 
 ### PSC-6 Feedstock reconcile and grace
 
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The owner ruled that the grace starts at the end of liability, not on the day the quantity first appears, and that the reconcile is weekly. BR-01, BR-06 and AC-01 below read from the end of liability. The 14-calendar-day length (PSC-D2) is unchanged. The reading of "end of liability" is question MFU-Q1 (BL-446), and the build still follows the first-appearance start until BL-438 lands.
+
 | Maps to | Phase | Priority | Business owner | Users | Status |
 |---|---|---|---|---|---|
 | M1-A14 to M1-A17; PEX-7 BR-01, BR-02, BR-05; PEX-8 PEX-D27; PEX-9; DRC-15a | MVP | P1 | Material Planner | MP, SUP | Validated (owner, 2026-11-18) |

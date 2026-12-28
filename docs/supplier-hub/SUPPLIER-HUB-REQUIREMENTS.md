@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.40 draft, 2026-12-28 (the owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6). Dated notes at CR-05 (retired) and CR-21, sections 3.1 and 3.5, REQ-E07-04, REQ-E08-02 BR-18, REQ-E08-04 BR-11, REQ-E09-01 and REQ-E09-03; nothing is built). Previous: 0.39 draft, 2026-11-26 (UCX-P8: the two ruled waiting texts recorded in REQ-E06-02 BR-11 and REQ-E07-04 BR-13; the Indonesian texts are [Proposed]). Previous: 0.38 draft, 2026-11-20 (owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default; BL-54, BL-55 and BL-71). Previous: 0.37 draft, 2026-11-18 (owner decisions BL-327 to BL-356 applied: 1 Wednesday Foresight/DA deadline, shipping notice included, LTP file and source, Typhoon window, filters, packaging field, presets, grace merge, rejected call-off, SAP mapping, Expeditor atom, chase timing; PSC-D5 to PSC-D13 and AIB-D4 to AIB-D6 added). Previous: 0.36 draft, 2026-11-18 (PSC and AIB amendments: the weekly DA confirmation, the one-time change-only model, the stock table and In Production, the buffers and grace, Surat Jalan, the SAP quality status, and the new source tags and EXP row). Previous: 0.35 draft, 2026-11-13 (REQ-E07-07 BR-06 added [Proposed]: amount per invoice line, BL-75). Previous: 0.34 draft, 2026-11-02 |
+| Version | 0.41 draft, 2026-12-28 (the weekly SC Hub meeting of 2026-12-03 and the owner's five answers of the same day, written as `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-1 to SMD-5) and `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md` (MFU-1 to MFU-8). Notes at section 5.1, REQ-E06-04, REQ-E08-02; REQ-E07-04 BR-19 and REQ-E07-06 BR-07 added [Proposed]; open items and answered decisions added; nothing is built). Previous: 0.40 draft, 2026-12-28 (the owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6). Dated notes at CR-05 (retired) and CR-21, sections 3.1 and 3.5, REQ-E07-04, REQ-E08-02 BR-18, REQ-E08-04 BR-11, REQ-E09-01 and REQ-E09-03; nothing is built). Previous: 0.39 draft, 2026-11-26 (UCX-P8: the two ruled waiting texts recorded in REQ-E06-02 BR-11 and REQ-E07-04 BR-13; the Indonesian texts are [Proposed]). Previous: 0.38 draft, 2026-11-20 (owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default; BL-54, BL-55 and BL-71). Previous: 0.37 draft, 2026-11-18 (owner decisions BL-327 to BL-356 applied: 1 Wednesday Foresight/DA deadline, shipping notice included, LTP file and source, Typhoon window, filters, packaging field, presets, grace merge, rejected call-off, SAP mapping, Expeditor atom, chase timing; PSC-D5 to PSC-D13 and AIB-D4 to AIB-D6 added). Previous: 0.36 draft, 2026-11-18 (PSC and AIB amendments: the weekly DA confirmation, the one-time change-only model, the stock table and In Production, the buffers and grace, Surat Jalan, the SAP quality status, and the new source tags and EXP row). Previous: 0.35 draft, 2026-11-13 (REQ-E07-07 BR-06 added [Proposed]: amount per invoice line, BL-75). Previous: 0.34 draft, 2026-11-02 |
 | Sources | `SUPPLIER-HUB-BASELINE.md` (kick-off deck, Aug 2026); `KICKOFF-MEETING-NOTES.md` (business user feedback, reviewed 2026-09-17); owner review of the prototype gap review (2026-09-17); owner RFx decisions RFX-D1 to RFX-D5 (2026-09-21); owner RFx decisions RFX-D6 to RFX-D14 (2026-09-25), from `RFX-IMPROVEMENT-REQUIREMENTS-2026-09.md`; owner RFx decision RFX-D15 (2026-09-28); RFx best-practice research, `research/RFX-BEST-PRACTICE-2026-09.md` (2026-09-21); owner decision ENG-1 (2026-09-23) with the forecast research `research/FORECAST-BEST-PRACTICE-2026-09.md` and `research/FORECAST-METHOD-SPEC.md`; owner material decisions MAT-D1 to MAT-D15 (2026-09-29), from `SC-HUB-MATERIAL-REQUIREMENTS-2026-09.md`, and the owner's rulings during the material build MAT-D16 to MAT-D21 (2026-09-29), from section 4.1 of `SC-HUB-MATERIAL-BUILD-PLAN-2026-09.md` |
 | Scope of this version | Detailed: Order Collaboration, Inventory & Capacity Collaboration, RFx (validated); Forecast Collaboration, Call-off Management, and the undiscussed parts of Order and Inventory Collaboration (proposed). Hub navigation and screen conventions (validated). Foundation is reserved for the Foundation team. The remaining epics are stubs |
 | Not in scope | The codebase. This file states what the Supplier Hub must do, not what is built. What the prototype does today, and where, is tracked only in `BUILD-GAP.md` |
@@ -331,6 +331,8 @@ The menu follows the hub's own sections, not procurement stages, and each PTI us
 ### 5.1 Foundation (reserved)
 
 Reserved for the Foundation team: E01 Supplier Registration & Onboarding and E02 Supplier Master Data Management. The deck scope for these epics is in `SUPPLIER-HUB-BASELINE.md`, section 3.1. The hub replaces PROCIO for these epics (owner decision, 2026-09-17), so the contribution must cover migration of supplier data from PROCIO.
+
+> **Boundary, 2026-12-03.** The planning parameters of a supplier × material (lead time, MOQ, MDQ, pallet quantity, capacity sources, tags and the others on the sheet "Parameter PM") are specified in `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-1 to SMD-5), as an extension of PEX-14. Supplier identity, bank data and vendor documents stay reserved here. Whether the register also holds them is question SMD-Q7.
 
 ### 5.2 Sourcing & Contracting: RFx Management (E03)
 
@@ -991,6 +993,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-16. When the PO line has an open confirmed call-off and the ASN names none, the hub warns "This PO line has an open call-off; link it?" (MR-6 BR-11) [Owner, 2026-09-29; PR #101].
 - BR-17. Call-off warnings never block. They are shown to the supplier before submit on every submit path, stored on the ASN at submit, and shown to the planner as a "Mismatch" marker with the current figures, recomputed on read, on the ASN list and the call-off page (MR-6 BR-12) [Owner, 2026-09-29; PR #101].
 - BR-18. Alert rule `callOffNotCovered`, PTI only: raised when a confirmed call-off due within the supplier's lead time is larger than the supplier's declared SOH plus in production due before the need date (REQ-E08-05 BR-01) (MR-6 BR-13) [Owner, 2026-09-29; PR #101].
+- BR-19. **Certificate of analysis.** Each ASN line with a batch can carry a COA: number, issuer, issue date and file. One COA can cover several lines of the same batch. A COA whose batch differs from the line's batch warns and never blocks. Whether a COA is mandatory, and for which materials, is not ruled; until then it is optional, and a rule value on Administration is the switch, default off [Owner, 2026-12-03, answer 4; MFU-4; Proposed].
 
 **Edge cases.**
 - Partial shipment: multiple ASNs per call-off are allowed [Proposed; Market]. **Amended 2026-12-28:** the hub still allows several ASNs per call-off, 1 per delivery. The operating SOP is 1 call-off = 1 ASN. It is guidance, not a system block [Owner, 2026-12-28; CLO-3 BR-02, BR-03].
@@ -1074,6 +1077,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-04. Received quantity and receipt date feed OTIF per call-off (REQ-E10-01) [MN-ORD-09; Proposed].
 - BR-05. Quantity rejected at PTI's quality inspection is also a discrepancy. Line and receipt results follow CR-11 [Code].
 - BR-06. SAP posts the goods receipt and holds the quality inspection status (quality hold, retest, halal and BPOM checks). The hub displays the result SAP holds and the rejected quantity; it does not post or re-record the inspection. The supplier sees the result and the rejected quantity, not the internal checklist [Owner, 2026-11-18; AIB-2 BR-03].
+- BR-07. **Inbound acknowledgments filter.** The inbound list filters by MRP Controller (PIC), with "Mine" for a seat that holds a controller. Controllers are set and checked on MRP Controller Management. The Overdue rule (no acknowledgment by the working day after the expected arrival) is stated on the page [MoM 3 Dec §7; MFU-5; Proposed].
 
 **Edge cases.**
 - Receipt with no ASN: show it as "Received without ASN", and count it in the ASN coverage metric [Proposed].
@@ -1220,6 +1224,8 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 **Open items.** Data-update SLA values per supplier and material, to be agreed with suppliers (risk register rows 11 and 12). Since 2026-09-29 staleness follows the update mode (REQ-E08-02 BR-16); the 7-day default applies only where no mode-based limit exists [Owner, 2026-09-29, MAT-D7, MAT-D8].
 
 #### REQ-E08-02  Supplier stock submission
+
+> **Amended 2026-12-03 (MFU-1, MFU-2, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The weekly page gets "Upload data" and "Confirm all" on the same template, validator and verbs as BR-05 and BR-09. The supplier gives feedback on ROP Supplier and does not type it. A missing ROP Supplier reads "N/A" with the reason (owner, 2026-12-03).
 
 > **Amended 2026-10-19 (DRC-D15).** Every ROP, the supplier ROP included, is calculated by the system [Owner, 2026-10-16, B10]. The supplier ROP column in BR-06 becomes display only once BL-196 is built (`SC-HUB-DA-ROP-CALLOFF-REQUIREMENTS-2026-10.md` DRC-10).
 
@@ -1738,6 +1744,8 @@ The owner confirmed the recommendations for this section on 2026-09-17 (E06-R). 
 
 #### REQ-E06-04  Fixed stock (FS) reconcile
 
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The reconcile is a weekly cycle with a "Reconciled" mark and a weekly count. The grace starts at the end of liability. The superseded text below is unchanged.
+
 > **Superseded 2026-10-19 (DRC-D14).** FS means feedstock, not fixed stock [Owner, 2026-10-16]. The page is renamed "Feedstock reconcile" and compares, per supplier × material, the POs ordered with the call-offs and ASNs requested, daily (DRC-15a in `SC-HUB-DA-ROP-CALLOFF-REQUIREMENTS-2026-10.md`). BL-201 is built (GitLab MR !4, 2026-10-19), so the outcomes and settlement below are retired; they are kept here as the record of the 2026-09-29 rules. The leftover rule is on hold (DRC-15b, BL-207).
 
 | Maps to | Phase | Priority | Business owner | Users | Status |
@@ -2090,6 +2098,10 @@ Detailed in `FORECAST-ENGINE-REQUIREMENTS.md`, which uses this file's template p
 | MAT-D15 | The documents required for Approved and Preferred, from Procurement and Quality. Until then placeholder lists are in force and the qualification checks warn instead of refusing (MAT-D19) | CE-12d, CE-12g |
 | MR-1 BR-07 | The SOP document to link on the stock page. Which weekly confirmation the update goes with was decided 2026-11-02 (section 9) | REQ-E08-02 BR-17 |
 | MR-9 BR-07 | The alert list shared in the 2026-09-23 meeting, to check against REQ-E08-05 BR-01. The rules that exist today are listed for the team to confirm in `research/ALERT-RULES-FOR-TEAM-2026-11-02.md` | REQ-E08-05 BR-12 |
+| MFU-Q1 | Which date is the end of liability for a PO line (order date plus lead time, last delivery date, or a rolling end per supplier × material)? The grace starts there (owner, 2026-12-03) | PSC-6, PEX-7, REQ-E06-04 |
+| MFU-4 | COA on the ASN: mandatory or optional, and for which materials. The owner will confirm later (2026-12-03) | REQ-E07-04 BR-19 |
+| MFU-7 | The GSSP roles, and the names, indicators and calculations of the performance metrics. The owner defines the roles later (2026-12-03) | REQ-E10-01 |
+| SMD-Q1 to SMD-Q10 | The parameter register: the sheet's open points, sources, owners, the raw material list and the closure rules. Listed in `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` section 3 | PEX-14, SMD-1 to SMD-5 |
 
 ---
 
@@ -2251,6 +2263,11 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | MAT-D20 | BL-133's LTP-to-capacity join (owner, 2026-09-29, during the build, C5) | Follows planning groups: the LTP of a planning group is the sum of its materials' LTP. REQ-E08-04 BR-16. Built in PR #92 |
 | MAT-D21 | In-production enforced by the verb (owner, 2026-09-29, during the build, C1) | The declare and record verb refuses a blank in-production quantity, and one above 0 without a completion date, on manual, template and PTI records; an API pull is exempt. Extends MAT-D4 from the form and template to the verb. REQ-E08-02 BR-06. Built in PR #107 (C1b) |
 | E06-R | Forecast Collaboration recommendations | Confirmed as recommended: periods and cadence by material type, zones, split deadline, pre-filled commitment, tolerance CR-21, gap colours CR-22, re-publication, ranking, planner actions, reminders, spreadsheet round-trip, supplier coverage, upside |
+| MFU-D1 | Feedstock reconcile cadence (owner, 2026-12-03) | Weekly. MFU-3 BR-01 |
+| MFU-D2 | Feedstock grace start (owner, 2026-12-03) | The end of liability, not the day the quantity first appears. Length stays 14 calendar days. MFU-3 BR-06. Reading of the term open (MFU-Q1) |
+| MFU-D3 | A missing supplier ROP (owner, 2026-12-03) | The screen shows "N/A" with the reason. Resolves DRF-D12 (BL-424). MFU-2 BR-05, SMD-4 |
+| MFU-D4 | COA on the ASN (owner, 2026-12-03) | To be confirmed later. Optional until ruled. REQ-E07-04 BR-19 |
+| MFU-D5 | GSSP (owner, 2026-12-03) | The roles are defined later. No role or seat is created until then. MFU-7 BR-03 |
 
 ## 10. Change log
 
@@ -2296,3 +2313,4 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | 0.38 | 2026-11-20 | Owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default (BL-54, BL-55, BL-71). Logged here because the 0.38 header had no row |
 | 0.39 | 2026-11-26 | UCX-P8 (BL-369): additions to REQ-E06-02 BR-11 and REQ-E07-04 BR-13 record the two waiting texts that name the owner and the act. English ruled 2026-11-22 (UCX-D24). The Indonesian texts are [Proposed] |
 | 0.40 | 2026-12-28 | The owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6, BACKLOG BL-460 to BL-466). CR-05 retired. CR-21 does not change and no longer mirrors CR-05. Dated notes at section 3.1, the two call-off rows of section 3.5, REQ-E07-04 (BR-04, BR-06, BR-15, AC-06, partial shipment), REQ-E08-02 BR-18 and REQ-E08-04 BR-11 (capacity due on Wednesday), REQ-E09-01 (BR-02, BR-05), REQ-E09-03 (BR-01, BR-03, BR-04, BR-09, AC-02, the split into 2 deliveries), and the BL-05 / PQ-08 and MR-1 BR-07 / BL-149 rows of section 9. The old rules stay in place. What the new file marks [Proposed] stays proposed. Nothing is built |
+| 0.41 | 2026-12-28 | The weekly SC Hub meeting of 2026-12-03 and the owner's five answers (MFU-D1 to MFU-D5). New documents `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` and `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`. Boundary note at section 5.1; notes at REQ-E06-04 and REQ-E08-02; REQ-E07-04 BR-19 and REQ-E07-06 BR-07 added [Proposed]; rows added to sections 7 and 9. Nothing is built |

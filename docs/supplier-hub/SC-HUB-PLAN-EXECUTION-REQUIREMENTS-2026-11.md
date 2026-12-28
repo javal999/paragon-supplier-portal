@@ -182,6 +182,8 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 - AC-01. Uploading LTP B marks ROP Order out of date with its cause and does not mark DA. Changing LTP A marks DA out of date; the next publication records the LTP A cause [Owner, 2026-11-18].
 
 **PEX-7 PO On Hold [M04 2; Table; Owner, 2026-11-05, Q7]**
+
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** BR-02's grace start and PEX-D7's start move from "the day the quantity first appears" to the end of liability (owner, 2026-12-03). The length stays 14 calendar days. Open: MFU-Q1 (BL-446).
 - BR-01. PO On Hold (supplier × material) = open PO quantity that DA over the horizon does not absorb: max(0, OSPO − Σ DA not yet called off over the horizon) [Proposed].
 - BR-02. The grace period starts on the day a PO On Hold quantity first appears [Proposed]. Its length is 14 calendar days by default, editable per supplier × material [Owner, 2026-11-18; supersedes PEX-D23 for the grace]. The no-movement period (BR-03) stays 14 working days.
 - BR-03. The "no stock movement" period for the FG option is 14 working days on the hub calendar by default, editable per supplier × material [Owner, 2026-11-05, Q7; working days: Owner, 2026-11-09, PEX-D23].
@@ -232,7 +234,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 - BR-03. A switch change that moves DA writes a DA version (PEX-6).
 - BR-04. The Material Buffer switch flips on and off from the event calendar (CNY, Typhoon), with a planner override and a reason (PSC-4 BR-07) [Owner, 2026-11-18, Q-16]. The safety stock switch remains manual.
 
-**PEX-14 Master data [M21 3]** Hold. Waits on Mba Septi's review of the OSIP MDM template and the RFI field list. When it lands: each master field has a definition, a group, and a mandatory or optional mark; mandatory fields show a marker and block save when empty.
+**PEX-14 Master data [M21 3]** Hold. *Extended 2026-12-03 by SMD-1 to SMD-5 (`SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md`): the register, its sources, import, history and "N/A". The sheet "Parameter PM" is a candidate input (BL-449).* Waits on Mba Septi's review of the OSIP MDM template and the RFI field list. When it lands: each master field has a definition, a group, and a mandatory or optional mark; mandatory fields show a marker and block save when empty.
 
 **PEX-15 What-if sandbox by level [M21 5; Owner, 2026-11-05, Q1]**
 - BR-01. Three levels, each its own tab [Proposed]:
