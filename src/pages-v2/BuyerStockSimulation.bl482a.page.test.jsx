@@ -3,15 +3,17 @@
 // weekly detail and beside Free to call off.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { renderWithProviders, BUYER } from '@test/test-utils';
+import { renderWithProviders, BUYER, SUPPLIER } from '@test/test-utils';
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
 import { simulationOverrideStore } from '@services/data/mock/stores/simulationOverrideStore';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { sdcClock } from '@services/sdc';
 import BuyerStockSimulation from './BuyerStockSimulation';
+import SupplierCallOffs from './SupplierCallOffs';
 /** @import { CallOff } from '@services/data/types' */
 
 const PLANNER = { ...BUYER, businessRoles: SEEDED_SEAT_ROLES.buyer };
@@ -131,5 +133,47 @@ describe('BL-482a · waiting for an answer on Stock simulation', () => {
     );
     expect(screen.getByTestId(`sim-calloff-${EMUL}`)).toBeInTheDocument();
     expect(screen.getByTestId(`sim-calloff-${EMUL}`)).not.toBeDisabled();
+  });
+
+  it('AC-2 · after the supplier confirms, the buyer page reads the new figures without a reload', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 30_000 } }
+    });
+    const route = '/buyer/stock-simulation?supplier=sup-007';
+    const first = renderWithProviders(<BuyerStockSimulation />, {
+      identity: PLANNER,
+      route,
+      queryClient: client
+    });
+    await screen.findByTestId(`sim-row-${PET}`);
+    expect(screen.getByTestId(`sim-calledoff-${PET}`)).toHaveTextContent('167,600 PCS');
+    expect(screen.getByTestId(`sim-waiting-${PET}-qty`)).toHaveTextContent(
+      'Waiting for an answer: 15,000 PCS'
+    );
+    first.unmount();
+
+    const supplier = renderWithProviders(<SupplierCallOffs />, {
+      identity: SUPPLIER,
+      route: '/supplier/call-offs?status=toConfirm',
+      queryClient: client
+    });
+    fireEvent.click(
+      within(await screen.findByTestId('supplier-calloff-row-co-0003')).getByRole('button', {
+        name: /Respond/
+      })
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Send confirmation' }));
+    await waitFor(() => expect(callOffStore.get('co-0003')?.status).toBe('Confirmed'));
+    supplier.unmount();
+
+    renderWithProviders(<BuyerStockSimulation />, {
+      identity: PLANNER,
+      route,
+      queryClient: client
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId(`sim-calledoff-${PET}`)).toHaveTextContent('182,600 PCS')
+    );
+    expect(screen.queryByTestId(`sim-waiting-${PET}-qty`)).toBeNull();
   });
 });
