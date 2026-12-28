@@ -204,6 +204,8 @@ export const callOffsEn = {
   'co.draft.save': 'Save changes',
   'co.draft.dismiss': 'Dismiss draft',
   'co.draft.release': 'Release to supplier',
+  'co.draft.unsaved':
+    'Save your changes before you release this draft. A release sends the saved draft.',
   'co.origin.engine': 'From the order plan — simulated data',
   'co.origin.poOnHold': 'From PO On Hold',
   'co.origin.poOnHold.tip':
@@ -622,6 +624,8 @@ export const callOffsId = {
   'co.draft.save': 'Simpan perubahan',
   'co.draft.dismiss': 'Batalkan draf',
   'co.draft.release': 'Rilis ke pemasok',
+  'co.draft.unsaved':
+    'Simpan perubahan Anda sebelum merilis draf ini. Rilis mengirim draf yang sudah tersimpan.',
   'co.origin.engine': 'Dari rencana pesanan — data simulasi',
   'co.origin.poOnHold': 'Dari PO On Hold',
   'co.origin.poOnHold.tip':

@@ -30,7 +30,8 @@ import ExceedsNotice from './ExceedsNotice';
 
 /**
  * A draft's actions: edit (with reason), release (checked against what remains
- * on its line, or withheld with the reason, X-03) and dismiss (with reason).
+ * on its line, withheld with the reason (X-03), or held while the form has
+ * unsaved changes (BL-458)) and dismiss (with reason).
  * Rendered by the panel only for a draft. Moved out of `BuyerCallOffs.jsx` by
  * the Phase 5 page split (no behaviour change).
  * @type {React.FC<DraftSectionProps>}
@@ -51,6 +52,9 @@ const DraftSection = ({
   withheld
 }) => {
   const { t } = useTranslation();
+  // BL-458 — a release sends the draft as it is saved. It used to send the old
+  // quantity or date while the form showed the typed one.
+  const unsaved = Object.keys(edits).length > 0 || form.type !== c.type;
   return (
     <section className="space-y-3" data-testid="calloff-draft-actions">
       <h3 className="text-label text-text-tertiary uppercase">{t('co.draft.title')}</h3>
@@ -101,7 +105,7 @@ const DraftSection = ({
               disabled={
                 busy ||
                 reason === '' ||
-                (Object.keys(edits).length === 0 && form.type === c.type) ||
+                !unsaved ||
                 refusals.quantity !== null ||
                 refusals.needDate !== null
               }
@@ -132,13 +136,28 @@ const DraftSection = ({
                 {t('co.draft.releaseWithheld')}
               </p>
             ) : (
-              <Button
-                variant="outline"
-                disabled={busy || (draftRelease?.exceeds ?? false)}
-                onClick={() => void run({ verb: 'releaseDraft', id: c.id }, t('co.toast.released'))}
-              >
-                {t('co.draft.release')}
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  disabled={busy || unsaved || (draftRelease?.exceeds ?? false)}
+                  aria-describedby={unsaved ? 'co-draft-unsaved' : undefined}
+                  onClick={() =>
+                    void run({ verb: 'releaseDraft', id: c.id }, t('co.toast.released'))
+                  }
+                >
+                  {t('co.draft.release')}
+                </Button>
+                {unsaved ? (
+                  <p
+                    id="co-draft-unsaved"
+                    role="note"
+                    className="basis-full text-xs text-text-secondary text-right"
+                    data-testid="calloff-draft-unsaved"
+                  >
+                    {t('co.draft.unsaved')}
+                  </p>
+                ) : null}
+              </>
             )}
           </div>
         </>

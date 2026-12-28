@@ -3,6 +3,7 @@
 // form says why it is not. "8.000" is 8,000 in Indonesian and 8 in English, so
 // the one parser refuses it by design (CR-18). The change and draft forms used
 // to leave the refused quantity out, send the rest, and report success.
+// BL-458 — a draft is released as saved, so unsaved changes hold the release.
 // Every walk that acts ends in the STORE, not only in the DOM.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -30,13 +31,16 @@ const WORDS = {
     twoWays: /^This can be read two ways .* Type it without separators: 1500\.$/,
     notNumeric: 'That is not a quantity — type digits only, e.g. 8000.',
     zero: 'Enter a quantity greater than zero.',
-    date: 'Enter a need date.'
+    date: 'Enter a need date.',
+    unsaved: 'Save your changes before you release this draft. A release sends the saved draft.'
   },
   id: {
     twoWays: /^Ini bisa dibaca dua cara .* Ketik tanpa pemisah: 1500\.$/,
     notNumeric: 'Itu bukan kuantitas — ketik angka saja, misalnya 8000.',
     zero: 'Isi kuantitas lebih dari nol.',
-    date: 'Isi tanggal kebutuhan.'
+    date: 'Isi tanggal kebutuhan.',
+    unsaved:
+      'Simpan perubahan Anda sebelum merilis draf ini. Rilis mengirim draf yang sudah tersimpan.'
   }
 };
 /** @type {('en' | 'id')[]} */
@@ -228,6 +232,49 @@ describe.each(LANGUAGES)('the field says why, in %s', (lng) => {
         [expect.objectContaining({ quantity: 1000, needDate: NEW_DATE })]
       )
     );
+  });
+});
+
+describe('BL-458 — a draft is released as it was saved', () => {
+  it('a typed quantity that is not saved holds the release, and saving it lets it go', async () => {
+    await openCallOff(DRAFT);
+    expect(button('co.draft.release')).toBeEnabled();
+    expect(panel().queryByTestId('calloff-draft-unsaved')).toBeNull();
+    type(quantityField(), '14000');
+    typeReason();
+    await pressInVain(button('co.draft.release'));
+    expect(stored(DRAFT)).toMatchObject({ status: 'Draft', quantity: 15000 });
+    expect(panel().getByTestId('calloff-draft-unsaved')).toHaveTextContent(WORDS.en.unsaved);
+
+    fireEvent.click(button('co.draft.save'));
+    await comesToMatch(DRAFT, { status: 'Draft', quantity: 14000 });
+    await waitFor(() => expect(button('co.draft.release')).toBeEnabled());
+    expect(panel().queryByTestId('calloff-draft-unsaved')).toBeNull();
+    fireEvent.click(button('co.draft.release'));
+    await comesToMatch(DRAFT, { status: 'Awaiting Confirmation', quantity: 14000 });
+  });
+
+  it('a new need date, a new type and an unread quantity hold it too; undoing them frees it', async () => {
+    await openCallOff(DRAFT);
+    const { needDate, type: kind, quantity } = stored(DRAFT);
+    const kindField = panel().getByLabelText('Type');
+    for (const [field, changed, own] of /** @type {[HTMLElement, string, string][]} */ ([
+      [dateField(), NEW_DATE, needDate],
+      [kindField, kind === 'jit' ? 'forecast' : 'jit', kind],
+      [quantityField(), '14.000', String(quantity)]
+    ])) {
+      type(field, changed);
+      expect(button('co.draft.release')).toBeDisabled();
+      type(field, own);
+      expect(button('co.draft.release')).toBeEnabled();
+    }
+  });
+
+  it('says so in Indonesian', async () => {
+    await i18n.changeLanguage('id');
+    await openCallOff(DRAFT);
+    type(quantityField(), '14000');
+    expect(panel().getByTestId('calloff-draft-unsaved')).toHaveTextContent(WORDS.id.unsaved);
   });
 });
 
