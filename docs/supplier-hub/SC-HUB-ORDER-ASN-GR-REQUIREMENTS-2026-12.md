@@ -17,7 +17,7 @@
 | Procurement and the Material Planner are told when a PO line is rejected or deleted. SAP treats the line as delivered, so no goods receipt follows. SC Hub still shows every item, with a flag that it is not processed | OAG-2 |
 | The Material Planner gets only a summary of PO changes, in its own menu, and decides the follow-up: a new PO or move demand | OAG-3 |
 | The ASN sequence is not filled in by hand | OAG-4 |
-| The batch number moves to Create ASN. A call-off can have several ASNs | CLO-3 and CLO-4 |
+| The batch number is carried automatically to Create ASN. A call-off can have several ASNs | CLO-3 and CLO-4 |
 | Define the fallback and cancellation flow of an ASN | OAG-5 |
 | CFOT compares the requested call-off with the confirmed call-off | OAG-6 |
 | Search goods receipts by GR number and PO number. Search by item on the relevant tables | OAG-7 |
@@ -46,6 +46,7 @@
 - BR-06. A closed line stays visible with the flag "Closed, no further action". It cannot be called off, shipped or received. [Owner, 2026-12-28]
 - BR-07. SAP marks a closed line "delivery completed", so SAP expects no goods receipt. IT builds the message to SAP. [Meeting 2026-12-23]
 - BR-08. While a rejection waits for Procurement, the line cannot be called off or shipped. [Proposed]
+- BR-09. When PTI sends the supplier's counter-offer back, the supplier answers every line again, and the earlier line rejection is no longer in force. [Proposed]
 - AC-01. A supplier confirms line 1 and rejects line 2: the PO is confirmed, line 1 can be called off or shipped, and line 2 waits for Procurement. [BR-01, BR-08]
 - AC-02. A rejected line without a reason is refused. [BR-01]
 - AC-03. After approval, a call-off, an ASN and a receipt on the line are refused, and the line still shows with its flag. [BR-06]
@@ -87,6 +88,8 @@
 - BR-04. A quantity confirmed for an earlier date counts. A quantity above the request does not raise CFOT above 100%. A call-off still inside its confirmation deadline is left out. [Proposed]
 - BR-05. A PO with one delivery uses the same formula on the PO: confirmed for the requested date ÷ ordered. [Proposed]
 - BR-06. A supplier's CFOT is weighted by quantity over the call-offs and POs whose requested date falls in the period. [Proposed]
+- BR-07. The supplier's latest answer counts, also while it waits for PTI. An answer that PTI sent back does not count. When PTI accepts a later date, the request does not change, so that quantity counts 0. When PTI itself changes the request, the new date is the requested date. [Proposed]
+- BR-08. A rejected or closed PO line stays in the calculation: its ordered quantity is requested, and 0 is confirmed. [Proposed]
 - AC-01. Requested 10,000 on 12 January. Confirmed 8,000 for 12 January and 2,000 for 19 January: 80%. Confirmed 10,000 for 19 January: 0%. [BR-01]
 - AC-02. Confirmed in full and delivered late: CFOT 100%, and OTIF counts 0. [BR-01, BR-03]
 
