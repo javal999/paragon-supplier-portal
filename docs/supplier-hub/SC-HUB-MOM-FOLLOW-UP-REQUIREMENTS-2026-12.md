@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft 2026-12-03, amended 2026-12-28 (MFU-1). Proposed; not folded in |
+| Status | Draft 2026-12-03, amended 2026-12-28 (MFU-1, MFU-3 BR-10, MFU-7 BR-02). Proposed; not folded in |
 | Date | 2026-12-03 |
 | Source meeting | Weekly SC Hub, 2026-12-03, cited `[MoM 3 Dec §n]` with the meeting's own section number. The meeting text was given in the session and is not stored in this repository; Annex A restates each point and where it lands |
 | Owner review | The five questions the review raised were answered on 2026-12-03, cited `[Owner, 2026-12-03]` with the answer number (1 to 5) |
@@ -124,7 +124,7 @@
 - BR-07. **End of liability** for a PO line is the last day of the Zone Liability window that covered the line's quantity: the order date of the PO the line belongs to, plus the material's lead time (DRC-6), in calendar days. A PO carries one order date, and its lines carry no date of their own [Code: `PurchaseOrder.orderDate`]. This reading is [Proposed] and is question MFU-Q1; the build waits on it. [PEX-1 BR-01; MFU-C2]
 - BR-08. **Reconciliation timing** = end of liability + grace. The page shows it as a date on each line. The meeting asked to confirm this formula again. [MoM 3 Dec §4]
 - BR-09. The end-of-grace need date keeps its rule: the end of the grace plus the lead time, in calendar days (PSC-6 BR-08). [PSC-6]
-- BR-10. A quantity not fully consumed by the end of the lead time creates **no new PO**. The leftover goes to the PO On Hold decision (PEX-8), whose options act on existing PO lines. "Carry to next PO" stays a display and creates nothing. [MoM 3 Dec §4; Code: `poOnHoldExecutor.js`]
+- BR-10. A quantity not fully consumed by the end of the lead time creates **no new PO**. The leftover goes to the PO On Hold decision (PEX-8), whose options act on existing PO lines. "Carry to next PO" stays a display and creates nothing. [MoM 3 Dec §4; Code: `poOnHoldExecutor.js`] **Amended 2026-12-28:** the leftover is the open PO quantity that the plan does not use up to the PO end date, not up to the end of the lead time [Owner, 2026-12-28; CLO-7 BR-04].
 
 *Dashboard*
 - BR-11. A dashboard shows, per PO line, how its material is consumed against that PO's grace. It answers four questions: which POs still hold quantity, which materials run out before their grace ends, where each PO stands in its grace, and what action the leftover needs (a link to the PO On Hold decision). [MoM 3 Dec §4]
@@ -141,7 +141,7 @@
 - AC-01. A PO line whose end of liability is 2026-12-31 is in grace from 2027-01-01 to 2027-01-14 and moves to PO On Hold on 2027-01-15. Its reconciliation timing is 2027-01-14. (The date arithmetic is computed with `date`, not by hand.)
 - AC-02. Marking a line reconciled for a week records who, when and the quantity. The weekly count rises by one material. The history cannot be edited.
 - AC-03. A mark whose quantity would push the reconciled total above the liability is refused with the reason.
-- AC-04. A leftover at the end of the lead time creates no PO. It appears on the PO On Hold decision.
+- AC-04. A leftover at the end of the lead time creates no PO. It appears on the PO On Hold decision. **Amended 2026-12-28:** the leftover is measured up to the PO end date (BR-10).
 - AC-05. The dashboard lists a PO line whose projected consumption ends before its grace ends under "runs out before grace", and a line with quantity after the grace under "leftover".
 
 **Data and integration.** The reconcile read (`feedstockReconcile.js`), PO On Hold (`poOnHold.js`, `poOnHoldExecution.js`), the consumption record (`ConsumptionPanel.jsx`), a new append-only mark ledger. The grace start moves from "first appears" to "end of liability", so the stored grace start per line changes.
@@ -238,7 +238,7 @@
 
 **Business rules.**
 - BR-01. A **metric register** lists each performance metric with its name, indicator, calculation, window, owner, source and target. The Planner (Mba Septi, Mas Ary) defines them. [MoM 3 Dec §9; Proposed]
-- BR-02. The names map to the built measures as follows, for the Planner to confirm: Confirmation Rate = lines confirmed by the deadline; Confirmation Reliability = delivered as committed [Proposed mapping]; CFOT = one of the two built definitions, chosen by the Planner; Capacity = not built as a metric. [Proposed]
+- BR-02. The names map to the built measures as follows, for the Planner to confirm: Confirmation Rate = lines confirmed by the deadline; Confirmation Reliability = delivered as committed [Proposed mapping]; CFOT = one of the two built definitions, chosen by the Planner; Capacity = not built as a metric. [Proposed] **Amended 2026-12-28:** CFOT is decided, and it is neither of the two built definitions. It is the quantity confirmed for the requested date ÷ the quantity requested, per call-off [Owner, 2026-12-28; OAG-6 BR-01]. The other names still wait for the Planner.
 - BR-03. The Planner assesses performance in the hub. GSSP assesses it too, and its seat and duties are defined later [Owner, 2026-12-03, answer 5]. Until then no GSSP role or seat is created, and the page shows no GSSP-only act. [Owner, 2026-12-03]
 - BR-04. The Planner team reviews the Supplier Performance prototype page and returns a list of changes. [MoM 3 Dec §9, action item]
 - BR-05. Two metrics never share a name with different calculations on supplier-facing pages. [Proposed]
