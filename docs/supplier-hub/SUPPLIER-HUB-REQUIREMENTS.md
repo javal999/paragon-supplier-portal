@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.40 draft, 2026-12-28 (the owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6). Dated notes at CR-05 (retired) and CR-21, sections 3.1 and 3.5, REQ-E07-04, REQ-E08-02 BR-18, REQ-E08-04 BR-11, REQ-E09-01 and REQ-E09-03; nothing is built). Previous: 0.39 draft, 2026-11-26 (UCX-P8: the two ruled waiting texts recorded in REQ-E06-02 BR-11 and REQ-E07-04 BR-13; the Indonesian texts are [Proposed]). Previous: 0.38 draft, 2026-11-20 (owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default; BL-54, BL-55 and BL-71). Previous: 0.37 draft, 2026-11-18 (owner decisions BL-327 to BL-356 applied: 1 Wednesday Foresight/DA deadline, shipping notice included, LTP file and source, Typhoon window, filters, packaging field, presets, grace merge, rejected call-off, SAP mapping, Expeditor atom, chase timing; PSC-D5 to PSC-D13 and AIB-D4 to AIB-D6 added). Previous: 0.36 draft, 2026-11-18 (PSC and AIB amendments: the weekly DA confirmation, the one-time change-only model, the stock table and In Production, the buffers and grace, Surat Jalan, the SAP quality status, and the new source tags and EXP row). Previous: 0.35 draft, 2026-11-13 (REQ-E07-07 BR-06 added [Proposed]: amount per invoice line, BL-75). Previous: 0.34 draft, 2026-11-02 |
+| Version | 0.42 draft, 2026-12-28 (the SC Hub meeting of 2026-12-23 (order, ASN, goods receipt, CFOT, search) and the owner's answers of 2026-12-28, written as `SC-HUB-ORDER-ASN-GR-REQUIREMENTS-2026-12.md` (OAG-1 to OAG-7, BACKLOG BL-472 to BL-480). 0.41 is in the branch `docs/december-docs-2026-12-28`). Previous: 0.40 draft, 2026-12-28 (the owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6). Dated notes at CR-05 (retired) and CR-21, sections 3.1 and 3.5, REQ-E07-04, REQ-E08-02 BR-18, REQ-E08-04 BR-11, REQ-E09-01 and REQ-E09-03; nothing is built). Previous: 0.39 draft, 2026-11-26 (UCX-P8: the two ruled waiting texts recorded in REQ-E06-02 BR-11 and REQ-E07-04 BR-13; the Indonesian texts are [Proposed]). Previous: 0.38 draft, 2026-11-20 (owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default; BL-54, BL-55 and BL-71). Previous: 0.37 draft, 2026-11-18 (owner decisions BL-327 to BL-356 applied: 1 Wednesday Foresight/DA deadline, shipping notice included, LTP file and source, Typhoon window, filters, packaging field, presets, grace merge, rejected call-off, SAP mapping, Expeditor atom, chase timing; PSC-D5 to PSC-D13 and AIB-D4 to AIB-D6 added). Previous: 0.36 draft, 2026-11-18 (PSC and AIB amendments: the weekly DA confirmation, the one-time change-only model, the stock table and In Production, the buffers and grace, Surat Jalan, the SAP quality status, and the new source tags and EXP row). Previous: 0.35 draft, 2026-11-13 (REQ-E07-07 BR-06 added [Proposed]: amount per invoice line, BL-75). Previous: 0.34 draft, 2026-11-02 |
 | Sources | `SUPPLIER-HUB-BASELINE.md` (kick-off deck, Aug 2026); `KICKOFF-MEETING-NOTES.md` (business user feedback, reviewed 2026-09-17); owner review of the prototype gap review (2026-09-17); owner RFx decisions RFX-D1 to RFX-D5 (2026-09-21); owner RFx decisions RFX-D6 to RFX-D14 (2026-09-25), from `RFX-IMPROVEMENT-REQUIREMENTS-2026-09.md`; owner RFx decision RFX-D15 (2026-09-28); RFx best-practice research, `research/RFX-BEST-PRACTICE-2026-09.md` (2026-09-21); owner decision ENG-1 (2026-09-23) with the forecast research `research/FORECAST-BEST-PRACTICE-2026-09.md` and `research/FORECAST-METHOD-SPEC.md`; owner material decisions MAT-D1 to MAT-D15 (2026-09-29), from `SC-HUB-MATERIAL-REQUIREMENTS-2026-09.md`, and the owner's rulings during the material build MAT-D16 to MAT-D21 (2026-09-29), from section 4.1 of `SC-HUB-MATERIAL-BUILD-PLAN-2026-09.md` |
 | Scope of this version | Detailed: Order Collaboration, Inventory & Capacity Collaboration, RFx (validated); Forecast Collaboration, Call-off Management, and the undiscussed parts of Order and Inventory Collaboration (proposed). Hub navigation and screen conventions (validated). Foundation is reserved for the Foundation team. The remaining epics are stubs |
 | Not in scope | The codebase. This file states what the Supplier Hub must do, not what is built. What the prototype does today, and where, is tracked only in `BUILD-GAP.md` |
@@ -118,7 +118,7 @@ When a supplier confirms a PO, it gives 3 confirmations. Each one lives in its o
 
 | Measure | Full name | Measured per | Shown in | Source |
 |---|---|---|---|---|
-| CFOT | Casefill On-Time | PO, per supplier | Supplier performance dashboard [Proposed] | MN-ORD-07 |
+| CFOT | Casefill On-Time | Call-off, per supplier (amended 2026-12-28, OAG-6; was PO) | Supplier performance dashboard [Proposed] | MN-ORD-07 |
 | OTIF | On-Time In-Full | Call-off | Supplier performance dashboard; supplier sourcing | MN-ORD-09 |
 
 ### 3.4 Working day
@@ -156,7 +156,7 @@ Every requirement that calculates something refers to a rule here by its `CR-` I
 | CR-07 | On time and missed | On time: received on or before the approved need date. Late: received after it. Missed: nothing received 3 days after the need date. Pending: before that | REQ-E09-03, REQ-E10-01 | [Code] |
 | CR-08 | In full | Received quantity ≥ approved call-off quantity. Tolerance for "in full" stays open (PQ-08) | REQ-E10-01 | [Proposed]; the prototype has no in-full test |
 | CR-09 | Delivery reminders | Reminder to the supplier 7 days before the need date when no ASN or dispatch heads-up exists. "Drift" signal to the planner when 2 or more call-offs of the same material and supplier are late or missed | REQ-E09-03, REQ-E09-04 | [Code] |
-| CR-10 | Counter-offer quantity | 0 < counter-offer quantity ≤ ordered quantity for that line | REQ-E07-02 | [Code] |
+| CR-10 | Counter-offer quantity | 0 < counter-offer quantity ≤ ordered quantity for that line. A rejected line has no counter-offer (OAG-2) | REQ-E07-02 | [Code] |
 | CR-11 | Goods receipt line result | Rejected quantity = received − accepted. Line is Accepted when nothing is rejected and all checks pass; Rejected when nothing is accepted; Partial otherwise. The receipt is Approved when all lines are Accepted, Rejected when all are Rejected, else Partially approved | REQ-E07-06 | [Code] |
 | CR-12 | Invoice price match | Expected value = invoiced quantity × PO unit price. Where a contract price exists the tolerance is 0%. Otherwise matched when \|invoice amount − expected value\| ÷ expected value ≤ 2% **and** the difference is within an absolute rupiah cap set by Finance (PQ-05); the cap in force is IDR 500,000 per line, approved as the default by the owner on 2026-11-20, and Finance may change it on Administration → Tolerances and rule values. Outside either limit the exception is Price variance | REQ-E07-07 | [Owner, 2026-09-21]; cap value [Owner, 2026-11-20, BL-54] |
 | CR-13 | Invoice quantity match | Any rejected goods receipt quantity on the referenced receipts makes the exception Quantity mismatch | REQ-E07-07 | [Code] |
@@ -766,7 +766,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 4. The supplier decides how to respond (REQ-E07-02).
 
 **Business rules.**
-- BR-01. The PO is an umbrella PO with a long horizon. Deliveries are managed as call-offs, not as PO lines [MN-ORD-01].
+- BR-01. The PO is an umbrella PO with a long horizon. Deliveries are managed as call-offs, not as PO lines [MN-ORD-01]. **Amended 2026-12-28:** a PO follows one of two routes, one delivery (1 PO = 1 ASN) or call-offs [Owner, 2026-12-28; OAG-1 BR-01]. The SAP document type sets the route [Proposed; OAG-1 BR-02].
 - BR-02. Quantity and timing breakdown comes from SAP. The hub does not edit it [MN-ORD-03; "does not edit" Proposed].
 - BR-04. The umbrella PO in SAP carries the overall ordered value [PQ-01]. Whether it also carries a quantity per breakdown line is PQ-12.
 - BR-03. A supplier sees only its own POs [MN-ORD-13].
@@ -815,14 +815,14 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-03. Approve leads to the supplier providing an ASN [MN-ORD-05].
 - BR-04. Adjust changes quantity, timing, or both, and requires a predefined reason and a counter-offer of date and quantity [MN-ORD-06].
 - BR-05. Reason codes are predefined, not free text [MN-ORD-06]. ADM maintains the list [Proposed]. Until the Material Planner supplies the list, the starter list in section 3.6 applies [Code].
-- BR-06. Reject applies when the supplier cannot meet the requested date, quantity, and/or quality [MN-ORD-08].
+- BR-06. Reject applies when the supplier cannot meet the requested date, quantity, and/or quality [MN-ORD-08]. **Amended 2026-12-28:** a supplier can also reject single lines, each with a reason. Procurement approves or refuses, and the Material Planner is informed [Owner, 2026-12-28; OAG-2].
 - BR-07. A rejection counts against the supplier's performance assessment [MN-ORD-08].
 - BR-08. A rejection notifies PTI and names the supplier [MN-ORD-08].
 - BR-09. No response within the deadline sets the PO to Escalated, and PTI's team must act [MN-ORD-14].
 - BR-10. A counter-offer quantity follows CR-10: above 0 and not above the ordered quantity [Code].
 
 **Edge cases.**
-- The supplier adjusts some breakdown lines and accepts others: the response is recorded per line [Proposed].
+- The supplier adjusts some breakdown lines and accepts others: the response is recorded per line [Proposed]. **Amended 2026-12-28:** confirmed for a rejected line [Owner, 2026-12-28; OAG-2 BR-01].
 - The planner does not accept the counter-offer: the planner can reject it with a comment, which reopens the PO for the supplier [Proposed].
 - The supplier responds after escalation: record the response and its lateness; keep the escalation visible [Proposed].
 - A PO arrives on a non-working day: the deadline counts from the next working day [Proposed; Q-18].
@@ -994,14 +994,14 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 
 **Edge cases.**
 - Partial shipment: multiple ASNs per call-off are allowed [Proposed; Market]. **Amended 2026-12-28:** the hub still allows several ASNs per call-off, 1 per delivery. The operating SOP is 1 call-off = 1 ASN. It is guidance, not a system block [Owner, 2026-12-28; CLO-3 BR-02, BR-03].
-- ASN cancelled after submission: cancelled ASNs leave the in-transit figure [Proposed].
+- ASN cancelled after submission: cancelled ASNs leave the in-transit figure [Proposed]. **Amended 2026-12-28:** a supplier can cancel until the goods are in transit, with a reason. The quantity returns to the call-off, and the planner sees the reason. A submitted ASN is not edited [Owner, 2026-12-28; OAG-5].
 - The supplier changes the ETA to a later date after an exception was approved: the rule is re-checked; the approval stands only when the new ETA is not later than the approved one, otherwise the ASN returns to Awaiting exception (MR-6 edge case 1) [Owner, 2026-09-29; PR #93].
 - One ASN line carries 2 batches: each batch is its own line and is checked separately (MR-6 edge case 2) [Owner, 2026-09-29; PR #89].
 - A batch's available quantity is 0 because another ASN took it: it drops out of the list, and the supplier can still type it as not in declared stock (MR-6 edge case 4) [Owner, 2026-09-29; PR #89].
 - The call-off is changed after the ASN: the planner's warnings are recomputed on read (MR-6 edge case 6) [Owner, 2026-09-29; PR #101].
 
 **Acceptance criteria.**
-- AC-01. A supplier can create an ASN only for an approved PO and, for a call-off delivery, only for a confirmed call-off (REQ-E09-03 BR-06).
+- AC-01. A supplier can create an ASN only for an approved PO and, for a call-off delivery, only for a confirmed call-off (REQ-E09-03 BR-06). **Amended 2026-12-28:** a PO on the call-off route takes an ASN only from a confirmed call-off [Meeting 2026-12-23; OAG-1 BR-05].
 - AC-02. A submitted ASN increases the in-transit quantity in REQ-E08-01.
 - AC-03. Multiple ASNs can be created against one call-off.
 - AC-04. A supplier with declared batches sees only those with available quantity, and picking one fills the expiry; a supplier without declared batches can type a batch, and the planner sees "not in declared stock" (MR-6 AC-01, AC-02).
@@ -1084,6 +1084,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - AC-02. A receipt outside the quantity tolerance is flagged and visible to both supplier and planner.
 - AC-03. A supplier can acknowledge or dispute a discrepancy with a comment.
 - AC-04. A supplier sees the quality inspection result and rejected quantity for each receipt.
+- AC-05. Both supplier and PTI can search goods receipts by GR number and PO number [Meeting 2026-12-23; OAG-7 BR-01].
 
 **Data and integration.** SAP to hub: GR document, material, quantity, date, batch, reference ASN or inbound delivery. See REQ-E07-08.
 
@@ -2007,11 +2008,11 @@ All requirements in this section are **Proposed**, written from market practice 
 3. When inviting suppliers to an RFQ, the buyer sees the same OTIF (REQ-E03-01).
 
 **Business rules.**
-- BR-01. CFOT (Casefill On-Time) is measured per PO, per supplier [MN-ORD-07].
+- BR-01. CFOT (Casefill On-Time) is measured per PO, per supplier [MN-ORD-07]. **Replaced 2026-12-28:** CFOT is measured per call-off [Owner, 2026-12-28; OAG-6 BR-01].
 - BR-02. OTIF is measured per call-off [MN-ORD-09].
 - BR-03. OTIF is shown on the performance dashboard and in supplier sourcing [MN-ORD-09].
 - BR-04. Supplier rejections count in the performance assessment [MN-ORD-08].
-- BR-05. Proposed formula, CFOT per PO: quantity confirmed and delivered by the confirmed date, divided by PO quantity [Proposed].
+- BR-05. Proposed formula, CFOT per PO: quantity confirmed and delivered by the confirmed date, divided by PO quantity [Proposed]. **Replaced 2026-12-28:** quantity confirmed for the requested date ÷ quantity requested. Rejected or unanswered counts 0 [Owner, 2026-12-28; OAG-6]. A PO with one delivery uses the same formula on the PO [Proposed; OAG-6 BR-05].
 - BR-06. OTIF per call-off: 1 when the call-off is on time (CR-07) and in full (CR-08), else 0. Receipts are matched to call-offs with CR-06. Aggregated as the percentage of call-offs due in the period [on-time and matching Code; in-full Proposed; Market].
 - BR-07. Target status follows CR-17: target 90% [Code].
 - BR-08. The period filter recalculates CFOT and OTIF for the POs and call-offs due in the chosen period [Proposed].
@@ -2021,13 +2022,13 @@ All requirements in this section are **Proposed**, written from market practice 
 
 **Acceptance criteria.**
 - AC-01. The dashboard shows CFOT and OTIF per supplier for a selected period.
-- AC-02. OTIF is calculated per call-off and CFOT per PO.
+- AC-02. OTIF is calculated per call-off and CFOT per PO. **Amended 2026-12-28:** CFOT is also calculated per call-off [Owner, 2026-12-28; OAG-6 BR-01].
 
 **Data and integration.** PO responses (REQ-E07-02), call-offs (REQ-E09-03), goods receipts (REQ-E07-06).
 
 **Metrics.** This requirement produces KPI-05.
 
-**Open items.** CFOT formula (BR-05) needs business confirmation. In-full tolerance (PQ-08).
+**Open items.** CFOT formula (BR-05) needs business confirmation. In-full tolerance (PQ-08). **Amended 2026-12-28:** the owner confirmed the CFOT formula (OAG-6).
 
 ### 5.8 System Integration: API Shipment Aggregator (E13)
 
@@ -2295,3 +2296,4 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | 0.38 | 2026-11-20 | Owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default (BL-54, BL-55, BL-71). Logged here because the 0.38 header had no row |
 | 0.39 | 2026-11-26 | UCX-P8 (BL-369): additions to REQ-E06-02 BR-11 and REQ-E07-04 BR-13 record the two waiting texts that name the owner and the act. English ruled 2026-11-22 (UCX-D24). The Indonesian texts are [Proposed] |
 | 0.40 | 2026-12-28 | The owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6, BACKLOG BL-460 to BL-466). CR-05 retired. CR-21 does not change and no longer mirrors CR-05. Dated notes at section 3.1, the two call-off rows of section 3.5, REQ-E07-04 (BR-04, BR-06, BR-15, AC-06, partial shipment), REQ-E08-02 BR-18 and REQ-E08-04 BR-11 (capacity due on Wednesday), REQ-E09-01 (BR-02, BR-05), REQ-E09-03 (BR-01, BR-03, BR-04, BR-09, AC-02, the split into 2 deliveries), and the BL-05 / PQ-08 and MR-1 BR-07 / BL-149 rows of section 9. The old rules stay in place. What the new file marks [Proposed] stays proposed. Nothing is built |
+| 0.42 | 2026-12-28 | The SC Hub meeting of 2026-12-23 (order, ASN, goods receipt, CFOT, search) and the owner's answers of 2026-12-28, written as `SC-HUB-ORDER-ASN-GR-REQUIREMENTS-2026-12.md` (OAG-1 to OAG-7, BACKLOG BL-472 to BL-480). 0.41 is in the branch `docs/december-docs-2026-12-28` |
