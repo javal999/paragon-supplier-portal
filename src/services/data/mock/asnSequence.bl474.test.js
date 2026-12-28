@@ -39,6 +39,7 @@ const PO = 'PO-2025-00107';
 const MAT = 'PK-PETB-8801';
 const ETA = '2026-10-15';
 const SHORT = '2027-03-15';
+const EXACT = '2027-04-15';
 
 const shelfLifeOn = () =>
   materialOverlayStore.append({
@@ -228,5 +229,34 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     expect(res.status).toBe('failed');
     expect(res.reason).toMatch(/Surat Jalan/);
     expect(asnStore.get(id)?.status).toBe('Draft');
+  });
+
+  it('a number assigned to a rejected shelf-life exception is never used again', async () => {
+    shelfLifeOn();
+    const first = await createAsn({
+      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'PET-S1', expiryDate: SHORT }]
+    });
+    const firstId = /** @type {string} */ (first.entityId);
+    expect((await requestException(firstId)).status).toBe('done');
+    const assigned = sequenceOf(firstId);
+    expect(assigned).not.toBe('');
+
+    const rejected = await svc.dispatch(quality, {
+      transitionId: 't_asn_reject_exception',
+      entity: 'advanceShipNotice',
+      entityId: firstId,
+      payload: { reason: 'Five months is too short for this SKU' }
+    });
+    expect(rejected.status, rejected.reason).toBe('done');
+    expect(asnStore.get(firstId)?.status).toBe('Draft');
+    expect(sequenceOf(firstId)).toBe('');
+
+    const next = await createAsn({
+      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'PET-S2', expiryDate: EXACT }]
+    });
+    const nextId = /** @type {string} */ (next.entityId);
+    expect((await submitAsn(nextId, { externalId: 'SJ-AFTER-REJECT' })).status).toBe('done');
+    expect(Number(sequenceOf(nextId))).toBeGreaterThan(Number(assigned));
+    expect(sequenceOf(nextId)).not.toBe(assigned);
   });
 });

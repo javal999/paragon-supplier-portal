@@ -637,8 +637,12 @@ const threePlFromPayload = (payload, stored) =>
  * @param {string} supplierId
  * @returns {string}
  */
-const nextAsnSequence = (supplierId) =>
-  nextFreeSequence(asnStore.all().filter((a) => a.supplierId === supplierId));
+const nextAsnSequence = (supplierId) => {
+  const fromRecords =
+    Number(nextFreeSequence(asnStore.all().filter((a) => a.supplierId === supplierId))) - 1;
+  const highest = Math.max(fromRecords, asnStore.sequenceHighWater(supplierId));
+  return String(highest + 1);
+};
 
 /**
  * BL-474 — the sequence the ASN carries after this transition, or undefined
@@ -686,6 +690,9 @@ const advanceShipNoticeTarget = {
     }
     const current = asnStore.get(id);
     const assignedSequence = hubAssignedSequence(transitionId, current);
+    if (current && assignedSequence !== undefined) {
+      asnStore.noteSequence(current.supplierId, assignedSequence);
+    }
     const shipDate = nonBlank(payload.shipDate) ?? current?.shipDate;
     if (toState === 'Submitted' && current) {
       recordShipmentStarted(current.asnNumber, current.poReference, shipDate);
