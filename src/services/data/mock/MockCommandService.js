@@ -188,6 +188,7 @@ import { osipLevelTarget } from './targets/osipLevel';
 import { callOffChaseTarget } from './targets/callOffChase';
 import { osipParamTarget } from './targets/osipParam';
 import { ltpInputTarget } from './targets/ltpInput';
+import { safetyOrderChoiceTarget } from './targets/safetyOrderChoice';
 import { eventCalendarTarget } from './targets/eventCalendar';
 import { promotionTarget } from './targets/promotion';
 import { capacityMonthTarget } from './targets/capacityMonth';
@@ -6581,6 +6582,8 @@ const TARGETS = {
   osipParam: osipParamTarget,
   // BL-267 (PEX-5) — LTP A, Festive, B uploads and the LTP choice, append-only.
   ltpInput: ltpInputTarget,
+  // BL-481a (CLO-7) — the planner's safety-order choice for DA week 1, append-only.
+  safetyOrderChoice: safetyOrderChoiceTarget,
   promotion: promotionTarget,
   // BL-269 (PEX-4) — the supplier's monthly capacity beyond the weekly buckets.
   capacityMonth: capacityMonthTarget,

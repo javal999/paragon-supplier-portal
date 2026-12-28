@@ -282,6 +282,7 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  * `sd`:  BL-210 — a typed SD (the sandbox's); absent or null, it is computed.
  * `z`:  [Team B3] the material's own Z (`osipParams`); absent or null, the rules'.
  * `safetyOn`:  PEX-13 BR-01 — the material's safety stock switch; absent or true, on. Off, the safety order is 0.
+ * `safetyOrderChoice`:  BL-481a (CLO-7) — the planner's chosen safety order for DA week 1 of this planning week; absent or null, the calculated value is used.
  * `protectionBuffer`:  PSC-4 BR-03 (BL-339) — the model A Protection Buffer quantity, added to ROP Order only; absent, 0.
  * `strategicBuffer`:  PSC-4 BR-04 to BR-06 (BL-339) — the Strategic Buffer total (festive + material), added to ROP Order once; absent, 0.
  *
@@ -305,6 +306,7 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  *   readonly sd?: number | null;
  *   readonly z?: number | null;
  *   readonly safetyOn?: boolean;
+ *   readonly safetyOrderChoice?: number | null;
  *   readonly protectionBuffer?: number;
  *   readonly strategicBuffer?: number;
  * }} RollingDaInputs
@@ -325,6 +327,7 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  *   readonly daInForce: readonly number[];
  *   readonly totalDa: number;
  *   readonly safetyOrder: number;
+ *   readonly safetyOrderUsed: number;
  *   readonly cycleStock: number;
  *   readonly ropOrder: number;
  *   readonly protectionBuffer: number;
@@ -388,6 +391,9 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
           // [Team B3] the material's own Z, when set.
           rulesForMaterial(rules, { z: input.z })
         ).value;
+  // BL-481a (CLO-7) — the planner's choice applies to DA week 1 only; ROP Order
+  // (and ROP Fisik / max stock) keep the calculated value.
+  const safetyUsed = typeof input.safetyOrderChoice === 'number' ? input.safetyOrderChoice : safety;
   if (input.soh === null) flags.push('NO_STOCK_RECORD');
   const soh = input.soh ?? 0;
   if (input.previous === null) flags.push('OSPO_FROM_STORE');
@@ -401,7 +407,7 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
       weeks,
       ltp,
       leadTimeWeeks: n,
-      safetyOrder: safety,
+      safetyOrder: safetyUsed,
       carries: input.carries,
       // The chain [Default A9]: from the previous planning week's publication,
       // else from the open PO quantity with nothing to subtract or add.
@@ -447,6 +453,7 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
     daInForce: check.daWeeks,
     totalDa: check.totalDa,
     safetyOrder: safety,
+    safetyOrderUsed: safetyUsed,
     cycleStock: cycle,
     ropOrder: rop,
     protectionBuffer: protection,
@@ -724,11 +731,24 @@ export function publishRefusal(payload, ctx) {
  * `agreement`:  UCX-P6 (BL-367) — the standing agreement derived from the
  *   publication history (UCX-D19); null when none stands. It stands until the
  *   planner changes it, with no expiry and no re-ask.
+ * `safetyOrderChoice`:  BL-481a (CLO-7) — the calculated and used safety order
+ *   for this planning week, plus the latest choice row when one exists.
+ * `safetyOrderHistory`:  BL-481a (CLO-7) — the safety order used in the last 4
+ *   planning weeks, oldest first, from the published plans.
  * @typedef {DemandAnticipationRowCore & {
  *   readonly supplierName: string;
  *   readonly materialLabel: string;
  *   readonly uom: string;
  *   readonly agreement: import('./daAgreementRules').StandingAgreement | null;
+ *   readonly safetyOrderChoice: {
+ *     readonly calculated: number;
+ *     readonly used: number;
+ *     readonly value: number | null;
+ *     readonly reason: string | null;
+ *     readonly setAt: string | null;
+ *     readonly setBy: ActorAttribution | null;
+ *   };
+ *   readonly safetyOrderHistory: readonly { readonly week: string; readonly safety: number | null }[];
  * }} DemandAnticipationRow
  */
 

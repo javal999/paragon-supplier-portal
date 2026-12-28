@@ -232,6 +232,13 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    */
   OSIP_PARAM_VALID: 'osipparam_valid',
   /**
+   * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
+   * week, supplier and material, a number from 0, a whole number for a
+   * material counted in pieces, and a reason when the value changes or is
+   * removed. The rule is `safetyOrderChoiceRefusal`.
+   */
+  SAFETY_ORDER_CHOICE_VALID: 'safetyorderchoice_valid',
+  /**
    * LTP input (BL-267, PEX-5): an upload names its source file and holds a
    * quantity of 0 or more for each Monday; a choice is A, Festive or B. The
    * rule is `ltpInputRefusal`.

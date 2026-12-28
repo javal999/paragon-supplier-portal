@@ -56,6 +56,8 @@ import { ltpWeeks, materialLtpInputs } from '../../transitions/ltpInputRules';
 import { bufferModelAFor } from './bufferModelARead';
 import { ltpInputStore } from './stores/ltpInputStore';
 import { osipParamStore } from './stores/osipParamStore';
+import { safetyOrderChoiceStore } from './stores/safetyOrderChoiceStore';
+import { safetyOrderChoiceFor, safetyOrderHistory } from '../../transitions/safetyOrderChoiceRules';
 import { daCauses, daMoved } from '../../transitions/daCauseRules';
 import { consumptionStore } from './stores/consumptionStore';
 import { callOffStore } from './stores/callOffStore';
@@ -203,6 +205,12 @@ function pairInputs(publications, nowIso, agreed) {
     // adds nothing (BR-08). LTP A is the baseline (BR-01, BR-02).
     const lw = ltpWeeksOf(p, p.weeks, lines);
     const leadTimeWeeks = src ? leadTimeBreakdown(src).totalWeeks : null;
+    const choice = safetyOrderChoiceFor(
+      safetyOrderChoiceStore.all(),
+      planningWeek,
+      p.supplierId,
+      p.materialCode
+    );
     const buffers = bufferModelAFor({
       materialCode: p.materialCode,
       week: planningWeek,
@@ -249,7 +257,8 @@ function pairInputs(publications, nowIso, agreed) {
               z: size.z,
               safetyOn: size.safetyOn
             }
-          : {})
+          : {}),
+        ...(choice ? { safetyOrderChoice: choice.value } : {})
       }
     };
   });
@@ -352,21 +361,42 @@ export function allDemandAnticipation(nowIso = sdcClock.now()) {
   /** @param {string} supplierId */
   const nameOf = (supplierId) =>
     lines.find((l) => l.supplierId === supplierId)?.supplierName ?? supplierNameOf(supplierId);
+  const planningWeek = hubWeeks(nowIso, 1)[0];
   const pairs = figuresAt(publications, nowIso, new Set(standing.keys())).map((f) => ({
     ...f,
     today: f.figure
   }));
   return withConsumption(
-    demandAnticipationRows(publications, pairs, hubWeeks(nowIso, 1)[0]),
+    demandAnticipationRows(publications, pairs, planningWeek),
     consumptionStore.all()
   ).map((r) => {
     const entry = materialEntry(r.materialCode);
+    const choice = safetyOrderChoiceFor(
+      safetyOrderChoiceStore.all(),
+      planningWeek,
+      r.supplierId,
+      r.materialCode
+    );
     return {
       ...r,
       supplierName: nameOf(r.supplierId),
       materialLabel: entry?.label ?? r.materialCode,
       uom: entry?.canonicalUom ?? '',
-      agreement: standing.get(pairKey(r.supplierId, r.materialCode)) ?? null
+      agreement: standing.get(pairKey(r.supplierId, r.materialCode)) ?? null,
+      safetyOrderChoice: {
+        calculated: r.today.safetyOrder,
+        used: r.today.safetyOrderUsed,
+        value: choice ? choice.value : null,
+        reason: choice ? choice.reason : null,
+        setAt: choice ? choice.setAt : null,
+        setBy: choice ? choice.setBy : null
+      },
+      safetyOrderHistory: safetyOrderHistory(
+        publications,
+        r.supplierId,
+        r.materialCode,
+        planningWeek
+      )
     };
   });
 }

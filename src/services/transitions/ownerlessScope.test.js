@@ -146,9 +146,14 @@ import { simulationOverrideStore } from '../data/mock/stores/simulationOverrideS
 import { whatIfScenarioStore } from '../data/mock/stores/whatIfScenarioStore';
 import { hubSettingsStore, settingValue } from './hubSettingsStore';
 import { reasonCodeStore } from './reasonCodes';
+import { safetyOrderChoiceStore } from '../data/mock/stores/safetyOrderChoiceStore';
+import { safetyOrderChoiceKey } from './safetyOrderChoiceRules';
+import { hubWeeks } from './demandAnticipationRules';
 
 const svc = new MockCommandService();
 const ABSENT = 'zzz-no-such-entity-0000';
+const SAFETY_ORDER_WEEK = hubWeeks(sdcClock.now(), 1)[0];
+const SAFETY_ORDER_ID = safetyOrderChoiceKey(SAFETY_ORDER_WEEK, 'sup-007', 'PK-PETB-8801');
 
 /**
  * @param {...string} businessRoles
@@ -419,7 +424,11 @@ async function realIds() {
     // BL-132 — the RFI and RFP intent stores are seeded; an intent names the
     // supplier that stated it, so both land in `ownerful`.
     rfiIntent: rfiIntentStore.all()[0]?.id ?? null,
-    rfpIntent: rfpIntentStore.all()[0]?.id ?? null
+    rfpIntent: rfpIntentStore.all()[0]?.id ?? null,
+    // BL-481a — `entityId` IS the planning week × supplier × material key;
+    // any well-formed key for a master pair exists. PTI's planning input:
+    // owner-less.
+    safetyOrderChoice: SAFETY_ORDER_ID
   };
 }
 
@@ -519,6 +528,7 @@ async function walk(entity, t) {
   if (entity === 'ltpInput') return at('choice|PK-PETB-8801', 'Maintained');
   if (entity === 'promotion')
     return at(`promo|SYN-FG-001|${currentDemandForecast().weeks[2]}`, 'Maintained');
+  if (entity === 'safetyOrderChoice') return at(SAFETY_ORDER_ID, 'Maintained');
   if (entity === 'supplierApplication') {
     const raised = await svc.dispatch(buyerSeat('procurement'), {
       transitionId: 't_application_submit',
@@ -591,6 +601,7 @@ const resetAll = () => {
   whatIfScenarioStore.reset();
   hubSettingsStore.reset();
   reasonCodeStore.reset();
+  safetyOrderChoiceStore.reset();
   // NR-2 — the id supply closes rfp-002 and opens a firm-offer round.
   rfpEventStore.reset();
   rfpOfferRoundStore.reset();
@@ -856,6 +867,9 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
       'rfpOfferRound',
       'rfq',
       'role',
+      // BL-481a — a safety-order choice for DA week 1 is the Material
+      // Planning team's; no supplier is its owner.
+      'safetyOrderChoice',
       // Material G2 — the sourcing type map is PTI's; no supplier is its owner.
       'sourcingType',
       'supplierApplication',
@@ -1174,5 +1188,19 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
     });
     expect(pgRes.status, pgRes.reason).toBe('done');
     expect(planningGroupStore.all().map((e) => e.kind)).toContain('renamed');
+
+    // BL-481a — Material Planning (planning) can still choose a safety order.
+    const socRes = await svc.dispatch(buyerSeat('planning'), {
+      transitionId: 't_safetyorderchoice_set',
+      entity: 'safetyOrderChoice',
+      entityId: SAFETY_ORDER_ID,
+      payload: {
+        planningWeek: SAFETY_ORDER_WEEK,
+        safetyOrderChoiceValue: 0,
+        safetyOrderChoiceReason: 'Owner-less gate probe'
+      }
+    });
+    expect(socRes.status, socRes.reason).toBe('done');
+    expect(safetyOrderChoiceStore.all().map((r) => r.value)).toEqual([0]);
   });
 });

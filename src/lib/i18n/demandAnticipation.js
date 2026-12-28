@@ -218,6 +218,25 @@ export const demandAnticipationEn = {
   'demandAnt.flag.CARRY_LIMIT_NO_SALES_ORDERS':
     'No carry-over limit applied: the hub holds no sales-order quantity per supplier × material (A8b).',
   'demandAnt.flag.CARRY_OVER_LIMIT': '{{qty}} above the carry-over limit was not carried.',
+  // BL-481a (CLO-7) — the safety-order choice for DA week 1.
+  'demandAnt.safety.title': 'Safety order, week 1',
+  'demandAnt.safety.calculated': 'Calculated {{calculated}}',
+  'demandAnt.safety.diff': 'Calculated {{calculated}}, used {{used}}',
+  'demandAnt.safety.reason': 'Reason: {{reason}}',
+  'demandAnt.safety.inputLabel': 'Safety order used in week 1',
+  'demandAnt.safety.reasonLabel': 'Reason',
+  'demandAnt.safety.reasonPlaceholder': 'Why it changed or was removed',
+  'demandAnt.safety.save': 'Save safety order',
+  'demandAnt.safety.onlyCurrent': 'Only the current planning week can be changed.',
+  'demandAnt.safety.history': 'Safety order in the last 4 published planning weeks',
+  'demandAnt.safety.notPublished': 'not published',
+  'demandAnt.safety.refusal.reason': 'A changed or removed safety order needs a reason.',
+  'demandAnt.safety.refusal.negative': 'The safety order cannot be negative.',
+  'demandAnt.safety.refusal.number': 'Enter a number for the safety order.',
+  'demandAnt.safety.refusal.decimal': 'This material is counted in pieces: enter a whole number.',
+  'demandAnt.safety.refusal.week':
+    'A safety-order choice can be changed only for the current planning week on screen.',
+  'demandAnt.safety.refusal.failed': 'Could not save the safety order.',
   'demandAnt.tab.thisWeek': 'This week',
   'demandAnt.tab.consumption': 'Record consumption'
 };
@@ -415,6 +434,26 @@ export const demandAnticipationId = {
   'demandAnt.flag.CARRY_LIMIT_NO_SALES_ORDERS':
     'Batas pemindahan sisa tidak diterapkan: hub tidak menyimpan kuantitas pesanan penjualan per pemasok × material (A8b).',
   'demandAnt.flag.CARRY_OVER_LIMIT': '{{qty}} di atas batas pemindahan sisa tidak dipindah.',
+  // BL-481a (CLO-7) — safety order DA minggu 1.
+  'demandAnt.safety.title': 'Safety order, minggu 1',
+  'demandAnt.safety.calculated': 'Dihitung {{calculated}}',
+  'demandAnt.safety.diff': 'Dihitung {{calculated}}, dipakai {{used}}',
+  'demandAnt.safety.reason': 'Alasan: {{reason}}',
+  'demandAnt.safety.inputLabel': 'Safety order yang dipakai di minggu 1',
+  'demandAnt.safety.reasonLabel': 'Alasan',
+  'demandAnt.safety.reasonPlaceholder': 'Alasan diubah atau dihapus',
+  'demandAnt.safety.save': 'Simpan safety order',
+  'demandAnt.safety.onlyCurrent': 'Hanya minggu perencanaan saat ini yang dapat diubah.',
+  'demandAnt.safety.history': 'Safety order dalam 4 minggu perencanaan terbit terakhir',
+  'demandAnt.safety.notPublished': 'belum diterbitkan',
+  'demandAnt.safety.refusal.reason': 'Safety order yang diubah atau dihapus memerlukan alasan.',
+  'demandAnt.safety.refusal.negative': 'Safety order tidak boleh negatif.',
+  'demandAnt.safety.refusal.number': 'Masukkan angka untuk safety order.',
+  'demandAnt.safety.refusal.decimal':
+    'Material ini dihitung dalam satuan buah: masukkan bilangan bulat.',
+  'demandAnt.safety.refusal.week':
+    'Pilihan safety order hanya dapat diubah untuk minggu perencanaan saat ini yang tampil.',
+  'demandAnt.safety.refusal.failed': 'Safety order tidak dapat disimpan.',
   'demandAnt.tab.thisWeek': 'Minggu ini',
   'demandAnt.tab.consumption': 'Catat pemakaian'
 };
