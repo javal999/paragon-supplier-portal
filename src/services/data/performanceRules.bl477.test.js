@@ -240,17 +240,15 @@ describe('BL-477 · CFOT on the requested date', () => {
     const fresh = callOff({
       id: 'co-bl477-fresh',
       callOffNumber: 'CO-BL477-FRESH',
-      needDate: '2026-01-21',
+      needDate: '2026-01-20',
       status: 'Awaiting Confirmation',
       releasedAt: '2026-01-20T02:00:00.000Z',
       confirmation: undefined
     });
-    const inside = supplierMeasure(
-      SUP,
-      input({ callOffs: [fresh] }),
-      PERIOD,
-      '2026-01-21T04:00:00.000Z'
-    ).cfot;
+    const freshDue = confirmationDeadline(fresh);
+    expect(freshDue).not.toBeNull();
+    const insideNow = new Date(/** @type {Date} */ (freshDue).getTime() - 3_600_000).toISOString();
+    const inside = supplierMeasure(SUP, input({ callOffs: [fresh] }), PERIOD, insideNow).cfot;
     expect(inside.pct).toBeNull();
     expect(inside.measured).toBe(0);
   });

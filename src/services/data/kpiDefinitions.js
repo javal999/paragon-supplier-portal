@@ -8,16 +8,17 @@
 //
 // ⚠️ **THIS FILE DESCRIBES THE CODE; IT DOES NOT DEFINE THE MEASURE.** The
 // measure is `performanceRules.js` over `callOffRules.js` (CR-06 to CR-08) and
-// `poCfot`. Every number below is READ from the constants those modules use,
-// and `kpiDefinitions.bl53.test.js` fires the real functions at each stated
-// boundary — so if the arithmetic changes and this text does not, a named test
-// goes red. Where the code differs from the decided wording in the
+// its CFOT calculation (BL-477). Every number below is READ from the constants
+// those modules use, and `kpiDefinitions.bl53.test.js` fires the real functions
+// at each stated boundary — so if the arithmetic changes and this text does not,
+// a named test goes red. Where the code differs from the decided wording in the
 // requirements, the page shows what the code does (and the difference is
 // reported, not silently fixed). Since BL-82 the five BL-66 differences are
-// closed and the text describes the aligned calculation; the early window is
-// decided for an unconfirmed receipt (KPI-2, `kpiWindow.js`); a receipt on an
+// closed and the OTIF text describes the aligned calculation; the early window
+// is decided for an unconfirmed receipt (KPI-2, `kpiWindow.js`); a receipt on an
 // earlier date the planner confirmed counts as on time (KPI-2 amended, BL-234),
-// because the confirmed date is the date measured.
+// because the confirmed date is the date measured. BL-477 replaces CFOT: what
+// the supplier confirmed for the requested date ÷ what PTI requested.
 //
 // ⚠️ **NO TARGET IS SHOWN.** BL-19 decided to measure a baseline before any
 // target is set, so both measures read "Baseline period" and the CR-17 90%
@@ -89,16 +90,21 @@ export const KPI_DEFINITIONS = Object.freeze(
       id: 'cfot',
       nameKey: 'perf.cfot',
       answers: {
-        // `poCfot` (BL-66 (4)): on or before the confirmed date, and no more
-        // than EARLY_DELIVERY_WINDOW_DAYS before it — OTIF's early rule.
-        window: { key: 'perf.kpi.cfot.window', values: { early: EARLY_DELIVERY_WINDOW_DAYS } },
-        early: { key: 'perf.kpi.cfot.early', values: { early: EARLY_DELIVERY_WINDOW_DAYS } },
-        // BR-01 / BR-05: per PO, by quantity; a period takes the POs whose
-        // confirmed date falls in it.
+        // BL-477 — the requested date is the need date of PTI's latest release
+        // or change; PO lines use the PO's requested delivery date.
+        window: { key: 'perf.kpi.cfot.window' },
+        // The supplier's answer counts, not delivery; a late delivery lowers
+        // OTIF, not CFOT.
+        early: { key: 'perf.kpi.cfot.early' },
+        // Per call-off, or per PO line for a PO without released call-offs;
+        // the period takes requested dates; weighted by quantity, plain average
+        // across more than one unit.
         grain: { key: 'perf.kpi.cfot.grain' },
-        // `confirmedLine` (BL-66 (1)): a counter-offer's line date and quantity
-        // apply only once the planner ACCEPTED it.
+        // The latest answer counts, also while it waits for PTI; an answer PTI
+        // sent back does not count.
         dateChange: { key: 'perf.kpi.cfot.dateChange' },
+        // Rejection / no answer after the deadline = 0; drafts, PO On Hold and
+        // call-offs inside their deadline are left out; receipts play no part.
         inFull: { key: 'perf.kpi.cfot.inFull' }
       }
     }
