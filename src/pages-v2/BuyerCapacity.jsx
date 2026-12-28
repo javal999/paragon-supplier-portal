@@ -755,7 +755,7 @@ const BuyerCapacity = () => {
         supplierId={filters.supplierId ?? (drill.kind === 'filtered' ? drill.po.supplierId : null)}
         materialCode={filters.materialCode}
       />
-      {/* DRC-9c (BL-205) [Proposed] — the protection buffer, read only, beside it. */}
+      {/* BL-482b (CLO-8) — the protection buffer on the same model A formula as Safety stock targets. */}
       <ProtectionBufferSection
         supplierId={filters.supplierId ?? (drill.kind === 'filtered' ? drill.po.supplierId : null)}
         materialCode={filters.materialCode}

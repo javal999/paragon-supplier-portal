@@ -31,27 +31,21 @@ export const drcBuffersEn = {
   'buffers.strategic.loading': 'Loading the LTP…',
   'buffers.strategic.error': 'The LTP could not be loaded.',
   'buffers.strategic.empty': 'No supplier × material with LTP matches the filters.',
-  // DRC-9c (BL-205) — protection buffer, [Proposed].
-  'buffers.proposed': 'Proposed: awaiting owner review (BL-205, {{question}})',
-  'buffers.protection.title': 'Protection buffer, OSIP levels 5 to 7',
+  // BL-482b (CLO-8) — protection buffer, one formula with Safety stock targets.
+  'buffers.protection.title': 'Protection buffer',
   'buffers.protection.subtitle':
-    'Protection buffer = CEILING(uplift, production MPQ), uplift = LTP − average LTP of the {{months}} months before; never below 0. Levels 5, 6 and 7 only: level 4 has none, levels 1 to 3 take the strategic buffer. Read only: ROP Fisik and Max do not include it.',
-  'buffers.protection.absorbed': 'Planned stock: PTI absorbs it even if demand does not rise',
+    'Protection buffer = max(0, average LTP B − average LTP A) over the lead-time weeks × cover weeks. Read only.',
   'buffers.protection.col.supplier': 'Supplier',
   'buffers.protection.col.material': 'Material',
-  'buffers.protection.col.month': 'Month',
-  'buffers.protection.levelDefault': 'Level {{level}} (default)',
-  'buffers.protection.level': 'Level {{level}}',
-  'buffers.protection.mpq': 'MPQ {{mpq}}',
-  'buffers.protection.noMpq': 'No MPQ',
-  'buffers.protection.reason.level4': 'Level 4: no protection buffer',
-  'buffers.protection.reason.strategicLevel': 'Level {{level}}: strategic buffer instead',
-  'buffers.protection.reason.otherLevel': 'Level {{level}}: no protection buffer',
-  'buffers.protection.reason.switchedOff': 'Switched off',
-  'buffers.protection.baselineIncomplete': 'Baseline incomplete',
+  'buffers.protection.col.avgA': 'Average LTP A',
+  'buffers.protection.col.avgB': 'Average LTP B',
+  'buffers.protection.col.coverWeeks': 'Cover weeks',
+  'buffers.protection.col.buffer': 'Protection buffer',
+  'buffers.protection.notAvailable': 'Not available',
+  'buffers.protection.switchedOff': 'Switched off',
   'buffers.protection.loading': 'Loading the protection buffer…',
   'buffers.protection.error': 'The protection buffer could not be loaded.',
-  'buffers.protection.empty': 'No supplier × material with LTP matches the filters.'
+  'buffers.protection.empty': 'No supplier × material matches the filters.'
 };
 
 /** @type {Record<string, string>} */
@@ -80,25 +74,19 @@ export const drcBuffersId = {
   'buffers.strategic.loading': 'Memuat LTP…',
   'buffers.strategic.error': 'LTP tidak dapat dimuat.',
   'buffers.strategic.empty': 'Tidak ada pemasok × material dengan LTP yang sesuai filter.',
-  // DRC-9c (BL-205) — protection buffer, [Proposed].
-  'buffers.proposed': 'Usulan: menunggu tinjauan pemilik (BL-205, {{question}})',
-  'buffers.protection.title': 'Protection buffer, level OSIP 5 sampai 7',
+  // BL-482b (CLO-8) — protection buffer, one formula with Safety stock targets.
+  'buffers.protection.title': 'Protection buffer',
   'buffers.protection.subtitle':
-    'Protection buffer = CEILING(kenaikan, MPQ produksi), kenaikan = LTP − rata-rata LTP {{months}} bulan sebelumnya; tidak pernah di bawah 0. Hanya level 5, 6 dan 7: level 4 tanpa protection buffer, level 1 sampai 3 memakai strategic buffer. Hanya baca: ROP Fisik dan Max tidak memasukkannya.',
-  'buffers.protection.absorbed': 'Stok terencana: PTI menyerapnya walaupun permintaan tidak naik',
+    'Protection buffer = max(0, rata-rata LTP B − rata-rata LTP A) atas minggu lead time × minggu cover. Hanya baca.',
   'buffers.protection.col.supplier': 'Pemasok',
   'buffers.protection.col.material': 'Material',
-  'buffers.protection.col.month': 'Bulan',
-  'buffers.protection.levelDefault': 'Level {{level}} (bawaan)',
-  'buffers.protection.level': 'Level {{level}}',
-  'buffers.protection.mpq': 'MPQ {{mpq}}',
-  'buffers.protection.noMpq': 'Tidak ada MPQ',
-  'buffers.protection.reason.level4': 'Level 4: tanpa protection buffer',
-  'buffers.protection.reason.strategicLevel': 'Level {{level}}: memakai strategic buffer',
-  'buffers.protection.reason.otherLevel': 'Level {{level}}: tanpa protection buffer',
-  'buffers.protection.reason.switchedOff': 'Dimatikan',
-  'buffers.protection.baselineIncomplete': 'Baseline tidak lengkap',
+  'buffers.protection.col.avgA': 'Rata-rata LTP A',
+  'buffers.protection.col.avgB': 'Rata-rata LTP B',
+  'buffers.protection.col.coverWeeks': 'Minggu cover',
+  'buffers.protection.col.buffer': 'Protection buffer',
+  'buffers.protection.notAvailable': 'Tidak tersedia',
+  'buffers.protection.switchedOff': 'Dimatikan',
   'buffers.protection.loading': 'Memuat protection buffer…',
   'buffers.protection.error': 'Protection buffer tidak dapat dimuat.',
-  'buffers.protection.empty': 'Tidak ada pemasok × material dengan LTP yang sesuai filter.'
+  'buffers.protection.empty': 'Tidak ada pemasok × material yang sesuai filter.'
 };

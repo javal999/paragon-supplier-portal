@@ -1,79 +1,90 @@
 /** @import React from 'react' */
-import { Fragment, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import TermLabel from '@components/ui-v2/TermLabel';
 import Data from '@components/ui-v2/Data';
-import { useForecastCommitments, useProtectionBufferInputs } from '@services/query/hooks';
-import {
-  PROTECTION_BUFFER_DEFAULTS,
-  PROTECTION_BUFFER_QUESTION,
-  PROTECTION_BUFFER_RULES,
-  protectionBufferRows
-} from '@services/transitions/drcBufferRules';
-import { provisionalBasis } from '@components/forecast/provisionalBasis';
-/** @import { ProtectionBufferRow, ProtectionBufferRules, ProtectionMonth } from '@services/transitions/drcBufferRules' */
+import { useSafetyStock } from '@services/query/hooks';
+import { COVER_WEEKS_DEFAULT, protectionBuffer } from '@services/transitions/bufferModelA';
 import { qty } from './inventoryDisplay';
+import { qtyOf } from '../materialPlan/planDisplay';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DRC-9c (BL-205) [Proposed] — the protection buffer per supplier × material
-// per LTP month, for materials at OSIP level 5, 6 or 7, beside the strategic
-// buffer. Read only: nothing is ordered from it and ROP Fisik / Max do not
-// include it. Every figure is `protectionBufferRows`' (computed at read, so not
-// stamped); none is computed here. The rule awaits owner review (C3), so the
-// section says "Proposed"; it also rests on [Default C2] (level) and the MPQ
-// default, so it says "Provisional" too (design rule 5), the MPQ default as
-// words, not as a question ID (U-15, BL-262). The page's supplier and material
-// filters narrow it.
+// BL-482b (CLO-8) — the protection buffer on the PTI Capacity page.
+//
+// Reads the SAME Safety stock targets read (`useSafetyStock`) and the same model
+// A rule (`bufferModelA.protectionBuffer`) as Safety stock targets. One row per
+// supplier × material: average LTP A, average LTP B, cover weeks and the buffer.
+// No monthly rows, no level rule, no production MPQ. Missing LTP B or lead time
+// reads "Not available", never 0. When the planner switched protectionBufferOn
+// off for the material, the buffer cell says "Switched off" — the same words as
+// Safety stock targets.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const dash = <span className="text-text-tertiary">—</span>;
+/**
+ * @typedef {{
+ *   readonly supplierId: string;
+ *   readonly supplierName: string;
+ *   readonly materialCode: string;
+ *   readonly materialLabel: string;
+ *   readonly uom: import('@services/data/types').MaterialSafetyStockView['uom'];
+ *   readonly avgA: number | null;
+ *   readonly avgB: number | null;
+ *   readonly coverWeeks: number;
+ *   readonly value: number | null;
+ *   readonly protectionOn: boolean;
+ * }} ProtectionRow
+ */
 
 /**
- * @param {{ readonly m: ProtectionMonth; readonly testId: string }} props
- * @returns {React.ReactElement}
+ * @type {React.FC<{ supplierId: string | null; materialCode: string | null }>}
  */
-const BufferCell = ({ m, testId }) => {
+const ProtectionBufferSection = ({ supplierId, materialCode }) => {
   const { t } = useTranslation();
-  if (m.status === 'baselineIncomplete')
-    return (
-      <span className="text-xs text-text-tertiary" data-testid={testId}>
-        {t('buffers.protection.baselineIncomplete')}
-      </span>
+  const query = useSafetyStock();
+  const rows = useMemo(() => {
+    /** @type {ProtectionRow[]} */
+    const out = [];
+    for (const m of query.data?.materials ?? []) {
+      for (const s of m.osip?.suppliers ?? []) {
+        const coverWeeks = s.coverWeeks ?? COVER_WEEKS_DEFAULT;
+        const p = protectionBuffer({
+          ltpA: s.ltp,
+          ltpB: s.ltpB ?? null,
+          leadTimeWeeks: s.leadTimeWeeks,
+          coverWeeks
+        });
+        out.push({
+          supplierId: s.supplierId,
+          supplierName: s.supplierName,
+          materialCode: m.materialCode,
+          materialLabel: m.materialLabel,
+          uom: m.uom,
+          avgA: p.avgA,
+          avgB: p.avgB,
+          coverWeeks,
+          value: p.value,
+          protectionOn: s.protectionOn !== false
+        });
+      }
+    }
+    return out.sort(
+      (a, b) =>
+        a.supplierName.localeCompare(b.supplierName) || a.materialCode.localeCompare(b.materialCode)
     );
-  if (m.status === 'noMpq')
-    return (
-      <span className="text-xs text-text-tertiary" data-testid={testId}>
-        {t('buffers.protection.noMpq')}
-      </span>
-    );
-  return (
-    <span data-testid={testId}>{m.buffer === null ? dash : <Data>{qty(m.buffer)}</Data>}</span>
-  );
-};
-
-/**
- * @type {React.FC<{
- *   supplierId: string | null;
- *   materialCode: string | null;
- *   rules?: ProtectionBufferRules;
- * }>}
- */
-const ProtectionBufferSection = ({ supplierId, materialCode, rules = PROTECTION_BUFFER_RULES }) => {
-  const { t } = useTranslation();
-  const linesQuery = useForecastCommitments();
-  const inputsQuery = useProtectionBufferInputs();
-  const rows = useMemo(
-    () =>
-      protectionBufferRows(linesQuery.data?.items ?? [], inputsQuery.data?.items ?? [], { rules }),
-    [linesQuery.data, inputsQuery.data, rules]
-  );
+  }, [query.data]);
   const shown = rows.filter(
     (r) =>
       (supplierId === null || r.supplierId === supplierId) &&
       (materialCode === null || r.materialCode === materialCode)
   );
-  /** @param {ProtectionBufferRow} r */
+  /** @param {ProtectionRow} r */
   const keyOf = (r) => `${r.supplierId}-${r.materialCode}`;
+  /** @param {number | null} n */
+  const avgText = (n) =>
+    n === null ? (
+      <span className="text-xs text-text-tertiary">{t('buffers.protection.notAvailable')}</span>
+    ) : (
+      <Data>{qty(n)}</Data>
+    );
 
   return (
     <section
@@ -85,28 +96,11 @@ const ProtectionBufferSection = ({ supplierId, materialCode, rules = PROTECTION_
         <h2 id="protection-buffer-title" className="text-sm font-semibold text-text-primary">
           {t('buffers.protection.title')}
         </h2>
-        {/* BL-205 — the whole rule awaits the owner (C3). */}
-        <p className="text-xs text-warning-hover" data-testid="protection-buffer-proposed">
-          {t('buffers.proposed', { question: PROTECTION_BUFFER_QUESTION })}
-        </p>
-        {/* Design rule 5 — the level and MPQ it reads are [Default]s. */}
-        <p className="text-xs text-text-tertiary" data-testid="protection-buffer-provisional">
-          {t('buffers.provisional', { question: provisionalBasis(PROTECTION_BUFFER_DEFAULTS, t) })}
-        </p>
-        <p className="text-xs text-warning-hover mt-1" data-testid="protection-buffer-fallback">
-          {t('buffers.fallback')}
-        </p>
-        <p className="text-xs text-text-tertiary mt-1">
-          {t('buffers.protection.subtitle', { months: rules.baselineMonths })}
-        </p>
-        {/* MoM 3 — anticipatory stock, planned to be absorbed. */}
-        <p className="text-xs text-text-secondary mt-1" data-testid="protection-buffer-absorbed">
-          {t('buffers.protection.absorbed')}
-        </p>
+        <p className="text-xs text-text-tertiary mt-1">{t('buffers.protection.subtitle')}</p>
       </div>
-      {linesQuery.isPending || inputsQuery.isPending ? (
+      {query.isPending ? (
         <p className="px-4 pb-4 text-sm text-text-tertiary">{t('buffers.protection.loading')}</p>
-      ) : linesQuery.isError || inputsQuery.isError ? (
+      ) : query.isError ? (
         <p className="px-4 pb-4 text-sm text-danger" role="alert">
           {t('buffers.protection.error')}
         </p>
@@ -121,29 +115,21 @@ const ProtectionBufferSection = ({ supplierId, materialCode, rules = PROTECTION_
               <tr className="text-label text-text-tertiary uppercase bg-bg-hover">
                 <th className="text-left px-4 py-2">{t('buffers.protection.col.supplier')}</th>
                 <th className="text-left px-4 py-2">{t('buffers.protection.col.material')}</th>
-                <th className="text-left px-4 py-2">
-                  <TermLabel term="osipLevel" />
-                </th>
-                <th className="text-left px-4 py-2">{t('buffers.protection.col.month')}</th>
-                <th className="text-right px-4 py-2">
-                  <TermLabel term="monthLtp" />
-                </th>
-                <th className="text-right px-4 py-2">
-                  <TermLabel term="protectionBaseline" />
-                </th>
-                <th className="text-right px-4 py-2">
-                  <TermLabel term="uplift" />
-                </th>
-                <th className="text-right px-4 py-2">
-                  <TermLabel term="protectionBuffer" />
-                </th>
+                <th className="text-right px-4 py-2">{t('buffers.protection.col.avgA')}</th>
+                <th className="text-right px-4 py-2">{t('buffers.protection.col.avgB')}</th>
+                <th className="text-right px-4 py-2">{t('buffers.protection.col.coverWeeks')}</th>
+                <th className="text-right px-4 py-2">{t('buffers.protection.col.buffer')}</th>
               </tr>
             </thead>
             <tbody>
               {shown.map((r) => {
                 const k = keyOf(r);
-                const head = (
-                  <>
+                return (
+                  <tr
+                    key={k}
+                    className="border-t border-border-subtle"
+                    data-testid={`protection-buffer-row-${k}`}
+                  >
                     <td className="px-4 py-2 align-top text-text-primary">{r.supplierName}</td>
                     <td className="px-4 py-2 align-top">
                       <Data>{r.materialCode}</Data>
@@ -153,82 +139,39 @@ const ProtectionBufferSection = ({ supplierId, materialCode, rules = PROTECTION_
                       </span>
                     </td>
                     <td
-                      className="px-4 py-2 align-top"
-                      data-testid={`protection-buffer-level-${k}`}
+                      className="px-4 py-2 align-top text-right"
+                      data-testid={`protection-buffer-avg-a-${k}`}
                     >
-                      {r.levelSource === 'default'
-                        ? t('buffers.protection.levelDefault', { level: r.level })
-                        : t('buffers.protection.level', { level: r.level })}
-                      {r.applies ? (
-                        <span
-                          className="block text-xs text-text-tertiary"
-                          data-testid={`protection-buffer-mpq-${k}`}
-                        >
-                          {r.mpq === null
-                            ? t('buffers.protection.noMpq')
-                            : t('buffers.protection.mpq', { mpq: qty(r.mpq) })}
-                        </span>
-                      ) : null}
+                      {avgText(r.avgA)}
                     </td>
-                  </>
-                );
-                if (!r.applies)
-                  return (
-                    <tr
-                      key={k}
-                      className="border-t border-border-subtle"
-                      data-testid={`protection-buffer-row-${k}`}
+                    <td
+                      className="px-4 py-2 align-top text-right"
+                      data-testid={`protection-buffer-avg-b-${k}`}
                     >
-                      {head}
-                      <td
-                        colSpan={5}
-                        className="px-4 py-2 text-text-tertiary"
-                        data-testid={`protection-buffer-none-${k}`}
-                      >
-                        {t(`buffers.protection.reason.${r.reason}`, { level: r.level })}
-                      </td>
-                    </tr>
-                  );
-                return (
-                  <Fragment key={k}>
-                    {r.months.map((m, mi) => {
-                      const cellKey = `${k}-${m.month}`;
-                      return (
-                        <tr
-                          key={cellKey}
-                          className={mi === 0 ? 'border-t border-border-subtle' : undefined}
-                          data-testid={
-                            mi === 0
-                              ? `protection-buffer-row-${k}`
-                              : `protection-buffer-month-${cellKey}`
-                          }
-                        >
-                          {mi === 0 ? head : <td colSpan={3} />}
-                          <td className="px-4 py-1">
-                            <Data>{m.month}</Data>
-                          </td>
-                          <td className="px-4 py-1 text-right">
-                            <span data-testid={`protection-buffer-ltp-${cellKey}`}>
-                              {m.qty === null ? dash : <Data>{qty(m.qty)}</Data>}
-                            </span>
-                          </td>
-                          <td className="px-4 py-1 text-right">
-                            <span data-testid={`protection-buffer-baseline-${cellKey}`}>
-                              {m.baseline === null ? dash : <Data>{qty(m.baseline)}</Data>}
-                            </span>
-                          </td>
-                          <td className="px-4 py-1 text-right">
-                            <span data-testid={`protection-buffer-uplift-${cellKey}`}>
-                              {m.uplift === null ? dash : <Data>{qty(m.uplift)}</Data>}
-                            </span>
-                          </td>
-                          <td className="px-4 py-1 text-right font-semibold">
-                            <BufferCell m={m} testId={`protection-buffer-value-${cellKey}`} />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </Fragment>
+                      {avgText(r.avgB)}
+                    </td>
+                    <td
+                      className="px-4 py-2 align-top text-right"
+                      data-testid={`protection-buffer-cover-weeks-${k}`}
+                    >
+                      <Data>{r.coverWeeks}</Data>
+                    </td>
+                    <td className="px-4 py-2 align-top text-right font-semibold">
+                      <span data-testid={`protection-buffer-value-${k}`}>
+                        {!r.protectionOn ? (
+                          <span className="text-xs text-text-tertiary">
+                            {t('buffers.protection.switchedOff')}
+                          </span>
+                        ) : r.value === null ? (
+                          <span className="text-xs text-text-tertiary">
+                            {t('buffers.protection.notAvailable')}
+                          </span>
+                        ) : (
+                          <Data>{`${qtyOf(r.value, r.uom)} ${r.uom}`}</Data>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
                 );
               })}
             </tbody>
