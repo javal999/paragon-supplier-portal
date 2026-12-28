@@ -8,7 +8,15 @@ import SidePanel from '@components/ui-v2/SidePanel';
 import { formatIDR } from '@lib/format';
 import { CALL_OFF_TYPES } from '@services/transitions/callOffRules';
 import { callOffTolerance } from '@services/transitions/callOffTolerance';
-import { inputClass, labelClass, qty } from '../../callOffs/callOffDisplay';
+import {
+  FieldRefusal,
+  inputClass,
+  labelClass,
+  qty,
+  quantityRefusal,
+  refusedField,
+  typedQuantityRefusal
+} from '../../callOffs/callOffDisplay';
 import ExceedsNotice from './ExceedsNotice';
 import SeriesFields from './SeriesFields';
 
@@ -58,6 +66,10 @@ const NewCallOffPanel = ({
   formRelease
 }) => {
   const { t } = useTranslation();
+  // BL-457 — a typed quantity that cannot be used is said on the field, and a
+  // row of the series that cannot be drafted holds the whole series.
+  const qtyRefusal = typedQuantityRefusal(form.quantity);
+  const rowRefused = seriesRows.some((r) => quantityRefusal(r.quantity) !== null);
   return (
     <SidePanel
       open={panelLine !== null}
@@ -74,19 +86,25 @@ const NewCallOffPanel = ({
           panel?.kind === 'series' ? (
             <Button
               variant="outline"
-              disabled={busy || seriesRows.length === 0}
+              disabled={busy || seriesRows.length === 0 || rowRefused}
               onClick={() => void createSeries()}
             >
               {t('co.series.create', { count: seriesRows.length })}
             </Button>
           ) : (
             <>
-              <Button variant="secondary" disabled={busy} onClick={() => createOne('draft')}>
+              <Button
+                variant="secondary"
+                disabled={busy || qtyRefusal !== null}
+                onClick={() => createOne('draft')}
+              >
                 {t('co.new.saveDraft')}
               </Button>
               <Button
                 variant="outline"
-                disabled={busy || (formRelease(panelLine.line)?.exceeds ?? false)}
+                disabled={
+                  busy || qtyRefusal !== null || (formRelease(panelLine.line)?.exceeds ?? false)
+                }
                 onClick={() => createOne('release')}
               >
                 {t('co.new.release')}
@@ -145,7 +163,9 @@ const NewCallOffPanel = ({
                   className={inputClass}
                   value={form.quantity}
                   onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                  {...refusedField('co-qty-refusal', qtyRefusal)}
                 />
+                <FieldRefusal id="co-qty-refusal" refusal={qtyRefusal} />
                 <ExceedsNotice
                   check={formRelease(panelLine.line)}
                   uom={panelLine.line.uom}

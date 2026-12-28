@@ -2,7 +2,7 @@
 /** @import { CallOffCommandVars } from '@services/query/commandHooks' */
 /** @import { useVerbAvailability } from '@hooks/useVerbAvailability' */
 /** @import { CallOffView, ReleaseCheck } from '@services/transitions/callOffRules' */
-/** @import { CallOffForm, LinkedAsn } from '../utils' */
+/** @import { CallOffForm, FormRefusals, LinkedAsn } from '../utils' */
 import { useState } from 'react';
 import {
   LTP_DROPPED_CODE,
@@ -10,6 +10,7 @@ import {
   isConfirmedAndAccepted
 } from '@services/transitions/callOffRules';
 import { useActiveReasonCodes, useReasonLabel } from '../../admin/reasonCodeDisplay';
+import { quantityRefusal } from '../../callOffs/callOffDisplay';
 import { RopFisikFigures } from '../../callOffs/ropFisikTrigger';
 import { releaseWithheld } from '../utils';
 import CallOffFacts from './CallOffFacts';
@@ -74,15 +75,26 @@ const CallOffPanelBody = ({
     (isConfirmedAndAccepted(c) || c.status === 'Rejected') &&
     view.headsUps.length === 0;
   const reason = form.reason.trim();
-  const changedQty = numberOf(form.quantity);
+  // The field opens on the call-off's own quantity. Left as it was, it changes
+  // nothing, so it is never refused — not even 12.345, which reads two ways.
+  const qtyTyped = form.quantity.trim() !== String(c.quantity);
+  const changedQty = qtyTyped ? numberOf(form.quantity) : c.quantity;
   // CR-04 / BL-49 — releasing a draft uses the draft's OWN quantity; changing a
   // released call-off uses the quantity being typed. Both run the same check.
   const draftRelease = isDraft ? checkRelease(c.quantity) : null;
   const withheld = releaseWithheld(c);
   const changeRelease = checkRelease(changedQty);
+  // BL-457 — every field that differs is in the edits, also when its value cannot
+  // be used: the form says why and holds the send, and the verb refuses it too.
+  // Leaving such a field out sent the rest and reported success.
   const edits = {
-    ...(Number.isFinite(changedQty) && changedQty !== c.quantity ? { quantity: changedQty } : {}),
-    ...(form.needDate && form.needDate !== c.needDate ? { needDate: form.needDate } : {})
+    ...(changedQty !== c.quantity ? { quantity: changedQty } : {}),
+    ...(form.needDate !== c.needDate ? { needDate: form.needDate } : {})
+  };
+  /** @type {FormRefusals} */
+  const refusals = {
+    quantity: qtyTyped ? quantityRefusal(form.quantity) : null,
+    needDate: form.needDate === '' ? 'co.date.missing' : null
   };
   // DRC-5 — the verb's own rule, read as a courtesy before sending.
   const delay = reasonCode === LTP_DROPPED_CODE;
@@ -123,6 +135,7 @@ const CallOffPanelBody = ({
           run={run}
           reason={reason}
           edits={edits}
+          refusals={refusals}
           draftRelease={draftRelease}
           withheld={withheld}
         />
@@ -141,6 +154,7 @@ const CallOffPanelBody = ({
           run={run}
           reason={reason}
           edits={edits}
+          refusals={refusals}
           changeRelease={changeRelease}
           changeCodes={changeCodes}
           reasonLabel={reasonLabel}

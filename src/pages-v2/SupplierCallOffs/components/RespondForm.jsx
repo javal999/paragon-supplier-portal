@@ -2,7 +2,14 @@
 import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 /** @import { CallOffView, ToleranceCheck } from '@services/transitions/callOffRules' */
-import { ToleranceFindings, inputClass, labelClass } from '../../callOffs/callOffDisplay';
+import {
+  FieldRefusal,
+  ToleranceFindings,
+  inputClass,
+  labelClass,
+  refusedField,
+  typedQuantityRefusal
+} from '../../callOffs/callOffDisplay';
 /** @import { EMPTY } from '../const' */
 import { ANSWERS } from '../const';
 
@@ -28,21 +35,27 @@ const RespondForm = ({ view, form, setForm, busy, check, onSend }) => {
    * @param {keyof typeof EMPTY} key
    * @param {'date' | 'qty'} type
    */
-  const field = (id, label, value, key, type) => (
-    <div>
-      <label htmlFor={id} className={labelClass}>
-        {label}
-      </label>
-      <input
-        id={id}
-        type={type === 'date' ? 'date' : 'text'}
-        inputMode={type === 'qty' ? 'numeric' : undefined}
-        className={inputClass}
-        value={value}
-        onChange={(e) => set(/** @type {Partial<typeof EMPTY>} */ ({ [key]: e.target.value }))}
-      />
-    </div>
-  );
+  const field = (id, label, value, key, type) => {
+    // BL-457 — the button stayed off without saying why a quantity is refused.
+    const refusal = type === 'qty' ? typedQuantityRefusal(value) : null;
+    return (
+      <div>
+        <label htmlFor={id} className={labelClass}>
+          {label}
+        </label>
+        <input
+          id={id}
+          type={type === 'date' ? 'date' : 'text'}
+          inputMode={type === 'qty' ? 'numeric' : undefined}
+          className={inputClass}
+          value={value}
+          onChange={(e) => set(/** @type {Partial<typeof EMPTY>} */ ({ [key]: e.target.value }))}
+          {...refusedField(`${id}-refusal`, refusal)}
+        />
+        <FieldRefusal id={`${id}-refusal`} refusal={refusal} />
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-3">

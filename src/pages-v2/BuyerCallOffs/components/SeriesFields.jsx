@@ -4,7 +4,13 @@
 import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 import { CALL_OFF_CADENCES } from '@services/transitions/callOffRules';
-import { inputClass, labelClass } from '../../callOffs/callOffDisplay';
+import {
+  FieldRefusal,
+  inputClass,
+  labelClass,
+  refusedField,
+  typedQuantityRefusal
+} from '../../callOffs/callOffDisplay';
 import SeriesPreview from './SeriesPreview';
 
 /**
@@ -27,6 +33,9 @@ import SeriesPreview from './SeriesPreview';
  */
 const SeriesFields = ({ series, setSeries, seriesRows, setSeriesRows, today, previewSeries }) => {
   const { t } = useTranslation();
+  // BL-457 — a quantity that cannot be used gave an empty preview without a word.
+  const totalRefusal = typedQuantityRefusal(series.total);
+  const eachRefusal = typedQuantityRefusal(series.perCallOff);
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
@@ -40,7 +49,9 @@ const SeriesFields = ({ series, setSeries, seriesRows, setSeriesRows, today, pre
             className={inputClass}
             value={series.total}
             onChange={(e) => setSeries({ ...series, total: e.target.value })}
+            {...refusedField('co-series-total-refusal', totalRefusal)}
           />
+          <FieldRefusal id="co-series-total-refusal" refusal={totalRefusal} />
         </div>
         <div>
           <label htmlFor="co-series-per" className={labelClass}>
@@ -52,7 +63,9 @@ const SeriesFields = ({ series, setSeries, seriesRows, setSeriesRows, today, pre
             className={inputClass}
             value={series.perCallOff}
             onChange={(e) => setSeries({ ...series, perCallOff: e.target.value })}
+            {...refusedField('co-series-per-refusal', eachRefusal)}
           />
+          <FieldRefusal id="co-series-per-refusal" refusal={eachRefusal} />
         </div>
         <div>
           <label htmlFor="co-series-cadence" className={labelClass}>
@@ -90,7 +103,11 @@ const SeriesFields = ({ series, setSeries, seriesRows, setSeriesRows, today, pre
           />
         </div>
       </div>
-      <Button variant="secondary" onClick={previewSeries}>
+      <Button
+        variant="secondary"
+        disabled={totalRefusal !== null || eachRefusal !== null}
+        onClick={previewSeries}
+      >
         {t('co.series.preview')}
       </Button>
       <p className="text-xs text-text-tertiary">{t('co.series.hint')}</p>

@@ -126,7 +126,12 @@ export function callOffActions({
         t('co.toast.drafted'),
         false
       );
-      if (!ok) break;
+      if (!ok) {
+        // BL-459 — the drafts already made leave the list, so pressing Create
+        // again makes only the rows that are left.
+        setSeriesRows(seriesRows.slice(created));
+        break;
+      }
       created += 1;
     }
     if (created === seriesRows.length) {
