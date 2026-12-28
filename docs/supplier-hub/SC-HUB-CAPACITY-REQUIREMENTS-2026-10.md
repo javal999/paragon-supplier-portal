@@ -120,16 +120,19 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
   - **Status pills**: the worst week, with the count, e.g. "Cannot be supplied · 1 of 5 wk".
   - **Reasons and events**: every distinct value of the month's weeks.
 - BR-04. A month column shows how many weeks it holds (4 or 5) and its first and last Monday.
-- BR-05. The monthly view is read only. Inputs, reasons and per-week actions show only in the weekly view, because actions stay weekly [MOM 3 U1]. In monthly view, an editable table shows a line: "Switch to Weekly to edit."
+- BR-05. **Amended [Owner, 2026-12-18, approved as built], MR !248.** The monthly view is read only for the 13 weeks, and the weekly inputs, reasons and per-week actions show only in the weekly view, because actions stay weekly [MOM 3 U1]. The months after the 13 weeks are the exception: on the supplier Capacity page they are columns of the same table in Monthly view, and the supplier types a quantity in a month column. The first rule read: "The monthly view is read only", with the line "Switch to Weekly to edit." in an editable table. That line stays for the weeks.
 - BR-06. A partial month at the horizon's edge is marked "partial" and still follows BR-02.
 - BR-07. Tables whose own periods are months already (raw material on the commitment page [Code: `services/transitions/forecastConfig.js:59`]) show the toggle disabled with a note.
+- BR-08. [Owner, 2026-12-18, approved as built], MR !248. Monthly view shows, as columns of the one table, the months after the 13 weeks, each with its name over its first and last week. Weekly view shows the 13 weeks. One Confirm capacity sends the weeks and any typed months; with the weeks untouched it sends the months only. The separate "capacity by month" form (PEX-4, BL-269) no longer exists, and the monthly verb `t_capacitymonth_submit` and its rules are unchanged. [Code: `pages-v2/SupplierCapacity.jsx`]
+- BR-09. [Owner, 2026-12-18, approved as built]. Copy W36 to all weeks stays on Allocated and copies weeks only; "Copy <month> to all months" is added in Monthly view; Additional capacity has no copy. Clear all shows on a row that holds a value. Save as draft keeps unsaved edits in the browser for each supplier and planning group and sends nothing. Quantity fields show thousands separators as the supplier types and refuse non-numbers; a paste that reads two ways is refused. [Code: `pages-v2/inventory/capacityDraft.js`, `components/ui-v2/GroupedNumberInput.jsx`]
 
 **Acceptance.**
 
 - AC-01. The week of 28 Sep 2026 is counted in October; the week of 31 Aug 2026 (5 days in September) is counted in September.
 - AC-02. On supplier Capacity, monthly LTP for October equals the sum of its ISO weeks' LTP.
 - AC-03. A month holding one red week shows the red pill with "1 of 5 wk".
-- AC-04. No input is editable in monthly view.
+- AC-04. **Amended [Owner, 2026-12-18, approved as built].** No weekly input is editable in monthly view; a month after the 13 weeks is.
+- AC-05. On supplier Capacity in Monthly view, a quantity typed in the first month after the 13 weeks is sent by one Confirm capacity, and a weekly input stays read only. Clear all empties the row; Save as draft sends no command. [Owner, 2026-12-18, approved as built].
 
 ---
 
