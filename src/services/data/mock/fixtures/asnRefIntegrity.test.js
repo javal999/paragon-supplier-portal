@@ -261,8 +261,10 @@ describe('2B-5b-i — the ASN lane resolves', () => {
     // assertions above ran over, not a claim about the fixture's contents — it
     // is restated rather than derived because deriving it from the array under
     // test is a tautology. ⚠️ 29 SINCE BL-49 ADDED `po-028`, the one
-    // value-limit line (a call-off release checked on value, CR-04).
-    expect(mockPurchaseOrders).toHaveLength(29);
+    // value-limit line (a call-off release checked on value, CR-04). ⚠️ 30
+    // SINCE BL-478 ADDED `po-029`, the two-line order awaiting an answer that
+    // one line can be marked Cannot supply on.
+    expect(mockPurchaseOrders).toHaveLength(30);
     // ⚠️ "NO LINES" IS NOT "FULLY RECEIVED" — pinned DIRECTLY, not only through
     // the selection rule.
     //

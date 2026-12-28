@@ -19,14 +19,15 @@ import { ordersNow } from '../../orders/PoCollaboration';
  * What the commands read from the page's panel state.
  * @typedef {object} PoCommandsInput
  * @property {PurchaseOrder | null} selected  The PO open in the panel.
- * @property {ReturnType<typeof readPanelDrafts>['qtysRead']} qtysRead  The composite confirm read.
- * @property {boolean} allBoundsOk  Every read confirm cell is within its bound.
+ * @property {number[]} confirmQuantities  The confirmed quantity per line (0 for a rejected line).
+ * @property {boolean} allQtysOk  Every non-rejected cell reads and is within its bound, and the rejections are valid.
+ * @property {ReturnType<typeof readPanelDrafts>['rejectedLines']} rejectedLines  BL-478 — lines marked Cannot supply.
  * @property {string} deliveryDate  The confirmed delivery date.
  * @property {string} notes  The note sent with the confirm.
  * @property {(v: string) => void} setConfirmedAt
  * @property {React.Dispatch<React.SetStateAction<PanelMode>>} setPanelMode
  * @property {ReturnType<typeof readPanelDrafts>['adjustLines']} adjustLines  The ticked adjust lines, read.
- * @property {boolean} adjustReady  At least one adjust line, none refused.
+ * @property {boolean} adjustReady  At least one adjust line, none refused, and the rejections valid.
  * @property {string} responseComment  The optional comment sent with adjust / reject.
  * @property {PoRejectionCause[]} rejectCauses  The reject causes ticked.
  * @property {string} completionDate  The shipping-notice completion date.
@@ -55,8 +56,9 @@ export function usePoCommands(panel) {
   const shippingMutation = usePurchaseOrderShippingNotice();
   const {
     selected,
-    qtysRead,
-    allBoundsOk,
+    confirmQuantities,
+    allQtysOk,
+    rejectedLines,
     deliveryDate,
     notes,
     setConfirmedAt,
@@ -78,11 +80,12 @@ export function usePoCommands(panel) {
     // is disabled under any refusal, so this guard is belt-and-braces; the
     // POLICY behind the dispatcher remains the enforcement for anything that
     // does not come through this surface.
-    if (!qtysRead.ok || !allBoundsOk) return;
+    if (!allQtysOk) return;
     confirmMutation.mutate(
       {
         poId: po.id,
-        confirmedQuantities: [...qtysRead.quantities],
+        confirmedQuantities: [...confirmQuantities],
+        ...(rejectedLines.length > 0 ? { rejectedLines: rejectedLines.map((l) => l.read) } : {}),
         // REQ-E07-02 — the date the form always collected is now kept.
         ...(isIsoDate(deliveryDate) ? { confirmedDeliveryDate: deliveryDate } : {}),
         ...(notes.trim() ? { comment: notes.trim() } : {})
@@ -154,6 +157,7 @@ export function usePoCommands(panel) {
       {
         poId: po.id,
         lineResponses: adjustLines.map((l) => /** @type {PoLineResponse} */ (l.read)),
+        ...(rejectedLines.length > 0 ? { rejectedLines: rejectedLines.map((l) => l.read) } : {}),
         ...(responseComment.trim() ? { comment: responseComment.trim() } : {})
       },
       responseToast(po, 'oc.toast.adjusted.title', 'oc.toast.adjusted.desc')

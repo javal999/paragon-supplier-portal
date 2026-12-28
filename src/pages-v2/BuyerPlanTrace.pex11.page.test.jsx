@@ -24,12 +24,13 @@ describe('PEX-11 plan vs execution trace page', () => {
     expect(within(summary).getAllByRole('listitem').length).toBeGreaterThan(0);
     expect(summary).toHaveTextContent('are both open in the same period');
     const cards = screen.getAllByTestId(/^trace-po-PO-/).filter((e) => e.tagName === 'SECTION');
-    expect(cards).toHaveLength(6);
+    // BL-478 — po-029 (`PO-2026-00129`) adds one open PK-PETB-8801 PO and line.
+    expect(cards).toHaveLength(7);
     expect(screen.getAllByTestId(/^trace-calloff-CO-/)).toHaveLength(14);
     expect(screen.getByTestId('trace-hold')).toHaveTextContent('SAP identifiers');
     // BR-04 [Proposed]: each PO line is joined to its week on PO number / item / schedule line.
     const joined = screen.getAllByTestId(/^trace-poline-/);
-    expect(joined).toHaveLength(6);
+    expect(joined).toHaveLength(7);
     for (const el of joined) expect(el.textContent).toMatch(/^PO-.+\/.+\/0001 · /);
   });
 

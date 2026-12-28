@@ -59,12 +59,12 @@ describe('Feedstock reconcile — planner', () => {
     });
     const row = await screen.findByTestId(`fsr-row-${K8801}`);
     expect(within(row).getByText('PT Sample Packaging Indonesia')).toBeInTheDocument();
-    expect(screen.getByTestId(`fsr-po-${K8801}`)).toHaveTextContent(pcs(520_000));
-    expect(row).toHaveTextContent('on 6 POs');
+    expect(screen.getByTestId(`fsr-po-${K8801}`)).toHaveTextContent(pcs(530_000));
+    expect(row).toHaveTextContent('on 7 POs');
     expect(screen.getByTestId(`fsr-called-${K8801}`)).toHaveTextContent(pcs(220_000));
     expect(row).toHaveTextContent('on 11 call-offs');
     expect(screen.getByTestId(`fsr-asn-${K8801}`)).toHaveTextContent(pcs(12_000));
-    expect(screen.getByTestId(`fsr-uncalled-${K8801}`)).toHaveTextContent(pcs(300_000));
+    expect(screen.getByTestId(`fsr-uncalled-${K8801}`)).toHaveTextContent(pcs(310_000));
     // BL-274 (PEX-9 BR-01) — "Called off, not yet shipped" is no longer shown.
     expect(screen.queryByTestId(`fsr-unshipped-${K8801}`)).toBeNull();
     expect(screen.queryByRole('columnheader', { name: /Called off, not yet shipped/ })).toBeNull();
@@ -179,7 +179,7 @@ describe('Feedstock reconcile — planner', () => {
       expect(screen.getByTestId(`fsr-max-${K8801}`)).toHaveTextContent(`Max: ${pcs(50_000)}`)
     );
     // It caps nothing: the remainders are unchanged.
-    expect(screen.getByTestId(`fsr-uncalled-${K8801}`)).toHaveTextContent(pcs(300_000));
+    expect(screen.getByTestId(`fsr-uncalled-${K8801}`)).toHaveTextContent(pcs(310_000));
     expect(maxStockStore.get('sup-007', 'PK-PETB-8801')?.quantity).toBe(50_000);
   });
 
@@ -222,7 +222,7 @@ describe('Feedstock reconcile — supplier', () => {
     // BL-274 (PEX-9 BR-01) — gone on the supplier's view too.
     expect(screen.queryByTestId(`fsr-unshipped-${K8801}`)).toBeNull();
     expect(screen.queryByRole('columnheader', { name: /Called off, not yet shipped/ })).toBeNull();
-    expect(screen.getByTestId(`fsr-po-${K8802}`)).toHaveTextContent(pcs(370_000));
+    expect(screen.getByTestId(`fsr-po-${K8802}`)).toHaveTextContent(pcs(380_000));
     // Read-only: no edit and no handoff notice on the supplier's own view.
     expect(screen.queryByTestId(`fsr-max-edit-${K8801}`)).toBeNull();
     expect(screen.queryByTestId(`handoff-maxstock-${K8801}`)).toBeNull();
