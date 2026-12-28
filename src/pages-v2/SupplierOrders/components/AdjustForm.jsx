@@ -5,6 +5,7 @@
 /** @import { useReasonLabel } from '../../admin/reasonCodeDisplay' */
 /** @import { AdjustDraft } from '../const' */
 import Data from '@components/ui-v2/Data';
+import { readConfirmedQty } from '../../orders/poConfirmModel';
 import { poLineQuantityText } from '../../orders/poLineQuantity';
 import { inputClass, labelClass } from '../const';
 
@@ -58,6 +59,10 @@ const AdjustForm = ({
         const d = adjustDrafts[li.id];
         if (!d) return null;
         const refusal = adjustLines.find((l) => l.lineId === li.id)?.refusal ?? null;
+        // "70.000" is refused because it reads two ways, not because of the bound.
+        const qtyRead = readConfirmedQty(d.qty);
+        const readsTwoWays =
+          refusal === 'quantity' && !qtyRead.ok && qtyRead.reason === 'AMBIGUOUS_QTY';
         return (
           <div key={li.id} className="border border-border-subtle rounded-md p-3">
             <label className="flex items-center gap-2 text-sm text-text-primary">
@@ -147,10 +152,12 @@ const AdjustForm = ({
                     data-testid={`po-adjust-refusal-${li.id}`}
                     className="sm:col-span-2 text-[length:var(--fs-label-3)] text-danger"
                   >
-                    {t(ADJUST_REFUSAL_KEY[refusal], {
-                      ordered: li.quantity,
-                      uom: li.uom
-                    })}
+                    {t(
+                      readsTwoWays
+                        ? 'supplierOrders.confirm.qty.refused.ambiguous'
+                        : ADJUST_REFUSAL_KEY[refusal],
+                      { ordered: li.quantity, uom: li.uom }
+                    )}
                   </div>
                 )}
               </div>

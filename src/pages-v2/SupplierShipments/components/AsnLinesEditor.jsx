@@ -8,6 +8,7 @@ import MaterialSearch, {
   useMaterialSearch
 } from '@components/ui-v2/MaterialSearch';
 import { formatIDR } from '@lib/format';
+import { normalizeQty } from '@lib/localeNumber';
 /** @import { AvailableBatch } from '@services/transitions/fulfilmentRules' */
 import { sequenceErrorFor, valueLimitLocked } from '@services/transitions/fulfilmentRules';
 /** @import { AsnLinesRead, LineEntry, OpenLine } from '../../shipments/asnLines' */
@@ -80,6 +81,9 @@ const AsnLinesEditor = ({
               const e = entries[l.materialCode] ?? EMPTY_LINE;
               const r = read.lines.find((x) => x.line.materialCode === l.materialCode);
               const bad = !!r && !r.qtyOk;
+              // "60.000" is refused because it reads two ways, not because it is zero.
+              const qtyRead = normalizeQty(e.qty);
+              const readsTwoWays = !qtyRead.ok && qtyRead.reason === 'AMBIGUOUS_QTY';
               const over = !!r && r.over;
               // BL-140 — a value-limit line carries no quantity: it is raised
               // against the released call-off that covers it, and it is not
@@ -196,7 +200,7 @@ const AsnLinesEditor = ({
                         id={`asn-qty-${l.materialCode}-invalid`}
                         className="mt-1 text-[length:var(--fs-label-3)] text-danger"
                       >
-                        {t('fc.asn.qty.invalid')}
+                        {t(readsTwoWays ? 'fc.asn.qty.ambiguous' : 'fc.asn.qty.invalid')}
                       </div>
                     )}
                   </td>
