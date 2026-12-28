@@ -51,6 +51,7 @@ import {
   Workflow
 } from 'lucide-react';
 /** @import { HubRole } from './hubRole' */
+import { isUtMode } from '@lib/utMode';
 import { SUPPLIER_DA_VIEW_ENABLED } from '@services/transitions/supplierDaView';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -58,7 +59,8 @@ import { SUPPLIER_DA_VIEW_ENABLED } from '@services/transitions/supplierDaView';
 //
 // Source: SUPPLIER-HUB-REQUIREMENTS.md §3.7 (NV-01 to NV-06).
 // · Sections are the hub's own areas, not procurement stages.
-// · PTI sections carry the roles that see them; suppliers see every section.
+// · PTI sections carry the roles that see them; suppliers see every section,
+//   except in user-test mode (UT_HIDDEN_SECTIONS).
 // · A page's section label is looked up here (NV-05), so the header can never
 //   name a different section from the menu.
 // · Every item has its own icon (NV-04).
@@ -405,13 +407,20 @@ const ALL_ROLES_NAV = (() => {
   })).filter((section) => section.items.length > 0);
 })();
 
+/** Supplier sections that the user-test view does not list (the routes still work). */
+const UT_HIDDEN_SECTIONS = ['sourcing', 'invoices', 'company'];
+
 /**
  * @param {Persona} persona
  * @param {HubRole} role
  * @returns {readonly NavSection[]}
  */
 export function navFor(persona, role) {
-  if (persona === 'supplier') return SUPPLIER_NAV;
+  if (persona === 'supplier') {
+    return isUtMode()
+      ? SUPPLIER_NAV.filter((s) => !UT_HIDDEN_SECTIONS.includes(s.id))
+      : SUPPLIER_NAV;
+  }
   if (role === 'ALL') return ALL_ROLES_NAV;
   return PTI_NAV.filter((s) => !s.roles || s.roles.includes(role));
 }

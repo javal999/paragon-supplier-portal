@@ -276,6 +276,16 @@ describe('SidebarV2 — user-test mode is supplier-only', () => {
     expect(screen.queryByRole('button', { name: 'Supplier' })).toBeNull();
   });
 
+  it('in the mode, the menu has no Sourcing, Invoices or Company items', () => {
+    setUtMode(true);
+    renderWithProviders(<SidebarV2 />, { identity: SUPPLIER, route: '/supplier/forecasts' });
+    const nav = within(screen.getByRole('navigation'));
+    expect(nav.getByRole('button', { name: 'Foresight commitments' })).toBeInTheDocument();
+    for (const name of [/invitations/i, /invoices/i, /documents/i, /performance/i]) {
+      expect(nav.queryByRole('button', { name })).toBeNull();
+    }
+  });
+
   it('in the mode, a PTI seat is moved to the supplier side', () => {
     setUtMode(true);
     renderWithProviders(
