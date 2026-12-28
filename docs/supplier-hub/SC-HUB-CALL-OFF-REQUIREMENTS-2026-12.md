@@ -1,11 +1,11 @@
-# SC Hub call-off requirements: ROP need date, several POs, deliveries, batch data at confirmation, no tolerance
+# SC Hub call-off requirements: ROP need date, several POs, deliveries, batch data before the ASN, no tolerance
 
 | | |
 |---|---|
-| Version | 1.0, 2026-12-28 |
+| Version | 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. A quantity that no open PO covers recommends no PR: CLO-2 BR-04. The stock update moves from Thursday to Tuesday: CLO-6. New: CLO-7 and CLO-8). Previous: 1.0, 2026-12-28 |
 | Status | Rules marked [Owner, 2026-12-28] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
-| Sources | The owner's 8 call-off notes (2026-12-28, in Indonesian, section 1) and the owner's answers of the same day to 9 points |
-| Covers | CLO-1 to CLO-6. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, CR-05, DRC-13 and AIB-1 |
+| Sources | The owner's 8 call-off notes (2026-12-28, in Indonesian, section 1) and the owner's answers of the same day to 9 points. Version 1.1: the owner's later answers of the same day |
+| Covers | CLO-1 to CLO-8. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, REQ-E08-08, CR-05, MR-1, MR-7, DRC-2, DRC-4, DRC-8, DRC-9c, DRC-10, DRC-13, AIB-1, DRF-33, PEX-5, PEX-7, PSC-1, PSC-4 and PSC-6 |
 | Build | The portal follows as separate work [Owner, 2026-12-28] |
 
 ## 1. The owner's notes
@@ -17,7 +17,7 @@
 | 3 | One call-off can cover items from more than one PO | Satu Call-off dapat mencakup item dari lebih dari satu PO | CLO-2 |
 | 4 | Make sure the PO allocation logic is defined, including which PO fulfils a call-off and the quantity limit from the PO | Memastikan logic PO allocation, termasuk penentuan PO yang digunakan untuk memenuhi Call-off dan batasan quantity berdasarkan PO | CLO-2 |
 | 5 | One call-off can cover several deliveries | Satu call off bisa mencakup beberapa pengiriman | CLO-3 |
-| 6 | Inbound delivery information, such as manufacturing date and batch number, is filled in at call-off confirmation | Informasi Inbound Delivery, seperti manufacturing date dan batch number, diisi pada saat Call-off Confirmation | CLO-4 |
+| 6 | Inbound delivery information, such as manufacturing date and batch number, is filled in at call-off confirmation | Informasi Inbound Delivery, seperti manufacturing date dan batch number, diisi pada saat Call-off Confirmation | CLO-4, changed by the owner's later answer: before the ASN |
 | 7 | The tolerance rule can be removed because it is no longer relevant | Tolerance rule dapat dihapus karena sudah tidak relevan | CLO-4 |
 | 8 | The system allows several ASNs for one call-off. The operating SOP is 1 call-off = 1 ASN | Secara sistem, satu Call-off dapat memiliki multiple ASN. Namun, secara operasional, SOP yang digunakan adalah 1 Call-off = 1 ASN | CLO-3 |
 
@@ -27,9 +27,10 @@
 2. The hub compares PTI SOH with ROP Fisik on every PTI SOH update (DRC-13 BR-04).
 3. At or below ROP Fisik, the hub drafts a call-off: quantity (DRC-13 BR-06), need date (CLO-1), PO lines (CLO-2).
 4. MP edits, dismisses or releases the draft. MP can also create a call-off or a series at any time (CLO-5).
-5. SUP confirms within 1 working day, with batch number and manufacturing date (CLO-4). A changed quantity or date waits for MP.
-6. SUP ships and submits the ASN, pre-filled from the confirmation (CLO-3).
-7. PTI receives the goods. The receipt closes the delivery and raises PTI SOH, which step 2 reads again.
+5. SUP confirms the quantity and date within 1 working day (CLO-4). A change waits for MP.
+6. When the product is ready, SUP adds the batch number and manufacturing date (CLO-4). The call-off is then ready to ship.
+7. SUP ships and submits the ASN, pre-filled from the call-off (CLO-3, CLO-4).
+8. PTI receives the goods. The receipt closes the delivery and raises PTI SOH, which step 2 reads again.
 
 ## 3. Requirements
 
@@ -47,12 +48,12 @@
 - BR-01. A call-off belongs to 1 supplier and has 1 or more lines. Each line names 1 material, 1 PO line and 1 quantity. Different suppliers always get separate call-offs. This replaces "a call-off belongs to an umbrella PO" (REQ-E09-03 BR-01). [Owner, 2026-12-28]
 - BR-02. The quantity for a material is allocated to the oldest open PO line of that supplier and material, then to the next oldest. [Owner, 2026-12-28]
 - BR-03. A line cannot exceed the remaining quantity of its PO line (CR-04). The limit is checked per line, at draft and again at release. [Owner, 2026-12-28]
-- BR-04. When the open PO lines do not cover the quantity, the hub recommends a new PR in SAP for the rest. [Owner, 2026-12-28]
+- BR-04. When the open PO lines do not cover the quantity, the hub shows the missing quantity to MP. The call-off neither creates nor recommends a PR for it: ROP Order decides the PR (CLO-7 BR-03). This replaces version 1.0 of this rule. [Follows from the owner's decision of 2026-12-28 on CLO-7 BR-03]
 - BR-05. A remainder on the same supplier's next PO line is a second line on the same draft, not a second draft. This amends DRC-13 BR-07. A remainder on another supplier's PO line stays a separate draft. [Owner, 2026-12-28; the other-supplier part is Proposed]
 - BR-06. MP can change the PO line that a draft uses, with a reason. [Proposed]
 - BR-07. The automatic draft covers 1 material. MP can combine drafts of the same supplier into 1 call-off; its need date is the earliest of the combined drafts. [Proposed]
 - AC-01. PO A (older) has 1,200 left and PO B has 5,000 left. A call-off for 2,000 has 2 lines: 1,200 on PO A and 800 on PO B. [BR-02, BR-03, BR-05]
-- AC-02. PO A has 1,200 left and there is no other open PO line. The draft has 1 line for 1,200, and the hub recommends a PR for 800. [BR-04]
+- AC-02. PO A has 1,200 left and there is no other open PO line. The draft has 1 line for 1,200 and shows 800 as not covered. [BR-04]
 - AC-03. A line for 1,201 on PO A is refused, and the message names the PO line and the 1,200 that remain. [BR-03]
 
 ### CLO-3 Deliveries and ASNs
@@ -66,32 +67,54 @@
 - AC-01. A call-off with deliveries of 1,000 on 12 January and 1,000 on 14 January accepts 2 ASNs, 1 for each. [BR-01, BR-02]
 - AC-02. A new call-off opens with 1 delivery. [BR-03]
 
-### CLO-4 Confirmation with batch data, and no tolerance
+### CLO-4 Confirmation, batch data before the ASN, and no tolerance
 
-- BR-01. Batch number and manufacturing date are required on every line to confirm a call-off. The product must exist when the supplier confirms. There is no planned date. [Owner, 2026-12-28]
-- BR-02. A supplier without the product cannot confirm. It can reject with a reason, or confirm only the quantity it has, which waits for MP (BR-05). [Owner, 2026-12-28 for the refusal; the 2 ways forward are Proposed]
-- BR-03. A line can have several batches. Batch quantities add up to the confirmed quantity. Expiry date is required for a shelf-life relevant material (REQ-E07-04 BR-12). [Proposed]
-- BR-04. The batch is picked from the supplier's declared stock, or typed and marked "not in declared stock", as on the ASN today (REQ-E07-04 BR-06 to BR-09). The ASN is pre-filled from the confirmation. A batch changed on the ASN needs a reason that MP sees. [Proposed]
+- BR-01. SUP confirms the quantity and date of every line. Batch data is not needed to confirm. This replaces version 1.0 of this rule. [Owner, 2026-12-28]
+- BR-02. Batch number and manufacturing date are required on every line before an ASN can be created. The product must exist when they are entered. There is no planned date. [Owner, 2026-12-28]
+- BR-03. Batch data is added after the confirmation is accepted, per delivery. The call-off then reads Ready to ship. A line can have several batches, and their quantities add up to the line's quantity in that delivery. Expiry date is required for a shelf-life relevant material (REQ-E07-04 BR-12). [Proposed]
+- BR-04. The batch is picked from the supplier's declared stock, or typed and marked "not in declared stock", as on the ASN today (REQ-E07-04 BR-06 to BR-09). The ASN is pre-filled from the call-off. A batch changed before the ASN is submitted needs a reason that MP sees. [Proposed]
 - BR-05. There is no tolerance. A confirmation that equals the requested quantity and date is accepted automatically. Any other quantity or date, higher or lower, earlier or later, waits for MP approval. CR-05 is retired. [Owner, 2026-12-28]
 - BR-06. The settings `callOff.overPct` and `callOff.earlyAllowanceDays` are retired. The ASN call-off check (REQ-E07-04 BR-15) warns on any difference from the agreed quantity or date. The warning still does not block. [Owner, 2026-12-28 for the retirement; the warning is Proposed]
 - BR-07. The goods receipt tolerance (CR-25) and the forecast commitment tolerance (CR-21) do not change. [Owner, 2026-12-28 for CR-25; CR-21 is Proposed]
-- AC-01. A confirmation of 2,000 without a batch number is refused, and the message names the line. [BR-01]
+- AC-01. A confirmation of 2,000 on the need date without a batch number is accepted. An ASN for that call-off is refused until each line has a batch number and manufacturing date, and the message names the line. [BR-01, BR-02]
 - AC-02. Requested 2,000: a confirmation of 2,001, of 1,999, or for a date 1 day earlier each waits for MP. A confirmation of 2,000 on the need date is accepted automatically. [BR-05]
 
 ### CLO-5 Several call-offs
 
 - BR-01. MP can create a series from a total quantity: number of call-offs = total ÷ quantity per call-off, rounded up, spaced weekly, monthly or quarterly; the last takes the remainder (REQ-E09-01 BR-05). The first need date follows CLO-1. [Existing rule; first date Owner, 2026-12-28]
 - BR-02. PO allocation runs over the series in need-date order, so a later call-off uses what the earlier ones leave. [Proposed]
-- BR-03. Each call-off of a series stays a draft until MP releases it. Release it when the supplier has the product, because confirmation needs batch data (CLO-4 BR-01). [Proposed]
+- BR-03. Each call-off of a series stays a draft until MP releases it. MP can release a call-off before the product is ready, because the batch data follows after the confirmation (CLO-4). [Owner, 2026-12-28; the draft until release is an existing rule]
 - BR-04. While a draft for a material is open, the hub does not draft another one for it (DRC-13). [Existing rule]
 - BR-05. A rejected or dismissed call-off returns its quantity to its PO lines. [Existing rule]
 - AC-01. A total of 5,000 at 2,000 per call-off, weekly, first need date 2027-01-05, gives drafts of 2,000, 2,000 and 1,000 for 5, 12 and 19 January. [BR-01]
 
-### CLO-6 Weekly capacity deadline
+### CLO-6 Weekly deadlines for stock and capacity
 
 - BR-01. The weekly capacity confirmation is due on Wednesday 23:59 WIB with the plan (PSC-1 BR-02), because the Foresight commitment needs it (REQ-E08-04 BR-11). [Owner, 2026-12-28]
-- BR-02. The stock update stays due on Thursday 23:59 WIB. [Owner, 2026-12-28]
-- AC-01. The supplier home page shows Wednesday for capacity and Thursday for stock. [BR-01, BR-02]
+- BR-02. The stock update, with feedstock, is due on Tuesday 23:59 WIB, so the Wednesday confirmation uses new stock. This replaces Thursday (REQ-E08-02 BR-14). [Owner, 2026-12-28]
+- AC-01. The supplier home page shows Tuesday for stock and Wednesday for capacity. [BR-01, BR-02]
+
+### CLO-7 Planning: safety order, order signal and PO On Hold
+
+- BR-01. The safety order in DA week 1 is not mandatory every week. The hub calculates it (DRC-7). MP keeps, changes or removes it for the week, or follows demand sensing. ROP Order still uses the calculated value. Amends DRC-2 BR-02, and PEX-5 BR-04, PSC-1 BR-11 and PSC-4 BR-02, which repeat it. [Owner, 2026-12-28; the calculated value as the starting value is Proposed]
+- BR-02. The DA page shows the safety order of the last 4 weeks, so MP sees when it is repeated. A change is stored with a reason. [Proposed]
+- BR-03. ROP Order is the only source for a new PR: PR quantity = ROP Order − PTI stock − open PO − open PR, never below 0. The difference between total DA and open PO is shown to MP and does not create a PR. Amends DRC-4 BR-02 and DRC-13 BR-02. [Owner, 2026-12-28]
+- BR-04. PO On Hold = open PO − plan not yet called off, never below 0. The plan runs from week 1 to the PO end date: DA inside the lead time, LTP A after it. Amends PSC-6 BR-03 and BR-04, and the formula in PEX-7 BR-01 that they use. [Owner, 2026-12-28]
+- BR-05. With several POs, the plan goes to the PO with the earliest end date first. Without an end date, the lead time is used and the figure is marked. [Proposed]
+- AC-01. LTP A 1,000, 1,000, 1,200 and 800 with a calculated safety order of 500: total DA is 4,500, or 4,000 when MP sets the safety order to 0. [BR-01]
+- AC-02. ROP Order 710, stock 200, open PO 300, no open PR: the PR quantity is 210. [BR-03]
+- AC-03. Ordered 470,000, called off 208,000, plan up to the PO end date 300,000: PO On Hold is 170,000. [BR-04]
+
+### CLO-8 Stock and capacity rules
+
+- BR-01. Free to call off subtracts only call-offs that are confirmed and not yet shipped. A released call-off without an answer is not subtracted. Its quantity is shown next to the free quantity. [Owner, 2026-12-28; the display is Proposed]
+- BR-02. PTI stock is compared as one total per material, because all of it is held in one plant (DRC-13 BR-05). [Owner, 2026-12-28]
+- BR-03. Max stock is separate master data. It is entered and adjusted by hand, and is no longer calculated from ROP Fisik. This replaces the max stock formula in DRC-10. The minimum delivery quantity decides the size of a delivery, also above max stock (DRC-13 BR-03). [Owner, 2026-12-28] This is PTI's max stock, one value per material. The supplier's max stock stays as it is, kept by Procurement. MP maintains PTI's value, with a start date, a reason and a history. Until a value is entered, the calculated value is used and marked "Calculated, not yet set". [Proposed]
+- BR-04. The stock for a season or event can be kept by PTI, by the supplier or by both. MP sets the split per material. [Owner, 2026-12-28] The PTI part is added to ROP Fisik during the event. It does not change max stock. MP sees a warning when ROP Fisik with the PTI part is above max stock. [Proposed]
+- BR-05. The risk class describes the supplier's stock. [Owner, 2026-12-28]
+- BR-06. Protection buffer = (average LTP B − average LTP A) × cover weeks, never below 0, on every page, also on Capacity. This closes BL-423. [Owner, 2026-12-28]
+- BR-07. An open alert is not raised a second time. Alerts are grouped by supplier. A week with capacity below demand needs a reason. A file row for a material that is not assigned to the supplier is refused. [Owner, 2026-12-28]
+- AC-01. Supplier available stock 8,300, confirmed call-offs 3,000, and 1 released call-off of 1,000 without an answer: free to call off is 5,300, and 1,000 is shown as waiting. [BR-01]
 
 ## 4. Open items
 
@@ -99,3 +122,6 @@
 |---|---|---|
 | CLO-Q1 | The owner decided on 2026-12-28: one ASN, with 1 sequence and 1 SAP inbound delivery per PO (CLO-3 BR-05). IT still confirms that the SAP upload (ZWME021) accepts it | IT |
 | CLO-Q2 | The [Proposed] rules above | Owner |
+| CLO-Q3 | The source of demand sensing, and how it reaches the hub (CLO-7 BR-01) | Owner |
+| CLO-Q4 | Which SAP date is the PO end date (CLO-7 BR-04) | IT |
+| CLO-Q5 | Who maintains PTI's max stock (proposal: the Material Planner), and who collects the first values (CLO-8 BR-03) | Owner |
