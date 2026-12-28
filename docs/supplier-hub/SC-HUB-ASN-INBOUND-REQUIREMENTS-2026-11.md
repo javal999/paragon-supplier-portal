@@ -36,7 +36,7 @@
 - BR-01. The ASN carries material, quantity, expected arrival date and the Surat Jalan (SJ) number, beside the existing fields (batch, ship date, carrier, tracking). [M1-A9; REQ-E07-04 BR-04]
 - BR-02. The flow is: supplier submits the ASN, the hub validates it, the inbound data is retrieved from the ASN, and the inbound is created in SAP. [M1-A8]
 - BR-03. Within 1 sequence, all lines have the same PO, the same delivery date and the same External ID. A sequence cannot be blank. [Slide 11 Nov p.19, rules 1 to 4]
-- BR-04. One sequence = one ASN. The External ID is the SJ number. The supplier enters the sequence. [Q-18] The SAP field names are IT's mapping task; the hub rule is fixed. [Owner, 2026-11-18, BL-334]
+- BR-04. One sequence = one ASN. The External ID is the SJ number. The supplier enters the sequence. [Q-18] The SAP field names are IT's mapping task; the hub rule is fixed. [Owner, 2026-11-18, BL-334] **Amended 2026-12-28:** an ASN for a call-off with lines on several POs has 1 sequence per PO, and SAP creates 1 inbound delivery per sequence, so 1 ASN can hold several sequences [Owner, 2026-12-28; CLO-3 BR-05]. This waits on IT to confirm the SAP side (CLO-Q1, BL-466). AC-06 and AIB-D1 still read 1 inbound and 1 sequence per ASN.
 - BR-05. A failed validation blocks the submit; the supplier revises the ASN; each failed line shows its error. [M1-A9; the error per line is Proposed]
 - BR-06. The ZWME021 validation and the error monitoring run in the hub. The existing ASN rules (batch, shelf life, call-off checks) still apply. [M1-A10; REQ-E07-04 BR-06 to BR-18]
 - BR-07. The validated ASN is sent to SAP as an inbound delivery; the hub does not create the inbound directly. [M1-A8; REQ-E07-08 BR-01, BR-02]

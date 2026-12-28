@@ -5,11 +5,12 @@
 // header names the section the viewer's own menu shows (NV-05).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ListChecks, ListTodo } from 'lucide-react';
 import { PTI_NAV, SUPPLIER_NAV, UTILITY_NAV, navFor, sectionForPath } from './navConfig';
+import { setUtMode } from '@lib/utMode';
 import { hubEn, hubId } from '@lib/i18n/hub';
 import { safetyStockEn, safetyStockId } from '@lib/i18n/safetyStock';
 
@@ -432,5 +433,33 @@ describe('IA evaluation 2026-10 — menu homes, folded sections, one name per ob
     expect(hubId['hub.nav.sup.forecast']).toBe('Komitmen foresight');
     expect(hubEn['hub.nav.pti.replies']).toBe('Supplier follow-ups');
     expect(hubId['hub.nav.pti.replies']).toBe('Tindak lanjut pemasok');
+  });
+});
+
+describe('supplier menu in user-test mode', () => {
+  afterEach(() => setUtMode(false));
+  const ids = (/** @type {'buyer' | 'supplier'} */ persona) =>
+    navFor(persona, 'ALL').map((s) => s.id);
+
+  it('outside the mode, lists every supplier section', () => {
+    expect(ids('supplier')).toEqual([
+      'home',
+      'orders',
+      'planning',
+      'sourcing',
+      'invoices',
+      'company'
+    ]);
+  });
+
+  it('in the mode, hides Sourcing, Invoices and Company', () => {
+    setUtMode(true);
+    expect(ids('supplier')).toEqual(['home', 'orders', 'planning']);
+  });
+
+  it('in the mode, leaves the PTI menu as it was', () => {
+    const before = ids('buyer');
+    setUtMode(true);
+    expect(ids('buyer')).toEqual(before);
   });
 });
