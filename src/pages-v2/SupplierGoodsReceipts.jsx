@@ -33,6 +33,7 @@ import { useRefusalText } from '@hooks/useRefusalText';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import FilterChipsBar from '@components/ui-v2/FilterChipsBar';
+import SearchBar from '@components/ui-v2/SearchBar';
 import { formatDate, formatDateTime, formatNumber } from '@lib/format';
 import { statusTone } from '@lib/statusTone';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
@@ -105,6 +106,7 @@ const SupplierGoodsReceipts = () => {
   const [selectedId, setSelectedId] = useState(/** @type {string | null} */ (null));
   const [comment, setComment] = useState('');
   const [statusFilter, setStatusFilter] = useState(/** @type {'all' | 'awaiting'} */ ('all'));
+  const [search, setSearch] = useState('');
   // Deep-link read: `?status=awaiting` narrows the "receipt discrepancies to
   // acknowledge or dispute" task to the receipts still awaiting this
   // supplier's answer.
@@ -185,6 +187,21 @@ const SupplierGoodsReceipts = () => {
   const awaiting = rows.filter((r) => r.awaiting).length;
   const selected = rows.find((r) => r.gr.id === selectedId) ?? null;
 
+  // BL-472 — the search box and the filter chips narrow the TABLE only.
+  // `awaiting` and `selected` above keep reading the full `rows`, so the chip
+  // count, the warning banner and an open receipt panel do not change while
+  // the user searches.
+  const q = search.trim().toLowerCase();
+  const visibleRows = rows.filter((r) => {
+    if (statusFilter === 'awaiting' && !r.awaiting) return false;
+    if (!q) return true;
+    return (
+      r.gr.grNumber.toLowerCase().includes(q) ||
+      r.gr.poNumber.toLowerCase().includes(q) ||
+      (r.gr.asnNumber ?? '').toLowerCase().includes(q)
+    );
+  });
+
   /** @param {string} id */
   const open = (id) => {
     setSelectedId(id);
@@ -240,15 +257,23 @@ const SupplierGoodsReceipts = () => {
         </div>
       )}
 
-      <FilterChipsBar
-        options={[
-          { id: 'all', label: t('inv.filter.all') },
-          { id: 'awaiting', label: t('fc.gr.filter.awaiting'), count: awaiting }
-        ]}
-        value={statusFilter}
-        onChange={setStatusFilter}
-        className="mb-4"
-      />
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex-1 min-w-[280px]">
+          <SearchBar
+            value={search}
+            onChange={setSearch}
+            placeholder={t('fc.gr.search.placeholder')}
+          />
+        </div>
+        <FilterChipsBar
+          options={[
+            { id: 'all', label: t('inv.filter.all') },
+            { id: 'awaiting', label: t('fc.gr.filter.awaiting'), count: awaiting }
+          ]}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
+      </div>
 
       <div className="bg-bg-surface border border-border-subtle rounded-lg shadow-sm overflow-x-auto">
         <Table>
@@ -265,7 +290,7 @@ const SupplierGoodsReceipts = () => {
             <TableHeaderCell className="text-right">{t('fc.gr.col.action')}</TableHeaderCell>
           </TableHeader>
           <tbody>
-            {(statusFilter === 'awaiting' ? rows.filter((r) => r.awaiting) : rows).map(
+            {visibleRows.map(
               ({ gr, lines, flagged, keptOpen, awaiting: needsAnswer, qc, withoutAsn }) => (
                 <TableRow key={gr.id} data-testid={`supplier-gr-row-${gr.id}`}>
                   <TableCell>
@@ -351,6 +376,17 @@ const SupplierGoodsReceipts = () => {
                   </TableCell>
                 </TableRow>
               )
+            )}
+            {visibleRows.length === 0 && (
+              <tr>
+                <td
+                  colSpan={10}
+                  className="py-10 text-center text-sm text-text-tertiary"
+                  data-testid="supplier-gr-no-match"
+                >
+                  {t('goodsReceipt.table.empty')}
+                </td>
+              </tr>
             )}
           </tbody>
         </Table>
