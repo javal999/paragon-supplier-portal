@@ -75,6 +75,12 @@ export const actionKey = (v) =>
  */
 
 /**
+ * BL-457 — why a field of a change or a draft edit cannot be sent, as an i18n
+ * key per field, or `null`. While one is set, nothing of the form is sent.
+ * @typedef {{ quantity: string | null; needDate: string | null }} FormRefusals
+ */
+
+/**
  * The series form: what the planner types before previewing a series.
  * @typedef {{ total: string; perCallOff: string; cadence: ReleaseCadence; firstDate: string }} SeriesForm
  */

@@ -1,18 +1,18 @@
 /** @import React from 'react' */
 /** @import { CallOffType } from '@services/data/types' */
-/** @import { CallOffForm } from '../utils' */
+/** @import { CallOffForm, FormRefusals } from '../utils' */
 import { useTranslation } from 'react-i18next';
 import { CALL_OFF_TYPES } from '@services/transitions/callOffRules';
-import { inputClass, labelClass } from '../../callOffs/callOffDisplay';
+import { FieldRefusal, inputClass, labelClass, refusedField } from '../../callOffs/callOffDisplay';
 
 /**
  * The edit fields of a draft or a change: quantity, need date, the type (a
  * draft only, `withType`) and the reason the verb requires. Reads and writes
- * the page's call-off form. Moved out of `BuyerCallOffs.jsx` by the Phase 5
- * page split (no behaviour change).
- * @type {React.FC<{ form: CallOffForm; setForm: (f: CallOffForm) => void; uom: string; today: string; withType?: boolean; }>}
+ * the page's call-off form, and says on the field why a value is refused
+ * (BL-457). Moved out of `BuyerCallOffs.jsx` by the Phase 5 page split.
+ * @type {React.FC<{ form: CallOffForm; setForm: (f: CallOffForm) => void; uom: string; today: string; refusals: FormRefusals; withType?: boolean; }>}
  */
-const DraftFields = ({ form, setForm, uom, today, withType }) => {
+const DraftFields = ({ form, setForm, uom, today, refusals, withType }) => {
   const { t } = useTranslation();
   return (
     <div className="space-y-3">
@@ -27,7 +27,9 @@ const DraftFields = ({ form, setForm, uom, today, withType }) => {
             className={inputClass}
             value={form.quantity}
             onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+            {...refusedField('co-edit-qty-refusal', refusals.quantity)}
           />
+          <FieldRefusal id="co-edit-qty-refusal" refusal={refusals.quantity} />
         </div>
         <div>
           <label htmlFor="co-edit-date" className={labelClass}>
@@ -40,7 +42,9 @@ const DraftFields = ({ form, setForm, uom, today, withType }) => {
             className={inputClass}
             value={form.needDate}
             onChange={(e) => setForm({ ...form, needDate: e.target.value })}
+            {...refusedField('co-edit-date-refusal', refusals.needDate)}
           />
+          <FieldRefusal id="co-edit-date-refusal" refusal={refusals.needDate} />
         </div>
       </div>
       {withType && (

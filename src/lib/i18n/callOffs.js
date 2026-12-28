@@ -172,6 +172,12 @@ export const callOffsEn = {
   'co.field.quantity': 'Quantity ({{uom}})',
   'co.field.needDate': 'Need date',
   'co.field.reason': 'Reason',
+  // BL-457 — why a typed quantity or a need date is not used.
+  'co.qty.twoWays':
+    'This can be read two ways — "1.500" means one thousand five hundred in Indonesian and one-point-five in English. Type it without separators: 1500.',
+  'co.qty.notNumeric': 'That is not a quantity — type digits only, e.g. 8000.',
+  'co.qty.zero': 'Enter a quantity greater than zero.',
+  'co.date.missing': 'Enter a need date.',
   'co.new.title': 'New call-off on {{poNumber}}',
   'co.new.remaining':
     'Remaining on this line: {{quantity}} {{uom}} ({{value}}). A release is checked against the remaining quantity.',
@@ -585,6 +591,11 @@ export const callOffsId = {
   'co.field.quantity': 'Kuantitas ({{uom}})',
   'co.field.needDate': 'Tanggal kebutuhan',
   'co.field.reason': 'Alasan',
+  'co.qty.twoWays':
+    'Ini bisa dibaca dua cara — "1.500" berarti seribu lima ratus dalam bahasa Indonesia dan satu koma lima dalam bahasa Inggris. Ketik tanpa pemisah: 1500.',
+  'co.qty.notNumeric': 'Itu bukan kuantitas — ketik angka saja, misalnya 8000.',
+  'co.qty.zero': 'Isi kuantitas lebih dari nol.',
+  'co.date.missing': 'Isi tanggal kebutuhan.',
   'co.new.title': 'Call-off baru pada {{poNumber}}',
   'co.new.remaining':
     'Sisa pada baris ini: {{quantity}} {{uom}} ({{value}}). Rilis diperiksa terhadap sisa kuantitas.',

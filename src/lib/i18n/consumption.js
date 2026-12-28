@@ -19,6 +19,11 @@ export const consumptionEn = {
   'consumption.record.button': 'Record consumption',
   'consumption.record.done': 'Consumption recorded: {{material}}, {{week}}',
   'consumption.record.failed': 'Could not record consumption',
+  // BL-457 — why a typed number is not recorded.
+  'consumption.record.twoWays':
+    'This can be read two ways — "1.500" means one thousand five hundred in Indonesian and one-point-five in English. Type it without separators: 1500.',
+  'consumption.record.notNumeric':
+    'That is not a number — type digits only, e.g. 1500. Zero is allowed.',
   'consumption.record.inForce': 'Recorded for this week: {{qty}} {{uom}} ({{source}}).',
   'consumption.source.manual': 'typed',
   'consumption.source.upload': 'uploaded',
@@ -65,6 +70,9 @@ export const consumptionId = {
   'consumption.record.button': 'Catat pemakaian',
   'consumption.record.done': 'Pemakaian dicatat: {{material}}, {{week}}',
   'consumption.record.failed': 'Pemakaian tidak dapat dicatat',
+  'consumption.record.twoWays':
+    'Ini bisa dibaca dua cara — "1.500" berarti seribu lima ratus dalam bahasa Indonesia dan satu koma lima dalam bahasa Inggris. Ketik tanpa pemisah: 1500.',
+  'consumption.record.notNumeric': 'Itu bukan angka — ketik angka saja, misalnya 1500. Nol boleh.',
   'consumption.record.inForce': 'Tercatat untuk minggu ini: {{qty}} {{uom}} ({{source}}).',
   'consumption.source.manual': 'diketik',
   'consumption.source.upload': 'diunggah',

@@ -138,6 +138,43 @@ describe('recording consumption (typed)', () => {
     expect(await screen.findByTestId(`dant-consumption-${KEY}-${W36}`)).toHaveTextContent('0');
   });
 
+  it.each([
+    {
+      lng: 'en',
+      twoWays: /^This can be read two ways .* Type it without separators: 1500\.$/,
+      notNumeric: 'That is not a number — type digits only, e.g. 1500. Zero is allowed.'
+    },
+    {
+      lng: 'id',
+      twoWays: /^Ini bisa dibaca dua cara .* Ketik tanpa pemisah: 1500\.$/,
+      notNumeric: 'Itu bukan angka — ketik angka saja, misalnya 1500. Nol boleh.'
+    }
+  ])(
+    'BL-457 — a number that cannot be read says why and is not sent, in $lng',
+    async ({ lng, twoWays, notNumeric }) => {
+      await i18n.changeLanguage(lng);
+      try {
+        renderWithProviders(<BuyerDemandAnticipation />, { identity: PLANNER, route: ROUTE });
+        await openAllWeeks();
+        await openTab(i18n.t('consumption.title'));
+        const panel = await screen.findByTestId('consumption-panel');
+        const typed = within(panel).getByTestId('consumption-qty');
+        const record = within(panel).getByTestId('consumption-record');
+        expect(typed).not.toHaveAttribute('aria-invalid');
+        fireEvent.change(typed, { target: { value: '1.500' } });
+        expect(typed).toHaveAccessibleDescription(twoWays);
+        expect(record).toBeDisabled();
+        fireEvent.change(typed, { target: { value: '1 500' } });
+        expect(typed).toHaveAccessibleDescription(notNumeric);
+        fireEvent.change(typed, { target: { value: '1500' } });
+        expect(typed).not.toHaveAttribute('aria-invalid');
+        expect(record).toBeEnabled();
+      } finally {
+        await i18n.changeLanguage('en');
+      }
+    }
+  );
+
   it('at W39 the week choice starts at W39, newest first, and still holds W36', async () => {
     sdcClock.set('2026-09-21T03:00:00.000Z');
     renderWithProviders(<BuyerDemandAnticipation />, { identity: PLANNER, route: ROUTE });

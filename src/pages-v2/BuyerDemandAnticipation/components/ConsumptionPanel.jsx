@@ -100,8 +100,16 @@ const ConsumptionPanel = ({ rows, nowIso }) => {
     URL.revokeObjectURL(url);
   };
 
+  // BL-457 — why the typed number is not recorded; a blank does not nag.
+  const read = normalizeQty(qty);
+  const qtyRefusal =
+    read.ok || read.reason === 'EMPTY_QTY'
+      ? null
+      : read.reason === 'AMBIGUOUS_QTY'
+        ? 'consumption.record.twoWays'
+        : 'consumption.record.notNumeric';
+
   const submit = async () => {
-    const read = normalizeQty(qty);
     const res = await record.mutateAsync({
       materialCode: chosenMaterial,
       week: chosenWeek,
@@ -269,18 +277,25 @@ const ConsumptionPanel = ({ rows, nowIso }) => {
                     inputMode="decimal"
                     value={qty}
                     onChange={(e) => setQty(e.target.value)}
+                    aria-invalid={qtyRefusal !== null ? true : undefined}
+                    aria-describedby={qtyRefusal !== null ? 'consumption-qty-refusal' : undefined}
                     data-testid="consumption-qty"
                   />
                 </div>
                 <Button
                   variant="outline"
                   onClick={() => void submit()}
-                  disabled={record.isPending || busy || qty.trim() === ''}
+                  disabled={record.isPending || busy || !read.ok}
                   data-testid="consumption-record"
                 >
                   {t('consumption.record.button')}
                 </Button>
               </div>
+              {qtyRefusal !== null ? (
+                <p id="consumption-qty-refusal" role="alert" className="mt-2 text-xs text-danger">
+                  {t(qtyRefusal)}
+                </p>
+              ) : null}
               {recorded ? (
                 <p
                   className="mt-2 text-xs text-text-secondary"

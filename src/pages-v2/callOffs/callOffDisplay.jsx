@@ -245,3 +245,46 @@ export const numberOf = (raw) => {
   const r = normalizeQty(raw);
   return r.ok ? r.value : Number.NaN;
 };
+
+/**
+ * BL-457 — the i18n key that says why a typed quantity cannot be used, or
+ * `null` when it reads as a number above zero. "8.000" is 8,000 in Indonesian
+ * and 8 in English, so it is refused and never guessed (CR-18).
+ * @param {string} raw
+ * @returns {string | null}
+ */
+export const quantityRefusal = (raw) => {
+  const read = normalizeQty(raw);
+  if (read.ok) return read.value > 0 ? null : 'co.qty.zero';
+  if (read.reason === 'EMPTY_QTY') return 'co.qty.zero';
+  return read.reason === 'AMBIGUOUS_QTY' ? 'co.qty.twoWays' : 'co.qty.notNumeric';
+};
+
+/**
+ * The same, for a field that opens empty: nothing typed yet is not refused.
+ * @param {string} raw
+ * @returns {string | null}
+ */
+export const typedQuantityRefusal = (raw) => (raw.trim() === '' ? null : quantityRefusal(raw));
+
+/**
+ * What ties a field to its `FieldRefusal`; nothing while the value is usable.
+ * @param {string} id
+ * @param {string | null} refusal
+ */
+export const refusedField = (id, refusal) =>
+  refusal === null ? {} : /** @type {const} */ ({ 'aria-invalid': true, 'aria-describedby': id });
+
+/**
+ * Why the value of the field above is refused; nothing while it is usable.
+ * @type {React.FC<{ id: string; refusal: string | null }>}
+ */
+export const FieldRefusal = ({ id, refusal }) => {
+  const { t } = useTranslation();
+  if (refusal === null) return null;
+  return (
+    <p id={id} role="alert" className="mt-1 text-xs text-danger">
+      {t(refusal)}
+    </p>
+  );
+};

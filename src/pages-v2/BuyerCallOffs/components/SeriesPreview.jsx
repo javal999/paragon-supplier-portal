@@ -2,7 +2,12 @@
 /** @import { SeriesRow } from '../utils' */
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
-import { inputClass } from '../../callOffs/callOffDisplay';
+import {
+  FieldRefusal,
+  inputClass,
+  quantityRefusal,
+  refusedField
+} from '../../callOffs/callOffDisplay';
 
 /**
  * The previewed series: one editable row (quantity, need date) per call-off
@@ -39,9 +44,14 @@ const SeriesPreview = ({ seriesRows, setSeriesRows }) => {
                     seriesRows.map((r, j) => (j === i ? { ...r, quantity: e.target.value } : r))
                   )
                 }
+                {...refusedField(`co-series-row-${row.id}-refusal`, quantityRefusal(row.quantity))}
+              />
+              <FieldRefusal
+                id={`co-series-row-${row.id}-refusal`}
+                refusal={quantityRefusal(row.quantity)}
               />
             </td>
-            <td className="py-1.5">
+            <td className="py-1.5 align-top">
               <input
                 type="date"
                 aria-label={t('co.series.rowDate', { n: i + 1 })}

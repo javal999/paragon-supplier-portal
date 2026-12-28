@@ -9,7 +9,15 @@ import Data from '@components/ui-v2/Data';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { formatDate } from '@lib/format';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
-import { inputClass, labelClass, numberOf, qty } from '../../callOffs/callOffDisplay';
+import {
+  FieldRefusal,
+  inputClass,
+  labelClass,
+  numberOf,
+  qty,
+  refusedField,
+  typedQuantityRefusal
+} from '../../callOffs/callOffDisplay';
 import { createAsnHref } from '../../shipments/asnWizardEntry';
 /** @import { EMPTY } from '../const' */
 
@@ -55,6 +63,8 @@ const DispatchSection = ({
   const held = dispatchAvailability.kind === 'held' && asnWizard.held;
   const availability =
     dispatchAvailability.kind === 'held' ? asnWizard.notice : dispatchAvailability;
+  // BL-457 — the button stayed off without saying why a quantity is refused.
+  const qtyRefusal = typedQuantityRefusal(form.dispatchQty);
   return (
     <section className="space-y-3" data-testid="supplier-calloff-dispatch">
       <h3 className="text-label text-text-tertiary uppercase">{t('co.markShipped.title')}</h3>
@@ -143,7 +153,9 @@ const DispatchSection = ({
                 className={inputClass}
                 value={form.dispatchQty}
                 onChange={(e) => setForm({ ...form, dispatchQty: e.target.value })}
+                {...refusedField('co-mark-qty-refusal', qtyRefusal)}
               />
+              <FieldRefusal id="co-mark-qty-refusal" refusal={qtyRefusal} />
               <p className="mt-1 text-xs text-text-tertiary">
                 {t('co.markShipped.quantityFromCallOff')}
               </p>

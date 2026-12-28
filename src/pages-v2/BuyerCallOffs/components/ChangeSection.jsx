@@ -2,7 +2,7 @@
 /** @import { CallOffCommandVars } from '@services/query/commandHooks' */
 /** @import { useVerbAvailability } from '@hooks/useVerbAvailability' */
 /** @import { CallOffView, ReleaseCheck } from '@services/transitions/callOffRules' */
-/** @import { CallOffForm } from '../utils' */
+/** @import { CallOffForm, FormRefusals } from '../utils' */
 import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
@@ -22,6 +22,7 @@ import ExceedsNotice from './ExceedsNotice';
  * @property {(vars: CallOffCommandVars, success: string, close?: boolean) => Promise<boolean>} run
  * @property {string} reason The typed reason, trimmed; the change needs one.
  * @property {{ quantity?: number; needDate?: string }} edits What the form changes.
+ * @property {FormRefusals} refusals BL-457 — why a field cannot be sent; any one holds the change.
  * @property {ReleaseCheck | null} changeRelease The remaining check the change verb runs.
  * @property {readonly string[]} changeCodes BL-32 / DRC-5 — the active change reason codes.
  * @property {(type: 'callOffChange', code: string) => string} reasonLabel
@@ -50,6 +51,7 @@ const ChangeSection = ({
   run,
   reason,
   edits,
+  refusals,
   changeRelease,
   changeCodes,
   reasonLabel,
@@ -65,7 +67,13 @@ const ChangeSection = ({
       {planHeld ? (
         <>
           <p className="text-sm text-text-secondary">{t('co.change.intro')}</p>
-          <DraftFields form={form} setForm={setForm} uom={c.uom} today={today} />
+          <DraftFields
+            form={form}
+            setForm={setForm}
+            uom={c.uom}
+            today={today}
+            refusals={refusals}
+          />
           <div>
             <label htmlFor="co-change-reason-code" className={labelClass}>
               {t('co.change.reasonCode')}
@@ -107,6 +115,8 @@ const ChangeSection = ({
                 busy ||
                 reason === '' ||
                 Object.keys(edits).length === 0 ||
+                refusals.quantity !== null ||
+                refusals.needDate !== null ||
                 (changeRelease?.exceeds ?? false) ||
                 delayRefused !== null
               }
