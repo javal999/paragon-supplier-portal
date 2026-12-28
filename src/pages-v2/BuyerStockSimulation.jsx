@@ -48,7 +48,8 @@ import {
   QtyCell,
   shortfallQty,
   SIMULATE_ATOM,
-  SimulationDetail
+  SimulationDetail,
+  WaitingForAnswer
 } from './inventory/stockSimulationDisplay';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -428,6 +429,14 @@ const SimulationRow = ({
         ) : (
           <span className="text-text-tertiary">—</span>
         )}
+        {s ? (
+          <WaitingForAnswer
+            waiting={s.waitingForAnswer ?? 0}
+            free={s.freeToCallOff}
+            uom={r.uom}
+            testId={`sim-waiting-${key}`}
+          />
+        ) : null}
       </TableCell>
       <TableCell
         className="text-right whitespace-nowrap border-l border-border-subtle"
