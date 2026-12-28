@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { setUtMode } from '@lib/utMode';
 import i18n from '@lib/i18n';
 import { PTI_NAV, SUPPLIER_NAV, UTILITY_NAV, navFor } from './navConfig';
 import {
@@ -11,6 +12,8 @@ import {
 const t = i18n.getFixedT('en');
 
 describe('searchEntriesFor — the search reads the menus, not a second list', () => {
+  afterEach(() => setUtMode(false));
+
   it('lists every menu and user-menu path the viewer can reach, once', () => {
     const entries = searchEntriesFor('buyer', 'ALL');
     const paths = entries.map((e) => e.path);
@@ -42,6 +45,22 @@ describe('searchEntriesFor — the search reads the menus, not a second list', (
       ...UTILITY_NAV.supplier.map((i) => i.path)
     ]);
     expect(paths.some((p) => p.startsWith('/buyer/'))).toBe(false);
+  });
+
+  it('in user-test mode, a supplier cannot find the hidden pages', () => {
+    setUtMode(true);
+    const paths = searchEntriesFor('supplier', 'ALL').map((e) => e.path);
+    expect(paths).toContain('/supplier/forecasts');
+    for (const hidden of [
+      '/supplier/rfi',
+      '/supplier/rfq',
+      '/supplier/rfp',
+      '/supplier/invoices',
+      '/supplier/documents',
+      '/supplier/performance'
+    ]) {
+      expect(paths).not.toContain(hidden);
+    }
   });
 
   it('files user-menu pages under the user menu heading', () => {
