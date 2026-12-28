@@ -46,6 +46,11 @@
 - BR-10. The page lists every material with a published DA for the week, the open POs with a due response, the capacity groups in the horizon and the feedstock rows for the supplier. The confirmation record is per supplier × week. [Proposed]
 - BR-11. The DA figure is LTP A plus the week-1 safety order (DRC-2 BR-02). The buffers enter ROP Order, not DA (PSC-4 BR-06). [Owner, 2026-11-18, Q-13; DRC-2 BR-02]
 - BR-12. Zone Liability is the published DA inside the lead time; Zone Capacity is the demand after it (PEX-1). [PEX-1; Owner, 2026-11-18, Q-2]
+- BR-13. **Supplier weekly page [Owner, 2026-12-18, approved as built], MR !246.** The supplier confirms the week on one page with one "Confirm weekly data" tap. The tap writes every material not yet confirmed from the figures on screen, then the week. A row that is invalid saves nothing; a partial refusal stays on its row. No new verb is added.
+- BR-14. The supplier can confirm by uploading a `.xlsx` file made from a downloadable template. The upload goes through the same material confirm and dates it today.
+- BR-15. A material can carry several production runs (none, one, or more shown collapsed).
+- BR-16. Save as draft keeps unsaved edits in the browser for each supplier and week and sends nothing. Quantity fields show a thousands separator (3,000 in English, 3.000 in Indonesian).
+- BR-17. Feedstock is optional. A blank feedstock leaves the figure on record, and a material counts as confirmed on its stock alone. This amends UCX-D17, which counted a packaging material as confirmed only after its feedstock was confirmed. [Code: `weeklyConfirmationRules.js`, `weeklyConfirmationForm.js`, `weeklyDraft.js`, `weeklyTemplate.js`]
 
 **Edge cases.**
 - The Friday or the Wednesday is not a working day: the deadline moves by the same working-day count on the hub calendar. [Proposed]
@@ -62,6 +67,7 @@
 - AC-05. A first week with no submit is not a confirmation; after a first confirmation, a week with no submit is carried forward. [Q-5]
 - AC-06. A raw material with a monthly Foresight cadence shows the Foresight item only in its publication week. [REQ-E06-01 BR-02; Q-3]
 - AC-07. The page lists the materials with a published DA, the due POs, the capacity groups and the feedstock rows. [BR-10]
+- AC-08. One tap on a page of 3 unconfirmed materials writes all 3 and then the week; one invalid row among them saves nothing for that row and names its cause. A material with feedstock left blank counts as confirmed. A draft sends no command. [Owner, 2026-12-18, approved as built].
 
 **Data and integration.** Weekly confirmation per supplier × week: publication date, deadlines, the carried-forward values, the changed fields and who changed them, links to the stock, capacity, PO response and Foresight records.
 
@@ -147,6 +153,7 @@
 - BR-04. A material with no upload reads the computed total; a material with no FG plan and no upload reads "Not available". [Proposed]
 - BR-05. The 3 series are separate; the buffers read LTP A, LTP B and LTP Festive (PSC-4). [PSC-4; PEX-5 BR-01]
 - BR-06. A new upload marks the published DA out of date with its cause (PEX-6). [PEX-6]
+- BR-07. **SAP wide file [Owner, 2026-12-18, approved as built], MR !241 (build only).** Each LTP screen also reads an SAP wide CSV export: the material is `Component Code`, each `ww.yyyy` column is the Monday of that ISO week, and a component's rows add up per week. A bad quantity, week column, cell count or missing component code refuses the file and names the cause; unknown components and components with 2 units are listed as skipped. The reading rules after the component and quantity columns stay [Proposed] until the planner confirms them (BL-429; DECISION-GUIDE SAP-2 to SAP-5). [Code: `services/transitions/ltpSapFile.js`]
 
 **Edge cases.**
 - A material is used by an FG with no plan: the computed total leaves that FG out and says so. [Proposed]
@@ -261,6 +268,8 @@
 **Open items.** The 4 preset shapes are [Proposed] and can be adjusted by the planner.
 
 ### PSC-6 Feedstock reconcile and grace
+
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The owner ruled that the grace starts at the end of liability, not on the day the quantity first appears, and that the reconcile is weekly. BR-01, BR-06 and AC-01 below read from the end of liability. The 14-calendar-day length (PSC-D2) is unchanged. The reading of "end of liability" is question MFU-Q1 (BL-446), and the build still follows the first-appearance start until BL-438 lands.
 
 | Maps to | Phase | Priority | Business owner | Users | Status |
 |---|---|---|---|---|---|
