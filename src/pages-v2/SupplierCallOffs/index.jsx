@@ -115,7 +115,7 @@ const SupplierCallOffs = () => {
   };
   const { command, run, proposal, sendAnswer } = useCallOffResponse(panelForm, setPanelForm);
   // UCX-P3 (BL-364) — the one-step shipment notice: notice + draft ASN.
-  const mark = useMarkShipped({ asns, createAsnMutation });
+  const mark = useMarkShipped({ createAsnMutation });
   const crumb = [t('hub.nav.section.supplierOrders'), t('co.sup.title')];
   // REQ-E07-03 — the drill-through filter. The supplier's own read already
   // excludes drafts and dismissed drafts, so the predicate only narrows by PO.

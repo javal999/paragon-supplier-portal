@@ -39,18 +39,13 @@ export const fulfilmentCollaborationEn = {
   'fc.asn.trackingOrVehicle': 'Tracking or vehicle number',
   'fc.asn.shipDate': 'Ship date',
   // AIB-1 BR-03 / BR-04 (BL-348) — the ZWME021 inbound-upload identity.
+  // BL-474 — the hub assigns the sequence at submit; the form shows this notice.
   'fc.asn.sequence': 'Sequence',
-  // UCX-P3 (BL-364) — a visible hint under the field, never an (i) tip on a
-  // form field (UCX-D30; TL-D4 keeps the tip on column headers and labels).
-  'fc.asn.sequence.hint':
-    "Groups the lines of one ASN in PTI's receiving upload. Each ASN needs its own number. The next free number is filled in; you can change it.",
-  'fc.asn.sequence.inUse': 'In use: {{sequences}}.',
+  'fc.asn.sequence.assigned': 'Assigned when you submit',
   'fc.asn.externalId': 'Surat Jalan (External ID)',
   'fc.asn.externalId.hint':
     'The number printed on your delivery note (Surat Jalan) for this shipment.',
   'fc.asn.sequence.missing': '{{fields}} required before you can continue.',
-  'fc.asn.sequence.used':
-    'Sequence {{sequence}} already belongs to {{asnNumber}}. One sequence is one ASN — use another sequence.',
   'fc.asn.sequence.error.po': 'This line names PO {{value}} but the sequence names {{expected}}.',
   'fc.asn.sequence.error.deliveryDate':
     'This line delivers {{value}} but the sequence delivers {{expected}}.',
@@ -63,7 +58,7 @@ export const fulfilmentCollaborationEn = {
   'fc.asn.packingList': 'Packing list (optional)',
   'fc.asn.select.open': 'Open quantity',
   'fc.asn.submit.required':
-    'Ship date, expected arrival, sequence and Surat Jalan (External ID), and a batch number and shipped quantity for every line are required. Expiry is required for materials with a shelf-life check.',
+    'Ship date, expected arrival, Surat Jalan (External ID), and a batch number and shipped quantity for every line are required. Expiry is required for materials with a shelf-life check.',
   'fc.asn.detail.shipDate': 'Ship date',
   'fc.asn.detail.packingList': 'Packing list',
   'fc.asn.detail.overShipReason': 'Reason for shipping above the open quantity',
@@ -335,16 +330,11 @@ export const fulfilmentCollaborationId = {
   'fc.asn.trackingOrVehicle': 'Nomor resi atau nomor kendaraan',
   'fc.asn.shipDate': 'Tanggal kirim',
   'fc.asn.sequence': 'Sekuens',
-  // UCX-P3 (BL-364) — petunjuk terlihat di bawah kolom, bukan (i) pada kolom
-  // isian (UCX-D30; TL-D4 menyimpan (i) untuk judul kolom dan label).
-  'fc.asn.sequence.hint':
-    'Mengelompokkan baris satu ASN dalam unggahan penerimaan PTI. Setiap ASN memerlukan nomornya sendiri. Nomor kosong berikutnya terisi otomatis; Anda dapat mengubahnya.',
-  'fc.asn.sequence.inUse': 'Sudah dipakai: {{sequences}}.',
+  // BL-474 — nomor diberikan hub saat dikirim; formulir menampilkan pemberitahuan ini.
+  'fc.asn.sequence.assigned': 'Ditetapkan saat Anda mengirim',
   'fc.asn.externalId': 'Surat Jalan (ID Eksternal)',
   'fc.asn.externalId.hint': 'Nomor yang tercetak pada surat jalan Anda untuk pengiriman ini.',
   'fc.asn.sequence.missing': '{{fields}} wajib diisi sebelum melanjutkan.',
-  'fc.asn.sequence.used':
-    'Sekuens {{sequence}} sudah dipakai {{asnNumber}}. Satu sekuens adalah satu ASN — gunakan sekuens lain.',
   'fc.asn.sequence.error.po':
     'Baris ini menyebut PO {{value}} tetapi sekuens menyebut {{expected}}.',
   'fc.asn.sequence.error.deliveryDate':
@@ -357,7 +347,7 @@ export const fulfilmentCollaborationId = {
   'fc.asn.packingList': 'Packing list (opsional)',
   'fc.asn.select.open': 'Kuantitas terbuka',
   'fc.asn.submit.required':
-    'Tanggal kirim, perkiraan tiba, sekuens dan Surat Jalan (ID Eksternal), serta nomor batch dan kuantitas dikirim untuk setiap baris wajib diisi. Tanggal kedaluwarsa wajib untuk material dengan pemeriksaan umur simpan.',
+    'Tanggal kirim, perkiraan tiba, Surat Jalan (ID Eksternal), serta nomor batch dan kuantitas dikirim untuk setiap baris wajib diisi. Tanggal kedaluwarsa wajib untuk material dengan pemeriksaan umur simpan.',
   'fc.asn.detail.shipDate': 'Tanggal kirim',
   'fc.asn.detail.packingList': 'Packing list',
   'fc.asn.detail.overShipReason': 'Alasan mengirim melebihi kuantitas terbuka',

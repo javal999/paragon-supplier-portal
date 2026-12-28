@@ -31,8 +31,6 @@ const DRAFT = 'ASN-2026-901';
 /** The draft "Mark as shipped" opens for co-0006, added to the ASN store. */
 const seedDraft = () => {
   const c = /** @type {CallOff} */ (callOffStore.get('co-0006'));
-  // The sequence "Mark as shipped" prefills: the next free number for sup-007.
-  const sequence = nextFreeSequence(asnStore.all().filter((a) => a.supplierId === 'sup-007'));
   /** @type {ASN} */
   const draft = {
     asnNumber: DRAFT,
@@ -44,7 +42,6 @@ const seedDraft = () => {
     eta: c.needDate,
     // The drawer's step 1 sent the shipped date (the hub's today) with it.
     shipDate: DECLARED_PRESENT,
-    sequence,
     externalId: '',
     callOffId: c.id,
     details: {
@@ -94,13 +91,17 @@ const enterBatch = (material, value) => {
 
 describe('UCX-P3 — the draft ASN opens on its details and submits once', () => {
   it('shows the draft’s values, names every remaining gap, and submits THAT draft', async () => {
-    const { callOff: c, draft } = seedDraft();
+    const { callOff: c } = seedDraft();
     const before = asnStore.all().length;
+    const expectedSequence = nextFreeSequence(
+      asnStore.all().filter((a) => a.supplierId === 'sup-007')
+    );
     renderWithProviders(<SupplierShipments />, { identity: SUPPLIER, route: route(c) });
 
-    // Step 2 is current: the draft's sequence, arrival and quantity are there.
-    const sequence = await screen.findByLabelText('Sequence');
-    expect(sequence).toHaveValue(draft.sequence);
+    // BL-474 — step 2 shows the hub-assigned notice, never a sequence input.
+    await screen.findByLabelText(/^Estimated arrival/);
+    expect(screen.queryByLabelText('Sequence')).toBeNull();
+    expect(screen.getByText('Assigned when you submit')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Estimated arrival/)).toHaveValue(c.needDate);
     expect(screen.getByLabelText(`Shipped quantity for ${c.materialCode}`)).toHaveValue(
       String(c.quantity)
@@ -127,6 +128,8 @@ describe('UCX-P3 — the draft ASN opens on its details and submits once', () =>
     const submitted = /** @type {ASN} */ (asnStore.get(DRAFT));
     expect(submitted.trackingNumber).toBe('SMPL-TRK-UCX-1');
     expect(submitted.externalId).toBe('SJ-2026-9001');
+    // BL-474 — the hub assigns the number when the draft is submitted.
+    expect(submitted.sequence).toBe(expectedSequence);
     expect(submitted.lineItems).toEqual([
       expect.objectContaining({ materialCode: c.materialCode, lotNumber: 'LOT-UCX-1' })
     ]);
@@ -135,11 +138,8 @@ describe('UCX-P3 — the draft ASN opens on its details and submits once', () =>
   });
 });
 
-describe('UCX-P3 — a new ASN prefills the next free sequence (UCX-D13)', () => {
-  it('opens step 2 on the next free number, from the supplier’s live ASNs', async () => {
-    // The counter's arithmetic is pinned in `shipmentNotice.test.js`; this is
-    // the page's wiring: the prefilled value comes from the ASN read.
-    const expected = nextFreeSequence(asnStore.all().filter((a) => a.supplierId === 'sup-007'));
+describe('BL-474 — a new ASN shows the hub-assigned notice, not a prefilled field', () => {
+  it('opens step 2 with no sequence input and says "Assigned when you submit"', async () => {
     renderWithProviders(<SupplierShipments />, {
       identity: SUPPLIER,
       route: '/supplier/shipments?tab=create&po=po-007'
@@ -147,6 +147,8 @@ describe('UCX-P3 — a new ASN prefills the next free sequence (UCX-D13)', () =>
     const card = await screen.findByRole('button', { name: /PO-2025-00107/ });
     expect(card).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await waitFor(() => expect(screen.getByLabelText('Sequence')).toHaveValue(expected));
+    await screen.findByLabelText(/Surat Jalan/);
+    expect(screen.queryByLabelText('Sequence')).toBeNull();
+    expect(screen.getByText('Assigned when you submit')).toBeInTheDocument();
   });
 });

@@ -71,7 +71,7 @@ const submitAsn = (asnNumber, payload = {}) =>
       carrier: 'Sample Courier',
       trackingNumber: 'B 1 XY',
       eta: callOff().needDate,
-      sequence: asnNumber.replace(/\D/g, '').slice(-4),
+      // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the sequence.
       externalId: `SJ-${asnNumber}`,
       ...payload
     }

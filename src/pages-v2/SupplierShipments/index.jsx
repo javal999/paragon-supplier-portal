@@ -26,7 +26,6 @@ import EmptyState from '@components/ui-v2/EmptyState';
 /** @import { StatusFilter, TabKey } from './const' */
 import { OrderNotFound, PoFilterBanner, drilledPoId } from '../orders/PoDrillFilter';
 import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
-import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 import { CALL_OFF_PARAM, DRAFT_PARAM, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
 import { poSelection, readWizard } from './utils';
 import { useShipmentsData } from './hooks/useShipmentsData';
@@ -124,23 +123,10 @@ const SupplierShipments = () => {
   const startPoId = searchParams.get('tab') === 'create' ? drilledPoId(drill) : null;
   const startCallOffId = searchParams.get(CALL_OFF_PARAM);
   const startDraftNumber = searchParams.get(DRAFT_PARAM);
-  // UCX-P3 (BL-364) — UCX-D13: the sequence prefills the next free number once
-  // the ASN read resolves, and only while the field is still empty, so a
-  // supplier who cleared it is not overruled.
-  const sequenceSeeded = useRef(false);
-  useEffect(() => {
-    if (sequenceSeeded.current || asnsQuery.isPending) return;
-    if (startDraftNumber !== null) return; // the draft carries its own form
-    sequenceSeeded.current = true;
-    if (wizard.form.sequence.trim() === '') {
-      wizard.updateForm({ sequence: nextFreeSequence(asns) });
-    }
-    // `wizard.updateForm` is a fresh closure each render over a state setter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [asnsQuery.isPending, asns, startDraftNumber]);
   // UCX-P3 (BL-364) — "Complete the delivery details": the wizard opens on the
   // draft the call-off drawer already created, at its details step, and
-  // completes by submitting THAT draft (never a second ASN).
+  // completes by submitting THAT draft (never a second ASN). BL-474 — the
+  // draft carries no sequence; the hub assigns it when the ASN is submitted.
   const draftStartedFor = useRef('');
   useEffect(() => {
     if (startDraftNumber === null) return;
@@ -149,11 +135,9 @@ const SupplierShipments = () => {
     const asn = asns.find((a) => a.asnNumber === startDraftNumber && a.status === 'Draft');
     if (!asn) return;
     draftStartedFor.current = startDraftNumber;
-    sequenceSeeded.current = true;
     wizard.startFromDraft(
       asn,
-      SHIPPABLE_POS.find((p) => p.poNumber === asn.poReference),
-      nextFreeSequence(asns)
+      SHIPPABLE_POS.find((p) => p.poNumber === asn.poReference)
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startDraftNumber, asns, SHIPPABLE_POS, asnsQuery.isPending, posQuery.isPending]);
@@ -251,25 +235,17 @@ const SupplierShipments = () => {
     );
 
   const { form, updateForm } = wizard;
-  const {
-    selectedPO,
-    selectedCallOff,
-    wizardOpenLines,
-    wizardRead,
-    wizardWarnings,
-    sequencesInUse,
-    isStepValid
-  } = readWizard({
-    form,
-    shippablePos: SHIPPABLE_POS,
-    asns,
-    declaredBatches,
-    callOffViewList,
-    receipts,
-    // UCX-P3 — the draft being completed is not its own open quantity and not
-    // its own sequence clash.
-    ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {})
-  });
+  const { selectedPO, selectedCallOff, wizardOpenLines, wizardRead, wizardWarnings, isStepValid } =
+    readWizard({
+      form,
+      shippablePos: SHIPPABLE_POS,
+      asns,
+      declaredBatches,
+      callOffViewList,
+      receipts,
+      // UCX-P3 — the draft being completed is not its own open quantity.
+      ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {})
+    });
 
   /** @type {WizardStep[]} */
   const wizardSteps = [
@@ -304,7 +280,6 @@ const SupplierShipments = () => {
           wizardRead={wizardRead}
           declaredBatches={declaredBatches}
           callOff={selectedCallOff}
-          sequencesInUse={sequencesInUse}
         />
       )
     },
