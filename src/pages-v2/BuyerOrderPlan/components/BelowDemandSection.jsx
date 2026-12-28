@@ -16,7 +16,7 @@ import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useDemandAnticipation } from '@services/query/hooks';
 import { supplyGapRows } from '@services/transitions/supplyBelowDemandRules';
 /** @import { SupplyGapRow } from '@services/transitions/supplyBelowDemandRules' */
-import { draftNeedDate } from '../../orderPlan/orderPlanRelease';
+/** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 import { gapDraftKey } from '../hooks/useDraftGapCallOff';
 import { weekLabel } from '../utils';
 import OpenCallOffLink from '../../callOffs/OpenCallOffLink';
@@ -54,10 +54,10 @@ export const BELOW_DEMAND_FIRST_ROWS = 20;
 const rowKeyOf = (g) => `${g.supplierId}-${g.materialCode}-${g.week}`;
 
 /**
- * @param {{ today: string; drafts: ReturnType<typeof useDraftGapCallOff> }} props
+ * @param {{ drafts: ReturnType<typeof useDraftGapCallOff>; needDateFor: NeedDateFor }} props
  * @returns {React.ReactNode}
  */
-const BelowDemandSection = ({ today, drafts }) => {
+const BelowDemandSection = ({ drafts, needDateFor }) => {
   const { t } = useTranslation();
   const query = useDemandAnticipation();
   const planAvailability = useVerbAvailability('calloff:plan');
@@ -212,7 +212,9 @@ const BelowDemandSection = ({ today, drafts }) => {
                                   </Button>
                                   <span className="text-xs text-text-tertiary">
                                     {t('supplyGap.action.needDate', {
-                                      date: formatDate(draftNeedDate(g.week, today))
+                                      date: formatDate(
+                                        needDateFor(g.supplierId, g.materialCode).needDate
+                                      )
                                     })}
                                   </span>
                                 </div>

@@ -4,7 +4,7 @@ import { useToast } from '@hooks/useToast';
 import { useRefusalText } from '@hooks/useRefusalText';
 import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { SupplyGapRow, ProposedCallOff } from '@services/transitions/supplyBelowDemandRules' */
-import { draftNeedDate } from '../../orderPlan/orderPlanRelease';
+/** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 
 /**
  * The key of one proposed call-off of one gap.
@@ -18,8 +18,8 @@ export const gapDraftKey = (g, c) =>
  * CAP-12 BR-03 — the planner's act on a "Below demand anticipation" proposal:
  * draft the proposed call-off on its blanket line with the EXISTING `draft`
  * verb (the same one `useDraftCallOff` fires for a recommendation), with the
- * gap week's need date by the same rule (`draftNeedDate`: the week's Monday,
- * or today once that Monday has passed). No new write path.
+ * gap week's default need date from ROP Fisik (CLO-1, BL-460), the same rule
+ * as every other way of creating a call-off. No new write path.
  *
  * X-03: the draft carries NO `origin: 'engine'`. The gap is read from the
  * hub's own sample data (the LTP, SAP stock fixtures, hub POs and call-offs),
@@ -27,14 +27,14 @@ export const gapDraftKey = (g, c) =>
  * refusal on release does not apply to it; release stays on the Call-offs page
  * with its blanket-balance check, like any draft the planner types there.
  *
- * @param {string} today The SDC clock's date (`YYYY-MM-DD`).
+ * @param {NeedDateFor} needDateFor The shared default need date for a supplier × material.
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
  *   createDraft: (g: SupplyGapRow, c: ProposedCallOff) => Promise<void>;
  * }}
  */
-export const useDraftGapCallOff = (today) => {
+export const useDraftGapCallOff = (needDateFor) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const refusalText = useRefusalText();
@@ -52,7 +52,7 @@ export const useDraftGapCallOff = (today) => {
         poId: c.poId,
         poLineId: c.lineId,
         quantity: c.qty,
-        needDate: draftNeedDate(g.week, today),
+        needDate: needDateFor(g.supplierId, g.materialCode).needDate,
         type: 'forecast'
       });
       if (res.status === 'failed') {

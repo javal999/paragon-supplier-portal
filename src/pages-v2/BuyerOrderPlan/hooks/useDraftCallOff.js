@@ -5,7 +5,7 @@ import { useRefusalText } from '@hooks/useRefusalText';
 import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { Recommendation } from '@services/engine/orderSizing' */
 /** @import { UmbrellaLine } from '../components/RecActionCell' */
-import { draftNeedDate } from '../../orderPlan/orderPlanRelease';
+/** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 import { keyOf } from '../utils';
 
 /**
@@ -15,15 +15,15 @@ import { keyOf } from '../utils';
  * this page has drafted, by `keyOf` key, with the id of the call-off each one
  * created (IA-B13: the row links to that draft on Call-offs).
  *
- * @param {string} today The SDC clock's date (`YYYY-MM-DD`); a past week's need date moves to it.
  * @param {boolean} releaseWithheld X-03: the success toast says release will refuse the draft.
+ * @param {NeedDateFor} needDateFor The shared default need date for a supplier × material.
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
  *   createDraft: (r: Recommendation, line: UmbrellaLine) => Promise<void>;
  * }}
  */
-export const useDraftCallOff = (today, releaseWithheld) => {
+export const useDraftCallOff = (releaseWithheld, needDateFor) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const refusalText = useRefusalText();
@@ -41,7 +41,7 @@ export const useDraftCallOff = (today, releaseWithheld) => {
         poId: line.po.id,
         poLineId: line.line.id,
         quantity: r.quantity,
-        needDate: draftNeedDate(r.weekStart, today),
+        needDate: needDateFor(r.supplierId ?? '', r.materialCode).needDate,
         type: 'forecast',
         origin: 'engine'
       });

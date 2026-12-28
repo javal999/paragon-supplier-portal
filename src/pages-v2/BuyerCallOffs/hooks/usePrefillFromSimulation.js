@@ -1,4 +1,5 @@
 /** @import { CallOffForm, Panel, UmbrellaLine } from '../utils' */
+/** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -16,8 +17,16 @@ import { useSearchParams } from 'react-router-dom';
  * @param {boolean} isPending The call-off read is still loading.
  * @param {(f: CallOffForm) => void} setForm
  * @param {(p: Panel) => void} setPanel
+ * @param {NeedDateFor} needDateFor The shared default need date (CLO-1, BL-460).
  */
-export function usePrefillFromSimulation(allSections, posPending, isPending, setForm, setPanel) {
+export function usePrefillFromSimulation(
+  allSections,
+  posPending,
+  isPending,
+  setForm,
+  setPanel,
+  needDateFor
+) {
   const [prefillParams, setPrefillParams] = useSearchParams();
   const prefillSupplier = prefillParams.get('newFor');
   const prefillMaterial = prefillParams.get('material');
@@ -31,7 +40,13 @@ export function usePrefillFromSimulation(allSections, posPending, isPending, set
       .sort((a, b) => (b.remaining.remainingQty ?? 0) - (a.remaining.remainingQty ?? 0));
     const first = lines[0];
     if (first) {
-      setForm({ quantity: '', needDate: '', type: 'forecast', reason: '', comment: '' });
+      setForm({
+        quantity: '',
+        needDate: needDateFor(prefillSupplier, prefillMaterial).needDate,
+        type: 'forecast',
+        reason: '',
+        comment: ''
+      });
       setPanel({ kind: 'new', poId: first.po.id, lineId: first.line.id });
       // eslint-disable-next-line react-hooks/set-state-in-effect -- applies the simulation deep link once its data has loaded
       setPrefillMissing(null);

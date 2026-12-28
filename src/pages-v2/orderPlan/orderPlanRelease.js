@@ -35,13 +35,3 @@ export function umbrellaLineFor(pos, supplierId, materialCode) {
     );
   return hits[0] ?? null;
 }
-
-/**
- * The need date a draft carries: the Monday of the week the recommendation is
- * received, or today when that Monday has passed (the verb refuses a need date
- * in the past).
- * @param {string} weekStart
- * @param {string} today
- * @returns {string}
- */
-export const draftNeedDate = (weekStart, today) => (weekStart < today ? today : weekStart);
