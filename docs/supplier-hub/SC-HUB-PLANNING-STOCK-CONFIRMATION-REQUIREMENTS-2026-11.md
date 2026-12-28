@@ -44,7 +44,7 @@
 - BR-08. An API supplier's figures pre-fill the confirmation; the supplier confirms only the differences, and the changed fields are recorded as supplier changes. [Owner, 2026-11-18, Q-7]
 - BR-09. The DA is published weekly for every material. The Foresight commitment follows REQ-E06-01 BR-02: weekly for packaging, monthly for raw material. The Wednesday deadline applies to the DA confirmation and to a Foresight period only when that period is published. [REQ-E06-01 BR-02; Owner, 2026-11-18, Q-3]
 - BR-10. The page lists every material with a published DA for the week, the open POs with a due response, the capacity groups in the horizon and the feedstock rows for the supplier. The confirmation record is per supplier × week. [Proposed]
-- BR-11. The DA figure is LTP A plus the week-1 safety order (DRC-2 BR-02). The buffers enter ROP Order, not DA (PSC-4 BR-06). [Owner, 2026-11-18, Q-13; DRC-2 BR-02]
+- BR-11. The DA figure is LTP A plus the week-1 safety order (DRC-2 BR-02). The buffers enter ROP Order, not DA (PSC-4 BR-06). [Owner, 2026-11-18, Q-13; DRC-2 BR-02] **Amended 2026-12-28:** the safety order in week 1 is not mandatory every week [Owner, 2026-12-28; CLO-7 BR-01].
 - BR-12. Zone Liability is the published DA inside the lead time; Zone Capacity is the demand after it (PEX-1). [PEX-1; Owner, 2026-11-18, Q-2]
 
 **Edge cases.**
@@ -186,7 +186,7 @@
 
 **Business rules.**
 - BR-01. LTP A is the baseline for DA and ROP Order. The LTP choice (A, Festive or B) is retired as a DA input. [Owner, 2026-11-18, Q-13; model A]
-- BR-02. DA(w) = LTP A(w); week 1 also carries the safety order (DRC-2 BR-02 unchanged). [Owner, 2026-11-18; DRC-2 BR-02]
+- BR-02. DA(w) = LTP A(w); week 1 also carries the safety order (DRC-2 BR-02 unchanged). [Owner, 2026-11-18; DRC-2 BR-02] **Amended 2026-12-28:** the safety order in week 1 is not mandatory every week [Owner, 2026-12-28; CLO-7 BR-01].
 - BR-03. Protection Buffer = max(0, [AVG(LTP B over the lead-time weeks) − AVG(LTP A over them)]) × P, where P is a per-material cover setting, default 4 weeks. [M2-A13; Q-13]
 - BR-04. Strategic Buffer, festive component = the sum over the lead-time weeks of max(0, LTP Festive(w) − LTP A(w)). [M2-A14; Q-14]
 - BR-05. Material Buffer = the coverage weeks × the average weekly LTP A over the coverage window. It is the event-driven component of the Strategic Buffer. [M2-A15, M2-A16; Q-15]

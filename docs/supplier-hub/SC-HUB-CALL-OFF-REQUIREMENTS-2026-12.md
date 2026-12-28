@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. New: CLO-7). Previous: 1.0, 2026-12-28 |
+| Version | 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. A quantity that no open PO covers recommends no PR: CLO-2 BR-04. New: CLO-7). Previous: 1.0, 2026-12-28 |
 | Status | Rules marked [Owner, 2026-12-28] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
 | Sources | The owner's 8 call-off notes (2026-12-28, in Indonesian, section 1) and the owner's answers of the same day to 9 points. Version 1.1: the owner's later answers of the same day |
-| Covers | CLO-1 to CLO-7. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, CR-05, DRC-2, DRC-4, DRC-13, AIB-1 and PSC-6 |
+| Covers | CLO-1 to CLO-7. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, CR-05, DRC-2, DRC-4, DRC-13, AIB-1, PEX-5, PEX-7, PSC-1, PSC-4 and PSC-6 |
 | Build | The portal follows as separate work [Owner, 2026-12-28] |
 
 ## 1. The owner's notes
@@ -48,12 +48,12 @@
 - BR-01. A call-off belongs to 1 supplier and has 1 or more lines. Each line names 1 material, 1 PO line and 1 quantity. Different suppliers always get separate call-offs. This replaces "a call-off belongs to an umbrella PO" (REQ-E09-03 BR-01). [Owner, 2026-12-28]
 - BR-02. The quantity for a material is allocated to the oldest open PO line of that supplier and material, then to the next oldest. [Owner, 2026-12-28]
 - BR-03. A line cannot exceed the remaining quantity of its PO line (CR-04). The limit is checked per line, at draft and again at release. [Owner, 2026-12-28]
-- BR-04. When the open PO lines do not cover the quantity, the hub recommends a new PR in SAP for the rest. [Owner, 2026-12-28]
+- BR-04. When the open PO lines do not cover the quantity, the hub shows the missing quantity to MP. The call-off neither creates nor recommends a PR for it: ROP Order decides the PR (CLO-7 BR-03). This replaces version 1.0 of this rule. [Follows from the owner's decision of 2026-12-28 on CLO-7 BR-03]
 - BR-05. A remainder on the same supplier's next PO line is a second line on the same draft, not a second draft. This amends DRC-13 BR-07. A remainder on another supplier's PO line stays a separate draft. [Owner, 2026-12-28; the other-supplier part is Proposed]
 - BR-06. MP can change the PO line that a draft uses, with a reason. [Proposed]
 - BR-07. The automatic draft covers 1 material. MP can combine drafts of the same supplier into 1 call-off; its need date is the earliest of the combined drafts. [Proposed]
 - AC-01. PO A (older) has 1,200 left and PO B has 5,000 left. A call-off for 2,000 has 2 lines: 1,200 on PO A and 800 on PO B. [BR-02, BR-03, BR-05]
-- AC-02. PO A has 1,200 left and there is no other open PO line. The draft has 1 line for 1,200, and the hub recommends a PR for 800. [BR-04]
+- AC-02. PO A has 1,200 left and there is no other open PO line. The draft has 1 line for 1,200 and shows 800 as not covered. [BR-04]
 - AC-03. A line for 1,201 on PO A is refused, and the message names the PO line and the 1,200 that remain. [BR-03]
 
 ### CLO-3 Deliveries and ASNs
@@ -96,9 +96,9 @@
 
 ### CLO-7 Planning: safety order, order signal and PO On Hold
 
-- BR-01. The safety order in DA week 1 is not mandatory every week. The hub calculates it (DRC-7). MP keeps, changes or removes it for the week, or follows demand sensing. ROP Order still uses the calculated value. Amends DRC-2 BR-02. [Owner, 2026-12-28; the calculated value as the starting value is Proposed]
+- BR-01. The safety order in DA week 1 is not mandatory every week. The hub calculates it (DRC-7). MP keeps, changes or removes it for the week, or follows demand sensing. ROP Order still uses the calculated value. Amends DRC-2 BR-02, and PEX-5 BR-04, PSC-1 BR-11 and PSC-4 BR-02, which repeat it. [Owner, 2026-12-28; the calculated value as the starting value is Proposed]
 - BR-02. The DA page shows the safety order of the last 4 weeks, so MP sees when it is repeated. A change is stored with a reason. [Proposed]
-- BR-03. ROP Order is the only source for a new PR: PR quantity = ROP Order − PTI stock − open PO − open PR, never below 0. The difference between total DA and open PO is shown to MP and does not create a PR. Amends DRC-4 BR-02. [Owner, 2026-12-28]
+- BR-03. ROP Order is the only source for a new PR: PR quantity = ROP Order − PTI stock − open PO − open PR, never below 0. The difference between total DA and open PO is shown to MP and does not create a PR. Amends DRC-4 BR-02 and DRC-13 BR-02. [Owner, 2026-12-28]
 - BR-04. PO On Hold = open PO − plan not yet called off, never below 0. The plan runs from week 1 to the PO end date: DA inside the lead time, LTP A after it. Amends PSC-6 BR-03 and BR-04, and the formula in PEX-7 BR-01 that they use. [Owner, 2026-12-28]
 - BR-05. With several POs, the plan goes to the PO with the earliest end date first. Without an end date, the lead time is used and the figure is marked. [Proposed]
 - AC-01. LTP A 1,000, 1,000, 1,200 and 800 with a calculated safety order of 500: total DA is 4,500, or 4,000 when MP sets the safety order to 0. [BR-01]

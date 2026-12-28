@@ -167,7 +167,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 - BR-01. Three inputs per material: LTP A, LTP Festive and LTP B (quantities per week). All come from outside the hub (Mas Ghifari's system). The LTP choice is retired (PSC-4 BR-01) [Owner, 2026-11-18].
 - BR-02. Until a feed exists, the planner uploads them from a file on the DA page [Proposed]. Each upload is stamped with the uploader, date and source file name. LTP A replaces today's source, the Foresight commitment `forecastQty`; until LTP A is uploaded for a material, that source stays.
 - BR-03. The DA grid shows LTP A as today and adds two rows, LTP Festive and LTP B. DA reads LTP A; no row is marked as 'the row DA uses' (PSC-4 BR-02, BR-09) [Owner, 2026-11-18].
-- BR-04. DA(w) = LTP A(w); week 1 also carries the safety order (DRC-2 BR-02 unchanged). LTP Festive and LTP B are buffer inputs (PSC-4 BR-01, BR-02) [Owner, 2026-11-18].
+- BR-04. DA(w) = LTP A(w); week 1 also carries the safety order (DRC-2 BR-02 unchanged). LTP Festive and LTP B are buffer inputs (PSC-4 BR-01, BR-02) [Owner, 2026-11-18]. **Amended 2026-12-28:** the safety order in week 1 is not mandatory every week [Owner, 2026-12-28; CLO-7 BR-01].
 - BR-05. Strategic buffer = the sum over the lead-time weeks of max(0, LTP Festive − LTP A), plus the event-driven Material Buffer, added once to ROP Order (PSC-4 BR-04, BR-05) [Owner, 2026-11-18].
 - BR-06. Protection buffer = max(0, [AVG(LTP B over the lead-time weeks) − AVG(LTP A over them)]) × P, a quantity added once to ROP Order; P is the per-material cover setting, default 4 weeks (PSC-4 BR-03). The per-week LTP B − LTP A adder is retired. Tip: TL-D41 (supersedes TL-D40) [Owner, 2026-11-18].
 - BR-07. Retired 2026-11-18: the LTP choice is no longer a DA input. DA reads LTP A and the buffers read Festive and B (PSC-4 BR-01).
@@ -182,7 +182,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 - AC-01. Uploading LTP B marks ROP Order out of date with its cause and does not mark DA. Changing LTP A marks DA out of date; the next publication records the LTP A cause [Owner, 2026-11-18].
 
 **PEX-7 PO On Hold [M04 2; Table; Owner, 2026-11-05, Q7]**
-- BR-01. PO On Hold (supplier × material) = open PO quantity that DA over the horizon does not absorb: max(0, OSPO − Σ DA not yet called off over the horizon) [Proposed].
+- BR-01. PO On Hold (supplier × material) = open PO quantity that DA over the horizon does not absorb: max(0, OSPO − Σ DA not yet called off over the horizon) [Proposed]. **Amended 2026-12-28:** the plan runs up to the PO end date, not only over the horizon, with DA inside the lead time and LTP A after it [Owner, 2026-12-28; CLO-7 BR-04].
 - BR-02. The grace period starts on the day a PO On Hold quantity first appears [Proposed]. Its length is 14 calendar days by default, editable per supplier × material [Owner, 2026-11-18; supersedes PEX-D23 for the grace]. The no-movement period (BR-03) stays 14 working days.
 - BR-03. The "no stock movement" period for the FG option is 14 working days on the hub calendar by default, editable per supplier × material [Owner, 2026-11-05, Q7; working days: Owner, 2026-11-09, PEX-D23].
 - BR-04. Both settings live in the planner ledger `t_osipparam_set`, keyed `grace|<supplier>|<material>` and `noMove|<supplier>|<material>` (DRC-B49 pattern) [Proposed].
