@@ -89,7 +89,7 @@
 
 **Data and integration.** `ropSupplier` read model (`osipRopRules.js`); the question path of the supplier stock page; the run date from the engine run.
 
-**Open items.** MFU-Q2 (safety term). BL-385 and BL-432.
+**Open items.** MFU-Q2 (safety term). BL-385 and BL-471.
 
 ---
 

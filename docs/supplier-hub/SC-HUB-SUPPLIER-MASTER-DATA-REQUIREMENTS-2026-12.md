@@ -6,7 +6,7 @@
 | Date | 2026-12-03 |
 | Source | The weekly SC Hub meeting of 2026-12-03, point 3 "Master Data Management", cited `[MoM 3 Dec §3]`; the sheet "Parameter PM" (rows 94 to 110), cited `[Sheet]` with the sheet's own row number `No`; the owner's answers of 2026-12-03, cited `[Owner, 2026-12-03]` |
 | Code read | Local ref `gitlab/main` at `fa2e95f7` (2026-12-02). No fetch was run (this clone has no GitLab credentials), so merges after that commit are not seen. The checked-out tree was not used |
-| Covers | SMD-1 to SMD-5, decisions SMD-D1 to SMD-D7, questions SMD-Q1 to SMD-Q10, backlog BL-429 to BL-432, BL-433, BL-449 |
+| Covers | SMD-1 to SMD-5, decisions SMD-D1 to SMD-D7, questions SMD-Q1 to SMD-Q10, backlog BL-468 to BL-471, BL-433, BL-449 |
 | Extends | PEX-14 (master data catalogue, BL-278, on Hold); DRC-B30 (MDQ = MOQ default) |
 | Amends | REQ-E02 scope note (section 5.1 of the requirements); `FORECAST-ENGINE-FEED-SPEC.md` (a cross-reference, section 3) |
 | Waits on | The Material Planner (Mba Septi): the parameter list, the mandatory marks and the source and owner of each parameter. IT: the SAP feed and any Google Sheet access. Production and Supply Sustainability: the MADR and SADR sources |
