@@ -24,8 +24,11 @@ import { mockGoodsReceipts } from '@data/mockGoodsReceipts';
 /** The one receipt whose ASN the store deliberately does not hold. */
 const DELIBERATE_MISMATCH = { receiptId: 'gr-016', asnNumber: 'ASN-2025-00416' };
 
-/** @param {GoodsReceipt} gr */
-const namesAnAsn = (gr) => gr.asnNumber !== '';
+/**
+ * @param {GoodsReceipt} gr
+ * @returns {gr is GoodsReceipt & { asnNumber: string }}
+ */
+const namesAnAsn = (gr) => typeof gr.asnNumber === 'string' && gr.asnNumber !== '';
 
 /** @type {Map<string, ASN>} */
 const heldByNumber = new Map(asnStore.all().map((a) => [a.asnNumber, a]));
@@ -107,7 +110,7 @@ describe('BL-139 — the sample receipts name ASNs the ASN read holds', () => {
       mockGoodsReceipts.find((g) => g.id === DELIBERATE_MISMATCH.receiptId)
     );
     expect(gr.asnNumber).toBe(DELIBERATE_MISMATCH.asnNumber);
-    expect(heldByNumber.has(gr.asnNumber)).toBe(false);
+    expect(heldByNumber.has(/** @type {string} */ (gr.asnNumber))).toBe(false);
     // And the other side of the probe: the neighbouring receipts DO resolve.
     expect(heldByNumber.has('ASN-2025-00415')).toBe(true);
     expect(heldByNumber.has('ASN-2025-00417')).toBe(true);
