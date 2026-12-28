@@ -4,6 +4,7 @@
 // the one parser refuses it by design (CR-18). The change and draft forms used
 // to leave the refused quantity out, send the rest, and report success.
 // BL-458 — a draft is released as saved, so unsaved changes hold the release.
+// BL-459 — Create after a refused row does not repeat the drafts already made.
 // Every walk that acts ends in the STORE, not only in the DOM.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -321,6 +322,26 @@ describe('the series form', () => {
       expect(drafts()).toEqual([
         [3000, '2026-09-07'],
         [2500, '2026-09-14'],
+        [1000, '2026-09-21']
+      ])
+    );
+  });
+
+  it('BL-459 — after a refused row, Create makes only the drafts that are still missing', async () => {
+    await openSeries('7000', '3000');
+    fireEvent.click(panel().getByRole('button', { name: 'Preview' }));
+    type(panel().getByLabelText('Need date for call-off 2'), '2026-01-05');
+    fireEvent.click(panel().getByRole('button', { name: 'Create 3 drafts' }));
+    const again = await panel().findByRole('button', { name: 'Create 2 drafts' });
+    expect(drafts()).toEqual([[3000, '2026-09-07']]);
+    // The refused row is now the first one left, with what was typed in it.
+    expect(panel().getByLabelText('Need date for call-off 1')).toHaveValue('2026-01-05');
+    type(panel().getByLabelText('Need date for call-off 1'), '2026-09-14');
+    fireEvent.click(again);
+    await waitFor(() =>
+      expect(drafts()).toEqual([
+        [3000, '2026-09-07'],
+        [3000, '2026-09-14'],
         [1000, '2026-09-21']
       ])
     );
