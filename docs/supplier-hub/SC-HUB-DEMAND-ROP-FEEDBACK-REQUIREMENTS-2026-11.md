@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **[Proposed].** Drafted 2026-11-27 from the team's working workbook. Nothing here is ruled. The only built behaviour cited is DRF-11, which the existing build already carries |
+| Status | **[Proposed].** Drafted 2026-11-27 from the team's working workbook. Nothing here is ruled. The only built behaviour cited is DRF-11, which the existing build already carries. **Amended 2026-12-28:** DRF-D11 is ruled (CLO-8 BR-06) |
 | Date | 2026-11-27 |
 | Source | `Coret-coret demand ROP.xlsx`, SharePoint site FSE Laboratory, file id `9759FB48-7672-4E65-82BC-555C6364B5E4`; 27 sheets, 16 visible; downloaded 2026-11-27. Cited `[Sheet, row]` |
 | Sheet author | Comments in the workbook carry Widara Novianti's name on six of eight cells, one threaded note reads "LT 4 pekan", and one comment is by Achmad Fahlevi |
@@ -312,6 +312,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Current state.** The app defines model A on the Capacity page: "Protection buffer = CEILING(uplift, production MPQ), uplift = LTP − average LTP of the 3 months before; never below 0. Levels 5, 6 and 7 only." The workbook writes a different formula. These are different definitions, not two bracket readings. Verified on the running build 2026-11-27.
 **Done when.** The owner picks one definition, and the app and the workbook agree.
 **Backlog.** BL-416, blocked by DRF-D11 (BL-423).
+**Amended 2026-12-28 (CLO-8 BR-06, `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`).** The owner picked the LTP B − LTP A formula, times the cover weeks and never below 0, for every page. BL-423 is closed.
 
 **DRF-34 — PIPO is recommended by the engine.**
 **Source.** [SAP, row 145, MoM 17/11/26 point 1]: "PIPO → 20-ZB-03 masuk ke continuous review dulu sebagai trigger PIPO, baru 20-ND-03 masuk ke level 2 → keluar rekomendasi qty order PIPO by engine OSIP." Point 2: it depends on tagging changes from PIV and RND.
@@ -361,7 +362,7 @@ Each decision blocks the rows named beside it. None is answered in the workbook.
 | DRF-D8 | **What are the alert criteria?** The sheet asks for defined criteria before the alert text is enriched | Material Planner | DRF-25 (BL-408) | [Q SCHUB, item 26] |
 | DRF-D9 | **Which process orders enter ROP Order, and which are covered by stock on hand, per level?** The SAP sheet's Eksis-versus-To-be table gives one treatment per level, with a revision point | Material Planner | DRF-2 (BL-385); DRF-30 (BL-413); DRF-32 (BL-415) | [SAP, rows 26–31] |
 | DRF-D10 | **How does the engine throttle ("ngeremnya gimana"), and why can the stock condition not be held at one time?** | Material Planner, Supply Lead | DRF-2 (BL-385); DRF-30 (BL-413) | [SAP, row 44] |
-| DRF-D11 | **Which protection buffer definition is right?** Model A, built: CEILING(uplift, production MPQ), uplift = LTP − the prior 3 months' average LTP, levels 5 to 7. The workbook: (Avg LTP B over LT − Avg LTP A over LT) × 4 weeks | Material Planner | DRF-33 (BL-416) | [LTP & Buffer, row 20]; verified on the app 2026-11-27 |
+| DRF-D11 | **Which protection buffer definition is right?** **Ruled 2026-12-28 (owner): (average LTP B − average LTP A) × cover weeks, on every page (CLO-8 BR-06).** Model A, built: CEILING(uplift, production MPQ), uplift = LTP − the prior 3 months' average LTP, levels 5 to 7. The workbook: (Avg LTP B over LT − Avg LTP A over LT) × 4 weeks | Material Planner | DRF-33 (BL-416) | [LTP & Buffer, row 20]; verified on the app 2026-11-27 |
 | DRF-D12 | **What ROP does the supplier see when the engine has none?** The fallback beside DRF-2 | Material Planner | DRF-2 (BL-385) | [Q SCHUB, item 6] |
 
 ---
@@ -438,7 +439,7 @@ Each call is mine, taken where no source settles the meaning. The owner can over
 | BL-419 | DRF-36 overstock rule and actions | Build | PTI | Transformation register |
 | BL-421 | DRF-38 CV refresh cadence and transition tagging | Build | Engine | Transformation register |
 | BL-422 | DRF-39 Make Warehouse Room scenario impact | Build | PTI | Later — D7 |
-| BL-423 | DRF-D11 protection buffer definition (model A vs workbook) | Decision | Team | Decision — with engine block |
+| BL-423 | DRF-D11 protection buffer definition (model A vs workbook) (closed 2026-12-28, BACKLOG section 6) | Decision | Team | Decision — with engine block |
 | BL-424 | DRF-D12 no-ROP fallback for the supplier | Decision | Team | Decision — with engine block |
 
 ---
