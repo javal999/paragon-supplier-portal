@@ -47,7 +47,7 @@
 import { OSIP_RULES } from './osipRules';
 import { COVER_WEEKS_MAX, COVER_WEEKS_MIN } from './bufferModelA';
 
-/** @typedef {'z' | 'g' | 'f' | 'pullAgreement' | 'bottleneckLeadTimeDays' | 'safetyStockOn' | 'protectionBufferOn' | 'coverWeeks' | 'coverageWeeks' | 'materialBufferOn' | 'grace' | 'noMove' | 'pipo' | 'maxPti' | 'autoAbsorbMaxPct' | 'autoCarryMaxPct'} OsipParam */
+/** @typedef {'z' | 'g' | 'f' | 'pullAgreement' | 'bottleneckLeadTimeDays' | 'safetyStockOn' | 'protectionBufferOn' | 'coverWeeks' | 'coverageWeeks' | 'materialBufferOn' | 'grace' | 'noMove' | 'pipo' | 'autoAbsorbMaxPct' | 'autoCarryMaxPct'} OsipParam */
 
 /** @typedef {'material' | 'supplier' | 'supplierMaterial' | 'materialClass'} OsipParamScope */
 
@@ -142,17 +142,11 @@ export const OSIP_PARAMS = Object.freeze({
     min: 0,
     max: 365
   }),
-  // PEX-8 BR-02/BR-03 FG data [Proposed, owner away 2026-11-10]: the PIPO flag
-  // per material (default no) and Max PTI per supplier × material (no default:
-  // with none, the FG cap cannot be computed). Set on the PO On Hold panel.
+  // PEX-8 BR-02 FG data [Proposed, owner away 2026-11-10]: the PIPO flag per
+  // material (default no). Set on the PO On Hold panel. BL-482d (CLO-8 BR-03,
+  // owner 2026-12-29): Max PTI is gone — the panel reads PTI's max stock
+  // (`ptiMaxStock`, one value per material, kept by the Material Planner).
   pipo: Object.freeze({ scope: 'material', question: 'PEX-8', boolean: true }),
-  maxPti: Object.freeze({
-    scope: 'supplierMaterial',
-    question: 'PEX-8',
-    integer: true,
-    min: 0,
-    max: 1_000_000_000
-  }),
   // PEX-12 [Proposed, owner away 2026-11-12; Mba Septi has not given values]:
   // the share of a line's open PO quantity (OSPO) that PO On Hold may be for
   // the hub to RECOMMEND auto absorb (as FG) or auto carry-over (spread). Per

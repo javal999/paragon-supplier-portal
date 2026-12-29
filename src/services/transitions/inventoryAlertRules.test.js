@@ -508,7 +508,9 @@ describe('PSC-5 BR-02 (BL-341) — PTI stock at or above the DRC-10 Max', () => 
       businessRoles: PERSONA_SYSTEM_ROLES.supplier,
       actor: NO_PERSON
     };
-    const key = 'ptiAtOrAboveMax|PK-PETB-8801|sup-007';
+    // BL-482d (CLO-8 BR-03): PK-PETB-8801's stock 30,000 is below the calculated
+    // max stock 41,800 (no alert); PK-PETB-8802's stock 55,000 is at or above 36,000.
+    const key = 'ptiAtOrAboveMax|PK-PETB-8802|sup-007';
     const ptiList = (await reads.getInventoryAlerts(buyer)).items;
     expect(ptiList.map((a) => a.key)).toContain(key);
     const supplierList = (await reads.getInventoryAlerts(supplier)).items;

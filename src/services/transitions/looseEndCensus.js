@@ -346,6 +346,19 @@ export const LOOSE_END_CENSUS = Object.freeze([
       'is a change with no quantity, never a delete. The verb is statePreserving, so the state is ' +
       'correctly declared terminal.'
   },
+  // ── ptiMaxStock (BL-482d) ─────────────────────────────────────────────────
+  {
+    entity: 'ptiMaxStock',
+    kind: 'initial-integrity',
+    subject: 'Maintained',
+    reason: 'substrate-only',
+    note:
+      'THE SAME DEGENERATE SINGLE-STATE LEDGER SHAPE AS THE SUPPLIER MAX STOCK: the entity IS one ' +
+      'material, addressed by its material code, and the first entry adds it — so there is no ' +
+      'separate creation verb to be an entry. Every change is a new row with its start date and ' +
+      'reason; nothing is edited or deleted. The verb is statePreserving, so the state is ' +
+      'correctly declared terminal.'
+  },
   // ── warehouseDecision (FUX-D3) ─────────────────────────────────────────────
   {
     entity: 'warehouseDecision',

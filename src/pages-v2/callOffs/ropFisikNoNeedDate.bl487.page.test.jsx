@@ -28,10 +28,13 @@ const PLANNER = { ...BUYER, businessRoles: SEEDED_SEAT_ROLES.buyer };
 const SLOW = { timeout: 15000 };
 const MAT = 'RM-STEAR-7300';
 const LINE = 'li-bl487';
+// BL-482d (CLO-8 BR-03): the calculated Max is 2,800, so the room at SOH 1,010
+// is 1,790 (was 390 KG under Max 1,400); the line has no MDQ, so the quantity
+// it would draft is the room.
 const EN =
-  'No draft for RM-STEAR-7300: 390 KG from Sample Fragrance House Indonesia, PO-2026-00128. The replenishment cycle is missing. Create the call-off and enter a need date.';
+  'No draft for RM-STEAR-7300: 1,790 KG from Sample Fragrance House Indonesia, PO-2026-00128. The replenishment cycle is missing. Create the call-off and enter a need date.';
 const ID =
-  'Tidak ada draf untuk RM-STEAR-7300: 390 KG dari Sample Fragrance House Indonesia, PO-2026-00128. Siklus pengisian belum tersedia. Buat call-off dan isi tanggal kebutuhan.';
+  'Tidak ada draf untuk RM-STEAR-7300: 1.790 KG dari Sample Fragrance House Indonesia, PO-2026-00128. Siklus pengisian belum tersedia. Buat call-off dan isi tanggal kebutuhan.';
 
 const sup003 = /** @type {{ country?: string }} */ (mockSuppliers.find((s) => s.id === 'sup-003'));
 const country = sup003.country;

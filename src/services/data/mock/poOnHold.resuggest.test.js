@@ -14,6 +14,7 @@ import { osipParamStore } from './stores/osipParamStore';
 import { callOffStore } from './stores/callOffStore';
 import { consumptionStore } from './stores/consumptionStore';
 import { maxStockStore } from '../../transitions/maxStock';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { sdcClock } from '../../sdc';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -46,6 +47,15 @@ const execute = (id) =>
     { ...planner, businessRoles: ['automation'] },
     { transitionId: 't_poonhold_execute', entity: 'poOnHoldDecision', entityId: id, payload: {} }
   );
+// BL-482d (CLO-8 BR-03) — PTI's max stock per material, entered by the planner.
+/** @param {number} quantity */
+const setPtiMax = (quantity) =>
+  svc.dispatch(planner, {
+    transitionId: 't_ptimaxstock_set',
+    entity: 'ptiMaxStock',
+    entityId: SMALL.materialCode,
+    payload: { quantity, startDate: '2026-08-31', reason: 'FG cap test' }
+  });
 /** @param {string} param @param {number | boolean | null} value */
 const setParam = (param, value) =>
   svc.dispatch(planner, {
@@ -67,7 +77,7 @@ async function roundOne() {
   });
   const probe = await live(SMALL);
   const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
-  await setParam('maxPti', 120 - base);
+  await setPtiMax(120 - base);
   expect((await suggest({ ...SMALL, option: 'fg' })).status).not.toBe('failed');
   await setParam('grace', 0);
   const r = await live(SMALL);
@@ -82,6 +92,7 @@ beforeEach(() => {
   osipParamStore.reset();
   consumptionStore.reset();
   maxStockStore.reset();
+  ptiMaxStockStore.reset();
   commandAuditSink.clear();
   sdcClock.reset();
 });
@@ -158,10 +169,9 @@ describe('Suggest again (PO On Hold remainder)', () => {
     // Round 1 used all of the FG cap (120), and what an earlier round absorbed counts
     // against it (owner ruling 2026-11-17), so a round 2 on the same cap would absorb 0
     // and write no key. Raise Max PTI by 80 so round 2 has room and its own key to test.
-    await setParam(
-      'maxPti',
-      Number(osipParamStore.valueOf(`maxPti|${SMALL.supplierId}|${SMALL.materialCode}`)) + 80
-    );
+    const current =
+      Number(ptiMaxStockStore.forMaterial(SMALL.materialCode).slice(-1)[0]?.quantity ?? 0) + 80;
+    await setPtiMax(current);
     // grace stays 0: round 2 is due the day it starts.
     await suggest({ ...SMALL, option: 'fg' });
     const newId = poOnHoldStore.all()[1]?.id ?? '';

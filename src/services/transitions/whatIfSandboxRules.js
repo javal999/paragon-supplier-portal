@@ -127,7 +127,12 @@ export const WHAT_IF_RULES = Object.freeze({
  * `sd`:  BL-210 — a typed SD for the safety order; null (or absent, a scenario
  *   saved before it existed) = computed per `sdSource` [Default B2].
  * `mpq`:  [Default, wave 2] MPQ = orderMultiple until the master data feed carries MPQ.
- * `maxOverride`:  A PTI Max typed by the planner; null = the system's Max (DRC-10).
+ * `maxOverride`:  PTI's max stock, the starting value of the plan (BL-482d: the
+ *   entered-or-calculated value in force); the planner may type another; null =
+ *   the system's Max (DRC-10).
+ * `maxSource`:  BL-482d — where the starting value came from: 'entered', or
+ *   'calculated' (not yet set, the calculated value is used). Absent in a
+ *   scenario saved before. The run ignores it.
  * `soh`:  PTI SOH per plant (DRC-D12), this supplier's share; `stockOnRecord` false = SAP holds no stock.
  * `ospoStart`:  The OSPO chain's start: last week's published OSPO when `previous`, else open PO not called off.
  * `newPoPrev` / `callOffPrev`:  Last planning week's additional PO and call-offs (the chain, [Default A9]).
@@ -159,6 +164,7 @@ export const WHAT_IF_RULES = Object.freeze({
  *   readonly moq: number;
  *   readonly koli: number | null;
  *   readonly maxOverride: number | null;
+ *   readonly maxSource?: 'entered' | 'calculated';
  *   readonly soh: Readonly<Record<PtiPlant, number>>;
  *   readonly stockOnRecord: boolean;
  *   readonly previous: boolean;
@@ -291,7 +297,7 @@ export const SWITCH_CATALOG = Object.freeze([
     path: 'osip.maxRule',
     question: 'B8',
     kind: 'choice',
-    options: ['deck', 'sheetGuidance'],
+    options: ['ropPlusMinDelivery', 'deck', 'sheetGuidance'],
     feeds: true
   },
   { path: 'osip.cvThreshold', question: 'C1', kind: 'number', feeds: false, note: 'cvOnly' },
@@ -843,7 +849,10 @@ export function runWhatIf(inputs, switches = DEFAULT_SWITCHES, reading = WHAT_IF
               }
             ]
           : [];
-      const allocation = allocateCallOffs({ max, soh: level, openSupply, lines }, trigRules);
+      const allocation = allocateCallOffs(
+        { max, ropFisik: ropF, soh: level, openSupply, lines },
+        trigRules
+      );
       const step = triggerStep(
         prev,
         {

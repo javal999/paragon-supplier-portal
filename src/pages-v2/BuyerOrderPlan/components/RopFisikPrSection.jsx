@@ -72,6 +72,14 @@ const PrRecommendations = () => {
                 </TableCell>
                 <TableCell className="align-top text-right">
                   <Data>{f.max === null ? '—' : formatNumber(f.max)}</Data>
+                  {f.maxSource === 'calculated' ? (
+                    <span
+                      className="block text-xs text-text-tertiary"
+                      data-testid={`op-rop-fisik-pr-max-source-${r.materialCode}`}
+                    >
+                      {t('co.trigger.maxCalculated')}
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="align-top">
                   <StatusPill variant="warning">

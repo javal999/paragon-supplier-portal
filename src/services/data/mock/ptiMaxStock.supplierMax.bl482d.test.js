@@ -22,8 +22,11 @@ const buyer = {
   actor: NO_PERSON
 };
 const PAIR = 'sup-007|PK-PETB-8801';
-const rowOf = async () =>
-  (await reads.getFixedStockReconcile(buyer)).items.find((r) => r.key === PAIR);
+const rowOf = async () => {
+  const row = (await reads.getFixedStockReconcile(buyer)).items.find((r) => r.key === PAIR);
+  if (!row) throw new Error(`feedstock reconcile row ${PAIR} missing`);
+  return row;
+};
 
 beforeEach(() => {
   maxStockStore.reset();

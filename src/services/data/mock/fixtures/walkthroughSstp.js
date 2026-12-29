@@ -74,7 +74,7 @@ export const SSTP = Object.freeze({
  * The pair's purchasing figures from the sheet. The app reads them where it
  * reads every pair's: lead time and MOQ/MPQ from the engine source, koli from
  * the engine's units per pallet, SOH and ROP Fisik (SAP's ROP) from PTI stock,
- * Max PTI from the OSIP values ledger (`maxPti`).
+ * PTI's max stock (`t_ptimaxstock_set`, BL-482d).
  */
 export const SSTP_FIGURES = Object.freeze({
   /** Excel B29 — 5 weeks. */

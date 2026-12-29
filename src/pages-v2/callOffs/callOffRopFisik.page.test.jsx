@@ -4,8 +4,9 @@
 // provisional label (F1 and the ROP questions) and where the SOH comes from.
 // The planner approves it by releasing it, which ends in the store.
 //
-// RM-STEAR-7300 on the sample data: ROP Fisik 1,400, Max 1,400, MPQ 25; an SOH
-// update of 1,010 drafts 375 KG on PO-2025-00116 (see callOffTrigger.test.js).
+// RM-STEAR-7300 on the sample data: ROP Fisik 1,400, Max 2,800 (BL-482d: the
+// calculated value, 1,400 + 1 minimum delivery 1,400), MPQ 25; an SOH update of
+// 1,010 drafts 1,400 KG on PO-2025-00116 (see callOffTrigger.test.js).
 import { afterEach, describe, expect, it } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, BUYER } from '@test/test-utils';
@@ -66,7 +67,10 @@ describe('BL-199 — a draft made at ROP Fisik on the Call-offs page', () => {
     );
     expect(p.getByTestId('calloff-trigger-soh')).toHaveTextContent('1,010 KG');
     expect(p.getByTestId('calloff-trigger-rop-fisik')).toHaveTextContent('1,400 KG');
-    expect(p.getByTestId('calloff-trigger-max')).toHaveTextContent('1,400 KG');
+    expect(p.getByTestId('calloff-trigger-max')).toHaveTextContent('2,800 KG');
+    expect(p.getByTestId('calloff-trigger-max-source')).toHaveTextContent(
+      'Calculated, not yet set'
+    );
     // [Team F5] the minimum delivery: MOQ 1,250 rounded to the 700 pallet.
     expect(p.getByTestId('calloff-trigger-quantity')).toHaveTextContent('1,400 KG');
     expect(p.getByTestId('calloff-trigger-min-delivery')).toHaveTextContent('1,400 KG');

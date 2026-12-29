@@ -464,6 +464,10 @@ export const processFlowPurposeEn = {
     'The most a supplier may hold for PTI of one material, agreed with the supplier. It is shown on the feedstock reconcile.',
   'processFlows.purpose.t_maxstock_set':
     'Procurement sets, changes or clears the maximum stock of one supplier and material. Every change is kept with the value before it, so the maximum that stood at any time can be read back.',
+  'processFlows.purpose.entity.ptiMaxStock':
+    'PTI’s maximum stock of one material, entered and adjusted by the Material Planner with a start date and a reason. Until a value is in force, the calculated value (ROP Fisik + 1 minimum delivery) is used and marked calculated. Every change is a new row in a history; nothing is overwritten.',
+  'processFlows.purpose.t_ptimaxstock_set':
+    'The Material Planner enters or changes PTI’s maximum stock of one material, with a start date and a reason. Every reader of PTI’s maximum stock follows it: the call-off draft, the max stock alert, Safety stock targets, PO On Hold and the What-if sandbox. Nothing is sent to SAP or a supplier.',
 
   // ── supplierApplication ──────────────────────────────────────────────
   'processFlows.purpose.entity.supplierApplication':
@@ -1160,6 +1164,10 @@ export const processFlowPurposeId = {
     'Jumlah terbanyak yang boleh dipegang pemasok untuk PTI atas satu material, sesuai kesepakatan dengan pemasok. Angka ini ditampilkan pada rekonsiliasi feedstock.',
   'processFlows.purpose.t_maxstock_set':
     'Procurement menetapkan, mengubah, atau menghapus stok maksimum satu pemasok dan material. Setiap perubahan disimpan beserta nilai sebelumnya, sehingga stok maksimum yang berlaku pada waktu mana pun dapat dibaca kembali.',
+  'processFlows.purpose.entity.ptiMaxStock':
+    'Stok maksimum PTI untuk satu material, yang diisi dan disesuaikan Perencana Material dengan tanggal mulai dan alasan. Sampai ada nilai yang berlaku, nilai terhitung (ROP Fisik + 1 minimum delivery) dipakai dan ditandai terhitung. Setiap perubahan menjadi baris baru dalam riwayat; tidak ada yang ditimpa.',
+  'processFlows.purpose.t_ptimaxstock_set':
+    'Perencana Material mengisi atau mengubah stok maksimum PTI untuk satu material, dengan tanggal mulai dan alasan. Semua pembaca stok maksimum PTI mengikutinya: draf call-off, peringatan stok maksimum, target safety stock, PO On Hold, dan sandbox What-if. Tidak ada yang dikirim ke SAP atau pemasok.',
 
   // ── supplierApplication ──────────────────────────────────────────────
   'processFlows.purpose.entity.supplierApplication':

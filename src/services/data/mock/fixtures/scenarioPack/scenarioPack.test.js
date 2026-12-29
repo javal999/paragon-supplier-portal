@@ -21,7 +21,7 @@ import {
   sohCheck,
   triggerStep
 } from '@services/transitions/callOffTriggerRules';
-import { fisikDemand, maxStock } from '@services/transitions/osipRules';
+import { OSIP_RULES, fisikDemand, maxStock } from '@services/transitions/osipRules';
 import {
   DEMAND_PRESET_RULES,
   DEMAND_PRESETS,
@@ -346,8 +346,11 @@ describe('scenarios S3, S4 and S6', () => {
     const s4 = byId('SCN-S4');
     expect(s4.expected.sandboxHorizonWeeks).toBe(WHAT_IF_RULES.horizonWeeks.PM);
     expect(WHAT_IF_RULES.horizonWeeks.PM).toBe(24);
-    expect(maxStock({ rop: 1_000, area: 'jabodetabek', koli: 144 })).toBe(1_008);
-    expect(maxStock({ rop: 1_000, area: 'import', moq: 30_000 })).toBe(30_000);
+    // The deck rule, kept through the switch (CLO-8 BR-03: the max stock is
+    // master data now; the deck rule stays as a switch for comparison).
+    const deck = { ...OSIP_RULES, maxRule: /** @type {const} */ ('deck') };
+    expect(maxStock({ rop: 1_000, area: 'jabodetabek', koli: 144 }, deck)).toBe(1_008);
+    expect(maxStock({ rop: 1_000, area: 'import', moq: 30_000 }, deck)).toBe(30_000);
   });
 
   it('S6: the NPD branch and the no-consumption read', () => {

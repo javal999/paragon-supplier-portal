@@ -36,7 +36,16 @@
 /** @import { OsipRules, SupplyArea } from './osipRules' */
 /** @import { OsipSafetyFigures, OsipSafetyInput } from './osipSafetyRules' */
 /** @import { LeadTimeStep, LeadTimeStepId } from '../engine/types' */
-import { OSIP_RULES, ceilingTo, cycleStock, maxStock, ropFisik, ropOrder } from './osipRules';
+import {
+  OSIP_RULES,
+  ceilingTo,
+  cycleStock,
+  maxRoundingUnit,
+  maxStock,
+  ropFisik,
+  ropOrder
+} from './osipRules';
+import { deliveryQuantity } from './callOffTriggerRules';
 import { bufferModelA, protectionAdder } from './bufferModelA';
 /** @import { BufferModelA } from './bufferModelA' */
 
@@ -211,6 +220,24 @@ const figure = (value, unavailable) => ({
 });
 
 /**
+ * CLO-8 BR-03 (BL-482d) — the minimum delivery of one supplier, as the hub
+ * drafts it (`deliveryQuantity`): the MDQ — MOQ while the master carries no MDQ
+ * [Default] — rounded up to the box size max stock rounds to (koli local, MOQ
+ * import; none under the sheet rule). Null when the supplier has no MDQ.
+ * @param {Pick<OsipRopInput, 'moq' | 'koli' | 'supplyArea'>} input
+ * @param {OsipRules} [rules]
+ * @returns {number | null}
+ */
+export function minimumDeliveryOf(input, rules = OSIP_RULES) {
+  const mdq = OSIP_ROP_READ.mdqSource === 'moq' && input.moq > 0 ? input.moq : null;
+  const roundTo = maxRoundingUnit(
+    { area: input.supplyArea, koli: input.koli, moq: input.moq },
+    rules
+  );
+  return deliveryQuantity({ mdq, roundTo });
+}
+
+/**
  * DRC-10 — ROP Order, ROP Fisik (by level), Max and the supplier-side ROPs of
  * one supplier × material.
  *
@@ -222,8 +249,13 @@ const figure = (value, unavailable) => ({
  *                6:    CEILING(daily LTP × 1 day, pallet), no safety (DRC-B5);
  *                demand, f and safety are `osipSafety`'s ROP Fisik figures, so
  *                an NPD material's demand is the NPD branch (BL-198).
- *   Max        = `maxStock` on ROP Fisik [Default B8]: local CEILING(ROP,
- *                koli), import CEILING(ROP, MOQ); koli = units per pallet.
+ *   Max        = `maxStock` on ROP Fisik [Default B8]: CLO-8 BR-03 (BL-482d)
+ *                ROP Fisik + this supplier's minimum delivery (MDQ rounded up
+ *                to the box size), rounded up as today: local koli, import
+ *                MOQ. The material's calculated max stock is
+ *                `calculatedMaxStock` (osipRules): the sum of ROP Fisik plus
+ *                the largest minimum delivery once, with its supplier's
+ *                rounding. koli = units per pallet.
  *   ROP Supplier = CEILING(demand × bottleneck lead time days, MPQ) [Team B10];
  *                no bottleneck lead time set: `NO_BOTTLENECK_LEAD_TIME`.
  *   ROP to principal = CEILING(demand × Σ leg days, MPQ), the leg per
@@ -325,7 +357,9 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
         : null;
   const area = /** @type {SupplyArea} */ (input.supplyArea);
   const roundBy = area === 'import' ? input.moq : pallet;
-  if (maxGap === null && rules.maxRule === 'deck' && !(roundBy > 0)) flags.push('NO_MAX_ROUNDING');
+  if (maxGap === null && rules.maxRule !== 'sheetGuidance' && !(roundBy > 0))
+    flags.push('NO_MAX_ROUNDING');
+  const minDelivery = minimumDeliveryOf(input, rules);
   const maxFig =
     maxGap === null
       ? figure(
@@ -335,7 +369,8 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
               area,
               koli: pallet,
               moq: input.moq,
-              cycleStock: ropFisikFig.cycle ?? 0
+              cycleStock: ropFisikFig.cycle ?? 0,
+              minDelivery
             },
             rules
           ),

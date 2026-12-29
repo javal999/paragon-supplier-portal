@@ -228,6 +228,7 @@ export const callOffsEn = {
   'co.trigger.soh': 'PTI stock on hand (SOH), all plants',
   'co.trigger.ropFisik': 'ROP Fisik',
   'co.trigger.max': 'Max Stock',
+  'co.trigger.maxCalculated': 'Calculated, not yet set',
   'co.trigger.openSupply': 'Released, not yet received',
   'co.trigger.quantity': 'Drafted quantity',
   'co.trigger.quantityBasis':
@@ -669,6 +670,7 @@ export const callOffsId = {
   'co.trigger.soh': 'Stok PTI (SOH), semua pabrik',
   'co.trigger.ropFisik': 'ROP Fisik',
   'co.trigger.max': 'Max Stock',
+  'co.trigger.maxCalculated': 'Dihitung, belum ditetapkan',
   'co.trigger.openSupply': 'Dirilis, belum diterima',
   'co.trigger.quantity': 'Kuantitas draf',
   'co.trigger.quantityBasis':

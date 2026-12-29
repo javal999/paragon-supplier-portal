@@ -47,7 +47,8 @@
 import { oldestFirst } from './blanketPoRules';
 import { isReleased } from './callOffRules';
 import { callOffLines } from './callOffLines';
-import { ceilingTo } from './osipRules';
+import { OSIP_RULES, calculatedMaxStock, ceilingTo } from './osipRules';
+/** @import { OsipRules, SupplyArea } from './osipRules' */
 
 /** DRC-D12 — the plants a PTI SOH record names. */
 /** @typedef {'J6' | 'J2'} PtiPlant */
@@ -186,8 +187,19 @@ export function sohCheck(records, ropFisik, rules = CALL_OFF_TRIGGER_RULES) {
 
 /**
  * One supplier's ROP Fisik and Max for the material, as `osipRops` gives them
- * (null when that figure is not available for the supplier).
- * @typedef {{ readonly supplierId: string; readonly ropFisik: number | null; readonly max: number | null }} SupplierRop
+ * (null when that figure is not available for the supplier). CLO-8 BR-03
+ * (BL-482d): `minimumDelivery`, the supply area and the rounding sizes feed
+ * the material's calculated max stock (`calculatedMaxStock`, osipRules).
+ * @typedef {{
+ *   readonly supplierId: string;
+ *   readonly ropFisik: number | null;
+ *   readonly max: number | null;
+ *   readonly minimumDelivery?: number | null;
+ *   readonly supplyArea?: SupplyArea | null;
+ *   readonly koli?: number | null;
+ *   readonly moq?: number;
+ *   readonly cycleStock?: number | null;
+ * }} SupplierRop
  */
 
 /**
@@ -196,15 +208,32 @@ export function sohCheck(records, ropFisik, rules = CALL_OFF_TRIGGER_RULES) {
  * (CAP-D11, DRC-B25), so the sum is the material's. A supplier without a
  * figure adds nothing and flags `PARTIAL_ROP`; with no figure at all the
  * material is not checked (null).
+ * CLO-8 BR-03 (BL-482d) — `max` is the calculated max stock of the material in
+ * one function (`calculatedMaxStock`): the sum of ROP Fisik plus the largest
+ * minimum delivery once, with that supplier's rounding — NOT the sum of the
+ * suppliers' own max figures.
  * @param {readonly SupplierRop[]} suppliers
+ * @param {OsipRules} [rules]
  * @returns {{ readonly ropFisik: number; readonly max: number; readonly flags: readonly TriggerFlag[] } | null}
  */
-export function materialRop(suppliers) {
-  const held = suppliers.filter((s) => s.ropFisik !== null && s.max !== null);
+export function materialRop(suppliers, rules = OSIP_RULES) {
+  const held = suppliers.filter((s) => s.ropFisik !== null);
   if (held.length === 0) return null;
+  const max = calculatedMaxStock(
+    held.map((s) => ({
+      supplierId: s.supplierId,
+      rop: s.ropFisik,
+      minDelivery: s.minimumDelivery ?? null,
+      area: s.supplyArea ?? null,
+      koli: s.koli ?? null,
+      moq: s.moq ?? 0,
+      cycleStock: s.cycleStock ?? null
+    })),
+    rules
+  );
   return {
     ropFisik: held.reduce((n, s) => n + /** @type {number} */ (s.ropFisik), 0),
-    max: held.reduce((n, s) => n + /** @type {number} */ (s.max), 0),
+    max: /** @type {number} */ (max),
     flags: held.length < suppliers.length ? ['PARTIAL_ROP'] : []
   };
 }
@@ -316,6 +345,7 @@ export function cappedQuantity(room, mpq, rules = CALL_OFF_TRIGGER_RULES) {
  *         `ROOM_BELOW_MPQ`.
  * @param {{
  *   readonly max: number;
+ *   readonly ropFisik?: number | null;
  *   readonly soh: number;
  *   readonly openSupply: number;
  *   readonly lines: readonly TriggerLine[];
@@ -331,8 +361,9 @@ export function allocateCallOffs(input, rules = CALL_OFF_TRIGGER_RULES) {
 
 /**
  * [Team F5] one call-off's quantity on a line: its MDQ rounded up to the max
- * stock rounding unit; null when the line has no MDQ.
- * @param {TriggerLine} line
+ * stock rounding unit; null when the line has no MDQ. `mdq` and `roundTo` only:
+ * the calculated PTI max stock reads it too (CLO-8 BR-03).
+ * @param {{ readonly mdq?: number | null; readonly roundTo?: number }} line
  * @returns {number | null}
  */
 export function deliveryQuantity(line) {
@@ -349,8 +380,13 @@ export function deliveryQuantity(line) {
  * (BR-02). A line with no MDQ falls back to the room rounded to its MPQ
  * (`fillToMax`'s quantity), flagged `NO_MDQ`. No line with balance: the PR is
  * the room, as before.
+ * CLO-8 BR-03 (BL-482d), owner 2026-12-29 — when stock plus open call-offs is
+ * at or below ROP Fisik (`ropFisik`), the hub still drafts 1 minimum delivery,
+ * also when max stock leaves no room (room 0): the minimum delivery decides
+ * the size of a delivery, also above max stock.
  * @param {{
  *   readonly max: number;
+ *   readonly ropFisik?: number | null;
  *   readonly soh: number;
  *   readonly openSupply: number;
  *   readonly lines: readonly TriggerLine[];
@@ -358,12 +394,13 @@ export function deliveryQuantity(line) {
  * @param {CallOffTriggerRules} rules
  * @returns {TriggerAllocation}
  */
-function minimumDelivery({ max, soh, openSupply, lines }, rules) {
+function minimumDelivery({ max, ropFisik = null, soh, openSupply, lines }, rules) {
   const room = Math.max(0, max - (soh + openSupply));
+  const atOrBelowRop = typeof ropFisik === 'number' && soh + openSupply <= ropFisik;
   /** @type {TriggerFlag[]} */
   const flags = [];
   const open = [...lines].sort(oldestFirst).filter((l) => l.balance > 0);
-  if (room <= 0) return { room, callOffs: [], prQty: 0, flags };
+  if (room <= 0 && !atOrBelowRop) return { room, callOffs: [], prQty: 0, flags };
   const first = open[0];
   if (!first) return { room, callOffs: [], prQty: room, flags };
   if (first.f === null) flags.push('NO_SUPPLY_AREA');
@@ -504,6 +541,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   readonly plants: readonly { readonly plant: PtiPlant; readonly soh: number }[];
  *   readonly ropFisik: number | null;
  *   readonly max: number | null;
+ *   readonly maxSource?: 'entered' | 'calculated';
  *   readonly openSupply: number;
  *   readonly room: number;
  *   readonly quantity: number;
@@ -593,11 +631,13 @@ export function triggerStep(
   if (!atOrBelow) return { state: 'above', armed: true, draft: false, prQty: 0 };
   if (pendingDraft) return { state: 'pending', armed, draft: false, prQty: 0 };
   if (!armed) return { state: 'waiting', armed, draft: false, prQty: 0 };
-  if (allocation.room <= 0) return { state: 'covered', armed, draft: false, prQty: 0 };
+  // CLO-8 BR-03 (BL-482d) — a call-off can be drafted with room 0 (at or below
+  // ROP Fisik and max stock leaves no room), so the call-offs are read first.
   if (allocation.callOffs.length > 0 && datedCallOffs === 0)
     return { state: 'noNeedDate', armed, draft: false, prQty: allocation.prQty };
   if (allocation.callOffs.length > 0)
     return { state: 'drafted', armed: everyCheck, draft: true, prQty: allocation.prQty };
+  if (allocation.room <= 0) return { state: 'covered', armed, draft: false, prQty: 0 };
   if (allocation.prQty > 0)
     return { state: 'prRecommended', armed: everyCheck, draft: false, prQty: allocation.prQty };
   return { state: 'belowMpq', armed, draft: false, prQty: 0 };

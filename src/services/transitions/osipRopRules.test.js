@@ -57,6 +57,13 @@ const pair = (over = {}) => ({
 const rops = (input, level, rules = OSIP_RULES) =>
   osipRops(input, osipSafety(input, rules), level, rules);
 
+/**
+ * The earlier deck Max rule, kept through the switch (CLO-8 BR-03, BL-482d:
+ * the team's slide examples keep the old rule through the switch).
+ * @type {import('./osipRules').OsipRules}
+ */
+const DECK = { ...OSIP_RULES, maxRule: 'deck' };
+
 describe('BL-196 — ROP Order, ROP Fisik, Max for one material, worked by hand', () => {
   const r = rops(pair(), 4);
 
@@ -68,8 +75,12 @@ describe('BL-196 — ROP Order, ROP Fisik, Max for one material, worked by hand'
     expect(r.ropFisik).toMatchObject({ value: 400, cycle: 200, level: 4, levelFallback: false });
   });
 
-  it('Max, local = CEILING(ROP Fisik 400, koli 240) = 480 [Default B8]', () => {
-    expect(r.max).toEqual({ value: 480, unavailable: null });
+  it('[Deck switch] Max, local = CEILING(ROP Fisik 400, koli 240) = 480', () => {
+    expect(rops(pair(), 4, DECK).max).toEqual({ value: 480, unavailable: null });
+  });
+
+  it('[CLO-8 BR-03 default] Max = CEILING(ROP Fisik 400 + 1 minimum delivery 480, koli 240) = 960', () => {
+    expect(r.max).toEqual({ value: 960, unavailable: null });
   });
 
   it('[Team B10] ROP Supplier = CEILING(107.14 a day × bottleneck 10 days, MPQ) = 1,100; none set: said so', () => {
@@ -106,7 +117,7 @@ describe('BL-196 — ROP Order, ROP Fisik, Max for one material, worked by hand'
       4
     );
     expect(imp.ropFisik.value).toBe(1000);
-    expect(imp.max.value).toBe(1200);
+    expect(rops(pair({ supplyArea: 'import' }), 4, DECK).max.value).toBe(1200);
     expect(imp.supplier.ropSupplier).toMatchObject({ value: 900, days: 8 });
     expect(imp.supplier.ropToPrincipal.unavailable).toBe('NOT_ON_ROUTE');
   });
@@ -138,9 +149,9 @@ describe('BL-196 — the level picks the ROP Fisik formula (DRC-D11, DRC-B5)', (
     expect(OSIP_ROP_READ.jitDays).toBe(1);
   });
 
-  it('Max follows the level: 5 → CEILING(500, 240) = 720; 6 → 240', () => {
-    expect(rops(pair(), 5).max.value).toBe(720);
-    expect(rops(pair(), 6).max.value).toBe(240);
+  it('[Deck switch] Max follows the level: 5 → CEILING(500, 240) = 720; 6 → 240', () => {
+    expect(rops(pair(), 5, DECK).max.value).toBe(720);
+    expect(rops(pair(), 6, DECK).max.value).toBe(240);
   });
 
   it('levels 1 and 2 have no formula: level 4 is used, flagged', () => {
@@ -161,17 +172,17 @@ describe('BL-196 — the level picks the ROP Fisik formula (DRC-D11, DRC-B5)', (
 });
 
 describe('BL-196 — Max rounding, local vs import, and the sheet variant', () => {
-  it('deck: local rounds to koli, import to MOQ', () => {
-    expect(rops(pair({ koli: 150 }), 4).max.value).toBe(450); // CEILING(400, 150)
-    expect(rops(pair({ supplyArea: 'import', moq: 700 }), 4).max.value).toBe(1400); // CEILING(1,000, 700)
+  it('deck switch: local rounds to koli, import to MOQ', () => {
+    expect(rops(pair({ koli: 150 }), 4, DECK).max.value).toBe(450); // CEILING(400, 150)
+    expect(rops(pair({ supplyArea: 'import', moq: 700 }), 4, DECK).max.value).toBe(1400); // CEILING(1,000, 700)
   });
 
   it('sheetGuidance: ROP Fisik 400 + its cycle 200 = 600', () => {
     expect(rops(pair(), 4, { ...OSIP_RULES, maxRule: 'sheetGuidance' }).max.value).toBe(600);
   });
 
-  it('no koli on a local supplier: rounded to a unit, flagged', () => {
-    const r = rops(pair({ koli: null }), 4);
+  it('deck switch, no koli on a local supplier: rounded to a unit, flagged', () => {
+    const r = rops(pair({ koli: null }), 4, DECK);
     expect(r.max.value).toBe(400);
     expect(r.flags).toContain('NO_MAX_ROUNDING');
   });

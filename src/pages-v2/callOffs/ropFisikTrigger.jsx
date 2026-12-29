@@ -192,6 +192,14 @@ export const RopFisikFigures = ({ callOff }) => {
         <dt className="text-text-tertiary">{t('co.trigger.max')}</dt>
         <dd>
           <Data data-testid="calloff-trigger-max">{figure(f.max)}</Data>
+          {f.maxSource === 'calculated' ? (
+            <span
+              className="block text-xs text-text-tertiary"
+              data-testid="calloff-trigger-max-source"
+            >
+              {t('co.trigger.maxCalculated')}
+            </span>
+          ) : null}
         </dd>
         <dt className="text-text-tertiary">{t('co.trigger.openSupply')}</dt>
         <dd>
