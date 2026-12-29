@@ -156,7 +156,7 @@ DRC-16 (daily FS reconcile) is merged into DRC-15a.
 
 **DRC-10 ROPs and Max** [PPT 11; Owner, 2026-10-16, B10]
 - **ROP Order** = LTP A × d + safety order + the Protection Buffer + the Strategic Buffer total (PSC-4 BR-06), where d = lead time PO→ETA. Its output is shown as the input to ZPE007 [Default B9]. The hub does not run ZPE007 [Owner, 2026-11-18]. **Amended 2026-12-29:** a protection buffer that the planner switched off for the material is not added [Owner, 2026-12-29; PEX-13 BR-05].
-- **ROP Fisik** = ceiling(demand × f) × MPQ + safety. **Amended 2026-12-29:** during CNY, Typhoon and the Ramadan festive period, PTI's part of the event stock is added [Owner, 2026-12-29; CLO-8 BR-04].
+- **ROP Fisik** = ceiling(demand × f) × MPQ + safety. **Amended 2026-12-29:** during CNY, Typhoon and the Ramadan festive period, PTI's part of the event stock is added [Owner, 2026-12-29; CLO-8 BR-04]. It counts per hub week, and once when events overlap [Proposed; CLO-8 BR-04].
   - Demand for an existing material = min(highest of the last 3 months' consumption, production capacity, LTP).
   - Demand for an NPD material = min(highest LTP over the next 3 months, production capacity) [Default B5].
 - **ROP Supplier** = demand × the supplier's bottleneck production lead time, queueing included: the supplier's total physical maximum stock. The lead time is a value per supplier × material with no default [Team, 2026-10-28, B10; owner ruling 2026-10-28].

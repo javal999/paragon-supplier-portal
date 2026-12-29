@@ -1881,7 +1881,7 @@ Two kinds of points went to the owner, each with a recommendation: open points o
 | CLO-7 BR-03 | Do released call-offs that have not arrived count in the PR quantity? | Yes. They are incoming supply and are subtracted until the goods arrive | CLO-7 BR-03. An overdue delivery still counts [Proposed] |
 | CLO-7 BR-03 | How does the planner see what is on its way? | As a clear breakdown per stage: confirmed, sent, waiting for quality control, and in production | CLO-7 BR-03. The four stages, and production as information only, are [Proposed] |
 | OAG-1 BR-08 | Does the open quantity go down when goods arrive without a call-off? | The PO closes after that delivery, and the rest is not used. The open quantity is then 0 | OAG-1 BR-08; CLO-7 BR-03. For a PO with one delivery, this replaces the reopening answer of 2026-11-02 (BL-71) |
-| CLO-8 BR-04 | During which events is PTI's part of the event stock added to ROP Fisik? | Chinese New Year, Typhoon and the Ramadan festive period. This is a first version, which the owner may adjust after use | CLO-8 BR-04; DRC-10; build BL-482. The dates are [Proposed] |
+| CLO-8 BR-04 | During which events is PTI's part of the event stock added to ROP Fisik? | Chinese New Year, Typhoon and the Ramadan festive period. This is a first version, which the owner may adjust after use | CLO-8 BR-04; DRC-10; build BL-482. The hub weeks, and the rule for events that overlap, are [Proposed] |
 | PEX-13 | Does ROP Order still hold the protection buffer when the planner switches it off for a material? | No. The switch takes the buffer out of ROP Order too | PEX-13 BR-05; CLO-8 BR-06; PSC-4 BR-06; build BL-484 |
 
 ## Sources
