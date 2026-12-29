@@ -427,27 +427,6 @@ export function callOffMaterialQty(c, materialCode) {
     .reduce((sum, l) => sum + l.quantity, 0);
 }
 
-/**
- * BL-461b — why a call-off cannot be shipped as one ASN yet, or null. Shipping
- * a call-off with lines on several POs comes with the ASN for several POs
- * (task 13C); until then it is blocked with this clear text. A call-off with
- * lines of several materials is blocked too, for the same reason.
- * @param {import('./callOffLines').CallOffLineSource & { readonly callOffNumber?: string }} c
- * @returns {string | null}
- */
-export function callOffShippingRefusal(c) {
-  const lines = callOffLines(c);
-  const poNumbers = [...new Set(lines.map((l) => l.poNumber).filter(Boolean))];
-  const materials = [...new Set(lines.map((l) => l.materialCode).filter(Boolean))];
-  if (poNumbers.length <= 1 && materials.length <= 1) return null;
-  const what =
-    poNumbers.length > 1
-      ? `several POs (${poNumbers.join(', ')})`
-      : `several materials (${materials.join(', ')})`;
-  const number = c.callOffNumber ?? '';
-  return `CALLOFF_SEVERAL_LINES: ${number} has lines on ${what}; shipping a call-off with lines on ${what} as one ASN is not built yet`;
-}
-
 /** A release measured against what remains, in the line's own basis. */
 /**
  * @typedef {{

@@ -16,6 +16,7 @@ import { asnBatchChanges } from '@services/transitions/asnBatchChange';
 import {
   asnLineRefusal,
   asnMaterialQty,
+  asnPoSequences,
   asnSequenceRead,
   availableBatches,
   batchAboveAvailable,
@@ -103,8 +104,12 @@ export const batchLineEntry = (b) => ({
 });
 
 /**
+ * `key`:  BL-462c — the form entry key (`<PO>|<material>` on a several-PO ASN; the material code otherwise).
+ * `poReference`:  BL-462c — the PO of the line on a several-PO ASN; absent on a one-PO form.
  * @typedef {object} OpenLine
  * @property {string} materialCode
+ * @property {string} [key]
+ * @property {string} [poReference]
  * @property {string} description
  * @property {string} uom
  * @property {number} open
@@ -195,6 +200,7 @@ export const batchModeOf = (entry, options) =>
 /**
  * @typedef {object} AsnLinesContext
  * @property {Pick<PurchaseOrder, 'poNumber' | 'lineItems'> | undefined} po
+ * @property {readonly Pick<PurchaseOrder, 'poNumber' | 'lineItems'>[]} [pos] -  BL-462c — every PO of a several-PO ASN (the line's PO is looked up by `poReference`).
  * @property {readonly ASN[]} asns
  * @property {string} [excludeAsn] -  The draft being submitted, left out of its own open quantity.
  * @property {readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]} [receipts] -  GR-1 / BL-71 — kept-open receipts reopen their missing quantity.
@@ -220,16 +226,35 @@ export const readLines = (entries, open, ctx) => {
   const po = ctx.po ?? { poNumber: '', lineItems: [] };
   /** @type {ReturnType<typeof readOne>[]} */
   const lines = [];
-  for (const l of open) {
-    const list = entries[l.materialCode] ?? [];
-    // Several batches ship together against the line's open quantity.
-    const materialQty = asnMaterialQty(
-      list.map((e) => ({ materialCode: l.materialCode, shippedQty: readQty(e?.qty ?? '') })),
-      l.materialCode
+  /**
+   * What the ASN ships of one material of ONE PO, over all its batches.
+   * @param {string} poReference
+   * @param {string} materialCode
+   */
+  const materialQtyOf = (poReference, materialCode) =>
+    asnMaterialQty(
+      open
+        .filter(
+          (l) => l.materialCode === materialCode && (l.poReference ?? po.poNumber) === poReference
+        )
+        .flatMap((l) =>
+          (entries[l.key ?? l.materialCode] ?? []).map((e) => ({
+            materialCode: l.materialCode,
+            shippedQty: readQty(e?.qty ?? '')
+          }))
+        ),
+      materialCode,
+      poReference
     );
+  for (const l of open) {
+    const list = entries[l.key ?? l.materialCode] ?? [];
+    const poReference = l.poReference ?? po.poNumber;
+    // Several batches ship together against the line's open quantity, per PO.
+    const materialQty = materialQtyOf(poReference, l.materialCode);
+    const linePo = ctx.pos?.find((p) => p.poNumber === poReference) ?? po;
     list.forEach((e, entryIndex) => {
       if (!e || e.qty.trim() === '') return;
-      lines.push(readOne(l, e, entryIndex, ctx, po, materialQty));
+      lines.push(readOne(l, e, entryIndex, ctx, linePo, materialQty));
     });
   }
   const stored = ctx.storedBatches ?? [];
@@ -240,6 +265,7 @@ export const readLines = (entries, open, ctx) => {
       ? asnBatchChanges(
           lines.map((x) => ({
             materialCode: x.input.materialCode,
+            ...(x.input.poReference ? { poReference: x.input.poReference } : {}),
             lotNumber: x.input.batchNumber,
             manufacturingDate: x.input.manufacturingDate,
             expiryDate: x.input.expiryDate,
@@ -255,6 +281,35 @@ export const readLines = (entries, open, ctx) => {
     line.batchChange = change;
     line.batchChangeMissing = change.reason === '';
   }
+  // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules through the
+  // SAME function the submit policy hook calls, so the form cannot drift from
+  // the verb (AR-11). BL-474 — the hub assigns the sequence at submit, so the
+  // read judges the number the hub will assign, never a typed one.
+  // BL-462c — a several-PO ASN gets one sequence per PO of the lines it sends.
+  const enteredPos = [
+    ...new Set(lines.map((l) => l.input.poReference ?? po.poNumber).filter(Boolean))
+  ];
+  const multiPo = enteredPos.length > 1;
+  const sequenceSource = {
+    poReference: enteredPos[0] ?? po.poNumber,
+    lineItems: lines.map((l) => ({ poReference: l.input.poReference ?? po.poNumber }))
+  };
+  const nextSequence = nextFreeSequence(ctx.asns);
+  const sequenceLines = lines.map((l) => ({
+    materialCode: l.line.materialCode,
+    ...(l.input.poReference ? { poReference: l.input.poReference } : {})
+  }));
+  const peers = ctx.asns
+    .filter((a) => a.status !== 'Cancelled' && a.asnNumber !== ctx.excludeAsn)
+    .flatMap((a) =>
+      asnPoSequences(a).map((sq) => ({
+        asnNumber: a.asnNumber,
+        sequence: sq.sequence,
+        externalId: a.externalId,
+        poReference: sq.poNumber,
+        eta: a.eta
+      }))
+    );
   return {
     lines,
     overCount: lines.filter((l) => l.over).length,
@@ -264,25 +319,15 @@ export const readLines = (entries, open, ctx) => {
     // an exception instead of submitting (the verb's own test).
     onlyShelfLife:
       !lines.some((l) => l.batchChangeMissing) && onlyShelfLifeRefused(lines.map((l) => l.refusal)),
-    // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules through the
-    // SAME function the submit policy hook calls, so the form cannot drift from
-    // the verb (AR-11). BL-474 — the hub assigns the sequence at submit, so the
-    // read judges the number the hub will assign, never a typed one.
     sequenceRead: asnSequenceRead({
-      sequence: nextFreeSequence(ctx.asns),
+      ...(multiPo
+        ? { sequences: asnPoSequences(sequenceSource, nextSequence) }
+        : { sequence: nextSequence }),
       externalId: ctx.externalId,
       poReference: po.poNumber,
       deliveryDate: ctx.eta,
-      lines: lines.map((l) => ({ materialCode: l.line.materialCode })),
-      peers: ctx.asns
-        .filter((a) => a.status !== 'Cancelled' && a.asnNumber !== ctx.excludeAsn)
-        .map((a) => ({
-          asnNumber: a.asnNumber,
-          sequence: a.sequence,
-          externalId: a.externalId,
-          poReference: a.poReference,
-          eta: a.eta
-        }))
+      lines: sequenceLines,
+      peers
     })
   };
 };
@@ -307,6 +352,7 @@ function readOne(l, e, entryIndex, ctx, po, materialQty) {
     materialCode: l.materialCode,
     shippedQty,
     lotNumber: batch,
+    ...(l.poReference !== undefined ? { poReference: l.poReference } : {}),
     ...(mfg ? { manufacturingDate: mfg } : {}),
     ...(e.expiry ? { expiryDate: e.expiry } : {}),
     ...(ctx.eta ? { eta: ctx.eta } : {})
@@ -335,6 +381,7 @@ function readOne(l, e, entryIndex, ctx, po, materialQty) {
     entryIndex,
     input: /** @type {AsnLineInput} */ ({
       materialCode: l.materialCode,
+      ...(l.poReference !== undefined ? { poReference: l.poReference } : {}),
       shippedQty,
       batchNumber: batch,
       ...(mfg ? { manufacturingDate: mfg } : {}),

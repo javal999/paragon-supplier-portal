@@ -8,7 +8,7 @@ import { useRefusalText } from '@hooks/useRefusalText';
 /** @import { AsnLinesRead, LineEntry } from '../../shipments/asnLines' */
 /** @import { AsnForm, TabKey } from '../const' */
 import { asnBatchChanges, storedBatchRefs } from '@services/transitions/asnBatchChange';
-import { openBatches } from '@services/transitions/callOffBatches';
+import { openBatches, poNumberOf } from '@services/transitions/callOffBatches';
 import { EMPTY_LINE } from '../../shipments/asnLines';
 import { deliveryPatch, draftForm, newAsnForm } from '../utils';
 
@@ -66,16 +66,20 @@ export function useAsnWizard({
       if (stored.length > 0) {
         const draftLines = asn.lineItems.map((li) => ({
           materialCode: li.materialCode,
+          ...(li.poReference ? { poReference: li.poReference } : {}),
           lotNumber: li.lotNumber,
           manufacturingDate: li.manufacturingDate,
           expiryDate: li.expiryDate,
           batchChangeReason: (asn.batchChanges ?? []).find(
-            (c) => c.materialCode === li.materialCode && c.newBatch.batchNumber === li.lotNumber
+            (c) =>
+              c.materialCode === li.materialCode &&
+              (c.poReference ?? li.poReference) === (li.poReference ?? c.poReference) &&
+              c.newBatch.batchNumber === li.lotNumber
           )?.reason
         }));
         const { changes } = asnBatchChanges(
           draftLines,
-          storedBatchRefs(stored),
+          storedBatchRefs(stored, poNumberOf(callOff)),
           asn.batchChanges ?? []
         );
         if (changes.some((c) => c.reason === '')) {
@@ -140,7 +144,10 @@ export function useAsnWizard({
       let createdNumber = draftAsn;
       if (createdNumber === null) {
         const createRes = await createAsnMutation.mutateAsync({
-          poReference: selectedPO.poNumber,
+          // BL-462c — the header PO is the first PO of the lines sent.
+          poReference:
+            wizardRead.lines.find((l) => l.input.poReference)?.input.poReference ??
+            selectedPO.poNumber,
           ...detail,
           lines: wizardRead.lines.map((l) => l.input),
           ...(form.packingList ? { packingListFile: form.packingList } : {}),

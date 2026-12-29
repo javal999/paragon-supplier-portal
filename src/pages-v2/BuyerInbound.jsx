@@ -16,6 +16,7 @@ import EmptyState from '@components/ui-v2/EmptyState';
 import { useASNs, useGoodsReceipts, useSuppliers } from '@services/query/hooks';
 import { useInboundAcknowledge } from '@services/query/commandHooks';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
+import { asnPoNumbers, asnPoSequences } from '@services/transitions/fulfilmentRules';
 import { sdcClock } from '@services/sdc/clock';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useRefusalText } from '@hooks/useRefusalText';
@@ -114,6 +115,9 @@ const InboundTable = ({ rows, suppliers, availability, pending, onAcknowledge })
               (sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0),
               0
             );
+            // BL-462c — a several-PO ASN shows every PO and each PO's sequence.
+            const poText = asnPoNumbers(row.asn).join(', ');
+            const seqs = asnPoSequences(row.asn);
             return (
               <tr
                 key={row.asn.asnNumber}
@@ -125,13 +129,21 @@ const InboundTable = ({ rows, suppliers, availability, pending, onAcknowledge })
                 </td>
                 <td className="py-2 pr-3 text-text-primary">{supplierName(row.asn.supplierId)}</td>
                 <td className="py-2 pr-3">
-                  <Data>{row.asn.poReference}</Data>
+                  <Data>{poText}</Data>
                 </td>
                 <td className="py-2 pr-3">
                   <Data>{row.asn.externalId ?? t('inbound.none')}</Data>
                 </td>
                 <td className="py-2 pr-3">
-                  <Data>{row.asn.sequence ?? t('inbound.none')}</Data>
+                  <Data>
+                    {seqs.length > 0
+                      ? seqs
+                          .map((s) =>
+                            seqs.length > 1 ? `${s.poNumber} · ${s.sequence}` : s.sequence
+                          )
+                          .join(', ')
+                      : t('inbound.none')}
+                  </Data>
                 </td>
                 <td className="py-2 pr-3">
                   <Data>{row.asn.eta ? formatDate(row.asn.eta) : t('inbound.none')}</Data>
@@ -240,6 +252,8 @@ const BuyerInbound = () => {
           (r) =>
             r.asn.asnNumber.toLowerCase().includes(q) ||
             r.asn.poReference.toLowerCase().includes(q) ||
+            asnPoNumbers(r.asn).some((po) => po.toLowerCase().includes(q)) ||
+            asnPoSequences(r.asn).some((s) => s.sequence.toLowerCase().includes(q)) ||
             r.asn.supplierId.toLowerCase().includes(q) ||
             (r.asn.externalId ?? '').toLowerCase().includes(q) ||
             (suppliers.find((s) => s.id === r.asn.supplierId)?.name ?? '').toLowerCase().includes(q)

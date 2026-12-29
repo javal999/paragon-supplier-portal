@@ -13,6 +13,7 @@ import StatusPill from '@components/ui-v2/StatusPill';
 import Button from '@components/ui-v2/Button';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { statusTone } from '@lib/statusTone';
+import { asnPoNumbers } from '@services/transitions/fulfilmentRules';
 
 /**
  * @typedef {object} DiscrepancySectionProps
@@ -73,7 +74,7 @@ const DiscrepancySection = ({
                 <Data className="text-xs font-bold text-text-primary">{asn.asnNumber}</Data>
               </TableCell>
               <TableCell>
-                <Data className="text-text-secondary">{asn.poReference}</Data>
+                <Data className="text-text-secondary">{asnPoNumbers(asn).join(', ')}</Data>
               </TableCell>
               <TableCell className="text-text-secondary">{asn.carrier}</TableCell>
               {/* BL-51 — the tracking number links to the 3PL's page, or is plain. */}

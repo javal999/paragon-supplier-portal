@@ -1206,6 +1206,7 @@ export function useRfqEngagementCommand() {
 /**
  * @typedef {object} GrCreateVars
  * @property {string} asnReference -  The parent shipment's ASN number (or a manual ASN ref).
+ * @property {string} [poReference] -  BL-462c — the PO of a several-PO ASN this receipt is for.
  * @property {InspectionResult[]} inspectionResults
  * @property {string} receivedDate
  * @property {string} receivedBy

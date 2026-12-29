@@ -13,7 +13,7 @@ import { statusLabelKey } from '@lib/statusLabel';
 /** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { StatusFilter } from '../const' */
-import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import { asnCoversPo, asnPoNumbers, isActiveAsn } from '@services/transitions/fulfilmentRules';
 import {
   poRoute,
   singleDeliveryActiveAsn,
@@ -96,7 +96,14 @@ const ShipmentsList = ({
     /** @type {Array<{ asn: ASN; match: LineMatch | null }>} */
     const out = [];
     for (const asn of inFilter) {
-      if (documentNumberMatches(q, [asn.asnNumber, asn.poReference, asn.trackingNumber])) {
+      if (
+        documentNumberMatches(q, [
+          asn.asnNumber,
+          asn.poReference,
+          ...asnPoNumbers(asn),
+          asn.trackingNumber
+        ])
+      ) {
         out.push({ asn, match: null });
         continue;
       }
@@ -115,7 +122,7 @@ const ShipmentsList = ({
   const pendingPOs = useMemo(() => {
     return confirmedPOs.filter((po) => {
       if (poRoute(po, callOffs) === 'callOffs') {
-        return !asns.some((a) => a.poReference === po.poNumber && isActiveAsn(a));
+        return !asns.some((a) => asnCoversPo(a, po.poNumber) && isActiveAsn(a));
       }
       if (singleDeliveryFinished(po, callOffs, receipts)) return false;
       return !singleDeliveryActiveAsn(po, callOffs, asns, receipts);

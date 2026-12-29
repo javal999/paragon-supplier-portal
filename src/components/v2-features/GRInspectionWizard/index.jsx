@@ -22,7 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { useEnumLabel } from '@hooks/useEnumLabel';
 import { statusLabelKey } from '@lib/statusLabel';
 import { enumLabelKey } from '@lib/priorityLabel';
-/** @import { Shipment, ASN } from '@services/data/types' */
+/** @import { Shipment, ASN, GoodsReceipt } from '@services/data/types' */
 /** @import { SettleFault } from '@services/transitions/settleFaults' */
 /** @import { EnforcementSetting } from '@lib/enforcement' */
 /** @import { ComplianceRegistryEntry } from '@services/data/types' */
@@ -59,6 +59,8 @@ import DispositionStep from './components/DispositionStep';
  *    wizard no longer reads the raw fixture.
  * @property {ASN[]} asns -  ASNs resolved through the service seam (asnStore-backed) — a live
  *    supplier-submitted ASN is a receivable GR source, not just fixture docks.
+ * @property {readonly GoodsReceipt[]} [goodsReceipts] -  BL-462c — the receipts on record: a PO of a
+ *    several-PO ASN that has its receipt is not offered again.
  * @property {readonly EnforcementSetting[]} enforcementSettings The append-only enforcement-setting LEDGER (CP-3 · E4), resolved through
  *   `useEnforcementSettings()` by the page and passed down.
  *
@@ -90,6 +92,7 @@ const GRInspectionWizard = ({
   initialAsnId,
   shipments,
   asns,
+  goodsReceipts,
   enforcementSettings,
   complianceRegistry
 }) => {
@@ -112,6 +115,7 @@ const GRInspectionWizard = ({
     initialAsnId,
     shipments,
     asns,
+    goodsReceipts,
     enforcementSettings,
     complianceRegistry
   });
@@ -143,6 +147,7 @@ const GRInspectionWizard = ({
           sources={draft.sources}
           manualNotFound={draft.manualNotFound}
           manualAsnMatch={draft.manualAsnMatch}
+          manualSources={draft.manualSources}
         />
       )
     },

@@ -9,7 +9,7 @@ import TableCell from '@components/ui-v2/TableCell';
 import TableRow from '@components/ui-v2/TableRow';
 import TrackingNumber from '@components/ui-v2/TrackingNumber';
 import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
-import { ASN_CANCELLABLE_STATES } from '@services/transitions/fulfilmentRules';
+import { ASN_CANCELLABLE_STATES, asnPoNumbers } from '@services/transitions/fulfilmentRules';
 /** @import { ASN } from '@services/data/types' */
 /** @import { AsnVerbs } from '../const' */
 import { STATUS_VARIANT } from '../const';
@@ -43,7 +43,7 @@ const AsnRow = ({
         <MatchedItemNote match={match} testId={`supplier-asn-match-${asn.asnNumber}`} />
       </TableCell>
       <TableCell pin="left" className="text-xs text-text-secondary whitespace-nowrap">
-        <Data>{asn.poReference}</Data>
+        <Data>{asnPoNumbers(asn).join(', ') || asn.poReference}</Data>
       </TableCell>
       <TableCell pin="left">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

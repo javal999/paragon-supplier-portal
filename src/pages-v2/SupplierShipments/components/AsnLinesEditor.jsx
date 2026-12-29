@@ -85,7 +85,14 @@ const AsnLinesEditor = ({
           </thead>
           <tbody>
             {found.map(({ item: l, match }) => {
-              const list = entries[l.materialCode] ?? [EMPTY_LINE];
+              // BL-462c — a several-PO form keys its entries by PO and material;
+              // a one-PO form keeps the material code as the key.
+              const lineKey = l.key ?? l.materialCode;
+              // The material as a label names it: with its PO when the form has several.
+              const labelMat = l.poReference
+                ? `${l.materialCode} (${l.poReference})`
+                : l.materialCode;
+              const list = entries[lineKey] ?? [EMPTY_LINE];
               const rows = list.length > 0 ? list : [EMPTY_LINE];
               const multi = rows.length > 1;
               // BL-140 — a value-limit line carries no quantity: it is raised
@@ -95,13 +102,14 @@ const AsnLinesEditor = ({
               // BL-479 — a rejected or closed line shows its state and its fields are disabled.
               const notOpen = l.state !== undefined && l.state !== 'open';
               return rows.map((e, idx) => {
-                const rowKey = idx === 0 ? l.materialCode : `${l.materialCode}-${idx + 1}`;
+                const rowKey = idx === 0 ? lineKey : `${lineKey}-${idx + 1}`;
                 const r =
                   read.lines.find(
-                    (x) => x.line.materialCode === l.materialCode && (x.entryIndex ?? 0) === idx
+                    (x) =>
+                      (x.line.key ?? x.line.materialCode) === lineKey && (x.entryIndex ?? 0) === idx
                   ) ??
                   (idx === 0
-                    ? read.lines.find((x) => x.line.materialCode === l.materialCode)
+                    ? read.lines.find((x) => (x.line.key ?? x.line.materialCode) === lineKey)
                     : undefined);
                 const bad = !!r && !r.qtyOk;
                 // "60.000" is refused because it reads two ways, not because it is zero.
@@ -126,7 +134,7 @@ const AsnLinesEditor = ({
                 // AIB-1 BR-05 (BL-348) — each failed line shows its sequence
                 // error, naming both values where two differ (AC-02: both POs).
                 const seqError = read.sequenceRead
-                  ? sequenceErrorFor(read.sequenceRead, l.materialCode)
+                  ? sequenceErrorFor(read.sequenceRead, l.materialCode, l.poReference)
                   : null;
                 // BL-326 — the expiry's mark, the note it names and the note's
                 // render all come from ONE reading, so the field can never name
@@ -143,17 +151,17 @@ const AsnLinesEditor = ({
                     ? `asn-expiry-${rowKey}-note`
                     : undefined;
                 const qtyLabel = multi
-                  ? t('fc.asn.shippedForN', { material: l.materialCode, n: idx + 1 })
-                  : t('fc.asn.shippedFor', { material: l.materialCode });
+                  ? t('fc.asn.shippedForN', { material: labelMat, n: idx + 1 })
+                  : t('fc.asn.shippedFor', { material: labelMat });
                 const expiryLabel = multi
-                  ? t('fc.asn.expiryForN', { material: l.materialCode, n: idx + 1 })
-                  : t('fc.asn.expiryFor', { material: l.materialCode });
+                  ? t('fc.asn.expiryForN', { material: labelMat, n: idx + 1 })
+                  : t('fc.asn.expiryFor', { material: labelMat });
                 const mfgLabel = multi
-                  ? t('fc.asn.mfgForN', { material: l.materialCode, n: idx + 1 })
-                  : t('fc.asn.mfgFor', { material: l.materialCode });
+                  ? t('fc.asn.mfgForN', { material: labelMat, n: idx + 1 })
+                  : t('fc.asn.mfgFor', { material: labelMat });
                 const reasonLabel = multi
-                  ? t('fc.asn.changeReasonForN', { material: l.materialCode, n: idx + 1 })
-                  : t('fc.asn.changeReasonFor', { material: l.materialCode });
+                  ? t('fc.asn.changeReasonForN', { material: labelMat, n: idx + 1 })
+                  : t('fc.asn.changeReasonFor', { material: labelMat });
                 const change = r?.batchChange ?? null;
                 const oldLabel = change
                   ? change.oldBatch
@@ -170,9 +178,18 @@ const AsnLinesEditor = ({
                         >
                           {l.materialCode}
                         </Data>
+                        {l.poReference && (
+                          <Data
+                            as="div"
+                            className="text-[length:var(--fs-label-3)] text-text-secondary"
+                            data-testid={`asn-line-po-${lineKey}`}
+                          >
+                            {l.poReference}
+                          </Data>
+                        )}
                         <div className="text-text-primary">{l.description}</div>
                         {notOpen && (
-                          <div className="mt-1" data-testid={`asn-line-state-${l.materialCode}`}>
+                          <div className="mt-1" data-testid={`asn-line-state-${lineKey}`}>
                             <StatusPill variant={l.state === 'closed' ? 'neutral' : 'warning'}>
                               {t(
                                 l.state === 'closed'
@@ -184,13 +201,10 @@ const AsnLinesEditor = ({
                             </StatusPill>
                           </div>
                         )}
-                        <MaterialMatchReason
-                          match={match}
-                          testId={`asn-line-match-${l.materialCode}`}
-                        />
+                        <MaterialMatchReason match={match} testId={`asn-line-match-${lineKey}`} />
                         {seqError && (
                           <div
-                            id={`asn-sequence-${l.materialCode}-invalid`}
+                            id={`asn-sequence-${lineKey}-invalid`}
                             role="alert"
                             className="mt-1 text-[length:var(--fs-label-3)] text-danger"
                           >
@@ -230,7 +244,7 @@ const AsnLinesEditor = ({
                         aria-describedby={qtyNoteIds.length ? qtyNoteIds.join(' ') : undefined}
                         disabled={locked || notOpen}
                         value={e.qty}
-                        onChange={(ev) => onChange(l.materialCode, { qty: ev.target.value }, idx)}
+                        onChange={(ev) => onChange(lineKey, { qty: ev.target.value }, idx)}
                         className={`${inputClass} min-w-[96px] ${locked ? 'opacity-60 cursor-not-allowed' : ''}`}
                       />
                       {locked && (
@@ -268,13 +282,13 @@ const AsnLinesEditor = ({
                     </td>
                     <td className="py-1.5 pr-2">
                       <BatchCell
-                        materialCode={l.materialCode}
+                        materialCode={labelMat}
                         entry={e}
                         options={batches[l.materialCode] ?? []}
                         disabled={notOpen}
                         multi={multi}
                         batchNo={idx + 1}
-                        onChange={(patch) => onChange(l.materialCode, patch, idx)}
+                        onChange={(patch) => onChange(lineKey, patch, idx)}
                       />
                       {/* BL-462b — a batch changed against the call-off's batch
                           data needs a reason; the one rule names old and new. */}
@@ -289,7 +303,7 @@ const AsnLinesEditor = ({
                             disabled={notOpen}
                             placeholder={t('fc.asn.batch.changeReasonPlaceholder')}
                             onChange={(ev) =>
-                              onChange(l.materialCode, { changeReason: ev.target.value }, idx)
+                              onChange(lineKey, { changeReason: ev.target.value }, idx)
                             }
                             className={`${inputClass} min-w-[160px]`}
                           />
@@ -315,7 +329,7 @@ const AsnLinesEditor = ({
                           value={e.manufacturingDate}
                           disabled={notOpen}
                           onChange={(ev) =>
-                            onChange(l.materialCode, { manufacturingDate: ev.target.value }, idx)
+                            onChange(lineKey, { manufacturingDate: ev.target.value }, idx)
                           }
                           className={inputClass}
                         />
@@ -331,9 +345,7 @@ const AsnLinesEditor = ({
                         aria-describedby={expiryNoteId}
                         value={e.expiry}
                         disabled={notOpen}
-                        onChange={(ev) =>
-                          onChange(l.materialCode, { expiry: ev.target.value }, idx)
-                        }
+                        onChange={(ev) => onChange(lineKey, { expiry: ev.target.value }, idx)}
                         className={inputClass}
                       />
                       {/* BL-326 — an unreadable date is refused by name HERE;

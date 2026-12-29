@@ -45,6 +45,7 @@ import { isNonBlank } from './shared';
  *
  * @typedef {{
  *   readonly materialCode: string;
+ *   readonly poReference?: string;
  *   readonly code: AsnSequenceErrorCode;
  *   readonly value: string;
  *   readonly expected: string;
@@ -110,6 +111,7 @@ import { isNonBlank } from './shared';
  *
  * @param {{
  *   sequence?: string;
+ *   sequences?: readonly { readonly poNumber: string; readonly sequence?: string }[];
  *   externalId?: string;
  *   poReference?: string;
  *   deliveryDate?: string;
@@ -120,6 +122,12 @@ import { isNonBlank } from './shared';
  * @returns {AsnSequenceRead}
  */
 export function asnSequenceRead(input) {
+  if (Array.isArray(input.sequences) && input.sequences.length > 0) {
+    return asnSequenceReadByPo({
+      ...input,
+      sequences: input.sequences
+    });
+  }
   const sequence = typeof input.sequence === 'string' ? input.sequence.trim() : '';
   const headerExternalId = typeof input.externalId === 'string' ? input.externalId.trim() : '';
   const headerPo = typeof input.poReference === 'string' ? input.poReference.trim() : '';
@@ -245,13 +253,168 @@ export function asnSequenceRead(input) {
 }
 
 /**
+ * BL-462c (CLO-3 BR-05) — a several-PO ASN: 1 sequence per PO, 1 PO per
+ * sequence stays. Each PO's lines must agree on the delivery date and the
+ * External ID; a peer holding a PO's sequence with another PO, date or
+ * External ID is refused naming both values, and one with the same values is
+ * `alreadyUsedBy`. BL-466 may change how a PO's sequence is given; that is
+ * `asnPoSequences`.
+ * @param {{
+ *   sequences: readonly { readonly poNumber: string; readonly sequence?: string }[];
+ *   externalId?: string;
+ *   poReference?: string;
+ *   deliveryDate?: string;
+ *   lines: readonly AsnSequenceLine[];
+ *   peers?: readonly AsnSequencePeer[];
+ *   excludeAsn?: string;
+ * }} input
+ * @returns {AsnSequenceRead}
+ */
+function asnSequenceReadByPo(input) {
+  const headerExternalId = typeof input.externalId === 'string' ? input.externalId.trim() : '';
+  const headerDate = typeof input.deliveryDate === 'string' ? input.deliveryDate.trim() : '';
+  const headerPo = typeof input.poReference === 'string' ? input.poReference.trim() : '';
+  const groups = input.sequences.map((s) => ({
+    poNumber: typeof s.poNumber === 'string' ? s.poNumber.trim() : '',
+    sequence: typeof s.sequence === 'string' ? s.sequence.trim() : ''
+  }));
+  const sequenceMissing = groups.some((g) => !isNonBlank(g.sequence));
+  const externalIdMissing = !isNonBlank(headerExternalId);
+  const lines = input.lines;
+  /** @type {AsnSequenceLineError[]} */
+  const errors = [];
+  /**
+   * @param {AsnSequenceLine} line
+   */
+  const valuesOf = (line) => ({
+    po: (line.poReference ?? headerPo).trim(),
+    deliveryDate: (line.deliveryDate ?? headerDate).trim(),
+    externalId: (line.externalId ?? headerExternalId).trim()
+  });
+  const groupByPo = new Map(groups.map((g) => [g.poNumber, g]));
+  /** The first line of each PO is that PO's sequence reference. */
+  const firstOfPo = new Map();
+  for (const line of lines) {
+    const v = valuesOf(line);
+    if (!groupByPo.has(v.po)) continue;
+    if (!firstOfPo.has(v.po)) firstOfPo.set(v.po, v);
+  }
+  const peers = (input.peers ?? []).filter(
+    (p) => isNonBlank(p.sequence) && p.asnNumber !== input.excludeAsn
+  );
+  let alreadyUsedBy = null;
+  for (const line of lines) {
+    if (sequenceMissing || externalIdMissing) continue;
+    const v = valuesOf(line);
+    const group = groupByPo.get(v.po);
+    if (!group) {
+      errors.push({
+        materialCode: line.materialCode,
+        poReference: v.po,
+        code: 'po',
+        value: v.po,
+        expected: groups[0]?.poNumber ?? headerPo
+      });
+      continue;
+    }
+    const first = firstOfPo.get(v.po) ?? v;
+    let refused = false;
+    if (first.deliveryDate !== v.deliveryDate) {
+      errors.push({
+        materialCode: line.materialCode,
+        poReference: v.po,
+        code: 'deliveryDate',
+        value: v.deliveryDate,
+        expected: first.deliveryDate
+      });
+      refused = true;
+    }
+    if (first.externalId !== v.externalId) {
+      errors.push({
+        materialCode: line.materialCode,
+        poReference: v.po,
+        code: 'externalId',
+        value: v.externalId,
+        expected: first.externalId
+      });
+      refused = true;
+    }
+    for (const peer of peers) {
+      if ((peer.sequence ?? '').trim() !== group.sequence) continue;
+      const pv = {
+        po: (peer.poReference ?? '').trim(),
+        deliveryDate: (peer.eta ?? '').trim(),
+        externalId: (peer.externalId ?? '').trim()
+      };
+      if (
+        pv.po === v.po &&
+        pv.deliveryDate === first.deliveryDate &&
+        pv.externalId === first.externalId
+      ) {
+        alreadyUsedBy = alreadyUsedBy ?? peer.asnNumber;
+        continue;
+      }
+      if (refused) break;
+      if (pv.po !== v.po) {
+        errors.push({
+          materialCode: line.materialCode,
+          poReference: v.po,
+          code: 'po',
+          value: v.po,
+          expected: pv.po
+        });
+        refused = true;
+      } else if (pv.deliveryDate !== first.deliveryDate) {
+        errors.push({
+          materialCode: line.materialCode,
+          poReference: v.po,
+          code: 'deliveryDate',
+          value: first.deliveryDate,
+          expected: pv.deliveryDate
+        });
+        refused = true;
+      } else if (pv.externalId !== first.externalId) {
+        errors.push({
+          materialCode: line.materialCode,
+          poReference: v.po,
+          code: 'externalId',
+          value: first.externalId,
+          expected: pv.externalId
+        });
+        refused = true;
+      }
+      if (refused) break;
+    }
+  }
+  return {
+    ok:
+      !sequenceMissing &&
+      !externalIdMissing &&
+      alreadyUsedBy === null &&
+      errors.length === 0 &&
+      lines.length > 0,
+    sequenceMissing,
+    externalIdMissing,
+    alreadyUsedBy,
+    lines: errors
+  };
+}
+
+/**
  * The error for one material, or `null` — the shape a line editor renders.
+ * BL-462c — with `poNumber`, an error found on another PO's line of the same
+ * material is not this line's.
  * @param {AsnSequenceRead} read
  * @param {string} materialCode
+ * @param {string} [poNumber]
  * @returns {AsnSequenceLineError | null}
  */
-export const sequenceErrorFor = (read, materialCode) =>
-  read.lines.find((e) => e.materialCode === materialCode) ?? null;
+export const sequenceErrorFor = (read, materialCode, poNumber) =>
+  read.lines.find(
+    (e) =>
+      e.materialCode === materialCode &&
+      (poNumber === undefined || !e.poReference || e.poReference === poNumber)
+  ) ?? null;
 
 /**
  * One sentence for a failure, naming both values where two differ. The screen's

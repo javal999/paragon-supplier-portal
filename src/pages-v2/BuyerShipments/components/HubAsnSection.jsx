@@ -10,6 +10,7 @@ import { formatDateTime } from '@lib/format';
 import { useReasonLabel } from '../../admin/reasonCodeDisplay';
 import { HUB_ASN_STATUS_VARIANT } from '../const';
 import { batchLabelText } from '../../shipments/batchChangeText';
+import { asnPoNumbers } from '@services/transitions/fulfilmentRules';
 
 /**
  * `match`: BL-473 — the line of the ASN a search matched, when an item is what
@@ -52,7 +53,7 @@ const HubAsnSection = ({ asns, hasAny, supplierById }) => {
             >
               <Data className="font-semibold text-text-primary">{a.asnNumber}</Data>
               <StatusPill variant={HUB_ASN_STATUS_VARIANT[a.status]}>{a.status}</StatusPill>
-              <Data className="text-text-secondary">{a.poReference}</Data>
+              <Data className="text-text-secondary">{asnPoNumbers(a).join(', ')}</Data>
               <span className="text-text-secondary">
                 {supplierById.get(a.supplierId)?.name ?? a.supplierId}
               </span>

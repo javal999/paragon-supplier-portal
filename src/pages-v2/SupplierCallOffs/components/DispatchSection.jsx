@@ -111,12 +111,6 @@ const DispatchSection = ({
     dispatchAvailability.kind === 'held' ? asnWizard.notice : dispatchAvailability;
   // BL-457 — the button stayed off without saying why a quantity is refused.
   const qtyRefusal = typedQuantityRefusal(form.dispatchQty);
-  // BL-461b — the ASN for a call-off with lines on several POs comes in task
-  // 13C; until then shipping it is blocked with a clear text.
-  const lines = callOffLines(selected.callOff);
-  const poNumbers = [...new Set(lines.map((l) => l.poNumber).filter(Boolean))];
-  const materials = new Set(lines.map((l) => l.materialCode).filter(Boolean));
-  const multiPo = poNumbers.length > 1 || materials.size > 1;
   // BL-462a — the deliveries of the call-off and where each one stands.
   const deliveries = selected.deliveries;
   const multi = deliveries.length > 1;
@@ -203,15 +197,7 @@ const DispatchSection = ({
           {t('co.markShipped.needsBatch', { n: (firstNeedsBatch?.seq ?? 0) + 1 })}
         </p>
       )}
-      {multiPo ? (
-        <p
-          role="note"
-          className="text-sm text-text-secondary"
-          data-testid="supplier-calloff-dispatch-multi-po"
-        >
-          {t('co.markShipped.multiPo', { pos: poNumbers.join(', ') })}
-        </p>
-      ) : !multi && firstDraft ? (
+      {!multi && firstDraft ? (
         // The mark landed: PTI has the heads-up and the draft waits for step 2.
         <DraftBlock selected={selected} d={deliveries[0]} n={1} multi={false} />
       ) : held ? (

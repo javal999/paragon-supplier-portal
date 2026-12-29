@@ -7,6 +7,7 @@ import TrackingNumber from '@components/ui-v2/TrackingNumber';
 import { AsnPlannerMarkers } from '../../shipments/CallOffWarnings';
 import { BlockedStockMarker, approvedIntoBlockedStock } from '../../shipments/ShelfLifeParts';
 import { batchLabelText } from '../../shipments/batchChangeText';
+import { asnLinesForPo } from '@services/transitions/fulfilmentRules';
 
 /**
  * @typedef {object} DrilledAsnSectionProps
@@ -17,7 +18,18 @@ import { batchLabelText } from '../../shipments/batchChangeText';
  * @property {string} [title]  The section heading; the drilled PO's by default.
  * @property {string} [emptyText]  What an empty list says; the drilled PO's by default.
  * @property {string} [testId]  The section's test id; `drill-asn-section` by default.
+ * @property {string} [poNumber]  BL-462c — the drilled PO: a several-PO ASN shows that PO's lines only.
  */
+
+/**
+ * Whether a drilled ASN shows its lines: the one open record, or (BL-462c) an
+ * ASN that covers several POs, where the drilled PO's own lines are the answer.
+ * @param {ASN} a
+ * @param {number} count
+ * @param {string | undefined} poNumber
+ */
+const showsLines = (a, count, poNumber) =>
+  count === 1 || (poNumber !== undefined && a.lineItems.some((li) => li.poReference));
 
 /**
  * The drilled PO's ASN list (REQ-E07-03), shown only while the page is
@@ -25,7 +37,7 @@ import { batchLabelText } from '../../shipments/batchChangeText';
  * out of `BuyerShipments.jsx` by the Phase 5 page split (no behaviour change).
  * @type {React.FC<DrilledAsnSectionProps>}
  */
-const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, testId }) => (
+const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, testId, poNumber }) => (
   <section
     className="border border-border-subtle rounded-lg bg-bg-surface mb-6 overflow-x-auto"
     data-testid={testId ?? 'drill-asn-section'}
@@ -61,14 +73,16 @@ const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, test
             />
             <Data className="text-text-secondary">{a.eta}</Data>
             {/* MR-6 BR-12 / FU-7 — Mismatch and "not in declared stock" on every row;
-                the one open record shows the batch marker on its lines instead. */}
+                a record that shows its lines has the batch marker on them instead. */}
             <div className="w-full">
               <AsnPlannerMarkers
-                asn={drilledAsns.length === 1 ? { ...a, lineItems: [] } : a}
+                asn={showsLines(a, drilledAsns.length, poNumber) ? { ...a, lineItems: [] } : a}
                 warnings={asnByNumber.get(a.asnNumber)?.warnings ?? []}
               />
             </div>
-            {drilledAsns.length === 1 && <DrilledAsnLines a={a} t={t} />}
+            {showsLines(a, drilledAsns.length, poNumber) && (
+              <DrilledAsnLines a={a} t={t} poNumber={poNumber} />
+            )}
           </li>
         ))}
       </ul>
@@ -82,14 +96,15 @@ const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, test
  * receipt into blocked stock (BR-09); then every batch the supplier changed
  * against the call-off's batch data, with the old batch, the new batch and the
  * reason (BL-462b, CLO-4 BR-04).
- * @type {React.FC<{ a: ASN; t: TFunction }>}
+ * BL-462c — with `poNumber`, the drilled PO's lines only.
+ * @type {React.FC<{ a: ASN; t: TFunction; poNumber?: string }>}
  */
-const DrilledAsnLines = ({ a, t }) => (
+const DrilledAsnLines = ({ a, t, poNumber }) => (
   <>
     <ul className="w-full mt-2 space-y-1">
-      {a.lineItems.map((li, i) => (
+      {(poNumber ? asnLinesForPo(a, poNumber) : a.lineItems).map((li, i) => (
         <li
-          key={`${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
+          key={`${li.poReference ?? ''}|${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
           className="text-text-secondary"
         >
           <Data>{li.materialCode}</Data> — {li.description} · <Data>{li.shippedQty}</Data>{' '}
@@ -137,11 +152,11 @@ const DrilledAsnLines = ({ a, t }) => (
         <div className="text-text-tertiary uppercase">{t('fc.asn.batchChanges.title')}</div>
         {a.batchChanges.map((c) => (
           <div
-            key={`${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
+            key={`${c.poReference ?? ''}|${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
             className="text-text-primary"
           >
             {t('fc.asn.batchChanges.entry', {
-              material: c.materialCode,
+              material: c.poReference ? `${c.materialCode} (${c.poReference})` : c.materialCode,
               old: c.oldBatch ? batchLabelText(t, c.oldBatch) : t('fc.asn.batch.noStored'),
               next: batchLabelText(t, c.newBatch),
               reason: c.reason

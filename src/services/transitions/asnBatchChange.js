@@ -22,8 +22,11 @@ import { oneRowPerBatch } from './callOffBatches';
 
 /**
  * One ASN line as this rule reads it.
+ * `poReference`:  BL-462c — the PO of the line on a several-PO ASN; absent on a
+ *   one-PO ASN (all lines share the header PO).
  * @typedef {{
  *   readonly materialCode: string;
+ *   readonly poReference?: string;
  *   readonly lotNumber?: string;
  *   readonly manufacturingDate?: string;
  *   readonly expiryDate?: string;
@@ -33,8 +36,11 @@ import { oneRowPerBatch } from './callOffBatches';
 
 /** One stored batch as this rule reads it. */
 /**
+ * `poReference`:  BL-462c — the PO number of the stored batch, so a batch of
+ *   PO A never pairs with an ASN line of PO B.
  * @typedef {{
  *   readonly materialCode: string;
+ *   readonly poReference?: string;
  *   readonly batchNumber: string;
  *   readonly manufacturingDate?: string;
  *   readonly expiryDate?: string;
@@ -49,6 +55,19 @@ import { oneRowPerBatch } from './callOffBatches';
 
 /** @param {unknown} v @returns {string} */
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
+
+/**
+ * BL-462c — two batch refs may pair only when their PO agrees (when both name
+ * one). A one-PO record carries no PO, so old records pair as before.
+ * @param {string | undefined} a
+ * @param {string | undefined} b
+ * @returns {boolean}
+ */
+const samePo = (a, b) => {
+  const left = text(a);
+  const right = text(b);
+  return left === '' || right === '' || left === right;
+};
 
 /**
  * Snapshot a batch's identity fields, trimmed; absent dates stay absent.
@@ -92,7 +111,7 @@ export const batchLabel = (b) => {
  * the same material and batch number (a payload that never carried the date is
  * not a change; the batch data's date is the batch's date). A line naming a
  * batch the batch data does not have is left as it is.
- * @template {{ readonly materialCode: string; readonly lotNumber?: string; readonly manufacturingDate?: string; readonly expiryDate?: string }} T
+ * @template {{ readonly materialCode: string; readonly lotNumber?: string; readonly manufacturingDate?: string; readonly expiryDate?: string; readonly poReference?: string }} T
  * @param {readonly T[]} lines
  * @param {readonly StoredBatchRef[]} storedBatches
  * @returns {T[]}
@@ -102,7 +121,10 @@ export function inheritBatchDates(lines, storedBatches) {
     const lot = text(line.lotNumber);
     if (lot === '') return line;
     const stored = storedBatches.find(
-      (b) => b.materialCode === line.materialCode && text(b.batchNumber) === lot
+      (b) =>
+        b.materialCode === line.materialCode &&
+        samePo(line.poReference, b.poReference) &&
+        text(b.batchNumber) === lot
     );
     if (!stored) return line;
     const mfg = text(line.manufacturingDate);
@@ -122,7 +144,7 @@ export function inheritBatchDates(lines, storedBatches) {
  * The reason given for a changed batch: on the line itself, else a reason
  * already recorded on the draft for the same change (so a submission that does
  * not send the line again keeps the reason given when the draft was made).
- * @param {AsnBatchLineRef} line
+ * @param {{ readonly batchChangeReason?: string; readonly poReference?: string }} line
  * @param {readonly AsnBatchChange[]} recorded
  * @param {string} materialCode
  * @param {AsnBatchSnapshot | null} oldBatch
@@ -135,6 +157,7 @@ function reasonFor(line, recorded, materialCode, oldBatch, newBatch) {
   const prior = recorded.find(
     (c) =>
       c.materialCode === materialCode &&
+      samePo(line.poReference, c.poReference) &&
       sameBatch(c.newBatch, newBatch) &&
       ((c.oldBatch === null && oldBatch === null) ||
         (c.oldBatch !== null && oldBatch !== null && sameBatch(c.oldBatch, oldBatch)))
@@ -168,22 +191,29 @@ export function asnBatchChanges(lines, storedBatches, recorded = []) {
   const indexed = effective
     .map((line, index) => ({ line, index, lot: text(line.lotNumber) }))
     .filter((x) => x.lot !== '');
-  // 1) the same batch number (same material) first.
+  // 1) the same batch number (same material and PO) first.
   for (const x of indexed) {
     const j = storedBatches.findIndex(
       (b, k) =>
-        !used.has(k) && b.materialCode === x.line.materialCode && text(b.batchNumber) === x.lot
+        !used.has(k) &&
+        b.materialCode === x.line.materialCode &&
+        samePo(x.line.poReference, b.poReference) &&
+        text(b.batchNumber) === x.lot
     );
     if (j >= 0) {
       used.add(j);
       paired.set(x.index, j);
     }
   }
-  // 2) what is left pairs with the next unpaired stored batch of its material.
+  // 2) what is left pairs with the next unpaired stored batch of its material
+  // (and PO, on a several-PO ASN).
   for (const x of indexed) {
     if (paired.has(x.index)) continue;
     const j = storedBatches.findIndex(
-      (b, k) => !used.has(k) && b.materialCode === x.line.materialCode
+      (b, k) =>
+        !used.has(k) &&
+        b.materialCode === x.line.materialCode &&
+        samePo(x.line.poReference, b.poReference)
     );
     if (j >= 0) {
       used.add(j);
@@ -193,6 +223,7 @@ export function asnBatchChanges(lines, storedBatches, recorded = []) {
   /** @type {IndexedBatchChange[]} */
   const changes = [];
   for (const x of indexed) {
+    const poRef = text(x.line.poReference);
     const newBatch = snapshot(x.lot, text(x.line.manufacturingDate), text(x.line.expiryDate));
     const j = paired.get(x.index);
     if (j === undefined) {
@@ -200,6 +231,7 @@ export function asnBatchChanges(lines, storedBatches, recorded = []) {
       changes.push({
         lineIndex: x.index,
         materialCode: x.line.materialCode,
+        ...(poRef ? { poReference: poRef } : {}),
         oldBatch: null,
         newBatch,
         reason
@@ -219,6 +251,7 @@ export function asnBatchChanges(lines, storedBatches, recorded = []) {
     changes.push({
       lineIndex: x.index,
       materialCode: x.line.materialCode,
+      ...(poRef ? { poReference: poRef } : {}),
       oldBatch,
       newBatch,
       reason
@@ -242,9 +275,9 @@ export function batchChangeRefusalMessage(change) {
  * changed batch (an entered line is matched to the merged line it produced by
  * material and batch number). The reason is read from the entered line, never
  * from a stored field.
- * @template {{ readonly materialCode: string; readonly lotNumber?: string }} T
+ * @template {{ readonly materialCode: string; readonly lotNumber?: string; readonly poReference?: string }} T
  * @param {readonly T[]} lines
- * @param {readonly { readonly materialCode: string; readonly batchNumber?: string; readonly batchChangeReason?: string }[]} entered
+ * @param {readonly { readonly materialCode: string; readonly poReference?: string; readonly batchNumber?: string; readonly batchChangeReason?: string }[]} entered
  * @returns {(T & { readonly batchChangeReason?: string })[]}
  */
 export function batchReasonsOnLines(lines, entered) {
@@ -252,7 +285,10 @@ export function batchReasonsOnLines(lines, entered) {
     const lot = text(line.lotNumber);
     if (lot === '') return line;
     const e = entered.find(
-      (x) => x.materialCode === line.materialCode && text(x.batchNumber) === lot
+      (x) =>
+        x.materialCode === line.materialCode &&
+        samePo(line.poReference, x.poReference) &&
+        text(x.batchNumber) === lot
     );
     const reason = e ? text(e.batchChangeReason) : '';
     return reason === '' ? line : { ...line, batchChangeReason: reason };
@@ -263,12 +299,16 @@ export function batchReasonsOnLines(lines, entered) {
  * The stored batch fields a call-off batch carries, narrowed to what the
  * change rule compares and the shipped slice takes. One batch number is one
  * batch, also when 2 lines of the delivery (same material) carry it.
+ * BL-462c — with `poNumberOf`, each ref names its PO (`poReference`), so a
+ * batch of PO A never pairs with an ASN line of PO B.
  * @param {readonly CallOffBatch[]} batches
+ * @param {(poId: string) => string | undefined} [poNumberOf]
  * @returns {StoredBatchRef[]}
  */
-export const storedBatchRefs = (batches) =>
+export const storedBatchRefs = (batches, poNumberOf) =>
   oneRowPerBatch(batches).map((b) => ({
     materialCode: b.materialCode,
+    ...(poNumberOf ? { poReference: poNumberOf(b.poId) ?? b.poId } : {}),
     batchNumber: b.batchNumber,
     ...(b.manufacturingDate ? { manufacturingDate: b.manufacturingDate } : {}),
     ...(b.expiryDate ? { expiryDate: b.expiryDate } : {})

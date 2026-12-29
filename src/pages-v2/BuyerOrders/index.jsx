@@ -2,7 +2,7 @@
 /** @import { PurchaseOrder } from '@services/data/types' */
 /** @import { GroupTab, RangeFilter } from './const' */
 import { useEffect, useRef, useState } from 'react';
-import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import { asnCoversPo, isActiveAsn } from '@services/transitions/fulfilmentRules';
 import { useSearchParams } from 'react-router-dom';
 import { OrderNotFound, PoFilterBanner, usePoDrillFilter } from '../orders/PoDrillFilter';
 import OrdersViewSwitch, { useOrdersView } from '../orders/OrdersViewSwitch';
@@ -177,7 +177,7 @@ const BuyerOrdersList = () => {
 
   /** @param {PurchaseOrder} po */
   const asnCountFor = (po) =>
-    (asnsQuery.data?.items ?? []).filter((a) => a.poReference === po.poNumber && isActiveAsn(a))
+    (asnsQuery.data?.items ?? []).filter((a) => asnCoversPo(a, po.poNumber) && isActiveAsn(a))
       .length;
 
   /**

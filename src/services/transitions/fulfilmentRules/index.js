@@ -29,6 +29,7 @@
 /** @typedef {import('./asnBatch').AsnSubmitRefusal} AsnSubmitRefusal */
 /** @typedef {import('./goodsReceipt').ReceiptQtyOutcome} ReceiptQtyOutcome */
 /** @typedef {import('./goodsReceipt').ReceiptLineComparison} ReceiptLineComparison */
+/** @typedef {import('./asnPo').PoSequence} PoSequence */
 /** @typedef {import('./invoice').InvoiceLineRefusal} InvoiceLineRefusal */
 /** @typedef {import('./invoice').InvoiceLinePriceCheck} InvoiceLinePriceCheck */
 /** @typedef {import('./invoice').InvoicePriceCheck} InvoicePriceCheck */
@@ -51,6 +52,16 @@ export {
   asnMaterialQty
 } from './asn';
 export { asnSequenceRead, sequenceErrorFor, asnSequenceRefusalText } from './asnSequence';
+export {
+  asnLinePoNumber,
+  asnLinesForPo,
+  asnPoNumbers,
+  asnCoversPo,
+  asnPoSequences,
+  asnSequenceForPo,
+  asnHeaderPo,
+  asnLinesWithPos
+} from './asnPo';
 export {
   addCalendarMonths,
   shelfLifeMet,

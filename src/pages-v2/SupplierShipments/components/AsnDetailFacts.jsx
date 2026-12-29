@@ -8,6 +8,7 @@ import { formatDateTime } from '@lib/format';
 import { qty } from '../../callOffs/callOffDisplay';
 import { useReasonLabel } from '../../admin/reasonCodeDisplay';
 import { batchLabelText } from '../../shipments/batchChangeText';
+import { asnPoSequences } from '@services/transitions/fulfilmentRules';
 
 /**
  * The expanded ASN's shipment-details card: origin, warehouse, cartons,
@@ -18,6 +19,7 @@ import { batchLabelText } from '../../shipments/batchChangeText';
 const AsnDetailFacts = ({ asn }) => {
   const { t } = useTranslation();
   const reasonLabel = useReasonLabel();
+  const sequences = asnPoSequences(asn);
   return (
     <div className="bg-bg-surface border border-border-subtle rounded-md p-4">
       <div className="text-label text-text-tertiary uppercase mb-3">
@@ -48,7 +50,13 @@ const AsnDetailFacts = ({ asn }) => {
         {/* AIB-1 BR-03 / BR-04 (BL-348) — the inbound-upload identity. */}
         <dt className="text-text-tertiary">{t('fc.asn.sequence')}</dt>
         <dd className="text-text-primary">
-          <Data>{asn.sequence ?? t('fc.asn.detail.none')}</Data>
+          <Data>
+            {sequences.length > 0
+              ? sequences
+                  .map((s) => (sequences.length > 1 ? `${s.poNumber} · ${s.sequence}` : s.sequence))
+                  .join(', ')
+              : t('fc.asn.detail.none')}
+          </Data>
         </dd>
         <dt className="text-text-tertiary">{t('fc.asn.externalId')}</dt>
         <dd className="text-text-primary">
@@ -108,10 +116,12 @@ const AsnDetailFacts = ({ asn }) => {
             <dd className="text-text-primary" data-testid={`asn-batch-changes-${asn.asnNumber}`}>
               {asn.batchChanges.map((c) => (
                 <div
-                  key={`${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
+                  key={`${c.poReference ?? ''}|${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
                 >
                   {t('fc.asn.batchChanges.entry', {
-                    material: c.materialCode,
+                    material: c.poReference
+                      ? `${c.materialCode} (${c.poReference})`
+                      : c.materialCode,
                     old: c.oldBatch ? batchLabelText(t, c.oldBatch) : t('fc.asn.batch.noStored'),
                     next: batchLabelText(t, c.newBatch),
                     reason: c.reason

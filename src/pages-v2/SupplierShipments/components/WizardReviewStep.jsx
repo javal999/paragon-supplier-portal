@@ -26,6 +26,7 @@ const WizardReviewStep = ({
   callOffs = []
 }) => {
   const { t } = useTranslation();
+  const linePos = [...new Set(wizardRead.lines.map((l) => l.line.poReference).filter(Boolean))];
   return (
     <div className="flex flex-col gap-5">
       <FormSection
@@ -35,11 +36,17 @@ const WizardReviewStep = ({
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {[
-            [t('supplierShipments.wizard.review.field.poNumber'), selectedPO?.poNumber ?? '—'],
+            [
+              t('supplierShipments.wizard.review.field.poNumber'),
+              linePos.length > 1 ? linePos.join(', ') : (selectedPO?.poNumber ?? '—')
+            ],
             ...wizardRead.lines.map((l) => [
-              `${t('supplierShipments.wizard.review.field.material')} · ${l.line.materialCode}`,
+              `${t('supplierShipments.wizard.review.field.material')} · ${l.line.materialCode}${
+                l.line.poReference ? ` · ${l.line.poReference}` : ''
+              }`,
               // BL-462b — several batches of one material: the key names the batch.
-              `${l.line.description} · ${
+              // BL-462c — a several-PO line names its PO too.
+              `${l.line.poReference ? `${l.line.poReference} · ` : ''}${l.line.description} · ${
                 Number.isFinite(l.input.shippedQty) ? qty(l.input.shippedQty) : '—'
               } ${l.line.uom} · ${t('fc.asn.col.batch')} ${l.input.batchNumber || '—'}${
                 l.input.batchSource === 'typed' ? ` (${t('fc.asn.batch.notDeclared')})` : ''
@@ -61,7 +68,7 @@ const WizardReviewStep = ({
                     })}${l.input.batchChangeReason ? ` (${l.input.batchChangeReason})` : ''}`
                   : ''
               }`,
-              `${t('supplierShipments.wizard.review.field.material')} · ${l.line.materialCode} · ${l.input.batchNumber || l.entryIndex || 0}`
+              `${t('supplierShipments.wizard.review.field.material')} · ${l.line.materialCode} · ${l.line.poReference ?? ''} · ${l.input.batchNumber || l.entryIndex || 0}`
             ]),
             [t('supplierShipments.wizard.review.field.carrier'), form.carrier],
             [t('fc.asn.trackingOrVehicle'), form.trackingNumber || '—'],

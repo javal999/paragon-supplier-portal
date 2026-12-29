@@ -13,6 +13,7 @@ import { POStatus } from '../../data/types';
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { shelfLifeRuleFor } from '../fulfilmentConfig';
 import { compareReceipt } from './goodsReceipt';
+import { asnCoversPo, asnLinesForPo } from './asnPo';
 import { isCalendarDate, isNonBlank } from './shared';
 import { shelfLifeMet } from './shelfLife';
 import { SHIPPED_ASN_STATES, isLineClosed, isLineOpen } from '../callOffRules';
@@ -143,16 +144,18 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
   // BL-478 — a line the supplier rejected is not open for shipment while it
   // waits for Procurement.
   if (!isLineOpen(line)) return 0;
+  // BL-462c — an ASN may cover several POs; each PO counts only its own lines
+  // (sum by PO AND material, never by material alone).
   const counted = asns.filter(
-    (a) => a.poReference === po.poNumber && isActiveAsn(a) && a.asnNumber !== excludeAsn
+    (a) => asnCoversPo(a, po.poNumber) && isActiveAsn(a) && a.asnNumber !== excludeAsn
   );
   /**
-   * One ASN's shipped quantity for this material.
-   * @param {Pick<ASN, 'lineItems'>} asn
+   * One ASN's shipped quantity for this material on THIS PO.
+   * @param {Pick<ASN, 'poReference' | 'lineItems'>} asn
    * @returns {number}
    */
   const shippedOf = (asn) =>
-    asn.lineItems
+    asnLinesForPo(asn, po.poNumber)
       .filter((l) => l.materialCode === line.materialCode)
       .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
   /**
@@ -214,6 +217,7 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
 /**
  * @typedef {object} AsnLineInput
  * @property {string} materialCode
+ * @property {string} [poReference] -  BL-462c — the PO of this line on a several-PO ASN; absent on a one-PO ASN.
  * @property {number} shippedQty
  * @property {string} [batchNumber]
  * @property {string} [expiryDate]
@@ -235,6 +239,7 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  * @property {string} [lotNumber]
  * @property {string} [expiryDate]
  * @property {string} [manufacturingDate]
+ * @property {string} [poReference] -  BL-462c — the PO this line belongs to on a several-PO ASN.
  * @property {string} [eta]
  */
 
@@ -309,11 +314,11 @@ export const valueLimitLocked = (line, callOffMaterial) =>
  */
 export function openValueForLine(po, line, asns, excludeAsn) {
   const shipped = asns
-    .filter((a) => a.poReference === po.poNumber && isActiveAsn(a) && a.asnNumber !== excludeAsn)
+    .filter((a) => asnCoversPo(a, po.poNumber) && isActiveAsn(a) && a.asnNumber !== excludeAsn)
     .reduce(
       (sum, a) =>
         sum +
-        a.lineItems
+        asnLinesForPo(a, po.poNumber)
           .filter((l) => l.materialCode === line.materialCode)
           .reduce((s, l) => s + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0),
       0
@@ -324,7 +329,7 @@ export function openValueForLine(po, line, asns, excludeAsn) {
 
 /**
  * A stored ASN line as the rule reads it, carrying the ASN's ETA.
- * @param {Pick<AsnLineItem, 'materialCode' | 'shippedQty' | 'lotNumber' | 'expiryDate' | 'manufacturingDate'>} line
+ * @param {Pick<AsnLineItem, 'materialCode' | 'shippedQty' | 'lotNumber' | 'expiryDate' | 'manufacturingDate' | 'poReference'>} line
  * @param {string | undefined} eta
  * @returns {AsnLineCheck}
  */
@@ -334,18 +339,27 @@ export const asnLineCheckOf = (line, eta) => ({
   lotNumber: line.lotNumber,
   ...(line.expiryDate !== undefined ? { expiryDate: line.expiryDate } : {}),
   ...(line.manufacturingDate !== undefined ? { manufacturingDate: line.manufacturingDate } : {}),
+  ...(line.poReference !== undefined ? { poReference: line.poReference } : {}),
   ...(eta !== undefined ? { eta } : {})
 });
 
 /**
  * BL-462b — what one ASN ships of a material over all its lines (one per batch).
- * @param {readonly Pick<AsnLineCheck, 'materialCode' | 'shippedQty'>[]} lines
+ * BL-462c — with `poReference`, only the lines of that PO are summed: a
+ * several-PO ASN carries the same material on 2 POs, and each PO's open
+ * quantity bounds its own share.
+ * @param {readonly Pick<AsnLineCheck, 'materialCode' | 'shippedQty' | 'poReference'>[]} lines
  * @param {string} materialCode
+ * @param {string} [poReference]
  * @returns {number}
  */
-export const asnMaterialQty = (lines, materialCode) =>
+export const asnMaterialQty = (lines, materialCode, poReference) =>
   lines
-    .filter((l) => l.materialCode === materialCode)
+    .filter(
+      (l) =>
+        l.materialCode === materialCode &&
+        (poReference === undefined || (l.poReference ?? poReference) === poReference)
+    )
     .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
 
 /**

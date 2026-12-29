@@ -561,8 +561,8 @@ describe('changing a draft: its PO line with a reason, or its quantity re-alloca
   });
 });
 
-describe('shipping a call-off with lines on several POs is blocked with a clear text', () => {
-  it('dispatch and ASN creation refuse it, naming the several POs', async () => {
+describe('shipping a call-off with lines on several POs uses one ASN (BL-462c)', () => {
+  it('dispatch and ASN creation are accepted; the draft carries the lines of both POs', async () => {
     setRemaining(PO_A, PO_LINE_A, 1200);
     setRemaining(PO_B, PO_LINE_B, 5000);
     const id = idOf(
@@ -576,27 +576,76 @@ describe('shipping a call-off with lines on several POs is blocked with a clear 
       })
     );
     expect((await verb('t_calloff_confirm', id, {}, sup007)).status).toBe('done');
+    const batch = await svc.dispatch(sup007, {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: id,
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: PO_A,
+            poLineId: PO_LINE_A,
+            materialCode: 'PK-PETB-8801',
+            batchNumber: 'LOT-A',
+            manufacturingDate: '2026-08-10',
+            quantity: 1200
+          },
+          {
+            poId: PO_B,
+            poLineId: PO_LINE_B,
+            materialCode: 'PK-PETB-8801',
+            batchNumber: 'LOT-B',
+            manufacturingDate: '2026-08-10',
+            quantity: 800
+          }
+        ]
+      }
+    });
+    expect(batch.status, batch.reason).toBe('done');
     const dispatch = await verb(
       't_calloff_dispatch',
       id,
-      { shippedDate: '2026-09-01', expectedArrival: '2026-09-05', quantity: 2000 },
+      {
+        deliveryId: 'd1',
+        shippedDate: '2026-09-01',
+        expectedArrival: '2026-09-05',
+        quantity: 2000
+      },
       sup007
     );
-    expect(dispatch.status).toBe('failed');
-    expect(dispatch.reason).toMatch(/several POs/);
-    expect(dispatch.reason).toMatch(/PO-2025-00107/);
-    expect(dispatch.reason).toMatch(/PO-2026-00124/);
+    expect(dispatch.status, dispatch.reason).toBe('done');
     const asn = await svc.dispatch(sup007, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
       payload: {
         poReference: 'PO-2025-00107',
         callOffId: id,
+        deliveryId: 'd1',
         shipDate: '2026-09-01',
-        eta: '2026-09-05'
+        eta: '2026-09-05',
+        lines: [
+          {
+            poReference: 'PO-2025-00107',
+            materialCode: 'PK-PETB-8801',
+            shippedQty: 1200,
+            batchNumber: 'LOT-A',
+            manufacturingDate: '2026-08-10'
+          },
+          {
+            poReference: 'PO-2026-00124',
+            materialCode: 'PK-PETB-8801',
+            shippedQty: 800,
+            batchNumber: 'LOT-B',
+            manufacturingDate: '2026-08-10'
+          }
+        ]
       }
     });
-    expect(asn.status).toBe('failed');
-    expect(asn.reason).toMatch(/several POs/);
+    expect(asn.status, asn.reason).toBe('done');
+    expect(asnStore.get(/** @type {string} */ (asn.entityId))?.lineItems).toEqual([
+      expect.objectContaining({ poReference: 'PO-2025-00107', shippedQty: 1200 }),
+      expect.objectContaining({ poReference: 'PO-2026-00124', shippedQty: 800 })
+    ]);
   });
 });

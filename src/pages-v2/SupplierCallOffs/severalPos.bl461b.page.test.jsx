@@ -1,10 +1,11 @@
 // ────────────────────────────────────────────────────────────────────────────
-// BL-461b (task 11B) — the supplier side shows the lines with their PO numbers,
-// and shipping a call-off with lines on several POs is blocked with a clear
-// text (the ASN for it comes in task 13C).
+// BL-461b (task 11B) — the supplier side shows the lines with their PO numbers.
+// BL-462c (task 13C) — shipping a call-off with lines on several POs is no
+// longer blocked: "Mark as shipped" opens its draft ASN with the PO of each
+// line (the old rule was a block notice and no button).
 // ────────────────────────────────────────────────────────────────────────────
 
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@lib/i18n';
 import { renderWithProviders, SUPPLIER } from '@test/test-utils';
@@ -12,12 +13,21 @@ import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
+import { mockDataService } from '@services/data/mock/mockDataService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
 import { withCallOffLines } from '@services/transitions/callOffLines';
+/** @import { ASN, CallOff, QueryScope } from '@services/data/types' */
 import SupplierCallOffs from './index';
-/** @import { CallOff } from '@services/data/types' */
 
 const panel = () =>
   within(/** @type {HTMLElement} */ (document.querySelector('aside[role="dialog"]')));
+
+/** @type {QueryScope} */
+const supScope = {
+  personaType: 'supplier',
+  supplierId: 'sup-007',
+  businessRoles: PERSONA_SYSTEM_ROLES.supplier
+};
 
 const confirmedTwoLine = () => {
   const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
@@ -55,6 +65,37 @@ const confirmedTwoLine = () => {
   );
 };
 
+/** Batch data for both delivery lines of co-supmulti (PO A and PO B). */
+const seedBatch = async () => {
+  const res = await mockDataService.commands.dispatch(supScope, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: 'co-supmulti',
+    payload: {
+      deliveryId: 'd1',
+      batches: [
+        {
+          poId: 'po-007',
+          poLineId: 'li-007a',
+          materialCode: 'PK-PETB-8801',
+          batchNumber: 'LOT-A',
+          manufacturingDate: '2026-08-10',
+          quantity: 1200
+        },
+        {
+          poId: 'po-024',
+          poLineId: 'li-024a',
+          materialCode: 'PK-PETB-8801',
+          batchNumber: 'LOT-B',
+          manufacturingDate: '2026-08-10',
+          quantity: 800
+        }
+      ]
+    }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 beforeEach(async () => {
   callOffStore.reset();
   purchaseOrderStore.reset();
@@ -85,19 +126,32 @@ describe('the supplier side shows the lines with their PO numbers', () => {
   });
 });
 
-describe('shipping a call-off with lines on several POs is blocked with a clear text', () => {
-  it('the mark-as-shipped step says it cannot be shipped yet and shows no button', async () => {
+describe('shipping a call-off with lines on several POs uses one ASN (BL-462c)', () => {
+  it('the mark-as-shipped step is offered, and Mark as shipped opens a draft ASN with each line’s PO', async () => {
     callOffStore.add(confirmedTwoLine());
+    await seedBatch();
     renderWithProviders(<SupplierCallOffs />, {
       identity: SUPPLIER,
       route: '/supplier/call-offs'
     });
     const row = await screen.findByTestId('supplier-calloff-row-co-supmulti');
     fireEvent.click(within(row).getByRole('button', { name: /View/ }));
-    const note = await panel().findByTestId('supplier-calloff-dispatch-multi-po');
-    expect(note).toHaveTextContent(/several POs/);
-    expect(note).toHaveTextContent('PO-2025-00107');
-    expect(note).toHaveTextContent('PO-2026-00124');
-    expect(panel().queryByTestId('calloff-mark-shipped')).toBeNull();
+    expect(panel().queryByTestId('supplier-calloff-dispatch-multi-po')).toBeNull();
+    const mark = await panel().findByTestId('calloff-mark-shipped');
+    fireEvent.click(mark);
+
+    await waitFor(() => {
+      expect(
+        asnStore.all().some((a) => a.callOffId === 'co-supmulti' && a.status === 'Draft')
+      ).toBe(true);
+    });
+    const draft = /** @type {ASN} */ (
+      asnStore.all().find((a) => a.callOffId === 'co-supmulti' && a.status === 'Draft')
+    );
+    expect(draft.poReference).toBe('PO-2025-00107');
+    expect(draft.lineItems.map((l) => [l.poReference, l.shippedQty, l.lotNumber])).toEqual([
+      ['PO-2025-00107', 1200, 'LOT-A'],
+      ['PO-2026-00124', 800, 'LOT-B']
+    ]);
   });
 });

@@ -5,7 +5,7 @@
 import Button from '@components/ui-v2/Button';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { POStatus } from '@services/data/types';
-import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import { asnCoversPo, isActiveAsn } from '@services/transitions/fulfilmentRules';
 import { isIsoDate } from '@services/transitions/policies';
 import {
   PoLifecycleSteps,
@@ -92,7 +92,7 @@ const DetailSections = ({
       persona="supplier"
       po={selectedLive ?? selected}
       asnCount={
-        asns.filter((a) => a.poReference === (selectedLive ?? selected).poNumber && isActiveAsn(a))
+        asns.filter((a) => asnCoversPo(a, (selectedLive ?? selected).poNumber) && isActiveAsn(a))
           .length
       }
     />
