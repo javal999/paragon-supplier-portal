@@ -81,10 +81,11 @@ export function incomingCallOffDeliveries(callOffs, results, materialCode) {
 }
 
 /**
- * The inputs of the default need-date projection.
+ * The inputs of the default need-date projection. `soh` is null when the
+ * material has no PTI stock figure, which is not the same as a stock of 0.
  * @typedef {{
  *   readonly today: string;
- *   readonly soh: number;
+ *   readonly soh: number | null;
  *   readonly ropFisik: number | null;
  *   readonly demandPerDay: number | null;
  *   readonly fDays: number | null;
@@ -94,12 +95,13 @@ export function incomingCallOffDeliveries(callOffs, results, materialCode) {
 
 /**
  * The default need date and why it is what it is. `needDate` is empty when
- * ROP Fisik or f is missing, or when daily demand is zero with stock above ROP.
+ * PTI stock, ROP Fisik or f is missing, or when daily demand is zero with stock above ROP.
  * @typedef {{
  *   readonly needDate: string;
  *   readonly reachDate: string | null;
  *   readonly atOrBelow: boolean;
  *   readonly fDays: number | null;
+ *   readonly missingSoh: boolean;
  *   readonly missingRopFisik: boolean;
  *   readonly missingF: boolean;
  *   readonly noDemand: boolean;
@@ -121,14 +123,16 @@ export function defaultCallOffNeedDate({
   fDays,
   incoming = []
 }) {
+  const missingSoh = typeof soh !== 'number' || !Number.isFinite(soh);
   const missingRopFisik = typeof ropFisik !== 'number' || !Number.isFinite(ropFisik);
   const missingF = typeof fDays !== 'number' || !Number.isFinite(fDays);
-  if (missingRopFisik || missingF) {
+  if (missingSoh || missingRopFisik || missingF) {
     return {
       needDate: '',
       reachDate: null,
       atOrBelow: false,
       fDays: missingF ? null : fDays,
+      missingSoh,
       missingRopFisik,
       missingF,
       noDemand: false
@@ -136,13 +140,14 @@ export function defaultCallOffNeedDate({
   }
   const f = /** @type {number} */ (fDays);
   const rop = /** @type {number} */ (ropFisik);
-  const startSoh = Number.isFinite(soh) ? soh : 0;
+  const startSoh = /** @type {number} */ (soh);
   if (startSoh <= rop) {
     return {
       needDate: addDays(today, f),
       reachDate: today,
       atOrBelow: true,
       fDays: f,
+      missingSoh: false,
       missingRopFisik: false,
       missingF: false,
       noDemand: false
@@ -166,6 +171,7 @@ export function defaultCallOffNeedDate({
       reachDate: null,
       atOrBelow: false,
       fDays: f,
+      missingSoh: false,
       missingRopFisik: false,
       missingF: false,
       noDemand: true
@@ -187,6 +193,7 @@ export function defaultCallOffNeedDate({
         reachDate: predicted,
         atOrBelow: false,
         fDays: f,
+        missingSoh: false,
         missingRopFisik: false,
         missingF: false,
         noDemand: false

@@ -137,6 +137,7 @@ describe('BL-460 · the default need date on the screens', () => {
       reachDate: null,
       atOrBelow: false,
       fDays: null,
+      missingSoh: false,
       missingRopFisik: false,
       missingF: true,
       noDemand: false
@@ -217,6 +218,7 @@ describe('BL-460 · the default need date on the screens', () => {
       reachDate: null,
       atOrBelow: false,
       fDays: 2,
+      missingSoh: false,
       missingRopFisik: false,
       missingF: false,
       noDemand: true

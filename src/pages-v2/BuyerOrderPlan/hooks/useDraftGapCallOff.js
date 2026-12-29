@@ -5,6 +5,8 @@ import { useRefusalText } from '@hooks/useRefusalText';
 import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { SupplyGapRow, ProposedCallOff } from '@services/transitions/supplyBelowDemandRules' */
 /** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
+/** @import { FieldNeedDate } from './useNeedDates' */
+import { useNeedDates } from './useNeedDates';
 
 /**
  * The key of one proposed call-off of one gap.
@@ -18,8 +20,9 @@ export const gapDraftKey = (g, c) =>
  * CAP-12 BR-03 — the planner's act on a "Below demand anticipation" proposal:
  * draft the proposed call-off on its blanket line with the EXISTING `draft`
  * verb (the same one `useDraftCallOff` fires for a recommendation), with the
- * gap week's default need date from ROP Fisik (CLO-1, BL-460), the same rule
- * as every other way of creating a call-off. No new write path.
+ * need date in the row's field: the default from ROP Fisik (CLO-1, BL-460),
+ * the same rule as every other way of creating a call-off, or the date the
+ * planner typed over it. No new write path.
  *
  * X-03: the draft carries NO `origin: 'engine'`. The gap is read from the
  * hub's own sample data (the LTP, SAP stock fixtures, hub POs and call-offs),
@@ -31,6 +34,8 @@ export const gapDraftKey = (g, c) =>
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
+ *   needDateOf: (g: SupplyGapRow, c: ProposedCallOff) => FieldNeedDate;
+ *   setNeedDate: (g: SupplyGapRow, c: ProposedCallOff, value: string) => void;
  *   createDraft: (g: SupplyGapRow, c: ProposedCallOff) => Promise<void>;
  * }}
  */
@@ -40,6 +45,14 @@ export const useDraftGapCallOff = (needDateFor) => {
   const refusalText = useRefusalText();
   const command = useCallOffCommand();
   const [drafted, setDrafted] = useState(/** @type {ReadonlyMap<string, string>} */ (new Map()));
+  const { dateFor, setDate } = useNeedDates();
+
+  /**
+   * @param {SupplyGapRow} g
+   * @param {ProposedCallOff} c
+   */
+  const needDateOf = (g, c) =>
+    dateFor(gapDraftKey(g, c), needDateFor(g.supplierId, g.materialCode));
 
   /**
    * @param {SupplyGapRow} g
@@ -52,7 +65,7 @@ export const useDraftGapCallOff = (needDateFor) => {
         poId: c.poId,
         poLineId: c.lineId,
         quantity: c.qty,
-        needDate: needDateFor(g.supplierId, g.materialCode).needDate,
+        needDate: needDateOf(g, c).value,
         type: 'forecast'
       });
       if (res.status === 'failed') {
@@ -74,5 +87,11 @@ export const useDraftGapCallOff = (needDateFor) => {
     }
   };
 
-  return { drafted, pending: command.isPending, createDraft };
+  return {
+    drafted,
+    pending: command.isPending,
+    needDateOf,
+    setNeedDate: (g, c, value) => setDate(gapDraftKey(g, c), value),
+    createDraft
+  };
 };

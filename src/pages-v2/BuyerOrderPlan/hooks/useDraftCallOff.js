@@ -6,12 +6,15 @@ import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { Recommendation } from '@services/engine/orderSizing' */
 /** @import { UmbrellaLine } from '../components/RecActionCell' */
 /** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
+/** @import { FieldNeedDate } from './useNeedDates' */
 import { keyOf } from '../utils';
+import { useNeedDates } from './useNeedDates';
 
 /**
  * BR-05 — the planner's act on a recommendation: draft a call-off on the
  * supplier's open umbrella line with the EXISTING `draft` verb
- * (with the engine as its origin), then toast the outcome. Holds which recommendations
+ * (with the engine as its origin) and the need date in the row's field (the
+ * shared default, or the date the planner typed; BL-460), then toast the outcome. Holds which recommendations
  * this page has drafted, by `keyOf` key, with the id of the call-off each one
  * created (IA-B13: the row links to that draft on Call-offs).
  *
@@ -20,6 +23,8 @@ import { keyOf } from '../utils';
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
+ *   needDateOf: (r: Recommendation) => FieldNeedDate;
+ *   setNeedDate: (r: Recommendation, value: string) => void;
  *   createDraft: (r: Recommendation, line: UmbrellaLine) => Promise<void>;
  * }}
  */
@@ -29,6 +34,10 @@ export const useDraftCallOff = (releaseWithheld, needDateFor) => {
   const refusalText = useRefusalText();
   const command = useCallOffCommand();
   const [drafted, setDrafted] = useState(/** @type {ReadonlyMap<string, string>} */ (new Map()));
+  const { dateFor, setDate } = useNeedDates();
+
+  /** @param {Recommendation} r */
+  const needDateOf = (r) => dateFor(keyOf(r), needDateFor(r.supplierId ?? '', r.materialCode));
 
   /**
    * @param {Recommendation} r
@@ -41,7 +50,7 @@ export const useDraftCallOff = (releaseWithheld, needDateFor) => {
         poId: line.po.id,
         poLineId: line.line.id,
         quantity: r.quantity,
-        needDate: needDateFor(r.supplierId ?? '', r.materialCode).needDate,
+        needDate: needDateOf(r).value,
         type: 'forecast',
         origin: 'engine'
       });
@@ -64,5 +73,11 @@ export const useDraftCallOff = (releaseWithheld, needDateFor) => {
     }
   };
 
-  return { drafted, pending: command.isPending, createDraft };
+  return {
+    drafted,
+    pending: command.isPending,
+    needDateOf,
+    setNeedDate: (r, value) => setDate(keyOf(r), value),
+    createDraft
+  };
 };

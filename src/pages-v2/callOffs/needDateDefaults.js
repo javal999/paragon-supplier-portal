@@ -65,7 +65,7 @@ export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
     if (!m) {
       return defaultCallOffNeedDate({
         today,
-        soh: sohByMaterial.get(materialCode) ?? 0,
+        soh: sohByMaterial.get(materialCode) ?? null,
         ropFisik: null,
         demandPerDay: null,
         fDays: null,
@@ -79,7 +79,7 @@ export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
     const demandPerDay = demands.length > 0 ? demands.reduce((a, b) => a + b, 0) : null;
     return defaultCallOffNeedDate({
       today,
-      soh: sohByMaterial.get(materialCode) ?? 0,
+      soh: sohByMaterial.get(materialCode) ?? null,
       ropFisik: rop?.ropFisik ?? null,
       demandPerDay,
       fDays: supplierRop?.f ?? null,
@@ -96,6 +96,7 @@ export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
  * @returns {string}
  */
 export function needDateBasisText(t, info) {
+  if (info.missingSoh) return t('co.needDate.missingSoh');
   if (info.missingRopFisik && info.missingF) return t('co.needDate.missingBoth');
   if (info.missingRopFisik) return t('co.needDate.missingRopFisik');
   if (info.missingF) return t('co.needDate.missingF');

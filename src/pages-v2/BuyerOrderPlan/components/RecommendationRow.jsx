@@ -11,6 +11,7 @@ import { formatDate, formatIDR, formatNumber } from '@lib/format';
 /** @import { Recommendation } from '@services/engine/orderSizing' */
 /** @import { VerbAvailability } from '@services/transitions/handoff' */
 /** @import { UmbrellaLine } from './RecActionCell' */
+/** @import { FieldNeedDate } from '../hooks/useNeedDates' */
 import { qtyOf } from '../../materialPlan/planDisplay';
 import { weekLabel, whyId } from '../utils';
 import RecActionCell from './RecActionCell';
@@ -28,6 +29,9 @@ import TryWhatIfLink from '../../BuyerWhatIfSandbox/TryWhatIfLink';
  * @property {VerbAvailability} planAvailability The seat's answer for `calloff:plan`.
  * @property {boolean} pending A draft command is in flight.
  * @property {boolean} releaseWithheld X-03: release refuses engine drafts while the dataset is not live.
+ * @property {string} today Hub date, the earliest need date.
+ * @property {(r: Recommendation) => FieldNeedDate} needDateOf The need date in a row's field (BL-460).
+ * @property {(r: Recommendation, value: string) => void} onNeedDate Keeps the date the planner typed.
  * @property {(r: Recommendation, line: UmbrellaLine) => Promise<void>} onDraft Drafts the call-off.
  */
 
@@ -50,6 +54,9 @@ const RecommendationRow = ({
   planAvailability,
   pending,
   releaseWithheld,
+  today,
+  needDateOf,
+  onNeedDate,
   onDraft
 }) => {
   const { t } = useTranslation();
@@ -173,6 +180,9 @@ const RecommendationRow = ({
           planAvailability={planAvailability}
           pending={pending}
           releaseWithheld={releaseWithheld}
+          today={today}
+          needDateOf={needDateOf}
+          onNeedDate={onNeedDate}
           onDraft={onDraft}
         />
       </TableRow>

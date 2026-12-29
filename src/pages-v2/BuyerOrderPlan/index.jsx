@@ -125,8 +125,11 @@ const BuyerOrderPlan = () => {
   );
   // X-03 — the registry's own answer, read at render; the verb reads it again at release.
   const releaseWithheld = !isLive('engineDataset');
-  const { drafted, pending, createDraft } = useDraftCallOff(releaseWithheld, needDateFor);
-  // CAP-12 drafts are held here, not in their section, so they outlive a change of tab.
+  const { drafted, pending, needDateOf, setNeedDate, createDraft } = useDraftCallOff(
+    releaseWithheld,
+    needDateFor
+  );
+  // CAP-12 drafts and typed need dates are held here, not in their section, so they outlive a change of tab.
   const gapDrafts = useDraftGapCallOff(needDateFor);
   const { tab, select } = usePageTab(ORDER_PLAN_TABS);
 
@@ -236,6 +239,9 @@ const BuyerOrderPlan = () => {
                 planAvailability={planAvailability}
                 pending={pending}
                 releaseWithheld={releaseWithheld}
+                today={today}
+                needDateOf={needDateOf}
+                onNeedDate={setNeedDate}
                 onDraft={createDraft}
               />
             ) : null}
@@ -246,7 +252,7 @@ const BuyerOrderPlan = () => {
             ) : null}
 
             {/* CAP-12 — the hub's own gaps, separate from the engine's list above (brief §6). */}
-            <BelowDemandSection drafts={gapDrafts} needDateFor={needDateFor} />
+            <BelowDemandSection drafts={gapDrafts} today={today} />
 
             {/* BL-199 (DRC-13 BR-02) — no umbrella PO balance left at ROP Fisik: a PR in SAP. */}
             <RopFisikPrSection />
