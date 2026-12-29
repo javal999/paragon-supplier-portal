@@ -72,7 +72,10 @@ const confirmedPo = () => {
   return po;
 };
 
-/** A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against. */
+/**
+ * A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against, with
+ * nothing shipped yet: a shipped delivery takes no second mark (BL-462a).
+ */
 const confirmedCallOff = () => {
   const shippable = new Set(
     purchaseOrderStore
@@ -84,7 +87,14 @@ const confirmedCallOff = () => {
       )
       .map((p) => p.id)
   );
-  const c = callOffStore.all().find((x) => shippable.has(x.poId) && isConfirmedAndAccepted(x));
+  const c = callOffStore
+    .all()
+    .find(
+      (x) =>
+        shippable.has(x.poId) &&
+        isConfirmedAndAccepted(x) &&
+        !asnStore.all().some((a) => a.callOffId === x.id && a.status !== 'Cancelled')
+    );
   if (!c) throw new Error('fixture premise: sup-007 has a confirmed call-off on a shippable PO');
   return c;
 };
