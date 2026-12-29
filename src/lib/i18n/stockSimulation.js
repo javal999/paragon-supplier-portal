@@ -42,6 +42,8 @@ export const stockSimulationEn = {
   'sim.basis.plannerInput': 'Includes planner input',
   'sim.overCalled': 'Over-called by',
   'sim.overCalledMeans': 'Called off more than the supplier holds',
+  'sim.waitingForAnswer': 'Waiting for an answer: {{qty}} {{uom}}',
+  'sim.waitingForAnswerLarger': 'Waiting for an answer is larger than free to call off.',
 
   'sim.flag.noStockUpdate': 'No stock update',
   'sim.flag.asnShipDateMissing': 'ASN ship date missing',
@@ -148,6 +150,9 @@ export const stockSimulationId = {
   'sim.basis.plannerInput': 'Termasuk input perencana',
   'sim.overCalled': 'Melebihi stok sebesar',
   'sim.overCalledMeans': 'Call-off melebihi stok yang dimiliki pemasok',
+  'sim.waitingForAnswer': 'Menunggu jawaban: {{qty}} {{uom}}',
+  'sim.waitingForAnswerLarger':
+    'Jumlah yang menunggu jawaban lebih besar daripada bebas untuk call-off.',
 
   'sim.flag.noStockUpdate': 'Belum ada pembaruan stok',
   'sim.flag.asnShipDateMissing': 'Tanggal kirim ASN tidak ada',

@@ -89,10 +89,10 @@ export function useGoodsReceiptList({ goodsReceipts, tab, dateFilter, search }) 
       if (!matchesGroup(g.status, tab)) return false;
       if (!isInRange(g.receivedDate, dateFilter)) return false;
       if (search.trim()) {
-        const q = search.toLowerCase();
+        const q = search.trim().toLowerCase();
         if (
           !g.grNumber.toLowerCase().includes(q) &&
-          !g.asnNumber.toLowerCase().includes(q) &&
+          !(g.asnNumber ?? '').toLowerCase().includes(q) &&
           !g.poNumber.toLowerCase().includes(q) &&
           !g.supplierName.toLowerCase().includes(q)
         )

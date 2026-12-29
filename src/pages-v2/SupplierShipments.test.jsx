@@ -12,6 +12,7 @@ import { commandAuditSink } from '@services/data/mock/MockCommandService';
 import i18n from '@lib/i18n';
 import SupplierShipments from './SupplierShipments';
 import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 
 beforeEach(() => {
   purchaseOrderStore.reset();
@@ -120,8 +121,8 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
         carrier: 'Sample Courier',
         trackingNumber: 'SMPL123',
         eta: '2026-05-10',
-        // AIB-1 BR-03 / BR-04 (BL-348) — the sequence and the Surat Jalan.
-        sequence: '38',
+        // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the
+        // sequence at submit, so the caller sends none.
         externalId: 'SJ-TEST-38'
       }
     });
@@ -239,16 +240,22 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
     fireEvent.change(screen.getByLabelText('Estimated arrival'), {
       target: { value: '2026-05-20' }
     });
-    // AIB-1 BR-03 / BR-04 (BL-348) — the inbound upload's identity.
-    fireEvent.change(screen.getByLabelText('Sequence'), { target: { value: '39' } });
+    // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the
+    // sequence at submit; the drawer shows the notice, not an input.
+    expect(screen.queryByLabelText('Sequence')).toBeNull();
+    expect(screen.getByText('Assigned when you submit')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Surat Jalan (External ID)'), {
       target: { value: 'SJ-TEST-39' }
     });
     for (const batch of screen.getAllByLabelText(/^Batch number for /)) {
       fireEvent.change(batch, { target: { value: 'BATCH-99' } });
     }
+    const expectedSequence = nextFreeSequence(
+      asnStore.all().filter((a) => a.supplierId === 'sup-007')
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Submit ASN' }));
     await waitFor(() => expect(asnStore.get('ASN-2025-00215')?.status).toBe('Submitted'));
+    expect(asnStore.get('ASN-2025-00215')?.sequence).toBe(expectedSequence);
     expect(
       commandAuditSink.byEvent('t_asn_submit').filter((e) => e.outcome === 'done')
     ).toHaveLength(1);
