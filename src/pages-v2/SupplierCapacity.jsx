@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 import { useEffect, useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
 import { useSearchParams } from 'react-router-dom';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
@@ -940,15 +940,30 @@ const SupplierCapacity = () => {
                       onChange={(v) => updateMonth(m.month, { allocated: v })}
                     />
                   );
+                const carriedFrom = rows[i].w.entry?.carriedFrom ?? null;
                 return (
-                  <GroupedNumberInput
-                    id={`capacity-allocated-input-${week}`}
-                    aria-label={t('inv.capacity.allocatedFor', { week: formatDate(week) })}
-                    className={gridInputClass}
-                    disabled={!held}
-                    value={rows[i].d.allocated}
-                    onChange={(v) => update(i, { allocated: v })}
-                  />
+                  <div className="space-y-1">
+                    <GroupedNumberInput
+                      id={`capacity-allocated-input-${week}`}
+                      aria-label={t('inv.capacity.allocatedFor', { week: formatDate(week) })}
+                      className={gridInputClass}
+                      disabled={!held}
+                      value={rows[i].d.allocated}
+                      onChange={(v) => update(i, { allocated: v })}
+                    />
+                    {carriedFrom ? (
+                      <span
+                        className="block text-xs text-text-tertiary"
+                        data-testid={`capacity-carried-${week}`}
+                      >
+                        <Trans
+                          i18nKey="inv.capacity.carriedFrom"
+                          values={{ week: formatDate(carriedFrom) }}
+                          components={{ d: <Data>{null}</Data> }}
+                        />
+                      </span>
+                    ) : null}
+                  </div>
                 );
               }
             },
