@@ -236,7 +236,10 @@ describe('BuyerOrderPlan — the planner page (REQ-E14-05)', () => {
       suppliers: suppliers.items,
       views
     });
-    expect(made.needDate).toBe(needDateFor(r.supplierId ?? '', r.materialCode).needDate);
+    // CLO-1 BR-02 — the later of the date from ROP Fisik and the row's Monday.
+    const ropDate = needDateFor(r.supplierId ?? '', r.materialCode).needDate;
+    expect(ropDate).not.toBe('');
+    expect(made.needDate).toBe(ropDate > r.weekStart ? ropDate : r.weekStart);
     expect(made.releasedAt).toBeUndefined();
     // X-03 — the draft names the engine as its origin, so release refuses it while simulated.
     expect(made.origin).toBe('engine');

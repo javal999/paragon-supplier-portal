@@ -317,8 +317,9 @@ export function observeCallOffTriggers(
     const callOffIds = [];
     if (step.draft) {
       for (const c of allocation.callOffs) {
-        // CLO-1 (BL-460) — the same shared default need date as every other
-        // way of creating a call-off; a missing figure leaves the draft unmade.
+        // CLO-1 (BL-460) — the shared default need date from ROP Fisik. What to
+        // order also compares it with its row's week (BR-02); this draft does
+        // not. A missing figure leaves the draft unmade.
         const needDate = defaultCallOffNeedDate({
           today,
           soh: check.soh,

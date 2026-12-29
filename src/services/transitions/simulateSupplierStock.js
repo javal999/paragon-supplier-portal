@@ -37,7 +37,7 @@ import { declarationRecency } from '../sdc/inventory';
 import { addDays, dayOf, inTransitItems, isIsoDay, mondayOf } from './inventoryRules';
 /** @import { CallOffView } from './callOffRules' */
 import { approvedDeliveries, CALL_OFF_CONFIRMED_STATES } from './callOffRules';
-import { latestSubmission } from './capacityRules';
+import { capacityEntryForWeek, horizonWeeks, latestSubmission } from './capacityRules';
 
 /** The weekly series runs 13 weeks from the week of the check date (MR-7 step 4). */
 export const SIMULATION_WEEKS = 13;
@@ -364,11 +364,15 @@ function basisFor(world, overrides, supplierId, materialCode) {
 function capFactor(world, overrides, supplierId, materialCode, completion, flags) {
   const week = mondayOf(completion);
   const group = world.planningGroupOf(materialCode);
-  const entry = group
-    ? (latestSubmission(world.capacitySubmissions, supplierId, group)?.weeks.find(
-        (w) => w.week === week
-      ) ?? null)
-    : null;
+  const submission = group ? latestSubmission(world.capacitySubmissions, supplierId, group) : null;
+  // BL-486 — inside the 13-week horizon a week after the submission's last
+  // week takes its last figure (`capacityEntryForWeek`); after the horizon,
+  // as today: only a week the submission itself states counts.
+  const entry = !group
+    ? null
+    : horizonWeeks(world.nowIso).includes(week)
+      ? capacityEntryForWeek(submission, week)
+      : (submission?.weeks.find((w) => w.week === week) ?? null);
   if (!group || !entry) {
     flags.push({ code: 'noCapacityConfirmed', week });
     return 1;

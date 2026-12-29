@@ -434,6 +434,8 @@ export const inventoryCapacityEn = {
   'inv.capacity.neverSubmitted': 'Not submitted yet',
   'inv.capacity.materials': 'Materials:',
   'inv.capacity.notStated': 'Not stated',
+  // BL-486 — a week after the last submitted week carries its last figure.
+  'inv.capacity.carriedFrom': 'Carried from week of <d>{{week}}</d>',
   // CAP-1 B-04 — a filter left no week column in this supplier group.
   'inv.capacity.grid.noWeekMatches': 'No week matches the filters',
   'inv.capacity.col.week': 'Week of',
@@ -1206,6 +1208,8 @@ export const inventoryCapacityId = {
   'inv.capacity.neverSubmitted': 'Belum dikirim',
   'inv.capacity.materials': 'Material:',
   'inv.capacity.notStated': 'Belum dinyatakan',
+  // BL-486 — a week after the last submitted week carries its last figure.
+  'inv.capacity.carriedFrom': 'Dibawa dari minggu mulai <d>{{week}}</d>',
   'inv.capacity.grid.noWeekMatches': 'Tidak ada minggu yang cocok dengan filter',
   'inv.capacity.col.week': 'Minggu mulai',
   // BL-186 (G-02) — nama baris grid; satuannya menyusul dalam abu-abu.

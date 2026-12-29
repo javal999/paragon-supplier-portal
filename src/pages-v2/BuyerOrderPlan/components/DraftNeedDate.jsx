@@ -1,6 +1,7 @@
 /** @import React from 'react' */
 /** @import { FieldNeedDate } from '../hooks/useNeedDates' */
 import { useTranslation } from 'react-i18next';
+import { formatDate } from '@lib/format';
 import { isCallOffDate } from '@services/transitions/callOffRules';
 import { inputClass, labelClass } from '../../inventory/inventoryDisplay';
 import { needDateBasisText } from '../../callOffs/needDateDefaults';
@@ -27,13 +28,15 @@ export const canDraftOn = (value, today) => isCallOffDate(value) && value >= tod
 
 /**
  * BL-460 — the need date beside one "Create draft call-off" button on What to
- * order, and the sentence that says how the default was found or which figure
- * is missing. The label a screen reader hears names the material, the week and
- * the PO: one material and week can have more than one draft button.
+ * order, and the sentence that says which date is the default (the Monday of
+ * the row's week, or the date from ROP Fisik) or which figure is missing. The
+ * label a screen reader hears names the material, the week and the PO: one
+ * material and week can have more than one draft button.
  * @type {React.FC<DraftNeedDateProps>}
  */
 const DraftNeedDate = ({ testId, date, onChange, today, materialCode, week, poNumber }) => {
   const { t } = useTranslation();
+  const { week: usedWeek, info } = date.basis;
   return (
     <div className="mb-2 max-w-[16rem]">
       <label htmlFor={testId} className={labelClass}>
@@ -59,7 +62,12 @@ const DraftNeedDate = ({ testId, date, onChange, today, materialCode, week, poNu
         className="mt-1 text-xs text-text-tertiary"
         data-testid={`${testId}-basis`}
       >
-        {needDateBasisText(t, date.info)}
+        {usedWeek === null
+          ? needDateBasisText(t, info)
+          : t('co.needDate.weekMonday', {
+              monday: formatDate(usedWeek),
+              date: formatDate(info.needDate)
+            })}
       </p>
     </div>
   );

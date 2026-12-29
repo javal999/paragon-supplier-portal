@@ -302,7 +302,7 @@ describe('BL-53 · CFOT — requested date, supplier answer, grain and what coun
   const cfot = (callOffs, pos = []) => cfotAggregate(callOffs, pos, '30d', NOW);
 
   it('window: confirmed for the requested date or earlier ÷ requested, never above 100%; a PO line against its requested delivery date', () => {
-    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), NOW)).pct).toBe(100);
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
         poCfot(
@@ -318,7 +318,8 @@ describe('BL-53 · CFOT — requested date, supplier answer, grain and what coun
                 confirmedQty: 120
               }
             ]
-          })
+          }),
+          NOW
         )
       ).pct
     ).toBe(100);
@@ -336,13 +337,13 @@ describe('BL-53 · CFOT — requested date, supplier answer, grain and what coun
         }
       });
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(approve(shift(NEED, -3)))).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(approve(shift(NEED, -3)), NOW)).pct
     ).toBe(100);
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(approve(shift(NEED, 5)))).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(approve(shift(NEED, 5)), NOW)).pct
     ).toBe(0);
     // No receipt is needed: goods receipts no longer enter CFOT.
-    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), NOW)).pct).toBe(100);
   });
 
   it('grain: per call-off or PO line, period by requested date, quantity-weighted, plain average across units', () => {
@@ -377,20 +378,26 @@ describe('BL-53 · CFOT — requested date, supplier answer, grain and what coun
               ...(decision
                 ? { review: { decision, reviewedAt: `${shift(NEED, -29)}T03:00:00.000Z` } }
                 : {})
-            }
+            },
+            // BL-485 — t_po_reject_counter restarts the answer deadline from
+            // now; NOW is well past it, so the returned counter-offer counts 0.
+            ...(decision === 'rejected'
+              ? { responseRequestedAt: `${shift(NEED, -29)}T03:00:00.000Z` }
+              : {})
           })
         )
       );
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(undefined, NEED))).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(undefined, NEED), NOW)).pct
     ).toBe(100);
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter('accepted', shift(NEED, 5)))
+        poCfot(counter('accepted', shift(NEED, 5)), NOW)
       ).pct
     ).toBe(0);
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('rejected', NEED))).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('rejected', NEED), NOW))
+        .pct
     ).toBe(0);
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
@@ -408,7 +415,8 @@ describe('BL-53 · CFOT — requested date, supplier answer, grain and what coun
                 confirmedQty: 100
               }
             ]
-          })
+          }),
+          NOW
         )
       ).pct
     ).toBe(0);

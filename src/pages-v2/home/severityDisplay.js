@@ -25,9 +25,7 @@ const FLAG = { urgent: 'critical', dueSoonAmber: 'warning', dueSoonGrey: 'info' 
  * `preferDue`:  BL-242 (U-06) — the detail line names the due date, not the cover,
  *   whenever the task has a deadline (a commitment task: the supplier expects its
  *   deadline). The cover still counts toward the severity; only the line changes.
- * `dueLabel`:  A task's own formatted due date (date and time), used in place of
- *   the date-only `formatDate`. The row still sorts on its deadline day.
- * @typedef {Omit<HomeTask, 'severity'> & SeverityInput & { readonly preferDue?: boolean; readonly subjectsLine?: string; readonly reviewWhenGrey?: boolean; readonly dueLabel?: string }} UnratedTask
+ * @typedef {Omit<HomeTask, 'severity'> & SeverityInput & { readonly preferDue?: boolean; readonly subjectsLine?: string; readonly reviewWhenGrey?: boolean }} UnratedTask
  */
 
 /**
@@ -42,10 +40,7 @@ export function withSeverity(tasks, nowIso, t) {
   const severities = taskSeverities(shown, nowIso);
   return shown.map((task, i) => {
     const s = severities[i];
-    const due =
-      s.deadline === null
-        ? null
-        : t('hub.home.due', { date: task.dueLabel ?? formatDate(s.deadline) });
+    const due = s.deadline === null ? null : t('hub.home.due', { date: formatDate(s.deadline) });
     const reasonLine =
       s.reason === 'deadline'
         ? `${due} · ${t('hub.home.overdueBy', { count: s.overdueDays })}`

@@ -179,30 +179,3 @@ export function supplierWeeklyPublication(supplierId) {
     confirmedAt: daConfirmationFor(supplierId, latest.planningWeek)?.recordedAt ?? null
   };
 }
-
-/**
- * BL-465 (CLO-6) — the newest weekly plan publication in the hub, whichever
- * supplier holds its materials: the capacity deadline is a hub-wide date, so a
- * supplier whose own materials are not in the plan still gets it. Null when the
- * hub holds no publication with any material.
- *
- * @typedef {{
- *   readonly week: string;
- *   readonly publicationId: string;
- *   readonly publishedAt: string;
- * }} LatestWeeklyPublication
- */
-export function latestWeeklyPublication() {
-  const latest = [...demandAnticipationStore.all()]
-    .filter((p) => p.entries.length > 0)
-    .sort(
-      (a, b) =>
-        b.publishedAt.localeCompare(a.publishedAt) || b.planningWeek.localeCompare(a.planningWeek)
-    )[0];
-  if (latest === undefined) return null;
-  return {
-    week: latest.planningWeek,
-    publicationId: latest.id,
-    publishedAt: latest.publishedAt
-  };
-}

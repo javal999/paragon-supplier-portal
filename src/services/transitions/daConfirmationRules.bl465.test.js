@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// BL-465 (CLO-6) — stock is due Tuesday 23:59 WIB and capacity Wednesday
-// 23:59 WIB. Capacity reuses `daConfirmationDueAt`; stock keeps `updateCycleFor`
-// as the one cycle calculation.
+// BL-465 (CLO-6) — stock is due Tuesday 23:59 WIB; the weekly plan
+// confirmation keeps its Wednesday 23:59 WIB deadline (`daConfirmationDueAt`).
+// Stock keeps `updateCycleFor` as the one cycle calculation.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ const withHoliday = (/** @type {string} */ date) => {
 };
 
 describe('BL-465 · the weekly deadlines', () => {
-  it('AC-1 · Monday 31 August: stock is due Tuesday 1 September 23:59 WIB; capacity uses the weekly plan deadline', () => {
+  it('AC-1 · Monday 31 August: stock is due Tuesday 1 September 23:59 WIB; the weekly plan confirmation uses its Wednesday deadline', () => {
     const calendar = hubWorkingCalendar();
     const settings = updateCycleSettings();
     expect(settings.cutoffDay).toBe(2);
@@ -51,7 +51,7 @@ describe('BL-465 · the weekly deadlines', () => {
     expect(inCycle(justAfter, nextWeek)).toBe(true);
   });
 
-  it('AC-5 · a Tuesday holiday moves stock to Monday; a Wednesday holiday moves capacity to Tuesday', () => {
+  it('AC-5 · a Tuesday holiday moves stock to Monday; a Wednesday holiday moves the plan confirmation to Tuesday', () => {
     const calendar = hubWorkingCalendar();
     const settings = updateCycleSettings();
     // Control: the ordinary Tuesday deadline.
@@ -62,7 +62,7 @@ describe('BL-465 · the weekly deadlines', () => {
     expect(
       updateCycleFor('2026-08-31T03:00:00.000Z', withHoliday('2026-09-01'), settings).cutoff
     ).toBe('2026-08-31T16:59:00.000Z');
-    // Capacity: a Friday publication is due Wednesday 16 Sep normally; a
+    // Plan confirmation: a Friday publication is due Wednesday 16 Sep normally; a
     // Wednesday 16 Sep holiday moves it back to Tuesday 15 Sep.
     const publication = '2026-09-11T12:00:00.000Z';
     expect(daConfirmationDueAt(publication, calendar)).toBe('2026-09-16T16:59:00.000Z');
@@ -71,14 +71,14 @@ describe('BL-465 · the weekly deadlines', () => {
     );
   });
 
-  it('AC-6 · a Friday cutoff changes the stock deadline; capacity stays on the Wednesday deadline', () => {
+  it('AC-6 · a Friday cutoff changes the stock deadline; the plan confirmation stays on the Wednesday deadline', () => {
     const calendar = hubWorkingCalendar();
     const monday = '2026-09-07T03:00:00.000Z';
     const tuesday = updateCycleSettings();
     const friday = { ...tuesday, cutoffDay: 5 };
     expect(updateCycleFor(monday, calendar, tuesday).cutoff).toBe('2026-09-08T16:59:00.000Z');
     expect(updateCycleFor(monday, calendar, friday).cutoff).toBe('2026-09-11T16:59:00.000Z');
-    // `daConfirmationDueAt` takes no stock setting, so capacity does not move.
+    // `daConfirmationDueAt` takes no stock setting, so the plan deadline does not move.
     const publication = '2026-09-11T12:00:00.000Z';
     expect(daConfirmationDueAt(publication, calendar)).toBe('2026-09-16T16:59:00.000Z');
   });
