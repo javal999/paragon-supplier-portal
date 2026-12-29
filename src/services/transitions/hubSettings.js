@@ -84,28 +84,9 @@
 
 const DEFS = /** @satisfies {readonly HubSettingDef[]} */ (
   /** @type {const} */ ([
-    // CR-05 — call-off quantity and date tolerance (REQ-E09-03, BL-47).
-    {
-      key: 'callOff.overPct',
-      section: 'tolerances',
-      rule: 'CR-05',
-      unit: 'pct',
-      min: 0,
-      max: 100,
-      defaultValue: 5
-    },
-    {
-      key: 'callOff.earlyAllowanceDays',
-      section: 'tolerances',
-      rule: 'CR-05',
-      unit: 'days',
-      integer: true,
-      min: 0,
-      max: 60,
-      // BL-56 decided 2026-11-02 (owner): no fixed early allowance; an earlier
-      // date waits for the Material Planner team, so 0 days is the rule.
-      defaultValue: 0
-    },
+    // CLO-4 BR-05 / BR-06 (BL-463a) — CR-05 is retired and its two settings
+    // (`callOff.overPct`, `callOff.earlyAllowanceDays`) are gone: there is no
+    // tolerance. A confirmation that differs from the request waits for PTI.
     // REQ-E09-03 BR-05 — the supplier confirms a released call-off within 1 working day.
     {
       key: 'callOff.confirmWorkingDays',
@@ -730,6 +711,24 @@ export const hubSettingDef = (key) => BY_KEY.get(key);
  * @returns {key is HubSettingKey}
  */
 export const isHubSettingKey = (key) => typeof key === 'string' && BY_KEY.has(key);
+
+/**
+ * CLO-4 BR-06 (BL-463a) — keys retired from the registry. A stored change for
+ * one of these is ignored on read (not refused): it was valid when it was
+ * saved, and the value no longer decides anything.
+ * @type {readonly string[]}
+ */
+export const RETIRED_SETTING_KEYS = Object.freeze([
+  'callOff.overPct',
+  'callOff.earlyAllowanceDays'
+]);
+
+/**
+ * @param {unknown} key
+ * @returns {boolean}
+ */
+export const isRetiredSettingKey = (key) =>
+  typeof key === 'string' && RETIRED_SETTING_KEYS.includes(key);
 
 // ── Stale-period overrides per supplier × material (REQ-E08-01 edge case) ────
 

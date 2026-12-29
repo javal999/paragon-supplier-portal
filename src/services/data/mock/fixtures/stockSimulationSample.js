@@ -25,6 +25,7 @@
 
 /** @import { ASN, CallOff, CapacitySubmission } from '../../types' */
 /** @import { IncomingShipment, InventoryDeclaration, SupplierMaterialRelationship } from '../../../sdc/types' */
+import { withCallOffLines } from '../../../transitions/callOffLines';
 
 /** A real supplier and material, so a planner input on the sample row passes the verb's checks. */
 export const SIMULATION_SAMPLE_SUPPLIER = 'sup-004';
@@ -90,32 +91,38 @@ export const SAMPLE_TO_DISTRIBUTOR = {
 };
 
 /** @type {CallOff} */
-export const SAMPLE_CALL_OFF = {
-  id: 'co-sample-9g',
-  callOffNumber: 'CO-SAMPLE-9G',
-  poId: 'po-sample-9g',
-  poNumber: 'PO-SAMPLE-9G',
-  poLineId: 'pol-sample-9g',
-  supplierId: S,
-  supplierName: '',
-  materialCode: M,
-  description: '',
-  uom: 'KG',
-  unitPrice: 0,
-  currency: 'IDR',
-  quantity: 3000,
-  needDate: '2026-09-05',
-  type: 'forecast',
-  status: 'Confirmed',
-  confirmation: {
-    kind: 'confirm',
-    deliveries: [{ quantity: 3000, date: '2026-09-05' }],
-    confirmedAt: '2026-08-26T02:00:00.000Z',
-    approval: 'auto'
+export const SAMPLE_CALL_OFF = withCallOffLines(
+  {
+    id: 'co-sample-9g',
+    callOffNumber: 'CO-SAMPLE-9G',
+    supplierId: S,
+    supplierName: '',
+    description: '',
+    uom: 'KG',
+    unitPrice: 0,
+    currency: 'IDR',
+    needDate: '2026-09-05',
+    type: 'forecast',
+    status: 'Confirmed',
+    confirmation: {
+      kind: 'confirm',
+      deliveries: [{ quantity: 3000, date: '2026-09-05' }],
+      confirmedAt: '2026-08-26T02:00:00.000Z',
+      approval: 'auto'
+    },
+    dispatches: [],
+    notes: []
   },
-  dispatches: [],
-  notes: []
-};
+  [
+    {
+      poId: 'po-sample-9g',
+      poNumber: 'PO-SAMPLE-9G',
+      poLineId: 'pol-sample-9g',
+      materialCode: M,
+      quantity: 3000
+    }
+  ]
+);
 
 /**
  * The week's allocated capacity for the material's planning group (resolved at read).
@@ -197,32 +204,39 @@ export const SAMPLE_RELATIONSHIP = {
  * @param {{ id: string; supplierId: string; materialCode: string; uom: string; quantity: number; needDate: string }} c
  * @returns {CallOff}
  */
-const sampleCallOff = ({ id, supplierId, materialCode, uom, quantity, needDate }) => ({
-  id: `co-sample-${id}`,
-  callOffNumber: `CO-SAMPLE-${id.toUpperCase()}`,
-  poId: `po-sample-${id}`,
-  poNumber: `PO-SAMPLE-${id.toUpperCase()}`,
-  poLineId: `pol-sample-${id}`,
-  supplierId,
-  supplierName: '',
-  materialCode,
-  description: '',
-  uom,
-  unitPrice: 0,
-  currency: 'IDR',
-  quantity,
-  needDate,
-  type: 'forecast',
-  status: 'Confirmed',
-  confirmation: {
-    kind: 'confirm',
-    deliveries: [{ quantity, date: needDate }],
-    confirmedAt: '2026-08-24T02:00:00.000Z',
-    approval: 'auto'
-  },
-  dispatches: [],
-  notes: []
-});
+const sampleCallOff = ({ id, supplierId, materialCode, uom, quantity, needDate }) =>
+  withCallOffLines(
+    {
+      id: `co-sample-${id}`,
+      callOffNumber: `CO-SAMPLE-${id.toUpperCase()}`,
+      supplierId,
+      supplierName: '',
+      description: '',
+      uom,
+      unitPrice: 0,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: '2026-08-24T02:00:00.000Z',
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
+    },
+    [
+      {
+        poId: `po-sample-${id}`,
+        poNumber: `PO-SAMPLE-${id.toUpperCase()}`,
+        poLineId: `pol-sample-${id}`,
+        materialCode,
+        quantity
+      }
+    ]
+  );
 
 /**
  * @param {{ id: string; supplierId: string; materialCode: string; qty: number; shipDate: string; eta: string; callOffId: string }} a

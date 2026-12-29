@@ -25,6 +25,7 @@ import { describe, it, expect } from 'vitest';
 import { getKnownFlows } from './index';
 /** @import { NextAct } from './nextAct' */
 import { nextActFor, EXTERNAL_OWNER_ORDER } from './nextAct';
+import { waitingLineVerbs } from './callOffRules';
 import { isTerminalState, userVerbsFrom } from './legality';
 /** @import { ExternalFactOwner } from './schema' */
 import { PERSONA_SYSTEM_ROLES } from './businessRoles';
@@ -98,6 +99,31 @@ describe('the two halves are composed, and neither answered this before', () => 
       't_po_line_answer'
     ]);
     expect(nextActFor('purchaseOrder', 'Confirmed', SUPPLIER).kind).toBe('mine');
+  });
+
+  it('BL-479: a decision on a rejected line is the next act only when a line waits for it', () => {
+    /** @param {...object} rejections */
+    const po = (...rejections) =>
+      /** @type {never} */ ({ lineItems: rejections.map((r) => ({ ...r })) });
+    const clean = waitingLineVerbs(po({}));
+    const pending = waitingLineVerbs(po({}, { rejection: { reasonCode: 'x' } }));
+    const refused = waitingLineVerbs(po({ rejection: { decision: { result: 'refused' } } }));
+    const closed = waitingLineVerbs(po({ rejection: { decision: { result: 'approved' } } }));
+
+    // Without a waiting line the answers are the ones from before BL-479.
+    for (const none of [clean, closed]) {
+      expect(nextActFor('purchaseOrder', 'Confirmed', BUYER, none).kind).toBe('theirs');
+      expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, none).kind).toBe('external');
+      expect(nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, none).kind).toBe(
+        'external'
+      );
+    }
+    expect(nextActFor('purchaseOrder', 'Confirmed', BUYER, pending).kind).toBe('mine');
+    expect(nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, pending).kind).toBe(
+      'theirs'
+    );
+    expect(nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, refused).kind).toBe('mine');
+    expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, refused).kind).toBe('theirs');
   });
 
   it('a verb the seat HOLDS is `mine`; the same verb on the other seat is `theirs`', () => {

@@ -26,6 +26,7 @@ import EmptyState from '@components/ui-v2/EmptyState';
 /** @import { StatusFilter, TabKey } from './const' */
 import { OrderNotFound, PoFilterBanner, drilledPoId } from '../orders/PoDrillFilter';
 import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { CALL_OFF_PARAM, DRAFT_PARAM, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
 import { poSelection, readWizard } from './utils';
 import { useShipmentsData } from './hooks/useShipmentsData';
@@ -154,7 +155,10 @@ const SupplierShipments = () => {
     if (!po) return;
     startedFor.current = key;
     const callOff = (callOffsQuery.data?.items ?? []).find(
-      (c) => c.id === startCallOffId && c.poId === po.id && isConfirmedAndAccepted(c)
+      (c) =>
+        c.id === startCallOffId &&
+        callOffLines(c).some((l) => l.poId === po.id) &&
+        isConfirmedAndAccepted(c)
     );
     wizard.updateForm({
       ...poSelection(po, asns, receipts),

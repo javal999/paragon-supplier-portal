@@ -3,6 +3,7 @@
 /** @import { StatusFilter } from '../utils' */
 import { useMemo } from 'react';
 import { deliveryDrift, umbrellaRemaining } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { callOffsForPo } from '../../orders/orderSummaryModel';
 import { needsAction } from '../utils';
 
@@ -60,7 +61,7 @@ export function useCallOffSections({ views, posData, drilledPo, onToAct, statusF
       .flatMap((po) =>
         po.lineItems.map((line) => {
           const rows = (drilledViews ?? views)
-            .filter((v) => v.callOff.poLineId === line.id)
+            .filter((v) => callOffLines(v.callOff).some((l) => l.poLineId === line.id))
             .sort((a, b) => a.callOff.needDate.localeCompare(b.callOff.needDate));
           return { po, line, remaining: umbrellaRemaining(line, all), rows };
         })

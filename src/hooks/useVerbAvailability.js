@@ -28,7 +28,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { availabilityOfAtom } from '@services/transitions/handoff';
 /** @import { NextAct } from '@services/transitions/nextAct' */
 import { nextActFor } from '@services/transitions/nextAct';
-/** @import { TransitionRole } from '@services/transitions/schema' */
+/** @import { TransitionId, TransitionRole } from '@services/transitions/schema' */
 
 /**
  * Does this seat hold `atom`, and if not, whose act is it?
@@ -59,16 +59,17 @@ export function useVerbAvailability(atom) {
  * `po.status` IS the flow's state string — and pass that.
  * @param {string} entity
  * @param {string | null | undefined} state
+ * @param {readonly TransitionId[]} [waiting] The `onException` verbs that wait on this document.
  * @returns {NextAct | null}
  */
-export function useNextAct(entity, state) {
+export function useNextAct(entity, state, waiting) {
   const { identity } = useCurrentIdentity();
   const roles = identity.businessRoles;
   return useMemo(
     // No document selected is not a state the machine can answer about, and
     // `null` is how a caller renders nothing rather than guessing.
-    () => (state ? nextActFor(entity, state, roles) : null),
-    [entity, state, roles]
+    () => (state ? nextActFor(entity, state, roles, waiting) : null),
+    [entity, state, roles, waiting]
   );
 }
 

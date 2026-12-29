@@ -26,6 +26,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { DECLARED_PRESENT } from '../../fixturePresent';
+import { callOffLineOf, withCallOffLines } from '../../../transitions/callOffLines';
 /** @import { ASN, CallOff, PurchaseOrder } from '../../types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { ChannelType, POStatus } from '../../types';
@@ -209,33 +210,32 @@ export const SSTP_PURCHASE_ORDER = {
  * @param {number} releasedOffset
  * @returns {CallOff}
  */
-const callOff = (id, callOffNumber, quantity, needOffset, releasedOffset) => ({
-  id,
-  callOffNumber,
-  poId: SSTP_PURCHASE_ORDER.id,
-  poNumber: SSTP_PURCHASE_ORDER.poNumber,
-  poLineId: 'li-1910a',
-  supplierId: SSTP.supplierId,
-  supplierName: SSTP.supplierName,
-  materialCode: SSTP.materialCode,
-  description: SSTP.label,
-  uom: SSTP.uom,
-  unitPrice: SSTP_UNIT_PRICE_IDR,
-  currency: 'IDR',
-  quantity,
-  needDate: day(needOffset),
-  type: 'forecast',
-  status: 'Confirmed',
-  releasedAt: at(releasedOffset, 2),
-  confirmation: {
-    kind: 'confirm',
-    deliveries: [{ quantity, date: day(needOffset) }],
-    confirmedAt: at(releasedOffset + 1, 4),
-    approval: 'auto'
-  },
-  dispatches: [],
-  notes: []
-});
+const callOff = (id, callOffNumber, quantity, needOffset, releasedOffset) =>
+  withCallOffLines(
+    {
+      id,
+      callOffNumber,
+      supplierId: SSTP.supplierId,
+      supplierName: SSTP.supplierName,
+      description: SSTP.label,
+      uom: SSTP.uom,
+      unitPrice: SSTP_UNIT_PRICE_IDR,
+      currency: 'IDR',
+      needDate: day(needOffset),
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: at(releasedOffset, 2),
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: day(needOffset) }],
+        confirmedAt: at(releasedOffset + 1, 4),
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
+    },
+    [callOffLineOf(SSTP_PURCHASE_ORDER, SSTP_PURCHASE_ORDER.lineItems[0], quantity)]
+  );
 
 /**
  * Numbered into the free numbers above the base seed's last row (CO-2026-0046,

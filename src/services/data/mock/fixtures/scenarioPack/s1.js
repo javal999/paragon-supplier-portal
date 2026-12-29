@@ -16,6 +16,7 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { NO_PERSON } from '@context/noPerson';
 import { ChannelType, POStatus } from '../../../types';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
 
 const SUPPLIER = Object.freeze({
   id: 'sup-007',
@@ -94,33 +95,31 @@ export const SCENARIO_S1_PURCHASE_ORDERS = Object.freeze([
  */
 const callOff = (poRow, id, number, quantity, needDate) => {
   const line = poRow.lineItems[0];
-  return {
-    id,
-    callOffNumber: number,
-    poId: poRow.id,
-    poNumber: poRow.poNumber,
-    poLineId: line.id,
-    supplierId: poRow.supplierId,
-    supplierName: poRow.supplierName,
-    materialCode: line.materialCode,
-    description: line.description,
-    uom: line.uom,
-    unitPrice: line.unitPrice,
-    currency: 'IDR',
-    quantity,
-    needDate,
-    type: 'forecast',
-    status: 'Confirmed',
-    releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
-    confirmation: {
-      kind: 'confirm',
-      deliveries: [{ quantity, date: needDate }],
-      confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
-      approval: 'auto'
+  return withCallOffLines(
+    {
+      id,
+      callOffNumber: number,
+      supplierId: poRow.supplierId,
+      supplierName: poRow.supplierName,
+      description: line.description,
+      uom: line.uom,
+      unitPrice: line.unitPrice,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
     },
-    dispatches: [],
-    notes: []
-  };
+    [callOffLineOf(poRow, line, quantity)]
+  );
 };
 
 /** @type {readonly CallOff[]} */

@@ -28,6 +28,7 @@ import {
   isReleased
 } from '../../transitions/callOffRules';
 import { addDays } from '../../engine/dates';
+import { callOffLines } from '../../transitions/callOffLines';
 /** @import { InfoReason, OpenOrderLine } from '../../engine/reschedule' */
 
 /**
@@ -74,7 +75,7 @@ export function callOffOrderLines(views, asOf, overdueGraceDays, engineMaterials
       kind: 'callOff',
       reference: c.callOffNumber,
       callOffId: c.id,
-      poNumber: c.poNumber,
+      poNumber: callOffLines(c)[0]?.poNumber ?? '',
       poLine: null,
       supplierId: c.supplierId,
       materialCode: c.materialCode,

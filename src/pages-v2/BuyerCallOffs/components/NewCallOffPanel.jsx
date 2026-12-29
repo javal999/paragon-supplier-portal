@@ -8,7 +8,6 @@ import Button from '@components/ui-v2/Button';
 import SidePanel from '@components/ui-v2/SidePanel';
 import { formatIDR } from '@lib/format';
 import { CALL_OFF_TYPES } from '@services/transitions/callOffRules';
-import { callOffTolerance } from '@services/transitions/callOffTolerance';
 import {
   FieldRefusal,
   inputClass,
@@ -151,9 +150,7 @@ const NewCallOffPanel = ({
                 </option>
               ))}
             </select>
-            <p className="mt-1 text-xs text-text-tertiary">
-              {t(`co.type.hint.${form.type}`, { pct: callOffTolerance().overPct })}
-            </p>
+            <p className="mt-1 text-xs text-text-tertiary">{t(`co.type.hint.${form.type}`)}</p>
           </div>
           {panel?.kind === 'new' ? (
             <>
