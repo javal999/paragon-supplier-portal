@@ -247,13 +247,13 @@ export function splitPlanOverLines(lines, weeks, day) {
  * first day of the window. A suggestion made while the row is In grace closes
  * on the last day of grace (day 14 with the default setting); one made on a
  * PO On Hold row gives `graceDays` calendar days from the suggestion day, so
- * with 0 it is over at once.
- * @param {{ readonly suggestionDay: string; readonly inGrace: boolean; readonly endDate: string; readonly graceDays: number }} f
+ * with 0 it is over at once. `firstDay` is the (frozen) first day of the 14 days.
+ * @param {{ readonly suggestionDay: string; readonly inGrace: boolean; readonly firstDay: string; readonly graceDays: number }} f
  * @returns {string}
  */
 export function lastChoiceDayFor(f) {
   return f.inGrace
-    ? addDays(f.endDate, f.graceDays)
+    ? reconciliationDay(f.firstDay, f.graceDays)
     : addDays(f.suggestionDay, Math.max(0, f.graceDays) - 1);
 }
 

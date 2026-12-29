@@ -85,7 +85,9 @@ export const poOnHoldDecisionTarget = {
     const lastChoiceDay = lastChoiceDayFor({
       suggestionDay: today,
       inGrace: line?.leftoverState === 'inGrace',
-      endDate: line?.endDate ?? today,
+      // The 14 days are frozen once they start (point 11), so the window closes
+      // with them and not with an end date that changed afterwards.
+      firstDay: line?.grace.firstDay ?? today,
       graceDays
     });
     const row = poOnHoldStore.insert({

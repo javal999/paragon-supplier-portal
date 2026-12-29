@@ -158,9 +158,13 @@ const FixedStockReconcile = ({ persona }) => {
    * @param {FixedStockReconcileRow} r
    */
   const holdLink = (r) => {
-    const lines = holdByPair.get(r.key);
-    if (!lines || lines.length === 0) return null;
-    const h = lines[0];
+    const all = holdByPair.get(r.key);
+    if (!all || all.length === 0) return null;
+    // A closed row says what an earlier round did: its quantity is in the live row.
+    const live = all.filter((x) => !x.closed);
+    const lines = live.length > 0 ? live : all.slice(-1);
+    // The status is of the first line that waits for a decision, when there is one.
+    const h = lines.find((x) => x.leftoverState !== 'expected') ?? lines[0];
     const total = lines.reduce((n, x) => n + x.qty, 0);
     const option = h.effective ?? h.decision?.suggested ?? null;
     return (
@@ -180,9 +184,11 @@ const FixedStockReconcile = ({ persona }) => {
         </button>
         <span data-testid={`fsr-hold-status-${r.key}`}>
           {' · '}
-          {t(`poh.status.${h.status}`, {
-            option: t(`poh.opt.${option ?? 'fsOnly'}`)
-          })}
+          {h.leftoverState === 'expected'
+            ? t('poh.state.expected')
+            : t(`poh.status.${h.status}`, {
+                option: t(`poh.opt.${option ?? 'fsOnly'}`)
+              })}
         </span>
       </span>
     );

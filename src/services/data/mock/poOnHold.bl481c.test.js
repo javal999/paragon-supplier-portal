@@ -317,6 +317,9 @@ describe('BL-481c — AC-7, AC-8, AC-9: one state and one 14 days per PO line', 
     expect(after?.grace.dueDay).toBe('2026-08-25');
     expect(after?.reconciliationDate).toBe('2026-08-24');
     expect(after?.leftoverState).toBe('inGrace');
+    // The supplier's window closes with the frozen 14 days, not with the new date.
+    expect((await suggest()).status).not.toBe('failed');
+    expect((await rowOf())?.lastChoiceDay).toBe('2026-08-24');
   });
 });
 

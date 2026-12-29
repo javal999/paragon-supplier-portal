@@ -198,7 +198,7 @@ describe('BL-481c — the decision’s own last day to choose and the day it app
     const last = lastChoiceDayFor({
       suggestionDay: '2026-08-20', // day 10 of a grace that ends 2026-08-10
       inGrace: true,
-      endDate: '2026-08-10',
+      firstDay: '2026-08-11',
       graceDays: 14
     });
     expect(last).toBe('2026-08-24'); // day 14, not 2026-09-02 (day 23)
@@ -209,7 +209,7 @@ describe('BL-481c — the decision’s own last day to choose and the day it app
       lastChoiceDayFor({
         suggestionDay: '2026-08-31',
         inGrace: false,
-        endDate: '2026-08-10',
+        firstDay: '2026-08-11',
         graceDays: 14
       })
     ).toBe('2026-09-13');
@@ -217,7 +217,7 @@ describe('BL-481c — the decision’s own last day to choose and the day it app
       lastChoiceDayFor({
         suggestionDay: '2026-10-01',
         inGrace: false,
-        endDate: '2026-08-10',
+        firstDay: '2026-08-11',
         graceDays: 14
       })
     ).toBe('2026-10-14');
@@ -227,7 +227,7 @@ describe('BL-481c — the decision’s own last day to choose and the day it app
     const last = lastChoiceDayFor({
       suggestionDay: '2026-08-31',
       inGrace: false,
-      endDate: '2026-08-10',
+      firstDay: '2026-08-11',
       graceDays: 0
     });
     expect(last).toBe('2026-08-30');

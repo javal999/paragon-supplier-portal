@@ -86,8 +86,12 @@ describe('Feedstock reconcile — planner', () => {
     expect(screen.queryByTestId('fsr-remainder-note')).toBeNull();
     // BL-481c — the link sums the pair's PO lines (15,000 + 13,400 + 70,000).
     const link = await screen.findByTestId(`fsr-hold-${K8801}`);
-    expect(link).toHaveTextContent(`PO On Hold: ${pcs(98_400)}`);
+    expect(link).toHaveTextContent(`Leftover: ${pcs(98_400)}`);
     expect(screen.getByTestId(`fsr-hold-status-${K8801}`)).toHaveTextContent('No suggestion yet');
+    // A pair with an expected leftover only is not on hold and waits for no suggestion.
+    const expectedOnly = screen.getByTestId('fsr-hold-status-sup-016|AI-PANTO-6640');
+    expect(expectedOnly).toHaveTextContent('Expected leftover');
+    expect(expectedOnly).not.toHaveTextContent('No suggestion yet');
   });
 
   it('BL-481c: DA, DA not yet called off, Expected leftover, In grace, PO On Hold and Total open PO', async () => {
