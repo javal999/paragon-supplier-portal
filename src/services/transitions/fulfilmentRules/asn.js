@@ -15,6 +15,7 @@ import { shelfLifeRuleFor } from '../fulfilmentConfig';
 import { compareReceipt } from './goodsReceipt';
 import { isCalendarDate, isNonBlank } from './shared';
 import { shelfLifeMet } from './shelfLife';
+import { isLineOpen } from '../callOffRules';
 
 // ── ASN (REQ-E07-04) ────────────────────────────────────────────────────────
 
@@ -87,13 +88,16 @@ export const committedQty = (li) => (li.confirmedQty > 0 ? li.confirmedQty : li.
  * missing quantity — that would hand the same shortfall out twice. The ruling
  * is pinned in `receiptAuthorityOpenQty.test.js`.
  * @param {Pick<PurchaseOrder, 'poNumber'>} po
- * @param {Pick<POLineItem, 'materialCode' | 'quantity' | 'confirmedQty'>} line
+ * @param {Pick<POLineItem, 'materialCode' | 'quantity' | 'confirmedQty' | 'rejection'>} line
  * @param {readonly ASN[]} asns
  * @param {string} [excludeAsn]
  * @param {readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]} [receipts]
  * @returns {number}
  */
 export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
+  // BL-478 — a line the supplier rejected is not open for shipment while it
+  // waits for Procurement.
+  if (!isLineOpen(line)) return 0;
   const counted = asns.filter(
     (a) => a.poReference === po.poNumber && isActiveAsn(a) && a.asnNumber !== excludeAsn
   );
@@ -212,7 +216,8 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  *   | 'shelfLife'
  *   | 'valueLimitNoCallOff'
  *   | 'overCallOff'
- *   | 'overValueLimit'} AsnLineRefusal
+ *   | 'overValueLimit'
+ *   | 'lineRejected'} AsnLineRefusal
  */
 
 // ── BL-140 · the value-limit line (BL-49, CR-04) ────────────────────────────
@@ -317,6 +322,9 @@ export function asnLineRefusal(line, po, asns, opts) {
   if (rule?.relevant && !isNonBlank(line.expiryDate)) return 'expiryRequired';
   const item = po.lineItems.find((li) => li.materialCode === line.materialCode);
   if (!item) return 'unknownMaterial';
+  // BL-478 — a rejected line cannot be shipped while it waits for Procurement;
+  // checked before the open bound so an over-ship reason cannot waive it.
+  if (!isLineOpen(item)) return 'lineRejected';
   // BL-140 — a value-limit line carries no quantity, so the open-quantity check
   // would refuse every shipment (its open is 0) and would never bound one
   // either. It is raised against the released call-off instead: the quantity

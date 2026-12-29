@@ -11,7 +11,7 @@
 // live (X-03, `CALLOFF_ENGINE_DATA_LIVE`, owner decision 2026-09-23).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { CALL_OFF_PO_STATES } from '@services/transitions/callOffRules';
+import { CALL_OFF_PO_STATES, isLineOpen } from '@services/transitions/callOffRules';
 /** @import { POLineItem, PurchaseOrder } from '@services/data/types' */
 
 /**
@@ -28,7 +28,9 @@ export function umbrellaLineFor(pos, supplierId, materialCode) {
   const hits = pos
     .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
     .flatMap((po) =>
-      po.lineItems.filter((l) => l.materialCode === materialCode).map((line) => ({ po, line }))
+      po.lineItems
+        .filter((l) => l.materialCode === materialCode && isLineOpen(l))
+        .map((line) => ({ po, line }))
     )
     .sort(
       (a, b) => a.po.poNumber.localeCompare(b.po.poNumber) || a.line.id.localeCompare(b.line.id)

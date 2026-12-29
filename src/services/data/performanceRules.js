@@ -235,13 +235,16 @@ const isCfotCallOff = (c) =>
  * The supplier's confirmed deliveries for one PO line under its latest answer.
  * A PO with no stored answer is sample data: it uses `confirmedQty` and
  * `confirmedDeliveryDate`. A rejected PO, and a counter-offer PTI sent back,
- * confirm nothing. A counter-offer still waiting for PTI counts; lines it did
- * not name are accepted as ordered on the requested date.
+ * confirm nothing. A line that carries a rejection (BL-478, Cannot supply)
+ * confirms nothing, whatever the PO's answer. A counter-offer still waiting for
+ * PTI counts; lines it did not name are accepted as ordered on the requested
+ * date unless the line was rejected.
  * @param {PurchaseOrder} po
  * @param {PurchaseOrder['lineItems'][number]} line
  * @returns {readonly ConfirmedDelivery[]}
  */
 function poLineConfirmed(po, line) {
+  if (line.rejection) return [];
   const response = po.response;
   if (!response) {
     const date = (po.confirmedDeliveryDate ?? '').slice(0, 10);
