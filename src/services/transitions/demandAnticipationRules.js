@@ -51,6 +51,8 @@
 /** @import { ActorAttribution } from '@lib/enforcement' */
 /** @import { Carry, DaWeek, OsipRules, Stamped } from './osipRules' */
 /** @import { DaCause, LedgerMark } from './daCauseRules' */
+/** @import { IncomingParts } from './callOffRules' */
+import { emptyIncomingParts } from './callOffRules';
 import { groupWeekLtp } from './capacityRules';
 import { addDays, dayOf, mondayOf } from './inventoryRules';
 import {
@@ -141,6 +143,16 @@ export function materialShares(ltpLines, materialCode, suppliers, windowWeeks) {
   const total = sums.reduce((a, b) => a + b, 0);
   return new Map(suppliers.map((s, i) => [s, total > 0 ? sums[i] / total : 1 / suppliers.length]));
 }
+
+/**
+ * BL-481b (CLO-7) — a material's process order split over its suppliers the
+ * way PTI's stock is split (`share` in `demandAnticipationPairs`: share ×
+ * quantity, whole units).
+ * @param {number} processOrder
+ * @param {number} share
+ * @returns {number}
+ */
+export const processOrderShare = (processOrder, share) => Math.round(share * processOrder);
 
 /**
  * PEX-D25 (BL-293, owner ruling 2026-11-12) — how a material's uploaded LTP A,
@@ -248,6 +260,8 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  *   · OSPO_FROM_STORE — no publication of the previous planning week: the
  *     OSPO chain starts from the open PO quantity not yet called off.
  *   · OSPR_NOT_AVAILABLE — the hub's PRs carry no material code: OSPR counts 0.
+ *   · PROCESS_ORDER_NOT_AVAILABLE — SAP does not send the process order yet:
+ *     it counts 0 (BL-481b).
  *   · CARRY_LIMIT_NO_SALES_ORDERS — no sales-order quantity per supplier ×
  *     material: the carry-over limit [Default A8b] is not applied.
  * Plus `rollingDaWeek`'s own flags (CARRY_FIRST_OUTSIDE_NOT_AGREED,
@@ -256,6 +270,7 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  *   | 'NO_STOCK_RECORD'
  *   | 'OSPO_FROM_STORE'
  *   | 'OSPR_NOT_AVAILABLE'
+ *   | 'PROCESS_ORDER_NOT_AVAILABLE'
  *   | 'CARRY_LIMIT_NO_SALES_ORDERS'
  *   | string} RollingDaFlag
  */
@@ -274,6 +289,12 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  * `agreedFirstOutside`:  The planner recorded the supplier's agreement [Owner A8].
  * `salesOrderQty4w`:  Sales-order quantity of the last 4 weeks [Default A8b]; null when the hub holds none.
  * `ospr`:  Open PR quantity; null when the hub holds none.
+ * `processOrder`:  BL-481b (CLO-7 BR-03) — what open production orders still
+ *   need from PTI's stock for this pair; null when not known (SAP sends none
+ *   yet), counts 0. A known process order (0 included) shifts cycle stock to
+ *   start next week, for the full lead time.
+ * `incoming` / `incomingParts`:  BL-481b — released call-offs not received yet
+ *   (their 4 stages) for this pair; absent, 0.
  * `consumption` / `moq` / `koli`:  BL-210 — what ROP Order's safety order also
  *   reads (`osipSafetySizes`): the supplier's share of recorded weekly
  *   consumption (oldest first), MOQ and units per pallet. With them the
@@ -300,6 +321,9 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  *   readonly agreedFirstOutside: boolean;
  *   readonly salesOrderQty4w: number | null;
  *   readonly ospr: number | null;
+ *   readonly processOrder?: number | null;
+ *   readonly incoming?: number;
+ *   readonly incomingParts?: IncomingParts;
  *   readonly consumption?: readonly number[];
  *   readonly moq?: number;
  *   readonly koli?: number | null;
@@ -317,7 +341,11 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  * `weeks`:  `rollingDaWeek`'s weeks (LTP, safety, carried in, DA) over the horizon.
  * `daInForce`:  DA per horizon week after the check absorbed a surplus in the last week (DRC-B7).
  * `carryTarget`:  Where the remainder went; `carry` is null when nothing was carried.
- * `pr`:  The PR quantity ZPE007 would generate from ROP Order (−PR generated, never below 0).
+ * `pr`:  The PR quantity from ROP Order (ROP Order + process order − SOH −
+ *   OSPO − call-offs on their way − OSPR, never below 0; −PR generated). The
+ *   only quantity called a PR recommendation (BL-481b).
+ * `processOrder`:  The process order counted (0 when not known; see the flag).
+ * `incoming` / `incomingParts`:  Released call-offs on their way and their stages.
  *
  * @typedef {{
  *   readonly planningWeek: string;
@@ -335,6 +363,9 @@ export function demandAnticipationPairs({ ltpLines, ptiStock }, nowIso, count) {
  *   readonly soh: number;
  *   readonly ospo: number;
  *   readonly ospr: number;
+ *   readonly processOrder: number;
+ *   readonly incoming: number;
+ *   readonly incomingParts: IncomingParts;
  *   readonly pr: number;
  *   readonly supply: number;
  *   readonly supplyBasis: OsipRules['planCheckBasis'];
@@ -399,9 +430,17 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
   if (input.previous === null) flags.push('OSPO_FROM_STORE');
   if (input.ospr === null) flags.push('OSPR_NOT_AVAILABLE');
   const ospr = input.ospr ?? 0;
+  // BL-481b — the process order: unknown (null/absent) counts 0 and is flagged.
+  const processOrderKnown = typeof input.processOrder === 'number';
+  if (!processOrderKnown) flags.push('PROCESS_ORDER_NOT_AVAILABLE');
+  const processOrder = processOrderKnown ? (input.processOrder ?? 0) : 0;
   if (input.salesOrderQty4w === null) flags.push('CARRY_LIMIT_NO_SALES_ORDERS');
 
   // DRC-2 BR-02 to BR-05 [Default A1, A9; Owner A8; DRC-B1, DRC-B6].
+  // BL-481b (CLO-7) — the open PO of every planning week comes from the PO
+  // records (`ospoOpen`), never chained from last week's shortage (no
+  // `additionalPo`) and never subtracting a call-off again in the week of its
+  // need date.
   const da = rollingDaWeek(
     {
       weeks,
@@ -409,11 +448,9 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
       leadTimeWeeks: n,
       safetyOrder: safetyUsed,
       carries: input.carries,
-      // The chain [Default A9]: from the previous planning week's publication,
-      // else from the open PO quantity with nothing to subtract or add.
-      ospoPrev: input.previous ? input.previous.ospo : input.ospoOpen,
-      callOffPrev: input.previous ? input.callOffPrev : 0,
-      newPoPrev: input.previous ? input.previous.additionalPo : 0,
+      ospoPrev: input.ospoOpen,
+      callOffPrev: 0,
+      newPoPrev: 0,
       callOff: input.callOff,
       // [Owner A8] — outside the horizon only with the recorded agreement.
       carryTo: input.agreedFirstOutside ? 'firstOutside' : 'lastWeek',
@@ -425,7 +462,9 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
   flags.push(...da.flags);
 
   // DRC-10 / [Default B9] — ROP Order; DRC-4 AC-01 — PR generated.
-  const cycle = cycleStock(ltp, n);
+  // BL-481b (CLO-7 BR-03) — with a known process order, cycle stock starts
+  // next week for the full lead time; the safety order still starts this week.
+  const cycle = cycleStock(ltp, n, processOrderKnown ? 1 : 0);
   const protection = input.protectionBuffer ?? 0;
   const strategic = input.strategicBuffer ?? 0;
   const rop = ropOrder({
@@ -434,7 +473,12 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
     protectionBuffer: protection,
     strategicBuffer: strategic
   });
-  const pr = Math.max(0, -prGenerated({ ropOrder: rop, soh, ospo: da.ospo, ospr }));
+  const incoming = input.incoming ?? 0;
+  const incomingParts = input.incomingParts ?? emptyIncomingParts();
+  const pr = Math.max(
+    0,
+    -prGenerated({ ropOrder: rop, soh, ospo: da.ospo, ospr, incoming, processOrder })
+  );
   // DRC-4 BR-01 / BR-02 [Default A2; DRC-B7].
   const check = planCheck(
     { daWeeks: da.weeks.map((w) => w.da), soh, ospo: da.ospo, ospr, pr },
@@ -461,12 +505,15 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
     soh,
     ospo: da.ospo,
     ospr,
+    processOrder,
+    incoming,
+    incomingParts,
     pr,
     supply: check.supply,
     // [Team A2] what `supply` sums; SOH, OSPR and PR stay on the figure as context.
     supplyBasis: rules.planCheckBasis,
     gap: check.gap,
-    prRecommendation: check.prRecommendation,
+    prRecommendation: pr,
     absorbedLastWeek: check.absorbedLastWeek,
     unabsorbed: check.unabsorbed,
     additionalPo: da.additionalPo,
@@ -742,6 +789,7 @@ export function publishRefusal(payload, ctx) {
  *   readonly supplierName: string;
  *   readonly materialLabel: string;
  *   readonly uom: string;
+ *   readonly inProduction?: { readonly qty: number; readonly reportedAt: string } | null;
  *   readonly agreement: import('./daAgreementRules').StandingAgreement | null;
  *   readonly safetyOrderChoice: {
  *     readonly calculated: number;

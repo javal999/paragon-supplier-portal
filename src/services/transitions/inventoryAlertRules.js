@@ -381,8 +381,9 @@ export function deriveAlertConditions(
    * @param {Risk} risk
    * @param {number} [daysToImpact]
    * @param {InventoryAlert['unabsorbed']} [unabsorbedExcess]
+   * @param {string} [runOutWeek]
    */
-  const push = (rule, p, subject, label, risk, daysToImpact = 0, unabsorbedExcess) => {
+  const push = (rule, p, subject, label, risk, daysToImpact = 0, unabsorbedExcess, runOutWeek) => {
     const key = alertKey(rule, subject, p.supplierId);
     if (!out.has(key)) {
       out.set(key, {
@@ -395,7 +396,8 @@ export function deriveAlertConditions(
         riskClass: risk.riskClass,
         riskBasis: risk.basis,
         daysToImpact,
-        ...(unabsorbedExcess ? { unabsorbed: unabsorbedExcess } : {})
+        ...(unabsorbedExcess ? { unabsorbed: unabsorbedExcess } : {}),
+        ...(runOutWeek ? { runOutWeek } : {})
       });
     }
   };
@@ -502,9 +504,18 @@ export function deriveAlertConditions(
   for (const d of discontinued) {
     push('supplyDiscontinued', d, d.materialCode, d.materialLabel, byRule('high'), d.daysToImpact);
   }
-  // CAP-9 BR-05 — a blanket PO needs its next PO within 4 weeks: raise it.
+  // CAP-9 BR-05 — a blanket PO runs out soon; the alert says in which week.
   for (const b of blanketRunOuts) {
-    push('blanketPoRunOut', b, b.poId, b.label, byRule(b.riskClass), b.daysToImpact);
+    push(
+      'blanketPoRunOut',
+      b,
+      b.poId,
+      b.label,
+      byRule(b.riskClass),
+      b.daysToImpact,
+      undefined,
+      b.runOutWeek
+    );
   }
   // DRC-4 BR-02 / DRC-B7 — a surplus the horizon's last week could not absorb, with what is left.
   for (const u of unabsorbed) {

@@ -201,12 +201,16 @@ export function horizonWeeksOf(leadTimeWeeks) {
 
 /**
  * DRC-10 — cycle stock = Σ LTP over the lead-time weeks (`ltp` from week 1).
+ * BL-481b (CLO-7) — `startWeek` shifts the window: with a known process order
+ * the need over the lead time starts next week (startWeek 1), for the full
+ * lead time.
  * @param {readonly number[]} ltp
  * @param {number} leadTimeWeeks
+ * @param {number} [startWeek]
  * @returns {number}
  */
-export function cycleStock(ltp, leadTimeWeeks) {
-  return ltp.slice(0, horizonWeeksOf(leadTimeWeeks)).reduce((a, b) => a + b, 0);
+export function cycleStock(ltp, leadTimeWeeks, startWeek = 0) {
+  return ltp.slice(startWeek, startWeek + horizonWeeksOf(leadTimeWeeks)).reduce((a, b) => a + b, 0);
 }
 
 /**
@@ -276,11 +280,14 @@ export function ropOrder({
 /**
  * DRC-4 AC-01 — PR generated = −(ROP Order − SOH − OSPO − OSPR). Negative is a
  * need: PPT 7 gives −645,559, a PR of 645,559.
- * @param {{ readonly ropOrder: number; readonly soh: number; readonly ospo: number; readonly ospr: number }} input
+ * BL-481b (CLO-7) — the PR quantity is ROP Order + process order − PTI stock −
+ * open PO − call-offs on their way − open PR; `processOrder` and `incoming`
+ * default to 0, so the earlier figure stands when neither is known.
+ * @param {{ readonly ropOrder: number; readonly soh: number; readonly ospo: number; readonly ospr: number; readonly incoming?: number; readonly processOrder?: number }} input
  * @returns {number}
  */
-export function prGenerated({ ropOrder: rop, soh, ospo, ospr }) {
-  return -(rop - soh - ospo - ospr);
+export function prGenerated({ ropOrder: rop, soh, ospo, ospr, incoming = 0, processOrder = 0 }) {
+  return -(rop + processOrder - soh - ospo - ospr - incoming);
 }
 
 // ─── ROP Fisik (DRC-7 BR-02, DRC-10, DRC-14) ────────────────────────────────
@@ -673,10 +680,12 @@ export function rollingDaWeek(input, rules = OSIP_RULES) {
 /**
  * DRC-4 — gap = Total DA − supply, the supply per `planCheckBasis` [Team A2]:
  * Total OSPO (default), SOH + OSPO + OSPR + PR, or OSPO + OSPR + PR. `pr` is
- * the PR quantity, a positive number (= −PR generated). A shortfall (gap > 0) is a PR
- * recommendation for the planner; a surplus (gap < 0) is absorbed in the last
- * week of the DA (BR-02), never below 0 — what the last week cannot take is
- * returned as `unabsorbed`.
+ * the PR quantity, a positive number (= −PR generated).
+ * BL-481b (CLO-7) — the gap is INFORMATION only: a shortage (gap > 0) is
+ * "shortage against the plan", never a PR recommendation (ROP Order decides
+ * the new order). A surplus (gap < 0) is still absorbed in the last week of
+ * the DA (BR-02), never below 0 — what the last week cannot take is returned
+ * as `unabsorbed`.
  * @param {{
  *   readonly daWeeks: readonly number[];
  *   readonly soh: number;
@@ -689,7 +698,6 @@ export function rollingDaWeek(input, rules = OSIP_RULES) {
  *   totalDa: number;
  *   supply: number;
  *   gap: number;
- *   prRecommendation: number;
  *   absorbedLastWeek: number;
  *   unabsorbed: number;
  *   daWeeks: number[];
@@ -718,7 +726,6 @@ export function planCheck(input, rules = OSIP_RULES) {
     totalDa,
     supply,
     gap,
-    prRecommendation: Math.max(0, gap),
     absorbedLastWeek,
     unabsorbed,
     daWeeks

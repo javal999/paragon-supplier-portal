@@ -29,6 +29,13 @@ const WEEK_KEYS = /** @type {readonly HeadlineKey[]} */ (['firstShortageWeek']);
 export function figureText(key, value, t) {
   if (WEEK_KEYS.includes(key))
     return typeof value === 'string' ? weekLabel(value) : t('whatIf.none');
+  // BL-481b — the plan-check difference is information: shortage or surplus
+  // against the plan, never a PR recommendation.
+  if (key === 'prRecommendation' && typeof value === 'number') {
+    if (value > 0) return t('whatIf.againstPlan.shortage', { qty: formatNumber(value) });
+    if (value < 0) return t('whatIf.againstPlan.surplus', { qty: formatNumber(-value) });
+    return t('whatIf.againstPlan.balanced');
+  }
   return typeof value === 'number' ? formatNumber(value) : t('whatIf.notAvailable');
 }
 

@@ -120,6 +120,8 @@ export const DA_HISTORY_RULES = Object.freeze({
  *   readonly safetyOrderReason: string | null;
  *   readonly ospo: number;
  *   readonly additionalPo: number;
+ *   readonly gap: number;
+ *   readonly pr: number;
  *   readonly callOff: number;
  *   readonly remainder: number;
  *   readonly carry: Carry | null;
@@ -273,6 +275,8 @@ export function daHistoryRows(publications, callOffs, safetyOrderChoiceRows = []
         safetyOrderReason: choice && typeof choice.value === 'number' ? choice.reason : null,
         ospo: f.ospo,
         additionalPo: f.additionalPo,
+        gap: typeof f.gap === 'number' ? f.gap : f.totalDa - f.ospo,
+        pr: typeof f.pr === 'number' ? f.pr : 0,
         callOff: f.callOff,
         remainder: f.remainder,
         carry: f.carry,

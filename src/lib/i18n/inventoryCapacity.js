@@ -563,8 +563,7 @@ export const inventoryCapacityEn = {
     'A confirmed call-off due within the lead time is larger than the supplier stock plus production due before the need date',
   'inv.alerts.rule.supplyDiscontinued':
     'The supplier marked this material Discontinued: it needs another source',
-  'inv.alerts.rule.blanketPoRunOut':
-    'A blanket PO runs out soon: raise the next PO by its "new PO needed by" week',
+  'inv.alerts.rule.blanketPoRunOut': 'A blanket PO runs out soon',
   'inv.alerts.rule.demandAnticipationUnabsorbed':
     'Supply above demand anticipation (DA) is more than the last week of the horizon can absorb',
   'inv.alerts.openInventory': 'Open inventory',
@@ -618,8 +617,7 @@ export const inventoryCapacityEn = {
     'The supplier committed less than the forecast; review the gap on Foresight commitments.',
   'inv.alerts.next.supplyDiscontinued':
     'The supplier will not supply this material any more; move demand to another source.',
-  'inv.alerts.next.blanketPoRunOut':
-    'The blanket PO runs out soon; raise the next PO before it does.',
+  'inv.alerts.next.blanketPoRunOut': 'The blanket PO runs out in {{week}}.',
   'inv.alerts.next.demandAnticipationUnabsorbed':
     'Supply exceeds the demand anticipation past its horizon; review the anticipation.',
   'inv.alerts.next.order.callOff': 'Bring a call-off forward.',
@@ -1333,8 +1331,7 @@ export const inventoryCapacityId = {
     'Call-off terkonfirmasi yang jatuh tempo dalam lead time melebihi stok pemasok ditambah produksi yang selesai sebelum tanggal kebutuhan',
   'inv.alerts.rule.supplyDiscontinued':
     'Pemasok menandai material ini Dihentikan: perlu sumber lain',
-  'inv.alerts.rule.blanketPoRunOut':
-    'PO induk akan segera habis: buat PO berikutnya sebelum minggu "PO baru diperlukan paling lambat"',
+  'inv.alerts.rule.blanketPoRunOut': 'PO induk akan segera habis',
   'inv.alerts.rule.demandAnticipationUnabsorbed':
     'Pasokan di atas demand anticipation (DA) melebihi yang dapat diserap minggu terakhir horizon',
   'inv.alerts.openInventory': 'Buka stok',
@@ -1388,8 +1385,7 @@ export const inventoryCapacityId = {
     'Pemasok berkomitmen di bawah forecast; tinjau selisihnya di Komitmen foresight.',
   'inv.alerts.next.supplyDiscontinued':
     'Pemasok tidak lagi memasok material ini; pindahkan permintaan ke sumber lain.',
-  'inv.alerts.next.blanketPoRunOut':
-    'PO induk segera habis; terbitkan PO berikutnya sebelum habis.',
+  'inv.alerts.next.blanketPoRunOut': 'PO induk habis pada {{week}}.',
   'inv.alerts.next.demandAnticipationUnabsorbed':
     'Pasokan melebihi demand anticipation melewati horizonnya; tinjau demand anticipation tersebut.',
   'inv.alerts.next.order.callOff': 'Majukan call-off.',

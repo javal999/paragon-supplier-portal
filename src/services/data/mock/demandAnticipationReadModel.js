@@ -50,7 +50,6 @@ import {
 } from '../../transitions/demandAnticipationRules';
 import { withConsumption } from '../../transitions/consumptionRules';
 import { blanketBalances, openSupplyIndex } from '../../transitions/supplyBelowDemandRules';
-import { addDays } from '../../transitions/inventoryRules';
 import { groupWeekLtp } from '../../transitions/capacityRules';
 import { ltpWeeks, materialLtpInputs } from '../../transitions/ltpInputRules';
 import { bufferModelAFor } from './bufferModelARead';
@@ -64,6 +63,9 @@ import { consumptionStore } from './stores/consumptionStore';
 import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
+import { asnStore } from './stores/asnStore';
+import { inventoryDeclarationStore } from './stores/inventoryDeclarationStore';
+import { incomingFor } from '../../transitions/callOffRules';
 import { allCommitmentLines } from './forecastReadModel';
 import { engineDataset } from './fixtures/engineDataset';
 import { ptiStockStore } from './stores/ptiStockStore';
@@ -193,6 +195,7 @@ function pairInputs(publications, nowIso, agreed) {
   const pos = purchaseOrderStore.all();
   const callOffs = callOffStore.all();
   const receipts = goodsReceiptStore.all();
+  const asns = asnStore.all();
   const supply = openSupplyIndex(callOffs);
   const sizes = osipSafetySizes(nowIso);
   const lines = allCommitmentLines(null);
@@ -200,6 +203,17 @@ function pairInputs(publications, nowIso, agreed) {
     const chain = chainFor(publications, p.supplierId, p.materialCode, planningWeek);
     /** @param {string} week */
     const calledOff = (week) => supply.get(`${p.supplierId}|${p.materialCode}|${week}`) ?? 0;
+    // BL-481b (CLO-7) — call-offs on their way (released, not received yet) and
+    // their stages.
+    const incoming = incomingFor({
+      callOffs,
+      receipts,
+      asns,
+      pos,
+      supplierId: p.supplierId,
+      materialCode: p.materialCode,
+      nowIso
+    });
     const src = sourceOf(p.supplierId, p.materialCode);
     // BL-210 — ROP Order's own consumption, MOQ and koli; none for a pair with no source.
     const size = sizes.get(pairKey(p.supplierId, p.materialCode));
@@ -237,7 +251,9 @@ function pairInputs(publications, nowIso, agreed) {
           0
         ),
         previous: chain.previous,
-        callOffPrev: calledOff(addDays(planningWeek, -7)),
+        // BL-481b — the open PO of every planning week comes from the PO
+        // records (`ospoOpen`), not a chain from last week's shortage.
+        callOffPrev: 0,
         carries: chain.carries,
         callOff: calledOff(planningWeek),
         agreedFirstOutside: agreed
@@ -247,6 +263,10 @@ function pairInputs(publications, nowIso, agreed) {
         salesOrderQty4w: null,
         // The hub's PRs carry no material code: no open PR quantity per pair.
         ospr: null,
+        // BL-481b — SAP does not send the process order yet: not known, counts 0.
+        processOrder: null,
+        incoming: incoming.total,
+        incomingParts: incoming,
         // PSC-4 BR-06 — the two model A quantities ROP Order adds, once each.
         ...(protection !== null && protection > 0 ? { protectionBuffer: protection } : {}),
         ...(buffers.strategic.value !== null && buffers.strategic.value > 0
@@ -396,11 +416,19 @@ export function allDemandAnticipation(nowIso = sdcClock.now()) {
       r.supplierId,
       r.materialCode
     );
+    // BL-481b (CLO-7) — what the supplier last reported in production for the
+    // material; information only, never a stage or the PR quantity.
+    const declaration = inventoryDeclarationStore.latestFor(r.supplierId, r.materialCode);
+    const inProduction =
+      declaration && typeof declaration.inProductionQty === 'number'
+        ? { qty: declaration.inProductionQty, reportedAt: declaration.declaredAt }
+        : null;
     return {
       ...r,
       supplierName: nameOf(r.supplierId),
       materialLabel: entry?.label ?? r.materialCode,
       uom: entry?.canonicalUom ?? '',
+      inProduction,
       agreement: standing.get(pairKey(r.supplierId, r.materialCode)) ?? null,
       safetyOrderChoice: {
         calculated: r.today.safetyOrder,

@@ -260,6 +260,20 @@ const PositionAndLevel = ({ inputs, onInputs, switches }) => {
             onChange={(v) => onInputs({ callOff: v ?? 0 })}
           />
           <NumberField
+            id="wi-in-incoming"
+            label={t('whatIf.in.incoming')}
+            value={inputs.incoming ?? 0}
+            onChange={(v) => onInputs({ incoming: v ?? 0 })}
+          />
+          <NumberField
+            id="wi-in-process-order"
+            label={t('whatIf.in.processOrder')}
+            value={inputs.processOrder ?? null}
+            blank
+            note={t('whatIf.in.processOrderNote')}
+            onChange={(v) => onInputs({ processOrder: v })}
+          />
+          <NumberField
             id="wi-in-carrylimit"
             label={t('whatIf.in.carryLimit')}
             value={inputs.carryOverLimit}

@@ -1608,6 +1608,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *     readonly fromWeeks: readonly string[];
  *     readonly intoWeeks: readonly string[];
  *   };
+ *   readonly runOutWeek?: string;
  * }} InventoryAlert
  */
 

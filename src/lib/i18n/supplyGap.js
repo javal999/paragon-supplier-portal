@@ -13,7 +13,7 @@ export const supplyGapEn = {
   // What to order — the section.
   'supplyGap.title': 'Below demand anticipation (DA)',
   'supplyGap.intro':
-    'Weeks where released call-offs fall short of the demand anticipation, per supplier and material. A call-off on the oldest blanket PO line with balance comes first, then the next line; what no line covers needs a new PO, which the planner raises in SAP. This list is separate from the recommended orders: it reads the hub’s own call-offs, which the engine does not net.',
+    'Weeks where released call-offs fall short of the demand anticipation, per supplier and material. A call-off on the oldest blanket PO line with balance comes first, then the next line; what no line covers is shown for information only. ROP Order decides the new order. This list is separate from the recommended orders: it reads the hub’s own call-offs, which the engine does not net.',
   'supplyGap.sample':
     'From the hub’s sample data: the sample LTP, SAP stock and the hub’s own POs and call-offs, not the engine’s dataset.',
   // FSR-D1 (BL-237) — the basis line under a figure group: its dataset and its
@@ -39,9 +39,10 @@ export const supplyGapEn = {
   'supplyGap.proposal.callOff': 'Call off {{qty}} on {{po}}',
   'supplyGap.proposal.oldest': 'oldest blanket line with balance',
   'supplyGap.proposal.next': 'next blanket line with balance',
-  'supplyGap.proposal.newPo': 'New PO needed: {{qty}} {{uom}}',
+  'supplyGap.proposal.newPo':
+    'Not covered by open PO: {{qty}} {{uom}} · ROP Order decides the new order',
   'supplyGap.proposal.newPoHint':
-    'No blanket line has balance left for this. The hub recommends it; the planner raises the PO in SAP.',
+    'No blanket line has balance left for this. Shown for information only: ROP Order decides the new order.',
   'supplyGap.action.draft': 'Create draft call-off',
   'supplyGap.action.drafted': 'Draft created',
   'supplyGap.action.releaseNote':
@@ -57,7 +58,7 @@ export const supplyGapEn = {
 export const supplyGapId = {
   'supplyGap.title': 'Di bawah demand anticipation (DA)',
   'supplyGap.intro':
-    'Minggu-minggu ketika call-off yang dirilis kurang dari demand anticipation, per pemasok dan material. Call-off pada baris PO induk tertua yang masih bersaldo didahulukan, lalu baris berikutnya; yang tidak tertutup baris mana pun memerlukan PO baru, yang dibuat perencana di SAP. Daftar ini terpisah dari pesanan yang direkomendasikan: daftar ini membaca call-off hub sendiri, yang tidak diperhitungkan oleh mesin.',
+    'Minggu-minggu ketika call-off yang dirilis kurang dari demand anticipation, per pemasok dan material. Call-off pada baris PO induk tertua yang masih bersaldo didahulukan, lalu baris berikutnya; yang tidak tertutup baris mana pun ditampilkan hanya sebagai informasi. ROP Order yang menentukan pesanan baru. Daftar ini terpisah dari pesanan yang direkomendasikan: daftar ini membaca call-off hub sendiri, yang tidak diperhitungkan oleh mesin.',
   'supplyGap.sample':
     'Dari data contoh hub: LTP contoh, stok SAP, serta PO dan call-off hub sendiri, bukan dataset mesin.',
   'supplyGap.standing.planOfRecord':
@@ -78,9 +79,10 @@ export const supplyGapId = {
   'supplyGap.proposal.callOff': 'Call-off {{qty}} pada {{po}}',
   'supplyGap.proposal.oldest': 'baris PO induk tertua yang masih bersaldo',
   'supplyGap.proposal.next': 'baris PO induk berikutnya yang masih bersaldo',
-  'supplyGap.proposal.newPo': 'Perlu PO baru: {{qty}} {{uom}}',
+  'supplyGap.proposal.newPo':
+    'Tidak tertutup PO terbuka: {{qty}} {{uom}} · ROP Order yang menentukan pesanan baru',
   'supplyGap.proposal.newPoHint':
-    'Tidak ada baris PO induk yang masih bersaldo untuk ini. Hub merekomendasikannya; perencana membuat PO di SAP.',
+    'Tidak ada baris PO induk yang masih bersaldo untuk ini. Hanya informasi: ROP Order yang menentukan pesanan baru.',
   'supplyGap.action.draft': 'Buat draf call-off',
   'supplyGap.action.drafted': 'Draf dibuat',
   'supplyGap.action.releaseNote':

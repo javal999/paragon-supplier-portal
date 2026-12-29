@@ -50,7 +50,7 @@
 
 /**
  * The terms a page labels through `TermLabel`.
- * @typedef {'demandAnticipation' | 'ltp' | 'ltpA' | 'ltpFestive' | 'ltpB' | 'fgDemand' | 'ltpLessFgDemand' | 'consumptionAverage' | 'safetyOrder' | 'carryOver' | 'wouldBe' | 'surplusAbsorbed' | 'recordedConsumption' | 'openSupply' | 'supplyGap' | 'daAfterCheck' | 'ospo' | 'additionalPo' | 'callOffsThisWeek' | 'remainder' | 'notCarried' | 'supplierAgreedOutside' | 'gapProposal' | 'alertPtiBelowRop' | 'alertPtiAtOrAboveMax' | 'alertSupplierBelowRop' | 'alertProjectedStockOut' | 'alertCapacityBelowDemand' | 'alertStaleData' | 'alertCoverage' | 'alertCommitmentBelowForecast' | 'alertLeadTimeMissing' | 'alertCallOffNotCovered' | 'alertSupplyDiscontinued' | 'alertBlanketPoRunOut' | 'alertDemandAnticipationUnabsorbed' | 'supplierCover' | 'supplierStock' | 'ptiStockRop' | 'incoming' | 'inTransit' | 'inProduction' | 'incomingStatus' | 'supplierAvailable' | 'calledOffNotShipped' | 'freeToCallOff' | 'ptiInbound' | 'simulationBasis' | 'simulationFlags' | 'supplierOwnRop' | 'ptiStock' | 'ptiRop' | 'daysOfSupply' | 'feedstockLatest' | 'feedstockThisWeek' | 'tradeNameStatus' | 'capacityLtp' | 'allocatedCapacity' | 'productionLimit' | 'additionalCapacity' | 'capacityBe' | 'ltpAgainstCapacity' | 'capacityShortBy' | 'ptiCapacityDecision' | 'runOutRemaining' | 'runsOut' | 'newPoNeededBy' | 'poLeadTime' | 'spaceFreed' | 'materialsPerTier' | 'onSapValue' | 'sltGroupDefault' | 'tierTarget' | 'safetyOrderRopOrder' | 'ropFisikSafety' | 'demandCv' | 'osipLevel' | 'ropOrder' | 'ropFisik' | 'maxStock' | 'engineSafetyStock' | 'sapSafetyStock' | 'freed' | 'safetyLeadTime' | 'engineReorderPoint' | 'forecastShortfall' | 'ropSupplier' | 'ropToPrincipal' | 'replenishmentCycle' | 'pullAgreement' | 'bottleneckLeadTime' | 'monthLtp' | 'protectionBuffer' | 'strategicBaseline' | 'strategicBuffer' | 'materialBuffer' | 'poOrdered' | 'reconcileCalledOff' | 'asnRequested' | 'notYetCalledOff' | 'maxStockSupplier' | 'daNotYetCalledOff' | 'inGrace' | 'poOnHold' | 'totalOspo' | 'whatIfMax' | 'daOverLeadTime' | 'prGenerated' | 'planCheckPr' | 'triggerCallOffs' | 'triggerPr' | 'whatIfRemainder' | 'whatIfCarryOver' | 'firstShortageWeek' | 'weeksAboveMax' | 'whatIfLtp' | 'daCurrentPlan' | 'daScenario' | 'callOffsDrafted' | 'whatIfIncoming' | 'prRecommendedWeek' | 'projectedSohPlan' | 'projectedSohScenario' | 'engineValue' | 'lastPublished' | 'firstPublished' | 'dampedValue' | 'allowedRange' | 'toPublish' | 'stabiliseRule' | 'ruleNew' | 'ruleUnchanged' | 'ruleFirmFrozen' | 'ruleForecast' | 'ruleDamped' | 'ruleBandHeld' | 'ruleCumulativeHeld' | 'ruleOverride' | 'planMovement' | 'weeksChangedInLeadTime' | 'tradeOffWithinLimits' | 'weeksHeld' | 'seriesHeld' | 'seriesMasc' | 'forecastZone' | 'publishedForecast' | 'commitmentDue' | 'commitment' | 'commitmentUpside' | 'grPendingInspection' | 'grQualityHold' | 'grApprovedToday' | 'grRejectionRate' | 'grDisposition' | 'grExpected' | 'grReceived' | 'grAccepted' | 'grRejectedLine' | 'grQtyCheck' | 'grChecks' | 'poOpenTotal' | 'poPendingConfirmation' | 'poInTransit' | 'poOverdue' | 'orderedQty' | 'counterQty' | 'counterDate' | 'summaryResponse' | 'summaryAsns' | 'summaryCallOffs' | 'summaryConfirmations' | 'summaryReceipts' | 'summaryInvoices' | 'prDraft' | 'prPendingApproval' | 'prApproved' | 'prSourcingEvent' | 'prPoCreated' | 'prSource' | 'supShipped' | 'supReceived' | 'supRejected' | 'supQualityResult' | 'supDiscrepancy' | 'supDifference' | 'supOpenOrders' | 'supInProgress' | 'supValuePending' | 'supDelivered' | 'supConfirmed' | 'invPendingApproval' | 'invReleased' | 'invDisputed' | 'invOverdue' | 'invThreeWayMatch' | 'agingBucket' | 'agingPctAp' | 'agingRisk' | 'invLineQuantity' | 'invUnitPrice' | 'invLineValue' | 'shipInTransit' | 'shipAtDock' | 'shipDelayed' | 'shipArrivingToday' | 'shelfLifeLeftAtEta' | 'supPaymentsReceived' | 'supPendingPayment' | 'supInvDisputed' | 'supThreeWayMatch' | 'asnDraft' | 'asnSubmitted' | 'asnInTransit' | 'asnDelivered' | 'asnDiscrepancy' | 'asnLineOrdered' | 'asnLineShipped' | 'asnOpenQuantity' | 'asnShippedQuantity' | 'deliveryAgreed' | 'deliveryReleased' | 'deliveryDelivered' | 'deliveryRemaining' | 'releasePlanned' | 'releaseFulfillment' | 'releaseDrawnDown' | 'certExpired' | 'certExpiring' | 'certMissing' | 'certUnderReview' | 'certValid' | 'certInSap' | 'certActionRequired' | 'contractsActive' | 'contractsExpiring' | 'obligationsOverdue' | 'contractsActiveValue' | 'contractPerformance' | 'relConfirmation' | 'relCommitment' | 'relCfot' | 'relMisses' | 'relPlanChangeKpi' | 'relPlanChangeCol' | 'relMasc' | 'relMascI' | 'perfOtif' | 'perfCfot' | 'perfRejections' | 'perfScore' | 'stockAccess' | 'otif' | 'scorecardGrade' | 'catalogMoq' | 'catalogLeadTime' | 'catalogCapacity' | 'supplierChannel' | 'supplierCompliance' | 'performanceBand' | 'docValid' | 'docExpiring' | 'docExpired' | 'docNeedsAction' | 'poOnTime' | 'poLate' | 'poAvgOverdue' | 'dfFallbackShare' | 'dfTotal26' | 'dfReconciledLevels' | 'dfOwnForecast26' | 'dfReconciled26' | 'dfSapPlan26' | 'dfAgainstSap' | 'dfMethod' | 'dfForecast26' | 'sapPlan' | 'dfMethodForecast' | 'dfReconciled' | 'dfTheta' | 'dfEventsTotal' | 'rangeAboveP90' | 'rangeAboveP50' | 'rangeUncorrected' | 'rangeWidthTotal' | 'rangeForecast' | 'rangeWidth' | 'rangeAbovePast' | 'rangeSource' | 'rangeNeed' | 'fbSkusAlarm' | 'fbMaterialsAlarm' | 'fbOverrides' | 'fbValue' | 'fbEngine' | 'fbSap' | 'fbDirection' | 'fvaError' | 'fvaImproved' | 'fvaValue' | 'sourcingType' | 'requiredRole' | 'roleReach' | 'qualLevel' | 'qualDocuments' | 'ruleInForce' | 'ruleDefault' | 'groupValue' | 'globalValue' | 'staleAfter' | 'stockFigureNow' | 'stockUpdateMode' | 'modeSet' | 'tplOnNewAsns' | 'mrqNetMaterials' | 'mrqPlannedOrdersKpi' | 'mrqLateKpi' | 'mrqReview' | 'mrpLeadTime' | 'mrpSafetyStock' | 'mrpStockOnHand' | 'mrpNet' | 'mrpPlannedOrders' | 'mrpLate' | 'mrpGross' | 'mrpStockStart' | 'mrpReceipts' | 'mrpPlannedOrder' | 'mrpRelease' | 'mrpStockEnd' | 'pegFgQty' | 'pegScrap' | 'pegYield' | 'pegRequirement' | 'mbBeats' | 'mbMaterials' | 'mbLimit' | 'mbFillRate' | 'mbOrderComplete' | 'mbPalletWeeks' | 'mbMascMedian' | 'mbWapeMedian' | 'mbUnitsServed' | 'mbPeakPackaging' | 'mbPeakRaw' | 'mbOrigin' | 'mbVsSap' | 'mbMaterialLead' | 'mbChosenVsSap' | 'mbMasc' | 'mbWape' | 'mbBias' | 'mbSelection' | 'candMain' | 'candComb' | 'candTheta' | 'candSba' | 'candCroston' | 'candTsb' | 'candSapPlan' | 'scenarioSapPlan' | 'scenarioFloor' | 'moveHeadroom' | 'excForecast' | 'excCommitment' | 'commitmentGap' | 'excDaysOfSupply' | 'firmDemand' | 'supplierCoverage' | 'principalLeadTime' | 'triggerSoh' | 'orderReason' | 'orderSizedBy' | 'fillOrderPlan' | 'fillInterim' | 'fillLowest' | 'fillAgainst80' | 'fillRented' | 'rentCost' | 'peakFill' | 'rentedPalletWeeks' | 'fillNow' | 'fillWithSelection' | 'fillWithAll' | 'fillOnHand' | 'fillStatus' | 'rsProposed' | 'rsFreed' | 'rsSaving' | 'rsChangeCost' | 'rsPosition' | 'rsOver' | 'rsRelief' | 'rsOnHandLoad' | 'dhStale' | 'dhChecks' | 'dhRecords' | 'dhFreshness' | 'dhChecksCol' | 'dhSeverity' | 'dhAffects' | 'dhWhMaterials'} TermLabelId
+ * @typedef {'demandAnticipation' | 'ltp' | 'ltpA' | 'ltpFestive' | 'ltpB' | 'fgDemand' | 'ltpLessFgDemand' | 'consumptionAverage' | 'safetyOrder' | 'carryOver' | 'wouldBe' | 'surplusAbsorbed' | 'recordedConsumption' | 'openSupply' | 'supplyGap' | 'daAfterCheck' | 'ospo' | 'additionalPo' | 'callOffsThisWeek' | 'remainder' | 'notCarried' | 'supplierAgreedOutside' | 'gapProposal' | 'alertPtiBelowRop' | 'alertPtiAtOrAboveMax' | 'alertSupplierBelowRop' | 'alertProjectedStockOut' | 'alertCapacityBelowDemand' | 'alertStaleData' | 'alertCoverage' | 'alertCommitmentBelowForecast' | 'alertLeadTimeMissing' | 'alertCallOffNotCovered' | 'alertSupplyDiscontinued' | 'alertBlanketPoRunOut' | 'alertDemandAnticipationUnabsorbed' | 'supplierCover' | 'supplierStock' | 'ptiStockRop' | 'incoming' | 'inTransit' | 'inProduction' | 'incomingStatus' | 'supplierAvailable' | 'calledOffNotShipped' | 'freeToCallOff' | 'ptiInbound' | 'simulationBasis' | 'simulationFlags' | 'supplierOwnRop' | 'ptiStock' | 'ptiRop' | 'daysOfSupply' | 'feedstockLatest' | 'feedstockThisWeek' | 'tradeNameStatus' | 'capacityLtp' | 'allocatedCapacity' | 'productionLimit' | 'additionalCapacity' | 'capacityBe' | 'ltpAgainstCapacity' | 'capacityShortBy' | 'ptiCapacityDecision' | 'runOutRemaining' | 'runsOut' | 'poLeadTime' | 'spaceFreed' | 'materialsPerTier' | 'onSapValue' | 'sltGroupDefault' | 'tierTarget' | 'safetyOrderRopOrder' | 'ropFisikSafety' | 'demandCv' | 'osipLevel' | 'ropOrder' | 'ropFisik' | 'maxStock' | 'engineSafetyStock' | 'sapSafetyStock' | 'freed' | 'safetyLeadTime' | 'engineReorderPoint' | 'forecastShortfall' | 'ropSupplier' | 'ropToPrincipal' | 'replenishmentCycle' | 'pullAgreement' | 'bottleneckLeadTime' | 'monthLtp' | 'protectionBuffer' | 'strategicBaseline' | 'strategicBuffer' | 'materialBuffer' | 'poOrdered' | 'reconcileCalledOff' | 'asnRequested' | 'notYetCalledOff' | 'maxStockSupplier' | 'daNotYetCalledOff' | 'inGrace' | 'poOnHold' | 'totalOspo' | 'whatIfMax' | 'daOverLeadTime' | 'prGenerated' | 'planCheckPr' | 'triggerCallOffs' | 'triggerPr' | 'whatIfRemainder' | 'whatIfCarryOver' | 'firstShortageWeek' | 'weeksAboveMax' | 'whatIfLtp' | 'daCurrentPlan' | 'daScenario' | 'callOffsDrafted' | 'whatIfIncoming' | 'prRecommendedWeek' | 'projectedSohPlan' | 'projectedSohScenario' | 'engineValue' | 'lastPublished' | 'firstPublished' | 'dampedValue' | 'allowedRange' | 'toPublish' | 'stabiliseRule' | 'ruleNew' | 'ruleUnchanged' | 'ruleFirmFrozen' | 'ruleForecast' | 'ruleDamped' | 'ruleBandHeld' | 'ruleCumulativeHeld' | 'ruleOverride' | 'planMovement' | 'weeksChangedInLeadTime' | 'tradeOffWithinLimits' | 'weeksHeld' | 'seriesHeld' | 'seriesMasc' | 'forecastZone' | 'publishedForecast' | 'commitmentDue' | 'commitment' | 'commitmentUpside' | 'grPendingInspection' | 'grQualityHold' | 'grApprovedToday' | 'grRejectionRate' | 'grDisposition' | 'grExpected' | 'grReceived' | 'grAccepted' | 'grRejectedLine' | 'grQtyCheck' | 'grChecks' | 'poOpenTotal' | 'poPendingConfirmation' | 'poInTransit' | 'poOverdue' | 'orderedQty' | 'counterQty' | 'counterDate' | 'summaryResponse' | 'summaryAsns' | 'summaryCallOffs' | 'summaryConfirmations' | 'summaryReceipts' | 'summaryInvoices' | 'prDraft' | 'prPendingApproval' | 'prApproved' | 'prSourcingEvent' | 'prPoCreated' | 'prSource' | 'supShipped' | 'supReceived' | 'supRejected' | 'supQualityResult' | 'supDiscrepancy' | 'supDifference' | 'supOpenOrders' | 'supInProgress' | 'supValuePending' | 'supDelivered' | 'supConfirmed' | 'invPendingApproval' | 'invReleased' | 'invDisputed' | 'invOverdue' | 'invThreeWayMatch' | 'agingBucket' | 'agingPctAp' | 'agingRisk' | 'invLineQuantity' | 'invUnitPrice' | 'invLineValue' | 'shipInTransit' | 'shipAtDock' | 'shipDelayed' | 'shipArrivingToday' | 'shelfLifeLeftAtEta' | 'supPaymentsReceived' | 'supPendingPayment' | 'supInvDisputed' | 'supThreeWayMatch' | 'asnDraft' | 'asnSubmitted' | 'asnInTransit' | 'asnDelivered' | 'asnDiscrepancy' | 'asnLineOrdered' | 'asnLineShipped' | 'asnOpenQuantity' | 'asnShippedQuantity' | 'deliveryAgreed' | 'deliveryReleased' | 'deliveryDelivered' | 'deliveryRemaining' | 'releasePlanned' | 'releaseFulfillment' | 'releaseDrawnDown' | 'certExpired' | 'certExpiring' | 'certMissing' | 'certUnderReview' | 'certValid' | 'certInSap' | 'certActionRequired' | 'contractsActive' | 'contractsExpiring' | 'obligationsOverdue' | 'contractsActiveValue' | 'contractPerformance' | 'relConfirmation' | 'relCommitment' | 'relCfot' | 'relMisses' | 'relPlanChangeKpi' | 'relPlanChangeCol' | 'relMasc' | 'relMascI' | 'perfOtif' | 'perfCfot' | 'perfRejections' | 'perfScore' | 'stockAccess' | 'otif' | 'scorecardGrade' | 'catalogMoq' | 'catalogLeadTime' | 'catalogCapacity' | 'supplierChannel' | 'supplierCompliance' | 'performanceBand' | 'docValid' | 'docExpiring' | 'docExpired' | 'docNeedsAction' | 'poOnTime' | 'poLate' | 'poAvgOverdue' | 'dfFallbackShare' | 'dfTotal26' | 'dfReconciledLevels' | 'dfOwnForecast26' | 'dfReconciled26' | 'dfSapPlan26' | 'dfAgainstSap' | 'dfMethod' | 'dfForecast26' | 'sapPlan' | 'dfMethodForecast' | 'dfReconciled' | 'dfTheta' | 'dfEventsTotal' | 'rangeAboveP90' | 'rangeAboveP50' | 'rangeUncorrected' | 'rangeWidthTotal' | 'rangeForecast' | 'rangeWidth' | 'rangeAbovePast' | 'rangeSource' | 'rangeNeed' | 'fbSkusAlarm' | 'fbMaterialsAlarm' | 'fbOverrides' | 'fbValue' | 'fbEngine' | 'fbSap' | 'fbDirection' | 'fvaError' | 'fvaImproved' | 'fvaValue' | 'sourcingType' | 'requiredRole' | 'roleReach' | 'qualLevel' | 'qualDocuments' | 'ruleInForce' | 'ruleDefault' | 'groupValue' | 'globalValue' | 'staleAfter' | 'stockFigureNow' | 'stockUpdateMode' | 'modeSet' | 'tplOnNewAsns' | 'mrqNetMaterials' | 'mrqPlannedOrdersKpi' | 'mrqLateKpi' | 'mrqReview' | 'mrpLeadTime' | 'mrpSafetyStock' | 'mrpStockOnHand' | 'mrpNet' | 'mrpPlannedOrders' | 'mrpLate' | 'mrpGross' | 'mrpStockStart' | 'mrpReceipts' | 'mrpPlannedOrder' | 'mrpRelease' | 'mrpStockEnd' | 'pegFgQty' | 'pegScrap' | 'pegYield' | 'pegRequirement' | 'mbBeats' | 'mbMaterials' | 'mbLimit' | 'mbFillRate' | 'mbOrderComplete' | 'mbPalletWeeks' | 'mbMascMedian' | 'mbWapeMedian' | 'mbUnitsServed' | 'mbPeakPackaging' | 'mbPeakRaw' | 'mbOrigin' | 'mbVsSap' | 'mbMaterialLead' | 'mbChosenVsSap' | 'mbMasc' | 'mbWape' | 'mbBias' | 'mbSelection' | 'candMain' | 'candComb' | 'candTheta' | 'candSba' | 'candCroston' | 'candTsb' | 'candSapPlan' | 'scenarioSapPlan' | 'scenarioFloor' | 'moveHeadroom' | 'excForecast' | 'excCommitment' | 'commitmentGap' | 'excDaysOfSupply' | 'firmDemand' | 'supplierCoverage' | 'principalLeadTime' | 'triggerSoh' | 'orderReason' | 'orderSizedBy' | 'fillOrderPlan' | 'fillInterim' | 'fillLowest' | 'fillAgainst80' | 'fillRented' | 'rentCost' | 'peakFill' | 'rentedPalletWeeks' | 'fillNow' | 'fillWithSelection' | 'fillWithAll' | 'fillOnHand' | 'fillStatus' | 'rsProposed' | 'rsFreed' | 'rsSaving' | 'rsChangeCost' | 'rsPosition' | 'rsOver' | 'rsRelief' | 'rsOnHandLoad' | 'dhStale' | 'dhChecks' | 'dhRecords' | 'dhFreshness' | 'dhChecksCol' | 'dhSeverity' | 'dhAffects' | 'dhWhMaterials'} TermLabelId
  */
 
 // TL-D23: an "Also called" source names only the team; where in the team's
@@ -228,8 +228,8 @@ export const TERM_LABEL_GLOSSARY =
     },
     gapProposal: {
       label: { en: 'Proposal', id: 'Usulan' },
-      en: 'How to cover the gap: a call-off on the oldest blanket PO line with balance, then the next line. With no balance left, “New PO needed” with the quantity.',
-      id: 'Cara menutup kekurangan: call-off pada baris PO induk tertua yang masih bersaldo, lalu baris berikutnya. Bila saldo habis, “Perlu PO baru” dengan kuantitasnya.'
+      en: 'How to cover the gap: a call-off on the oldest blanket PO line with balance, then the next line. What no line covers is shown as information only: ROP Order decides the new order.',
+      id: 'Cara menutup kekurangan: call-off pada baris PO induk tertua yang masih bersaldo, lalu baris berikutnya. Yang tidak tertutup baris mana pun ditampilkan hanya sebagai informasi: ROP Order yang menentukan pesanan baru.'
     },
 
     // ── The history page (DRC-3) ──────────────────────────────────────────────
@@ -253,16 +253,10 @@ export const TERM_LABEL_GLOSSARY =
       labelKeys: ['daHist.csv.ospo']
     },
     additionalPo: {
-      label: { en: 'Additional PO', id: 'PO tambahan' },
-      en: 'The PO quantity still needed so that open POs cover the demand anticipation (DA) over the horizon.',
-      id: 'Kuantitas PO yang masih diperlukan agar PO terbuka menutup demand anticipation (DA) sepanjang horizon.',
-      formula: { en: 'Σ DA over the horizon − OSPO.', id: 'Σ DA sepanjang horizon − OSPO.' },
-      alsoCalled: [
-        {
-          name: 'PO tambahan',
-          source: TEAM
-        }
-      ],
+      label: { en: 'Shortage against the plan', id: 'Kekurangan terhadap rencana' },
+      en: 'Total demand anticipation (DA) − open PO, for information only. A shortage is neither a PR nor a new PO: ROP Order decides the new order. A surplus lowers the last week of the DA instead.',
+      id: 'Total demand anticipation (DA) − PO terbuka (Total OSPO pada dasar bawaan), hanya sebagai informasi. Kekurangan bukan PR maupun PO baru: ROP Order yang menentukan pesanan baru. Kelebihan menurunkan minggu terakhir DA.',
+      formula: { en: 'Total DA − open PO.', id: 'Total DA − PO terbuka.' },
       labelKeys: ['daHist.csv.additionalPo']
     },
     callOffsThisWeek: {
@@ -414,12 +408,9 @@ export const TERM_LABEL_GLOSSARY =
       labelKeys: ['inv.alerts.rule.supplyDiscontinued']
     },
     alertBlanketPoRunOut: {
-      label: {
-        en: 'A blanket PO runs out soon: raise the next PO by its "new PO needed by" week',
-        id: 'PO induk akan segera habis: buat PO berikutnya sebelum minggu "PO baru diperlukan paling lambat"'
-      },
-      en: 'Raised when a blanket PO’s “new PO needed by” week is within 4 weeks or has passed. High risk from that week on, Medium before it.',
-      id: 'Muncul bila minggu “PO baru diperlukan paling lambat” sebuah PO induk tinggal 4 minggu lagi atau sudah lewat. Risiko Tinggi sejak minggu itu, Sedang sebelumnya.',
+      label: { en: 'A blanket PO runs out soon', id: 'PO induk akan segera habis' },
+      en: 'Raised when a blanket PO runs out within 4 weeks or has passed. The alert says only in which week the PO runs out; it never asks for a new PO. High risk from that week on, Medium before it.',
+      id: 'Muncul bila minggu habisnya sebuah PO induk tinggal 4 minggu lagi atau sudah lewat. Peringatan hanya menyebut minggu PO induk itu habis; tidak pernah meminta PO baru. Risiko Tinggi sejak minggu itu, Sedang sebelumnya.',
       labelKeys: ['inv.alerts.rule.blanketPoRunOut']
     },
     alertDemandAnticipationUnabsorbed: {
@@ -698,15 +689,6 @@ export const TERM_LABEL_GLOSSARY =
       formula: {
         en: 'Remaining − the LTP of each week in turn, oldest PO line first.',
         id: 'Sisa − LTP tiap minggu berurutan, baris PO tertua lebih dulu.'
-      }
-    },
-    newPoNeededBy: {
-      label: { en: 'New PO needed by', id: 'PO baru diperlukan paling lambat' },
-      en: 'The week by which the next PO must be raised so it arrives before the blanket PO runs out.',
-      id: 'Minggu paling lambat PO berikutnya harus dibuat agar tiba sebelum PO induk habis.',
-      formula: {
-        en: 'Run-out week − the PO lead time.',
-        id: 'Minggu habis − lead time PO.'
       }
     },
     poLeadTime: {
@@ -1079,21 +1061,18 @@ export const TERM_LABEL_GLOSSARY =
     },
     prGenerated: {
       label: { en: 'PR Generated', id: 'PR Generated' },
-      en: 'The PR quantity SAP’s ZPE007 would raise from ROP Order. Shown as a positive quantity; the team’s slide writes the same need as a negative number.',
-      id: 'Kuantitas PR yang akan dibuat ZPE007 SAP dari ROP Order. Ditampilkan sebagai kuantitas positif; slide tim menulis kebutuhan yang sama sebagai angka negatif.',
+      en: 'The PR quantity from ROP Order, the only quantity called a PR recommendation. Shown as a positive quantity; the team’s slide writes the same need as a negative number.',
+      id: 'Kuantitas PR dari ROP Order, satu-satunya kuantitas yang disebut rekomendasi PR. Ditampilkan sebagai kuantitas positif; slide tim menulis kebutuhan yang sama sebagai angka negatif.',
       formula: {
-        en: 'ROP Order − SOH − OSPO − OSPR, never below 0.',
-        id: 'ROP Order − SOH − OSPO − OSPR, tidak pernah di bawah 0.'
+        en: 'ROP Order + process order − SOH − OSPO − call-offs on their way − OSPR, never below 0.',
+        id: 'ROP Order + process order − SOH − OSPO − call-off dalam perjalanan − OSPR, tidak pernah di bawah 0.'
       }
     },
     planCheckPr: {
-      label: { en: 'Plan check: PR recommendation', id: 'Pemeriksaan rencana: rekomendasi PR' },
-      en: 'What the plan check recommends raising as a PR when supply falls short of the demand anticipation (DA). A surplus is absorbed in the last week instead.',
-      id: 'Yang direkomendasikan pemeriksaan rencana untuk dibuat sebagai PR bila pasokan kurang dari demand anticipation (DA). Kelebihan diserap di minggu terakhir.',
-      formula: {
-        en: 'Total DA − Total OSPO, never below 0 (the default supply basis).',
-        id: 'Total DA − Total OSPO, tidak pernah di bawah 0 (dasar pasokan bawaan).'
-      }
+      label: { en: 'Against the plan', id: 'Terhadap rencana' },
+      en: 'The difference between total demand anticipation (DA) and open PO, for information only: a shortage or a surplus against the plan. ROP Order decides the new order; a surplus is absorbed in the last week instead.',
+      id: 'Selisih total demand anticipation (DA) dan PO terbuka, hanya sebagai informasi: kekurangan atau kelebihan terhadap rencana. ROP Order yang menentukan pesanan baru; kelebihan diserap di minggu terakhir.',
+      formula: { en: 'Total DA − open PO.', id: 'Total DA − PO terbuka.' }
     },
     triggerCallOffs: {
       label: { en: 'Call-offs the trigger would draft', id: 'Call-off yang akan dibuat pemicu' },
@@ -1101,9 +1080,9 @@ export const TERM_LABEL_GLOSSARY =
       id: 'Total call-off yang akan disusun hub sepanjang horizon: satu setiap kali proyeksi stok mencapai ROP Fisik, tidak pernah di atas Max.'
     },
     triggerPr: {
-      label: { en: 'Trigger: create a PR in SAP for', id: 'Pemicu: buat PR di SAP sebesar' },
-      en: 'The quantity the trigger could not call off because no blanket PO balance is left, so it recommends a PR in SAP.',
-      id: 'Kuantitas yang tidak dapat di-call-off pemicu karena saldo PO induk sudah habis, sehingga ia merekomendasikan PR di SAP.'
+      label: { en: 'Not covered by open PO', id: 'Tidak tertutup PO terbuka' },
+      en: 'The quantity the trigger could not call off because no blanket PO balance is left: shown as the missing quantity, for information only.',
+      id: 'Kuantitas yang tidak dapat di-call-off pemicu karena saldo PO induk sudah habis: ditampilkan sebagai kuantitas yang belum tertutup, hanya sebagai informasi.'
     },
     whatIfRemainder: {
       label: { en: 'Remainder this week', id: 'Sisa minggu ini' },
@@ -1184,9 +1163,9 @@ export const TERM_LABEL_GLOSSARY =
       }
     },
     prRecommendedWeek: {
-      label: { en: 'PR recommended', id: 'PR direkomendasikan' },
-      en: 'The PR quantity the trigger recommends in the week, where no blanket PO balance is left to call off.',
-      id: 'Kuantitas PR yang direkomendasikan pemicu pada minggu itu, bila saldo PO induk tidak tersisa untuk di-call-off.'
+      label: { en: 'Not covered by open PO', id: 'Tidak tertutup PO terbuka' },
+      en: 'The quantity the trigger could not call off in the week because no blanket PO balance is left to call off.',
+      id: 'Kuantitas yang tidak dapat di-call-off pemicu pada minggu itu karena saldo PO induk tidak tersisa untuk di-call-off.'
     },
     projectedSohPlan: {
       label: { en: 'Projected SOH, current plan', id: 'Proyeksi SOH, rencana saat ini' },

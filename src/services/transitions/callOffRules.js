@@ -26,6 +26,7 @@ import { addWorkingDays, documentInstant } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
 import { callOffConfirmWorkingDays } from './callOffTolerance';
 import { callOffLines, callOffLineQty } from './callOffLines';
+import { poRoute } from './poDeliveryRoute';
 
 const DAY_MS = 86_400_000;
 
@@ -1174,6 +1175,272 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
     out.push({ ...base, timing: missed ? 'missed' : 'pending', inFull: null, basis: 'none' });
   }
   return out;
+}
+
+/**
+ * BL-481b (CLO-7) — receipt statuses whose goods still wait for quality control.
+ * They count as "on their way" (waiting for QC) until QC approves or rejects
+ * them; approved goods are in PTI's stock (`POSTED_RECEIPT_STATUSES`) and
+ * rejected goods count nowhere.
+ * @type {readonly import('@data/mockGoodsReceipts').GRStatus[]}
+ */
+export const QC_WAITING_STATUSES = ['Pending Inspection', 'Under Inspection', 'Quality Hold'];
+
+/**
+ * One call-off (or one-delivery PO receipt) in a stage of "call-offs on their
+ * way". `overdue`: its delivery date is before today.
+ * @typedef {{
+ *   readonly callOffId: string | null;
+ *   readonly callOffNumber: string | null;
+ *   readonly poNumber: string;
+ *   readonly quantity: number;
+ *   readonly date: string;
+ *   readonly overdue: boolean;
+ *   readonly asnNumber?: string;
+ *   readonly receiptNumber?: string;
+ *   readonly onQualityHold?: boolean;
+ * }} IncomingItem
+ */
+
+/**
+ * One stage of "call-offs on their way": its quantity, the part overdue, and
+ * the call-offs/po receipts in it.
+ * @typedef {{
+ *   readonly qty: number;
+ *   readonly overdue: number;
+ *   readonly items: readonly IncomingItem[];
+ * }} IncomingStage
+ */
+
+/**
+ * The stages of a call-off's quantity on its way:
+ *   · `notConfirmed`     — released, not sent: the supplier has not answered, or PTI has not accepted the answer;
+ *   · `confirmedNotSent` — the supplier's answer is accepted, nothing is sent;
+ *   · `sent`             — a submitted ASN or a shipped notice, not received;
+ *   · `waitingQc`        — received, waiting for quality control; the part on
+ *                          Quality Hold is `qualityHold` inside it.
+ * @typedef {{
+ *   readonly total: number;
+ *   readonly stages: {
+ *     readonly notConfirmed: IncomingStage;
+ *     readonly confirmedNotSent: IncomingStage;
+ *     readonly sent: IncomingStage;
+ *     readonly waitingQc: IncomingStage & { readonly qualityHold: { readonly qty: number; readonly items: readonly IncomingItem[] } };
+ *   };
+ * }} IncomingParts
+ */
+
+/**
+ * BL-481b (CLO-7 BR-03) — call-offs on their way for one supplier × material,
+ * and their 4 stages. A released call-off not received yet counts as incoming
+ * supply until its goods arrive:
+ *   · released call-offs only (`isReleased`); drafts, dismissed and rejected do
+ *     not count;
+ *   · after an accepted answer the confirmed quantity counts (`approvedDeliveries`),
+ *     before that the quantity that stood;
+ *   · per delivery, its quantity less what was received (a result with
+ *     `basis: 'receipt'`, never a dispatch), never below 0, plus the received
+ *     quantity still waiting for quality control (`QC_WAITING_STATUSES`);
+ *   · a one-delivery PO has no call-off: its receipt counts in Waiting for QC
+ *     until QC approves or rejects it (its open quantity is 0 after receipt —
+ *     BL-475);
+ *   · a sent quantity (ASN or dispatch notice, `headsUpsFor`) is in Sent up to
+ *     the open quantity; a cancelled ASN is not shipped and moves back;
+ *   · a delivery past its date still counts, and its overdue part is summed per
+ *     stage before Waiting for QC.
+ * @param {{
+ *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts: readonly GoodsReceipt[];
+ *   readonly asns: readonly ASN[];
+ *   readonly pos?: readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'documentType' | 'deliveryRoute'>[];
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly nowIso: string;
+ * }} input
+ * @returns {IncomingParts}
+ */
+export function incomingFor({
+  callOffs,
+  receipts,
+  asns,
+  pos = [],
+  supplierId,
+  materialCode,
+  nowIso
+}) {
+  const today = nowIso.slice(0, 10);
+  const results = deliveryResults(callOffs, receiptEvents(receipts), asns, nowIso);
+  /** @type {Map<string, GoodsReceipt>} */
+  const grByNumber = new Map(receipts.map((gr) => [gr.grNumber, gr]));
+  /** @param {GoodsReceipt} gr */
+  const materialQtyOf = (gr) =>
+    (gr.inspectionResults ?? [])
+      .filter((r) => r.materialCode === materialCode)
+      .reduce((s, r) => s + (Number.isFinite(r.qtyReceived) ? r.qtyReceived : 0), 0);
+
+  /** @type {IncomingItem[]} */
+  const notConfirmed = [];
+  /** @type {IncomingItem[]} */
+  const confirmedNotSent = [];
+  /** @type {IncomingItem[]} */
+  const sent = [];
+  /** @type {IncomingItem[]} */
+  const waitingQc = [];
+  /** @type {IncomingItem[]} */
+  const qualityHold = [];
+
+  for (const c of callOffs) {
+    if (!isReleased(c) || c.supplierId !== supplierId) continue;
+    const lines = callOffLines(c).filter((l) => l.materialCode === materialCode);
+    const lineQty = lines.reduce((s, l) => s + l.quantity, 0);
+    if (lineQty <= 0) continue;
+    const poNumber = lines[0]?.poNumber ?? c.poNumber;
+    const mine = results.filter((r) => r.callOffId === c.id);
+
+    // Deliveries in date order; `seq` stays the index in `approvedDeliveries`
+    // that `deliveryResults` used.
+    const deliveries = approvedDeliveries(c)
+      .map((d, seq) => ({ ...d, seq }))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.seq - b.seq);
+
+    // Heads-ups (dispatch notices + shipped ASNs) in expected-arrival order.
+    const headsUps = headsUpsFor(c, asns).map((h) => ({ ...h, left: h.quantity }));
+
+    let leftQty = lineQty;
+    for (const d of deliveries) {
+      const due = Math.min(d.quantity, leftQty);
+      if (due <= 0) continue;
+      leftQty -= due;
+      const res = mine.find((r) => r.seq === d.seq && r.basis === 'receipt');
+      const received = res?.quantity ?? 0;
+      const refs = [...new Set(res?.refs ?? [])];
+      let qcQty = 0;
+      let holdQty = 0;
+      for (const ref of refs) {
+        const gr = grByNumber.get(ref);
+        if (!gr || !QC_WAITING_STATUSES.includes(gr.status)) continue;
+        const q = materialQtyOf(gr);
+        qcQty += q;
+        if (gr.status === 'Quality Hold') holdQty += q;
+      }
+      const remaining = Math.max(0, due - received);
+      if (qcQty > 0) {
+        const item = {
+          callOffId: c.id,
+          callOffNumber: c.callOffNumber,
+          poNumber,
+          quantity: qcQty,
+          date: d.date,
+          overdue: false,
+          ...(refs[0] ? { receiptNumber: refs[0] } : {})
+        };
+        waitingQc.push(item);
+        if (holdQty > 0) {
+          qualityHold.push({
+            ...item,
+            quantity: holdQty,
+            ...(holdQty > 0 ? { onQualityHold: true } : {})
+          });
+        }
+      }
+      // Sent: heads-ups fill this delivery up to the remaining open quantity.
+      let sentHere = 0;
+      let asnNumber;
+      let headsUpLeft = remaining;
+      for (const h of headsUps) {
+        if (headsUpLeft <= 0) break;
+        if (h.left <= 0) continue;
+        const take = Math.min(h.left, headsUpLeft);
+        h.left -= take;
+        headsUpLeft -= take;
+        sentHere += take;
+        if (asnNumber === undefined && h.ref) asnNumber = h.ref;
+      }
+      if (sentHere > 0) {
+        sent.push({
+          callOffId: c.id,
+          callOffNumber: c.callOffNumber,
+          poNumber,
+          quantity: sentHere,
+          date: d.date,
+          overdue: d.date < today,
+          ...(asnNumber !== undefined ? { asnNumber } : {})
+        });
+      }
+      const rest = remaining - sentHere;
+      if (rest > 0) {
+        const item = {
+          callOffId: c.id,
+          callOffNumber: c.callOffNumber,
+          poNumber,
+          quantity: rest,
+          date: d.date,
+          overdue: d.date < today
+        };
+        if (isConfirmedAndAccepted(c)) confirmedNotSent.push(item);
+        else notConfirmed.push(item);
+      }
+    }
+  }
+
+  // One-delivery POs have no call-off: their goods received and waiting for QC
+  // count in Waiting for QC until QC approves or rejects them.
+  for (const gr of receipts) {
+    if (gr.supplierId !== supplierId || !QC_WAITING_STATUSES.includes(gr.status)) continue;
+    const qty = materialQtyOf(gr);
+    if (qty <= 0) continue;
+    const po = pos.find((p) => p.poNumber === gr.poNumber);
+    if (!po || poRoute(po, callOffs) !== 'single') continue;
+    const item = {
+      callOffId: null,
+      callOffNumber: null,
+      poNumber: gr.poNumber,
+      quantity: qty,
+      date: gr.receivedDate.slice(0, 10),
+      overdue: false,
+      receiptNumber: gr.grNumber
+    };
+    waitingQc.push(item);
+    if (gr.status === 'Quality Hold') qualityHold.push({ ...item, onQualityHold: true });
+  }
+
+  /** @param {readonly IncomingItem[]} items */
+  const stageOf = (items) => {
+    const qty = items.reduce((s, i) => s + i.quantity, 0);
+    const overdue = items.filter((i) => i.overdue).reduce((s, i) => s + i.quantity, 0);
+    return { qty, overdue, items };
+  };
+  const stages = {
+    notConfirmed: stageOf(notConfirmed),
+    confirmedNotSent: stageOf(confirmedNotSent),
+    sent: stageOf(sent),
+    waitingQc: {
+      ...stageOf(waitingQc),
+      qualityHold: {
+        qty: qualityHold.reduce((s, i) => s + i.quantity, 0),
+        items: qualityHold
+      }
+    }
+  };
+  const total =
+    stages.notConfirmed.qty + stages.confirmedNotSent.qty + stages.sent.qty + stages.waitingQc.qty;
+  return { total, stages };
+}
+
+/**
+ * The empty `incomingParts` of a figure with no call-offs on their way.
+ * @returns {IncomingParts}
+ */
+export function emptyIncomingParts() {
+  return {
+    total: 0,
+    stages: {
+      notConfirmed: { qty: 0, overdue: 0, items: [] },
+      confirmedNotSent: { qty: 0, overdue: 0, items: [] },
+      sent: { qty: 0, overdue: 0, items: [] },
+      waitingQc: { qty: 0, overdue: 0, items: [], qualityHold: { qty: 0, items: [] } }
+    }
+  };
 }
 
 /**
