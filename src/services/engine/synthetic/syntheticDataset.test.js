@@ -33,7 +33,6 @@ import { integrityViolations } from '../integrity';
 /** @import { EngineDataset } from '../types' */
 import { poCfot } from '../../data/performanceRules';
 /** @import { PurchaseOrder } from '../../data/types' */
-/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { LineHistory } from '../lines' */
 /** @import { CfotWindow } from '../cfot' */
 
@@ -363,20 +362,17 @@ describe('BL-102 — the engine never reads the machine clock', () => {
   });
 });
 
-// ── CFOT: the definition against the as-built calculation (BL-66) ───────────
+// ── CFOT: the definition against the as-built calculation (BL-66; BL-477) ────
 //
-// The AS-BUILT CFOT (`data/performanceRules.poCfot`, untouched) run over the
-// same rows, so the gap to the definition is MEASURED rather than guessed. An
-// adapter, not a second implementation: engine rows are reshaped into the
-// Hub's `PurchaseOrder` / `GoodsReceipt` (only the fields `poCfot` reads) and
-// the shipped function is called unchanged. Mapping:
-//   · one Hub PO per `SYN-PO` number; line quantity = what PTI asks for now
-//   · `confirmedDeliveryDate` = the latest committed date across its lines
-//     (the Hub holds ONE date per PO)
-//   · a line confirmed for another quantity or date → an `adjust` response with
-//     no planner review, which the as-built binds when SENT (BL-66 (1))
-//   · receipts → one goods receipt each, matched by PO and material
-// Aggregated as `cfotAggregate` does: Σ on time ÷ Σ ordered.
+// The AS-BUILT CFOT (`data/performanceRules.poCfot`) run over the same rows, so
+// the gap to the engine definition is MEASURED rather than guessed. An adapter,
+// not a second implementation: each engine line is reshaped into the Hub's
+// `PurchaseOrder` (the fields `poCfot` reads since BL-477) and the shipped
+// function is called unchanged. Mapping:
+//   · one Hub PO per engine line, requestedDeliveryDate = what PTI asks for now
+//   · the line's confirmedQty and confirmedDate = the latest confirmation
+//   · CFOT now ignores receipts and measures the confirmation against the
+//     requested date, on the requested date's window.
 
 /**
  * @param {readonly LineHistory[]} histories
@@ -384,73 +380,41 @@ describe('BL-102 — the engine never reads the machine clock', () => {
  * @returns {number | null}
  */
 function asBuiltCfot(histories, window) {
-  const byPo = /** @type {Map<string, LineHistory[]>} */ (new Map());
-  for (const h of histories) byPo.set(h.line.poNumber, [...(byPo.get(h.line.poNumber) ?? []), h]);
-  let ordered = 0;
-  let onTime = 0;
-  for (const [poNumber, lines] of byPo) {
-    const live = lines.filter((h) => requirementAt(h).qty > 0);
-    if (live.length === 0) continue;
-    const committed = live
-      .map((h) => latestConfirmation(h)?.confirmedDate ?? requirementAt(h).date)
-      .sort();
-    const confirmedDeliveryDate = committed[committed.length - 1];
-    if (confirmedDeliveryDate < window.from || confirmedDeliveryDate > window.to) continue;
-    const adjusted = live
-      .map((h) => ({ h, c: latestConfirmation(h) }))
-      .filter(
-        ({ h, c }) =>
-          c !== null &&
-          (c.confirmedQty !== requirementAt(h).qty || c.confirmedDate !== confirmedDeliveryDate)
-      );
+  let requested = 0;
+  let confirmed = 0;
+  for (const h of histories) {
+    const req = requirementAt(h);
+    if (!(req.qty > 0)) continue;
+    if (req.date < window.from || req.date > window.to) continue;
+    const c = latestConfirmation(h);
     const po = /** @type {PurchaseOrder} */ (
       /** @type {unknown} */ ({
-        id: poNumber,
-        poNumber,
-        supplierId: live[0].line.supplierId,
-        confirmedDeliveryDate,
-        lineItems: live.map((h) => ({
-          id: String(h.line.line),
-          materialCode: h.line.materialCode,
-          quantity: requirementAt(h).qty
-        })),
-        ...(adjusted.length > 0
-          ? {
-              response: {
-                option: 'adjust',
-                respondedAt: /** @type {import('../types').Confirmation} */ (adjusted[0].c)
-                  .confirmedAt,
-                lines: adjusted.map(({ h, c }) => ({
-                  lineId: String(h.line.line),
-                  counterQty: /** @type {import('../types').Confirmation} */ (c).confirmedQty,
-                  counterDate: /** @type {import('../types').Confirmation} */ (c).confirmedDate
-                }))
-              }
-            }
-          : {})
+        id: `${h.line.poNumber}:${h.line.line}`,
+        poNumber: h.line.poNumber,
+        supplierId: h.line.supplierId,
+        requestedDeliveryDate: req.date,
+        confirmedDeliveryDate: c?.confirmedDate ?? '',
+        lineItems: [
+          {
+            id: String(h.line.line),
+            materialCode: h.line.materialCode,
+            quantity: req.qty,
+            uom: h.line.uom,
+            unitPrice: 1,
+            confirmedQty: c?.confirmedQty ?? 0
+          }
+        ]
       })
     );
-    const receipts = live.flatMap((h) =>
-      h.receipts.map(
-        (r) =>
-          /** @type {GoodsReceipt} */ (
-            /** @type {unknown} */ ({
-              poNumber,
-              receivedDate: r.receivedDate,
-              inspectionResults: [{ materialCode: h.line.materialCode, qtyReceived: r.receivedQty }]
-            })
-          )
-      )
-    );
-    const row = poCfot(po, receipts);
+    const row = poCfot(po);
     if (!row) continue;
-    ordered += row.orderedQty;
-    onTime += row.deliveredOnTimeQty;
+    requested += row.orderedQty;
+    confirmed += row.confirmedQty;
   }
-  return ordered > 0 ? onTime / ordered : null;
+  return requested > 0 ? confirmed / requested : null;
 }
 
-describe('BL-102 — CFOT by definition vs the as-built calculation (BL-66), measured', () => {
+describe('BL-102 — CFOT by definition vs the Hub as-built calculation (BL-66; BL-477), measured', () => {
   it('both run over the same rows; against the requested date the figure is lower (BR-06)', () => {
     const histories = lineHistories(data);
     const definition = cfotByDefinition(histories, WINDOW);
@@ -466,28 +430,17 @@ describe('BL-102 — CFOT by definition vs the as-built calculation (BL-66), mea
     ).toBeLessThan(/** @type {NonNullable<typeof definition.rate>} */ (definition.rate));
   });
 
-  it('the adapter is live: a PO received in full on time reads 100% as-built', () => {
+  it('the adapter is live: a line confirmed in full for its requested date reads 100% as-built', () => {
     const h = /** @type {LineHistory} */ (
       lineHistories(data).find((x) => x.confirmations.length > 0 && requirementAt(x).qty > 0)
     );
+    const req = requirementAt(h);
     const c = /** @type {import('../types').Confirmation} */ (latestConfirmation(h));
     /** @type {LineHistory} */
-    const ideal = {
+    const solo = {
       ...h,
-      receipts: [
-        {
-          grNumber: 'PROBE',
-          poNumber: h.line.poNumber,
-          line: h.line.line,
-          receivedQty: requirementAt(h).qty,
-          receivedDate: addDays(c.confirmedDate, -1)
-        }
-      ]
+      confirmations: [{ ...c, confirmedQty: req.qty, confirmedDate: req.date }]
     };
-    const d = c.confirmedDate;
-    // Alone in its PO, confirmed as ordered: the as-built counts it in full.
-    /** @type {LineHistory} */
-    const solo = { ...ideal, confirmations: [{ ...c, confirmedQty: requirementAt(h).qty }] };
-    expect(asBuiltCfot([solo], { from: d, to: d })).toBe(1);
+    expect(asBuiltCfot([solo], { from: req.date, to: req.date })).toBe(1);
   });
 });

@@ -69,6 +69,24 @@ const keyOf = (r) => `${r.publicationId}-${r.supplierId}-${r.materialCode}`;
 const actorText = (actor, t) =>
   actor.kind === 'RESOLVED' ? actor.person.displayName : t('daHist.unattributed');
 
+/**
+ * BL-481a — the safety order when the planner's choice differs from the
+ * calculated value: both values and the reason. Callers show the plain number
+ * when they are equal.
+ * @param {Pick<DaHistoryRow, 'safetyOrder' | 'safetyOrderUsed' | 'safetyOrderReason'>} r
+ * @param {TFunction} t
+ * @returns {string}
+ */
+const safetyOrderDiffText = (r, t) => {
+  const both = t('demandAnt.safety.diff', {
+    calculated: formatNumber(r.safetyOrder),
+    used: formatNumber(r.safetyOrderUsed)
+  });
+  return r.safetyOrderReason
+    ? `${both} · ${t('demandAnt.safety.reason', { reason: r.safetyOrderReason })}`
+    : both;
+};
+
 /** @type {React.FC} */
 const BuyerDemandAnticipationHistory = () => {
   const { t } = useTranslation();
@@ -139,7 +157,11 @@ const BuyerDemandAnticipationHistory = () => {
       (r) =>
         r.inForce
           ? t('daHist.status.inForce')
-          : t('daHist.status.superseded', { id: r.supersededBy })
+          : t('daHist.status.superseded', { id: r.supersededBy }),
+      (r, w) =>
+        w.week === r.planningWeek && r.safetyOrderUsed !== r.safetyOrder
+          ? safetyOrderDiffText(r, t)
+          : w.safety
     );
     downloadText(`demand-anticipation-history-${nowIso.slice(0, 10)}.csv`, csv);
   };
@@ -402,6 +424,25 @@ const ComparePanel = ({ rows, picked, onClear }) => {
           ? `${t('daHist.compare.causesOf', { version: b.version })} ${causeLines(b.causes, t).join(' · ')}`
           : t('daHist.compare.noCause', { version: b.version })}
       </p>
+      {/* BL-481a — a version whose safety order differs from the calculated one shows both values and the reason. */}
+      {[a, b].map((v) =>
+        v.safetyOrderUsed !== v.safetyOrder ? (
+          <p
+            key={v.id}
+            className="text-xs text-text-secondary mt-2"
+            data-testid={`dah-compare-safety-${v.version}`}
+          >
+            {t('daHist.compare.safety', {
+              version: v.version,
+              calculated: formatNumber(v.safetyOrder),
+              used: formatNumber(v.safetyOrderUsed)
+            })}
+            {v.safetyOrderReason
+              ? ` · ${t('demandAnt.safety.reason', { reason: v.safetyOrderReason })}`
+              : ''}
+          </p>
+        ) : null
+      )}
     </section>
   );
 };
@@ -556,7 +597,9 @@ const HistoryCard = ({ row: r, nowIso, picked, canPick, onPick }) => {
         <dt className="text-text-tertiary">
           <TermLabel term="safetyOrder" />
         </dt>
-        <dd>{num(r.safetyOrder)}</dd>
+        <dd data-testid={`dah-safety-${key}`}>
+          {r.safetyOrderUsed !== r.safetyOrder ? safetyOrderDiffText(r, t) : num(r.safetyOrder)}
+        </dd>
         <dt className="text-text-tertiary">
           <TermLabel term="ospo" />
         </dt>

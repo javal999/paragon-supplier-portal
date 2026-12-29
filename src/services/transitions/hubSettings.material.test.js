@@ -27,7 +27,7 @@ const S = DEFAULT_SETTING_STATE;
 const MATERIAL = [
   ['stockSync.intervalHours', 'MR-1', 'hours', 'alerts', 2, 1, 24, true],
   ['stale.apiHours', 'MR-1', 'hours', 'alerts', 24, 1, 168, true],
-  ['stockUpdate.cutoffDay', 'MR-1', 'weekday', 'alerts', 4, 1, 7, true],
+  ['stockUpdate.cutoffDay', 'MR-1', 'weekday', 'alerts', 2, 1, 7, true],
   ['stockUpdate.cutoffTime', 'MR-1', 'time', 'alerts', 1439, 0, 1439, true],
   ['compliance.warnPct', 'MR-2', 'pct', 'tolerances', 80, 0, 100, false],
   ['compliance.flagPct', 'MR-2', 'pct', 'tolerances', 60, 0, 100, false],
@@ -80,8 +80,8 @@ describe('MAT-A3 · the material values: default and bounds', () => {
     }
   );
 
-  it('MAT-A3-KEYS · the owner decisions as written: Thursday 23:59 WIB, API stale after 24 h, weight 0.10 (MAT-D7, D8, D9)', () => {
-    expect(S.values['stockUpdate.cutoffDay']).toBe(4);
+  it('MAT-A3-KEYS · the owner decisions as written: Tuesday 23:59 WIB, API stale after 24 h, weight 0.10 (MAT-D7, D8, D9)', () => {
+    expect(S.values['stockUpdate.cutoffDay']).toBe(2);
     expect(formatMinutesOfDay(/** @type {number} */ (S.values['stockUpdate.cutoffTime']))).toBe(
       '23:59'
     );

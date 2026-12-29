@@ -1,6 +1,7 @@
 /** @import React from 'react' */
 /** @import { ReleaseCadence } from '@services/delivery/types' */
 /** @import { SeriesForm, SeriesRow } from '../utils' */
+/** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 import { CALL_OFF_CADENCES } from '@services/transitions/callOffRules';
@@ -12,6 +13,7 @@ import {
   typedQuantityRefusal
 } from '../../callOffs/callOffDisplay';
 import SeriesPreview from './SeriesPreview';
+import { needDateBasisText } from '../../callOffs/needDateDefaults';
 
 /**
  * @typedef {object} SeriesFieldsProps
@@ -21,6 +23,7 @@ import SeriesPreview from './SeriesPreview';
  * @property {(rows: SeriesRow[]) => void} setSeriesRows
  * @property {string} today The earliest first need date (`min`).
  * @property {() => void} previewSeries Generates the rows from the form.
+ * @property {CallOffNeedDateDefault | null} [needDateInfo] The default need-date explanation (BL-460).
  */
 
 /**
@@ -31,7 +34,15 @@ import SeriesPreview from './SeriesPreview';
  * change).
  * @type {React.FC<SeriesFieldsProps>}
  */
-const SeriesFields = ({ series, setSeries, seriesRows, setSeriesRows, today, previewSeries }) => {
+const SeriesFields = ({
+  series,
+  setSeries,
+  seriesRows,
+  setSeriesRows,
+  today,
+  previewSeries,
+  needDateInfo = null
+}) => {
   const { t } = useTranslation();
   // BL-457 — a quantity that cannot be used gave an empty preview without a word.
   const totalRefusal = typedQuantityRefusal(series.total);
@@ -101,6 +112,11 @@ const SeriesFields = ({ series, setSeries, seriesRows, setSeriesRows, today, pre
             value={series.firstDate}
             onChange={(e) => setSeries({ ...series, firstDate: e.target.value })}
           />
+          {needDateInfo && (
+            <p className="mt-1 text-xs text-text-tertiary" data-testid="calloff-need-date-basis">
+              {needDateBasisText(t, needDateInfo)}
+            </p>
+          )}
         </div>
       </div>
       <Button

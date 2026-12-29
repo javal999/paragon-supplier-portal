@@ -19,7 +19,12 @@ import { daCauseText } from '@services/transitions/daCauseRules';
  * @returns {string[]}
  */
 export const causeLines = (causes, t) =>
-  causes.map((c) => daCauseText(c, (k) => t(`daCause.kind.${k}`), formatNumber));
+  causes.map((c) => {
+    const line = daCauseText(c, (k) => t(`daCause.kind.${k}`), formatNumber);
+    // BL-481a — the safety-order choice carries the planner's reason.
+    if (c.kind !== 'safetyOrderChoice' || !c.reason) return line;
+    return `${line} · ${t('demandAnt.safety.reason', { reason: c.reason })}`;
+  });
 
 /**
  * @type {React.FC<{ causes: readonly DaCause[]; testId: string }>}

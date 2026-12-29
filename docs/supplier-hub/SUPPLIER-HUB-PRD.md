@@ -4,7 +4,7 @@
 |---|---|
 | Product | Supplier Hub (Supplier Portal, "SC Collaboration Hub") |
 | Company | PT Paragon Technology and Innovation (PTI) |
-| Version | 0.13 draft, 2026-11-02 (PQ-11 and PQ-08 decided by the owner; KPI baselines are the success-criteria baselines; a confirmed early delivery counts as on time; 0.12, 2026-09-29: SC Hub Material stories US-80 to US-93) |
+| Version | 0.14 draft, 2026-12-28 (US-81 and US-89: the weekly stock update is due on Tuesday, CLO-6; 0.13, 2026-11-02: PQ-11 and PQ-08 decided by the owner; KPI baselines are the success-criteria baselines; a confirmed early delivery counts as on time; 0.12, 2026-09-29: SC Hub Material stories US-80 to US-93) |
 | Scope | MVP (Phase 1, "Foundation to Transact"). Phase 2 and 3 appear only in section 9 |
 | Steering Committee | Yogi Sapta Prakoso (VP Supply Chain), Ilauddin (CFO), Risman Adnan (CTO) [C] |
 | Technology Product Owners | Achmad Fahlevi, Vergiant Yoga Perdana (Supply Chain); Indita Ramasaphira (FATL) [C] |
@@ -341,7 +341,7 @@ From the SC Hub Material meeting of 2026-09-23, decided by the owner on 2026-09-
 | ID | Story | Req | Status |
 |---|---|---|---|
 | US-80 | As a planner, I want each supplier's stock to be no older than its agreed cadence, so that a check on any weekday reads a figure I can act on | REQ-E08-02 BR-12 to BR-16 | [V] owner 2026-09-29; the 2-hour scheduled pull needs the backend |
-| US-81 | As a manual supplier, I want to see when my next update is due and which materials are still missing, so that I meet the Thursday deadline without guessing | REQ-E08-02 BR-14, BR-18 | [V] owner 2026-09-29; email reminders need the email service |
+| US-81 | As a manual supplier, I want to see when my next update is due and which materials are still missing, so that I meet the Thursday deadline without guessing | REQ-E08-02 BR-14, BR-18 | [V] owner 2026-09-29; email reminders need the email service. **Amended 2026-12-28:** Tuesday (CLO-6) |
 | US-82 | As Procurement, I want to see how reliably each supplier updates its stock, so that update discipline counts when I choose who to award | REQ-E08-02 BR-23 to BR-27; REQ-E03-05 BR-18, BR-19 | [V] owner 2026-09-29 (MAT-D9) |
 | US-83 | As a supplier, I want to see my own update compliance and which weeks I missed, so that I know what hurts my score | REQ-E08-02 BR-23 to BR-25 | [V] owner 2026-09-29 |
 | US-84 | As a supplier, I want to record my trade name for each PTI material I supply, so that I recognise my products everywhere in the hub | REQ-E08-06 BR-01 to BR-03, BR-05 | [V] owner 2026-09-29 |
@@ -349,7 +349,7 @@ From the SC Hub Material meeting of 2026-09-23, decided by the owner on 2026-09-
 | US-86 | As a supplier, I want to pick the batch from my declared stock, so that the ASN carries the right batch and expiry without retyping | REQ-E07-04 BR-06 to BR-09 | [V] owner 2026-09-29 (MAT-D5) |
 | US-87 | As Quality, I want an ASN with less than the minimum shelf life left at arrival stopped before it ships unless I approve it, so that short-dated goods do not reach the warehouse by surprise | REQ-E07-04 BR-10 to BR-14 | [V] owner 2026-09-29 (MAT-D6, MAT-D16) |
 | US-88 | As a planner, I want to see when an ASN does not match its call-off, so that I can act before the goods arrive | REQ-E07-04 BR-15 to BR-18 | [V] owner 2026-09-29 |
-| US-89 | As a planner, I want an estimate of each supplier's stock on the day I plan, so that I can decide whether to raise a new PO or call-off without waiting for Thursday | REQ-E08-08 | [V] owner 2026-09-29 (MAT-D2, MAT-D10, MAT-D11) |
+| US-89 | As a planner, I want an estimate of each supplier's stock on the day I plan, so that I can decide whether to raise a new PO or call-off without waiting for Thursday | REQ-E08-08 | [V] owner 2026-09-29 (MAT-D2, MAT-D10, MAT-D11). **Amended 2026-12-28:** Tuesday (CLO-6) |
 | US-90 | As a planner, I want to fill in a figure the supplier has not given, so that the estimate still runs when data is missing | REQ-E08-08 BR-05, BR-06, BR-08 | [V] owner 2026-09-29 |
 | US-91 | As Procurement, I want a vendor's qualification to follow its documents automatically, so that nobody has to keep a status list up to date by hand | CE-12a to CE-12d, CE-12i | [V] owner 2026-09-29; document lists open (MAT-D15) |
 | US-92 | As a buyer, I want the invitee list to offer only vendors qualified for the event's type, so that I cannot invite a vendor that is not allowed to bid | CE-12e to CE-12g; REQ-E03-02 BR-19, REQ-E03-03 BR-26, REQ-E03-04 BR-17, REQ-E03-05 BR-20 | [V] owner 2026-09-29; warn-only while lists are placeholders (MAT-D19) |
@@ -473,6 +473,7 @@ The production tech stack, hosting, database, and authentication are **TBD by IT
 | I9 | Invoice and invoice status | Hub to SAP; SAP to Hub | Both | TBD | [D] E07.04; [P] |
 | I10 | Vendor master | Hub | SAP MM | TBD | [D] E02.04; PROCIO replaced |
 | I13 | Supplier master data migration (one-time) | PROCIO | Hub | Migration before go-live | Owner decision 2026-09-17; data remediation per charter assumption [C] |
+| I15 | Supplier × material planning parameters: lead time, MOQ, MDQ, pallet quantity, capacity sources, tags | SAP; named Google Sheets (file import); hub entry for a parameter with no other source | Hub | SAP feed designed, not built; file import first | Owner, 2026-12-03; `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-2) [Proposed] |
 | I11 | Shipment tracking | 3PL public page | User (link out) | None; link only | Owner 2026-09-21 (D-03) |
 | I12 | Notifications | Hub | Email | TBD | [P] |
 

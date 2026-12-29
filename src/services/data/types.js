@@ -255,6 +255,10 @@ export class DataError extends Error {
  * @property {string} [contractNumber] CR-12 — the contract this line's unit price comes from, when it does. A
  *   contract-priced line is invoiced at 0% tolerance; a line without one at 2%
  *   within the rupiah cap (`fulfilmentConfig.js`). Absent = no contract price.
+ * @property {PoLineRejection} [rejection] BL-478 — the supplier answered this line
+ *   Cannot supply; the line waits for Procurement to decide (unit 8). While it
+ *   waits the line is not open for call-offs or ASNs. Cleared when PTI sends the
+ *   supplier's counter-offer back.
  */
 
 /**
@@ -295,6 +299,26 @@ export class DataError extends Error {
  * retired, so the type is the code's shape, not a closed union.
  */
 /** @typedef {string} PoReasonCode */
+
+/** BL-478 — a supplier's line-level Cannot supply answer, stored on the line. */
+/**
+ * `rejectedAt`:  ISO timestamp the answer was recorded.
+ * @typedef {{
+ *   readonly reasonCode: PoReasonCode;
+ *   readonly note?: string;
+ *   readonly rejectedAt: string;
+ * }} PoLineRejection
+ */
+
+/** BL-478 — one entry of the optional `rejectedLines` payload on confirm/adjust. */
+/**
+ * `note`:  Required when `reasonCode` is `other`.
+ * @typedef {{
+ *   readonly lineId: string;
+ *   readonly reasonCode?: PoReasonCode;
+ *   readonly note?: string;
+ * }} PoLineRejectionInput
+ */
 
 /** What a rejection is about (REQ-E07-02 BR-06) — list `poReject` since BL-32. */
 /** @typedef {string} PoRejectionCause */
@@ -2036,7 +2060,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {AsnStatus} status
  * @property {string} carrier
  * @property {string} [sequence] AIB-1 BR-03 / BR-04 (BL-348) — the ZWME021 inbound
- *   upload sequence the supplier enters. One sequence = one ASN, all its lines
+ *   upload sequence the hub assigns. One sequence = one ASN, all its lines
  *   share the PO, delivery date and External ID (AIB-D1).
  * @property {string} [externalId] AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number,
  *   which is the inbound upload's External ID. Required to submit.
@@ -3357,6 +3381,10 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   week, its publication id, the materials it holds and whether this week is already confirmed.
  *   NO demand figures (DRC-D10): the supplier DA view stays off. Null for a buyer scope and for a
  *   supplier no publication holds.
+ * @property {(scope: QueryScope) => Promise<import('./mock/daConfirmationReadModel').LatestWeeklyPublication | null>} getLatestWeeklyPublication
+ *   BL-465 (CLO-6) — the newest weekly plan publication in the hub (any supplier's materials):
+ *   its planning week, publication id and published date. Identity only, no demand figures
+ *   (DRC-D10). Null when the hub holds no publication with any material.
  * @property {(scope: QueryScope) => Promise<Page<DaHistoryRow>>} getDemandAnticipationHistory DRC-3 (BL-189) — every demand anticipation publication ever recorded,
  *   one row per publication × supplier × material, with its stamped figure, its
  *   carry-over origin and the delayed call-offs it reflects (DRC-5). PTI only:

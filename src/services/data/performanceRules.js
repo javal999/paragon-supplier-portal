@@ -9,8 +9,9 @@
 // The delivery arithmetic is REUSED, not rewritten: OTIF per call-off is Phase
 // 3's `callOffOtif` over Phase 3's `deliveryResults` (CR-06 matching, CR-07
 // timing, CR-08 in-full). This module adds only what REQ-E10-01 asks for on top
-// of it — the period window, the CFOT-per-PO formula (BR-05), the rejection
-// counts (BR-04) and the aggregation per supplier.
+// of it — the period window, the CFOT formula (BL-477: what the supplier
+// confirmed for the requested date ÷ what PTI requested, over call-offs and
+// PO lines), the rejection counts (BR-04) and the aggregation per supplier.
 //
 // ⚠️ "NO HISTORY" IS A REAL ANSWER AND IS NEVER 0%. A supplier with nothing
 // measurable in the period has no percentage — printing 0 would make the
@@ -22,8 +23,7 @@
 /** @import { ASN, CallOff, PurchaseOrder } from './types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '../transitions/callOffRules' */
-import { callOffViews } from '../transitions/callOffRules';
-import { receivedOnTimeFor } from './kpiWindow';
+import { callOffViews, confirmationDeadline } from '../transitions/callOffRules';
 import { complianceScoreWeight } from '../transitions/inventoryConfig';
 /** @import { UpdateCompliance } from '../transitions/updateCompliance' */
 
@@ -154,129 +154,282 @@ export function otifAggregate(views, period, nowIso) {
   };
 }
 
-// ── REQ-E10-01 BR-05 · CFOT per PO ──────────────────────────────────────────
+// ── REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477) ───────
 
 /**
- * `confirmedDate`:  The date the PO was confirmed for — what "on time" is measured against.
- * `confirmedQty`:  Quantity the supplier confirmed (a rejected order confirms nothing).
- * `deliveredOnTimeQty`:  Of the confirmed quantity, what arrived on or before the confirmed date.
- * `pct`:  BR-05 — confirmed and delivered by the confirmed date ÷ PO quantity, 0–100.
+ * One confirmed delivery the formula may count: a quantity on a delivery date.
+ * @typedef {{
+ *   readonly quantity: number;
+ *   readonly date: string;
+ * }} ConfirmedDelivery
+ */
+
+/**
+ * THE CFOT FORMULA, in one place: the quantity confirmed for the requested date
+ * or earlier, never above what was requested, divided by the requested quantity.
+ * A delivery dated after the requested date counts nothing. Works on a call-off's
+ * confirmation deliveries and on a PO line's latest answer alike.
+ * @param {number} requestedQty
+ * @param {string} requestedDate
+ * @param {readonly ConfirmedDelivery[]} confirmed
+ * @returns {{ readonly confirmedQty: number; readonly pct: number } | null}
+ */
+export function cfotForRequest(requestedQty, requestedDate, confirmed) {
+  if (!Number.isFinite(requestedQty) || requestedQty <= 0) return null;
+  const day = requestedDate.slice(0, 10);
+  const onOrBefore = confirmed.reduce((sum, d) => {
+    if (!d.date || d.date.slice(0, 10) > day) return sum;
+    const qty = Number.isFinite(d.quantity) ? d.quantity : 0;
+    return sum + Math.max(0, qty);
+  }, 0);
+  const confirmedQty = Math.min(requestedQty, onOrBefore);
+  return { confirmedQty, pct: Math.round((confirmedQty / requestedQty) * 100) };
+}
+
+/**
+ * `kind`:  A call-off or one line of a PO without released call-offs.
+ * `requestedDate`:  The need date PTI asked for (call-off) or the PO's requested delivery date.
+ * `confirmedQty`:  Quantity confirmed for the requested date or earlier, capped at `requestedQty`.
+ *
+ * @typedef {{
+ *   readonly kind: 'callOff' | 'poLine';
+ *   readonly id: string;
+ *   readonly ref: string;
+ *   readonly poId: string;
+ *   readonly poNumber: string;
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly uom: string;
+ *   readonly requestedDate: string;
+ *   readonly requestedQty: number;
+ *   readonly confirmedQty: number;
+ *   readonly pct: number;
+ * }} CfotRow
+ */
+
+/**
+ * `rows`:  One row per measured call-off or PO line.
  *
  * @typedef {{
  *   readonly poId: string;
  *   readonly poNumber: string;
  *   readonly supplierId: string;
- *   readonly confirmedDate: string;
+ *   readonly requestedDate: string;
  *   readonly orderedQty: number;
  *   readonly confirmedQty: number;
- *   readonly deliveredOnTimeQty: number;
  *   readonly pct: number;
+ *   readonly rows: readonly CfotRow[];
  * }} PoCfot
  */
 
 /**
- * The quantity a PO line is confirmed for: the counter-offer when one was accepted.
- * @param {PurchaseOrder} po
- * @param {string} lineId
- * @param {number} orderedQty
- * @returns {{ qty: number; date: string }}
+ * A call-off counts toward CFOT unless it is a draft, a dismissed draft, or a
+ * call-off the hub confirmed itself after a PO On Hold.
+ * @param {Pick<CallOff, 'status' | 'origin'>} c
+ * @returns {boolean}
  */
-function confirmedLine(po, lineId, orderedQty) {
-  const fallback = { qty: orderedQty, date: po.confirmedDeliveryDate.slice(0, 10) };
+const isCfotCallOff = (c) =>
+  c.status !== 'Draft' && c.status !== 'Dismissed' && c.origin !== 'poOnHold';
+
+/**
+ * The supplier's confirmed deliveries for one PO line under its latest answer.
+ * A PO with no stored answer is sample data: it uses `confirmedQty` and
+ * `confirmedDeliveryDate`. A rejected PO, and a counter-offer PTI sent back,
+ * confirm nothing. A line that carries a rejection (BL-478, Cannot supply)
+ * confirms nothing, whatever the PO's answer. A counter-offer still waiting for
+ * PTI counts; lines it did not name are accepted as ordered on the requested
+ * date unless the line was rejected.
+ * @param {PurchaseOrder} po
+ * @param {PurchaseOrder['lineItems'][number]} line
+ * @returns {readonly ConfirmedDelivery[]}
+ */
+function poLineConfirmed(po, line) {
+  if (line.rejection) return [];
   const response = po.response;
-  if (!response) return fallback;
-  if (response.option === 'reject') return { qty: 0, date: fallback.date };
-  if (response.option !== 'adjust') return fallback;
-  // BL-66 (1) — a counter-offer only binds once the planner ACCEPTED it. While
-  // it waits (no review yet) or after a rejection, the order still stands as
-  // PTI placed it. (Until BL-82 the guard read `review && decision !==
-  // 'accepted'`, which let a waiting counter-offer bind the moment it was sent.)
-  if (response.review?.decision !== 'accepted') return fallback;
-  const line = response.lines?.find((l) => l.lineId === lineId);
-  if (!line) return fallback;
-  return { qty: line.counterQty, date: line.counterDate.slice(0, 10) };
+  if (!response) {
+    const date = (po.confirmedDeliveryDate ?? '').slice(0, 10);
+    return date ? [{ quantity: line.confirmedQty ?? 0, date }] : [];
+  }
+  if (response.option === 'reject') return [];
+  if (response.option === 'approve') {
+    const date = (response.confirmedDeliveryDate ?? po.confirmedDeliveryDate ?? '').slice(0, 10);
+    const qty = line.confirmedQty ?? line.quantity;
+    return date ? [{ quantity: qty, date }] : [];
+  }
+  // adjust — the latest answer counts also while it waits for PTI; an answer
+  // PTI sent back does not count.
+  if (response.review?.decision === 'rejected') return [];
+  const counter = response.lines?.find((l) => l.lineId === line.id);
+  if (counter) return [{ quantity: counter.counterQty, date: counter.counterDate }];
+  return [{ quantity: line.quantity, date: po.requestedDeliveryDate }];
 }
 
 /**
- * CFOT for one purchase order (BR-01, BR-05): the quantity that was confirmed
- * AND received by its confirmed date, divided by the ordered quantity.
- *
- * Receipts are matched to the order by its number — the goods receipt names the
- * PO it fulfils — and then to the line by material, so a short delivery on one
- * material cannot be made up by an over-delivery on another. Every receipt on
- * time is added (CR-08: partial receipts add up).
- *
- * BL-66 (4) — "on time" is the SAME rule OTIF uses: on or before the confirmed
- * date and no more than EARLY_DELIVERY_WINDOW_DAYS before it. A receipt earlier
- * than that does not count — unless the planner accepted that earlier date as a
- * counter-offer, which makes it the confirmed date measured (KPI-2 amended,
- * BL-234; see `kpiWindow.js`).
+ * The CFOT rows of a PO without released call-offs: the same formula on each
+ * line against the PO's requested delivery date.
  * @param {PurchaseOrder} po
- * @param {readonly GoodsReceipt[]} receipts
- * @returns {PoCfot | null}
+ * @returns {CfotRow[]}
  */
-export function poCfot(po, receipts) {
-  const orderedQty = po.lineItems.reduce((s, li) => s + li.quantity, 0);
-  if (orderedQty <= 0) return null;
-  const mine = receipts.filter((g) => g.poNumber === po.poNumber);
-
-  let confirmedQty = 0;
-  let deliveredOnTimeQty = 0;
-  for (const li of po.lineItems) {
-    const c = confirmedLine(po, li.id, li.quantity);
-    confirmedQty += c.qty;
-    const received = mine
-      .filter((g) => receivedOnTimeFor(g.receivedDate, c.date))
-      .flatMap((g) => g.inspectionResults)
-      .filter((r) => r.materialCode === li.materialCode)
-      .reduce((s, r) => s + r.qtyReceived, 0);
-    deliveredOnTimeQty += Math.min(c.qty, received);
+function poLineRows(po) {
+  const requestedDate = po.requestedDeliveryDate.slice(0, 10);
+  /** @type {CfotRow[]} */
+  const rows = [];
+  for (const line of po.lineItems) {
+    if (!(line.quantity > 0)) continue;
+    const result = cfotForRequest(line.quantity, requestedDate, poLineConfirmed(po, line));
+    if (!result) continue;
+    rows.push({
+      kind: 'poLine',
+      id: `${po.id}:${line.id}`,
+      ref: po.poNumber,
+      poId: po.id,
+      poNumber: po.poNumber,
+      supplierId: po.supplierId,
+      materialCode: line.materialCode,
+      uom: line.uom,
+      requestedDate,
+      requestedQty: line.quantity,
+      confirmedQty: result.confirmedQty,
+      pct: result.pct
+    });
   }
+  return rows;
+}
+
+/**
+ * The CFOT row of one call-off, or null when it is left out of the measure.
+ * A rejected call-off counts 0; a call-off with no answer counts 0 once its
+ * confirmation deadline has passed and is left out while still inside it. An
+ * answer that arrives after the deadline counts from the moment it arrives.
+ * @param {CallOff} c
+ * @param {string} nowIso
+ * @returns {CfotRow | null}
+ */
+function callOffCfotRow(c, nowIso) {
+  if (!isCfotCallOff(c)) return null;
+  if (!(c.quantity > 0)) return null;
+  const nowMs = Date.parse(nowIso);
+  /** @type {readonly ConfirmedDelivery[]} */
+  let confirmed = [];
+  if (c.status !== 'Rejected') {
+    const answer = c.confirmation;
+    const answerMs = answer ? Date.parse(answer.confirmedAt) : NaN;
+    const arrivesLater = Number.isFinite(answerMs) && answerMs > nowMs;
+    if (answer && !arrivesLater) {
+      confirmed = answer.deliveries;
+    } else {
+      const deadline = confirmationDeadline(c);
+      if (deadline === null || nowMs <= deadline.getTime()) return null;
+    }
+  }
+  const requestedDate = c.needDate.slice(0, 10);
+  const result = cfotForRequest(c.quantity, requestedDate, confirmed);
+  if (!result) return null;
   return {
-    poId: po.id,
-    poNumber: po.poNumber,
-    supplierId: po.supplierId,
-    confirmedDate: po.confirmedDeliveryDate.slice(0, 10),
-    orderedQty,
-    confirmedQty,
-    deliveredOnTimeQty,
-    pct: Math.round((deliveredOnTimeQty / orderedQty) * 100)
+    kind: 'callOff',
+    id: c.id,
+    ref: c.callOffNumber,
+    poId: c.poId,
+    poNumber: c.poNumber,
+    supplierId: c.supplierId,
+    materialCode: c.materialCode,
+    uom: c.uom,
+    requestedDate,
+    requestedQty: c.quantity,
+    confirmedQty: result.confirmedQty,
+    pct: result.pct
   };
 }
 
 /**
- * `measured`:  Orders due in the period that CFOT was measured over.
+ * `measured`:  Call-offs and PO lines requested in the period that CFOT was measured over.
  *
  * @typedef {{
  *   readonly pct: number | null;
  *   readonly measured: number;
- *   readonly rows: readonly PoCfot[];
+ *   readonly rows: readonly CfotRow[];
  * }} CfotAggregate
  */
 
 /**
- * CFOT per supplier for the period (BR-08): the orders whose confirmed date
- * falls inside it. An order still in the future is not yet measurable, and the
- * period ends today, so nothing undecided reaches this denominator.
+ * Aggregate CFOT over the call-offs and PO lines whose requested date falls in
+ * the period (BL-477). One unit: confirmed ÷ requested, weighted by quantity.
+ * More than one unit (such as pieces and kg): the plain average of the
+ * percentages per call-off or PO line — units are never added together.
+ * @param {readonly CfotRow[]} rows
+ * @returns {CfotAggregate}
+ */
+function aggregateCfotRows(rows) {
+  if (rows.length === 0) return { pct: null, measured: 0, rows: [] };
+  const units = new Set(rows.map((r) => r.uom));
+  if (units.size > 1) {
+    const pct = Math.round(rows.reduce((s, r) => s + r.pct, 0) / rows.length);
+    return { pct, measured: rows.length, rows };
+  }
+  const requested = rows.reduce((s, r) => s + r.requestedQty, 0);
+  const confirmed = rows.reduce((s, r) => s + r.confirmedQty, 0);
+  return {
+    pct: requested > 0 ? Math.round((confirmed / requested) * 100) : null,
+    measured: rows.length,
+    rows
+  };
+}
+
+/**
+ * CFOT for one purchase order without released call-offs: its lines, each
+ * measured against the requested delivery date. Null when it has no measurable
+ * line (no quantity). Receipts play no part in BL-477's CFOT.
+ * @param {PurchaseOrder} po
+ * @returns {PoCfot | null}
+ */
+export function poCfot(po) {
+  const rows = poLineRows(po);
+  if (rows.length === 0) return null;
+  const aggregated = aggregateCfotRows(rows);
+  return {
+    poId: po.id,
+    poNumber: po.poNumber,
+    supplierId: po.supplierId,
+    requestedDate: po.requestedDeliveryDate.slice(0, 10),
+    orderedQty: rows.reduce((s, r) => s + r.requestedQty, 0),
+    confirmedQty: rows.reduce((s, r) => s + r.confirmedQty, 0),
+    pct: /** @type {number} */ (aggregated.pct),
+    rows
+  };
+}
+
+/**
+ * CFOT per supplier for the period (BL-477, BR-08): the call-offs and POs whose
+ * requested date falls inside it. A PO with released call-offs is measured only
+ * through them; drafts and dismissed drafts are left out, and so are call-offs
+ * the hub confirmed itself after a PO On Hold.
+ * @param {readonly CallOff[]} callOffs
  * @param {readonly PurchaseOrder[]} pos
- * @param {readonly GoodsReceipt[]} receipts
  * @param {PerformancePeriod} period
  * @param {string} nowIso
  * @returns {CfotAggregate}
  */
-export function cfotAggregate(pos, receipts, period, nowIso) {
-  const rows = pos
-    .filter((po) => inPeriod(po.confirmedDeliveryDate, period, nowIso))
-    .map((po) => poCfot(po, receipts))
-    .filter(/** @returns {r is PoCfot} */ (r) => r !== null);
-  if (rows.length === 0) return { pct: null, measured: 0, rows: [] };
-  const ordered = rows.reduce((s, r) => s + r.orderedQty, 0);
-  const delivered = rows.reduce((s, r) => s + r.deliveredOnTimeQty, 0);
-  return {
-    pct: ordered > 0 ? Math.round((delivered / ordered) * 100) : null,
-    measured: rows.length,
-    rows
-  };
+export function cfotAggregate(callOffs, pos, period, nowIso) {
+  /** @type {CfotRow[]} */
+  const rows = [];
+  for (const c of callOffs) {
+    if (!inPeriod(c.needDate, period, nowIso)) continue;
+    const row = callOffCfotRow(c, nowIso);
+    if (row) rows.push(row);
+  }
+  const releasedPoIds = new Set();
+  const releasedPoNumbers = new Set();
+  for (const c of callOffs) {
+    if (!isCfotCallOff(c)) continue;
+    releasedPoIds.add(c.poId);
+    releasedPoNumbers.add(c.poNumber);
+  }
+  for (const po of pos) {
+    if (!inPeriod(po.requestedDeliveryDate, period, nowIso)) continue;
+    if (releasedPoIds.has(po.id) || releasedPoNumbers.has(po.poNumber)) continue;
+    rows.push(...poLineRows(po));
+  }
+  return aggregateCfotRows(rows);
 }
 
 // ── REQ-E10-01 BR-04 · rejections count in the assessment ───────────────────
@@ -391,8 +544,8 @@ export function supplierMeasure(supplierId, input, period, nowIso) {
   );
   const otif = otifAggregate(views, period, nowIso);
   const cfot = cfotAggregate(
+    input.callOffs.filter((c) => c.supplierId === supplierId),
     input.purchaseOrders.filter((po) => po.supplierId === supplierId),
-    input.receipts,
     period,
     nowIso
   );
@@ -446,7 +599,7 @@ export function supplierMeasures(supplierIds, input, period, nowIso) {
 export function portfolioMeasure(input, period, nowIso) {
   const views = callOffViews(input.callOffs, input.asns, input.receipts, nowIso);
   const otif = otifAggregate(views, period, nowIso);
-  const cfot = cfotAggregate(input.purchaseOrders, input.receipts, period, nowIso);
+  const cfot = cfotAggregate(input.callOffs, input.purchaseOrders, period, nowIso);
   const rejections = rejectionCounts(input.purchaseOrders, input.callOffs, period, nowIso);
   // A portfolio rejection count is a fleet total, not one supplier's record, so
   // it does not pull the portfolio score down per rejection.

@@ -32,11 +32,11 @@ describe('BL-52 · buyer supplier list', () => {
     expect(screen.getByTestId('suppliers-filter-cert')).toHaveValue('expiring');
   });
 
-  it('?band=A shows only sup-016; the row states its band', async () => {
-    renderWithProviders(<BuyerSuppliers />, { identity: BUYER, route: '/buyer/suppliers?band=A' });
-    await screen.findByTestId('supplier-row-sup-016');
-    expect(rowIds(/^supplier-row-sup-/)).toEqual(['sup-016']);
-    expect(screen.getByTestId('supplier-band-sup-016')).toHaveTextContent('Grade A');
+  it('?band=C shows only sup-003; the row states its band', async () => {
+    renderWithProviders(<BuyerSuppliers />, { identity: BUYER, route: '/buyer/suppliers?band=C' });
+    await screen.findByTestId('supplier-row-sup-003');
+    expect(rowIds(/^supplier-row-sup-/)).toEqual(['sup-003']);
+    expect(screen.getByTestId('supplier-band-sup-003')).toHaveTextContent('Grade C');
   });
 
   it('composes with the status chips: country DE + Active drops the suspended sup-012', async () => {
@@ -67,17 +67,17 @@ describe('BL-52 · buyer supplier list', () => {
 });
 
 describe('BL-52 · the invitee search (RFI / RFP step)', () => {
-  it('?band=B&cert=expiredOrMissing with purchasing group 101 → exactly sup-019', async () => {
+  it('?band=D&cert=expiredOrMissing with purchasing group 102 → exactly sup-002', async () => {
     renderWithProviders(
       <RfxInviteeStep supplierCategory="" selected={[]} onToggle={() => {}} testIdPrefix="rfi" />,
-      { identity: BUYER, route: '/buyer/rfi?band=B&cert=expiredOrMissing' }
+      { identity: BUYER, route: '/buyer/rfi?band=D&cert=expiredOrMissing' }
     );
     fireEvent.change(await screen.findByTestId('rfi-invitee-group-filter'), {
-      target: { value: '101' }
+      target: { value: '102' }
     });
-    await waitFor(() => expect(rowIds(/^rfi-invitee-row-sup-/)).toEqual(['sup-019']));
-    expect(screen.getByTestId('rfi-invitee-band-sup-019')).toHaveTextContent('Grade B');
-    expect(screen.getByTestId('rfi-invitee-cert-sup-019')).toHaveTextContent('Expired or missing');
+    await waitFor(() => expect(rowIds(/^rfi-invitee-row-sup-/)).toEqual(['sup-002']));
+    expect(screen.getByTestId('rfi-invitee-band-sup-002')).toHaveTextContent('Grade D');
+    expect(screen.getByTestId('rfi-invitee-cert-sup-002')).toHaveTextContent('Expired or missing');
   });
 
   it('an empty result names every filter in force, and clearing clears the BR-05 ones too', async () => {

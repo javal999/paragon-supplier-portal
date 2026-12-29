@@ -333,7 +333,7 @@ describe('term-label glossary (BL-233)', () => {
     expect(TERM_LABEL_GLOSSARY.relCommitment.label.en).toBe('Commitment reliability');
     // TL-D34: the two CFOT measures stay apart by their basis (FUX-D5).
     expect(TERM_LABEL_GLOSSARY.relCfot.label.en).toBe('CFOT, by PO line');
-    expect(TERM_LABEL_GLOSSARY.perfCfot.label.en).toBe('CFOT, by PO');
+    expect(TERM_LABEL_GLOSSARY.perfCfot.label.en).toBe('CFOT, confirmed for the requested date');
     // TL-D35: the owner accepted the proposed label changes.
     expect(TERM_LABEL_GLOSSARY.grExpected.label.en).toBe('Shipped');
     expect(TERM_LABEL_GLOSSARY.poOverdue.label.id).toBe('Lewat jatuh tempo');

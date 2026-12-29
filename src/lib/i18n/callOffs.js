@@ -178,6 +178,17 @@ export const callOffsEn = {
   'co.qty.notNumeric': 'That is not a quantity — type digits only, e.g. 8000.',
   'co.qty.zero': 'Enter a quantity greater than zero.',
   'co.date.missing': 'Enter a need date.',
+  // BL-460 — how the default need date was found (CLO-1).
+  'co.needDate.reaches': 'Stock reaches the reorder point on {{date}}, plus {{days}} days.',
+  'co.needDate.atOrBelow': 'Stock is already at or below the reorder point, plus {{days}} days.',
+  'co.needDate.fieldAria': 'Need date for {{material}}, {{week}}, {{po}}',
+  'co.needDate.missingSoh': 'No default need date: PTI stock is missing. Enter a date.',
+  'co.needDate.missingRopFisik': 'No default need date: ROP Fisik is missing. Enter a date.',
+  'co.needDate.missingF': 'No default need date: the replenishment cycle is missing. Enter a date.',
+  'co.needDate.missingBoth':
+    'No default need date: ROP Fisik and the replenishment cycle are missing. Enter a date.',
+  'co.needDate.noDemand':
+    'No default need date: stock is above the reorder point and daily demand is zero. Enter a date.',
   'co.new.title': 'New call-off on {{poNumber}}',
   'co.new.remaining':
     'Remaining on this line: {{quantity}} {{uom}} ({{value}}). A release is checked against the remaining quantity.',
@@ -598,6 +609,21 @@ export const callOffsId = {
   'co.qty.notNumeric': 'Itu bukan kuantitas — ketik angka saja, misalnya 8000.',
   'co.qty.zero': 'Isi kuantitas lebih dari nol.',
   'co.date.missing': 'Isi tanggal kebutuhan.',
+  // BL-460 — bagaimana tanggal kebutuhan bawaan ditemukan (CLO-1).
+  'co.needDate.reaches': 'Stok mencapai titik pesan ulang pada {{date}}, ditambah {{days}} hari.',
+  'co.needDate.atOrBelow':
+    'Stok sudah berada pada atau di bawah titik pesan ulang, ditambah {{days}} hari.',
+  'co.needDate.fieldAria': 'Tanggal kebutuhan untuk {{material}}, {{week}}, {{po}}',
+  'co.needDate.missingSoh':
+    'Tidak ada tanggal kebutuhan bawaan: stok PTI belum tersedia. Isi tanggal.',
+  'co.needDate.missingRopFisik':
+    'Tidak ada tanggal kebutuhan bawaan: ROP Fisik belum tersedia. Isi tanggal.',
+  'co.needDate.missingF':
+    'Tidak ada tanggal kebutuhan bawaan: siklus pengisian belum tersedia. Isi tanggal.',
+  'co.needDate.missingBoth':
+    'Tidak ada tanggal kebutuhan bawaan: ROP Fisik dan siklus pengisian belum tersedia. Isi tanggal.',
+  'co.needDate.noDemand':
+    'Tidak ada tanggal kebutuhan bawaan: stok di atas titik pesan ulang dan permintaan harian nol. Isi tanggal.',
   'co.new.title': 'Call-off baru pada {{poNumber}}',
   'co.new.remaining':
     'Sisa pada baris ini: {{quantity}} {{uom}} ({{value}}). Rilis diperiksa terhadap sisa kuantitas.',

@@ -11,10 +11,10 @@
 //      approved deliveries) and the call-off's need date. The wizard used to
 //      open a call-off ASN on the PO's OPEN quantity (UCX-F9: an ASN for eight
 //      times the call-off), because it seeds every PO line with what is open.
-//   2. THE SEQUENCE PREFILLS THE NEXT FREE NUMBER (UCX-D13, owner ruling
-//      2026-11-25): the highest numeric sequence on the supplier's live ASNs,
-//      plus one — editable, and the SAP rules still run at submit
-//      (`asnSequenceRead`, AIB-D1).
+//   2. THE HUB ASSIGNS THE SEQUENCE AT SUBMIT (BL-474): the supplier cannot
+//      type or change it. The next number is the highest the supplier has ever
+//      used, plus one — cancelled ASNs count, so a number is never used again.
+//      A draft carries no number (`nextFreeSequence` is that one rule).
 //   3. A DRAFT IS NOT A SHIPMENT. Only a Submitted ASN covers a call-off and
 //      only a Submitted one is In Transit; the chase stays open until then
 //      (UCX-SG2's at-risk clause).
@@ -26,18 +26,8 @@
 import { approvedDeliveries } from './callOffRules';
 
 /**
- * A draft ASN may still be Cancelled, so only a live ASN holds its sequence
- * (`ASN_INACTIVE_STATES` is Cancelled alone; it is not imported here because
- * the predicate is one comparison and this module reads no other rule).
- * @param {Pick<ASN, 'status'>} a
- * @returns {boolean}
- */
-const live = (a) => a.status !== 'Cancelled';
-
-/**
  * A sequence number as an integer, or null when it is not one. A non-numeric
- * sequence is still "in use" for the hint, but the counter cannot count from
- * it.
+ * sequence cannot be counted from.
  * @param {unknown} value
  * @returns {number | null}
  */
@@ -49,37 +39,16 @@ const sequenceNumber = (value) => {
 };
 
 /**
- * The sequences the supplier's live ASNs hold, in numeric order (non-numeric
- * values sort after the numbers, alphabetically). The wizard's visible hint
- * names them; nothing is decided here.
- * @param {readonly Pick<ASN, 'status' | 'sequence'>[]} asns
- * @returns {readonly string[]}
- */
-export function sequencesInUse(asns) {
-  /** @param {string} a @param {string} b */
-  const compare = (a, b) => {
-    const na = sequenceNumber(a);
-    const nb = sequenceNumber(b);
-    if (na !== null && nb !== null) return na - nb;
-    if (na !== null) return -1;
-    if (nb !== null) return 1;
-    return a.localeCompare(b);
-  };
-  return [...new Set(asns.filter(live).map((a) => String(a.sequence ?? '').trim()))]
-    .filter((s) => s !== '')
-    .sort(compare);
-}
-
-/**
- * UCX-D13 — the next free ZWME021 sequence number for the supplier: the
- * highest numeric sequence its live ASNs hold, plus one; '1' when none is
- * numbered yet. Editable on the form, and the SAP rules still run at submit.
+ * BL-474 — the next ZWME021 sequence number the hub assigns for the supplier:
+ * the highest numeric sequence its ASNs have ever used, plus one; '1' when none
+ * is numbered yet. A cancelled ASN still holds its number, so a number is never
+ * used again; a draft carries none and does not count.
  * @param {readonly Pick<ASN, 'status' | 'sequence'>[]} asns
  * @returns {string}
  */
 export function nextFreeSequence(asns) {
   const used = asns
-    .filter(live)
+    .filter((a) => a.status !== 'Draft')
     .map((a) => sequenceNumber(a.sequence))
     .filter(/** @returns {n is number} */ (n) => n !== null);
   return String(used.length > 0 ? Math.max(...used) + 1 : 1);
@@ -112,12 +81,12 @@ export function callOffShipment(callOff, notBefore = '') {
 
 /**
  * The draft ASN the mark-as-shipped act creates: the call-off's line and
- * quantity, the arrival the supplier confirmed on the first step, and the
- * prefilled sequence. The details the draft still misses (tracking, Surat
- * Jalan, batch) are the wizard's step 2, as the mockup draws them.
+ * quantity and the arrival the supplier confirmed on the first step. It carries
+ * no sequence (BL-474 — the hub assigns it at submit); the details the draft
+ * still misses (tracking, Surat Jalan, batch) are the wizard's step 2, as the
+ * mockup draws them.
  * @param {{
  *   callOff: CallOff;
- *   sequence: string;
  *   shippedDate?: string;
  *   expectedArrival: string;
  *   quantity: number;
@@ -125,17 +94,15 @@ export function callOffShipment(callOff, notBefore = '') {
  * @returns {{
  *   poReference: string;
  *   callOffId: string;
- *   sequence: string;
  *   shipDate?: string;
  *   eta: string;
  *   lines: { materialCode: string; shippedQty: number }[];
  * }}
  */
-export function markShippedDraft({ callOff, sequence, shippedDate, expectedArrival, quantity }) {
+export function markShippedDraft({ callOff, shippedDate, expectedArrival, quantity }) {
   return {
     poReference: callOff.poNumber,
     callOffId: callOff.id,
-    sequence: String(sequence ?? '').trim(),
     ...(shippedDate ? { shipDate: shippedDate } : {}),
     eta: expectedArrival,
     lines: [{ materialCode: callOff.materialCode, shippedQty: quantity }]

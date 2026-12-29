@@ -39,11 +39,11 @@ const staleKeys = (now) =>
     .filter((c) => c.rule === 'staleData')
     .map((c) => c.key);
 
-describe('AC-02 · a manual material turns stale the moment the Thursday cutoff passes, and raises staleData', () => {
+describe('AC-02 · a manual material turns stale the moment the Tuesday cutoff passes, and raises staleData', () => {
   // sup-009 (manual) last updated AI-VITC-6730 on Thursday 27 Aug, 09:00 WIB,
-  // inside the cycle that closed that night; nothing since.
-  const BEFORE = '2026-09-03T16:59:00.000Z'; // Thursday 3 Sep, 23:59 WIB — the cutoff
-  const AFTER = '2026-09-03T16:59:00.001Z';
+  // inside the cycle that closed Tuesday 1 Sep 23:59 WIB; nothing since.
+  const BEFORE = '2026-09-08T16:59:00.000Z'; // Tuesday 8 Sep, 23:59 WIB — the cutoff
+  const AFTER = '2026-09-08T16:59:00.001Z';
 
   it('current at the cutoff, stale just after it; the alert follows', () => {
     const p = positionAt(BEFORE, 'sup-009', 'AI-VITC-6730');
@@ -55,8 +55,8 @@ describe('AC-02 · a manual material turns stale the moment the Thursday cutoff 
     expect(staleKeys(AFTER)).toContain('staleData|AI-VITC-6730|sup-009');
   });
 
-  it('known-good: a material updated in the cycle after (Friday 28 Aug) stays current past that cutoff', () => {
-    expect(stockFreshness(positionAt(AFTER, 'sup-009', 'AI-PANTO-6640'), AFTER)).toBe('current');
+  it('known-good: a material updated later (Friday 28 Aug) stays current at the Tuesday cutoff', () => {
+    expect(stockFreshness(positionAt(BEFORE, 'sup-009', 'AI-PANTO-6640'), BEFORE)).toBe('current');
   });
 });
 
@@ -74,9 +74,9 @@ describe('edge case 1 · a mode change mid-cycle takes effect at the next cycle'
   it('switched to API on Monday 31 Aug: judged manual until the cutoff, by the API rule after it', () => {
     switchToApi('2026-08-31T01:00:00.000Z');
     const monday = '2026-08-31T12:00:00.000Z';
-    expect(positionAt(monday, 'sup-008', 'PK-CART-9901').staleAt).toBe('2026-09-10T16:59:00.000Z');
+    expect(positionAt(monday, 'sup-008', 'PK-CART-9901').staleAt).toBe('2026-09-08T16:59:00.000Z');
     expect(stockFreshness(positionAt(monday, 'sup-008', 'PK-CART-9901'), monday)).toBe('current');
-    // The next cycle starts at the Thursday cutoff: now the last good pull decides,
+    // The next cycle starts at the Tuesday cutoff: now the last good pull decides,
     // and there is none since the figure of 29 Aug.
     const friday = '2026-09-04T01:00:00.000Z';
     const p = positionAt(friday, 'sup-008', 'PK-CART-9901');

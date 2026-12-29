@@ -18,7 +18,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { scopeKey } from './useServiceQuery';
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
 /** @import { FxPinSource } from '@lib/fxPin' */
-/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
+/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
 /** @import { AsnLineInput } from '../transitions/fulfilmentRules' */
 /** @import { DelayAnswer } from '../transitions/callOffRules' */
 /** @import { SourcingType, SourcingTypeKey } from '../sourcing/sourcingType' */
@@ -30,6 +30,7 @@ import { reasonCodeEntityId } from '../transitions/reasonCodes';
 import { warehouseDecisionEntityId } from '../transitions/warehouseDecisionRules';
 import { osipParamKey } from '../transitions/osipParams';
 import { ltpChoiceKey, ltpUploadKey } from '../transitions/ltpInputRules';
+import { safetyOrderChoiceKey } from '../transitions/safetyOrderChoiceRules';
 import { eventKey } from '../transitions/eventCalendarRules';
 import { promotionKey } from '../engine/promotions';
 /** @import { ForecastStream } from '../sdc/types' */
@@ -177,6 +178,7 @@ function useInvalidateProcurement() {
  * @property {string} [confirmedDeliveryDate] -  REQ-E07-02 Approve — the delivery date the supplier confirms. Optional so
  *    an older caller that sends quantities only still dispatches.
  * @property {string} [comment]
+ * @property {PoLineRejectionInput[]} [rejectedLines] -  BL-478 — lines answered Cannot supply.
  */
 
 /**
@@ -190,13 +192,14 @@ export function usePurchaseOrderConfirm() {
   const invalidate = useInvalidateProcurement();
 
   return /** @type {typeof useMutation<CommandResult, Error, PoConfirmVars>} */ (useMutation)({
-    mutationFn: ({ poId, confirmedQuantities, confirmedDeliveryDate, comment }) =>
+    mutationFn: ({ poId, confirmedQuantities, confirmedDeliveryDate, comment, rejectedLines }) =>
       svc.commands.dispatch(scope, {
         transitionId: 't_po_confirm',
         entity: 'purchaseOrder',
         entityId: poId,
         payload: {
           confirmedQuantities,
+          ...(rejectedLines && rejectedLines.length > 0 ? { rejectedLines } : {}),
           ...(confirmedDeliveryDate ? { confirmedDeliveryDate } : {}),
           ...(comment ? { comment } : {})
         }
@@ -281,6 +284,7 @@ function usePoCommand(transitionId, payloadOf) {
  * @typedef {object} PoAdjustVars
  * @property {string} poId
  * @property {PoLineResponse[]} lineResponses
+ * @property {PoLineRejectionInput[]} [rejectedLines] -  BL-478 — lines answered Cannot supply.
  * @property {string} [comment]
  */
 
@@ -288,8 +292,9 @@ function usePoCommand(transitionId, payloadOf) {
 export function usePurchaseOrderAdjust() {
   return /** @type {typeof usePoCommand<PoAdjustVars>} */ (usePoCommand)(
     't_po_adjust',
-    ({ lineResponses, comment }) => ({
+    ({ lineResponses, rejectedLines, comment }) => ({
       lineResponses,
+      ...(rejectedLines && rejectedLines.length > 0 ? { rejectedLines } : {}),
       ...(comment ? { comment } : {})
     })
   );
@@ -363,7 +368,7 @@ export function usePurchaseOrderShippingNotice() {
  * @property {AsnLineInput[]} [lines] -  REQ-E07-04 — shipped quantity, batch and expiry per PO line. Omitted, the
  *    draft proposes each line's open quantity.
  * @property {string} [shipDate]
- * @property {string} [sequence] -  AIB-1 BR-03 (BL-348) — the ZWME021 sequence the supplier enters; one sequence = one ASN.
+ * @property {string} [sequence] -  BL-474 — ignored: the hub assigns the ZWME021 sequence at submit.
  * @property {string} [externalId] -  AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number, the inbound upload's External ID.
  * @property {string} [packingListFile]
  * @property {string} [overShipReason] -  BR-02 — required when a line ships more than its open quantity.
@@ -403,7 +408,7 @@ export function useAdvanceShipNoticeCreate() {
  * @property {string} trackingNumber
  * @property {string} eta
  * @property {string} [shipDate]
- * @property {string} [sequence] -  AIB-1 BR-03 (BL-348) — the ZWME021 sequence; validated by the verb.
+ * @property {string} [sequence] -  BL-474 — ignored: the hub assigns the ZWME021 sequence at submit.
  * @property {string} [externalId] -  AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number.
  * @property {AsnLineInput[]} [lines]
  * @property {string} [overShipReason]
@@ -2907,6 +2912,8 @@ export function useCallOffCommand() {
             q.queryKey[1] === 'blanketPoRunOuts' ||
             // CAP-12 — and open supply, the gap and its proposal.
             q.queryKey[1] === 'demandAnticipation' ||
+            // BL-482a — the waiting quantity and free to call off move on a release or answer.
+            q.queryKey[1] === 'stockSimulation' ||
             q.queryKey[1] === 'inventoryAlerts')
       });
     }
@@ -3261,6 +3268,46 @@ export function useLtpInputCommand() {
         payload: vars.choice
           ? { ltpChoice: vars.choice }
           : { weeks: vars.weeks, sourceFile: vars.sourceFile }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
+    }
+  });
+}
+
+/**
+ * BL-481a (CLO-7) — keep, change or remove the safety order demand
+ * anticipation uses in week 1 (fires `t_safetyorderchoice_set`).
+ * @typedef {{
+ *   readonly planningWeek: string;
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly value: number;
+ *   readonly reason: string;
+ * }} SafetyOrderChoiceVars
+ */
+
+/** Set or remove one safety-order choice for the current planning week. */
+export function useSafetyOrderChoiceCommand() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, SafetyOrderChoiceVars>} */ (
+    useMutation
+  )({
+    mutationFn: (vars) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_safetyorderchoice_set',
+        entity: 'safetyOrderChoice',
+        entityId: safetyOrderChoiceKey(vars.planningWeek, vars.supplierId, vars.materialCode),
+        payload: {
+          planningWeek: vars.planningWeek,
+          safetyOrderChoiceValue: vars.value,
+          safetyOrderChoiceReason: vars.reason
+        }
       }),
     onSuccess: (result) => {
       if (result.status === 'failed') return;

@@ -10,6 +10,7 @@ import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 /** @import { VerbAvailability } from '@services/transitions/handoff' */
 /** @import { UmbrellaLine } from './RecActionCell' */
 /** @import { RecRow } from '../utils' */
+/** @import { FieldNeedDate } from '../hooks/useNeedDates' */
 import { umbrellaLineFor } from '../../orderPlan/orderPlanRelease';
 import { keyOf } from '../utils';
 import RecommendationRow from './RecommendationRow';
@@ -25,6 +26,9 @@ import RecommendationRow from './RecommendationRow';
  * @property {VerbAvailability} planAvailability The seat's answer for `calloff:plan`.
  * @property {boolean} pending A draft command is in flight.
  * @property {boolean} releaseWithheld X-03: release refuses engine drafts while the dataset is not live.
+ * @property {string} today Hub date, the earliest need date.
+ * @property {(r: Recommendation) => FieldNeedDate} needDateOf The need date in a row's field (BL-460).
+ * @property {(r: Recommendation, value: string) => void} onNeedDate Keeps the date the planner typed.
  * @property {(r: Recommendation, line: UmbrellaLine) => Promise<void>} onDraft Drafts the call-off.
  */
 
@@ -51,6 +55,9 @@ const RecommendationsSection = ({
   planAvailability,
   pending,
   releaseWithheld,
+  today,
+  needDateOf,
+  onNeedDate,
   onDraft
 }) => {
   const { t } = useTranslation();
@@ -115,6 +122,9 @@ const RecommendationsSection = ({
                     planAvailability={planAvailability}
                     pending={pending}
                     releaseWithheld={releaseWithheld}
+                    today={today}
+                    needDateOf={needDateOf}
+                    onNeedDate={onNeedDate}
                     onDraft={onDraft}
                   />
                 );

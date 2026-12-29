@@ -1,5 +1,5 @@
 /** @import React from 'react' */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
@@ -24,7 +24,14 @@ import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import { usePageTab } from '@hooks/usePageTab';
 import { useRowHighlight } from '@hooks/useRowHighlight';
 import { formatDate } from '@lib/format';
-import { useBlanketPoRunOuts, useCallOffChase, usePurchaseOrders } from '@services/query/hooks';
+import {
+  useBlanketPoRunOuts,
+  useCallOffChase,
+  useInventory,
+  usePurchaseOrders,
+  useSafetyStock,
+  useSuppliers
+} from '@services/query/hooks';
 import { runningOut } from '@services/transitions/blanketPoRules';
 import { RunningOutList } from '../callOffs/blanketRunOutDisplay';
 import { useCallOffCommand, useCallOffChaseCommand } from '@services/query/commandHooks';
@@ -36,6 +43,7 @@ import { deliveryDrift, releaseCheck } from '@services/transitions/callOffRules'
 import { numberOf, useCallOffViews } from '../callOffs/callOffDisplay';
 import { RopFisikNotYet } from '../callOffs/ropFisikTrigger';
 import { ptiPicOf, usePicFilter } from '../materials/picDisplay';
+import { buildNeedDateLookup } from '../callOffs/needDateDefaults';
 import { useMaterialMatcher } from '@components/ui-v2/MaterialSearch';
 import { searchMaterials } from '@services/transitions/matchMaterial';
 import { CALL_OFF_TABS } from './const';
@@ -97,6 +105,9 @@ const BuyerCallOffs = () => {
     status: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED]
   });
   const { views, nowIso, isPending, error, refetch, asns } = useCallOffViews();
+  const inventoryQuery = useInventory();
+  const safetyStockQuery = useSafetyStock();
+  const suppliersQuery = useSuppliers();
   // CAP-9 — every blanket PO line's run-out, projected by the read model.
   const runOutQuery = useBlanketPoRunOuts();
   // AIB-3 (BL-351) — the missing-ASN chase, derived at read; the planner closes
@@ -130,6 +141,17 @@ const BuyerCallOffs = () => {
   const previewSeries = useSeriesPreview(series, setSeriesRows);
   const crumb = [t('hub.nav.section.calloffs'), t('co.pti.title')];
   const today = nowIso.slice(0, 10);
+  const needDateFor = useMemo(
+    () =>
+      buildNeedDateLookup({
+        today,
+        positions: inventoryQuery.data?.items ?? [],
+        safetyStock: safetyStockQuery.data ?? null,
+        suppliers: suppliersQuery.data?.items ?? [],
+        views
+      }),
+    [today, inventoryQuery.data, safetyStockQuery.data, suppliersQuery.data, views]
+  );
   // REQ-E07-03 — the drill-through filter from the order summary.
   const drill = usePoDrillFilter();
   // Material C4 — the PIC filter, kept in the page address (MR-5 BR-03).
@@ -166,14 +188,21 @@ const BuyerCallOffs = () => {
   // opens the new call-off form on the matching agreement line, once.
   const prefillMissing = usePrefillFromSimulation(
     allSections,
-    posQuery.isPending,
+    posQuery.isPending ||
+      inventoryQuery.isPending ||
+      safetyStockQuery.isPending ||
+      suppliersQuery.isPending,
     isPending,
     setForm,
-    setPanel
+    setPanel,
+    needDateFor
   );
 
   if (
     posQuery.isPending ||
+    inventoryQuery.isPending ||
+    safetyStockQuery.isPending ||
+    suppliersQuery.isPending ||
     isPending ||
     runOutQuery.isPending ||
     chaseQuery.isPending ||
@@ -182,13 +211,32 @@ const BuyerCallOffs = () => {
     return <LoadingState breadcrumb={crumb} />;
   // AC-08 — an address naming a PO that does not exist, with a way back.
   if (drill.kind === 'notFound') return <OrderNotFound persona="buyer" breadcrumb={crumb} />;
-  if (posQuery.isError || error || runOutQuery.isError || chaseQuery.isError)
+  if (
+    posQuery.isError ||
+    inventoryQuery.isError ||
+    safetyStockQuery.isError ||
+    suppliersQuery.isError ||
+    error ||
+    runOutQuery.isError ||
+    chaseQuery.isError
+  )
     return (
       <ErrorState
         breadcrumb={crumb}
-        error={posQuery.error ?? error ?? runOutQuery.error ?? chaseQuery.error}
+        error={
+          posQuery.error ??
+          inventoryQuery.error ??
+          safetyStockQuery.error ??
+          suppliersQuery.error ??
+          error ??
+          runOutQuery.error ??
+          chaseQuery.error
+        }
         onRetry={() => {
           posQuery.refetch();
+          inventoryQuery.refetch();
+          safetyStockQuery.refetch();
+          suppliersQuery.refetch();
           refetch();
           runOutQuery.refetch();
           chaseQuery.refetch();
@@ -229,6 +277,18 @@ const BuyerCallOffs = () => {
       ? (allSections.find((s) => s.po.id === panel.poId && s.line.id === panel.lineId) ?? null)
       : null;
 
+  const panelNeedDateInfo = panelLine
+    ? needDateFor(panelLine.po.supplierId, panelLine.line.materialCode)
+    : null;
+  /**
+   * @param {string} poId
+   * @param {string} lineId
+   * @returns {import('@services/transitions/callOffNeedDate').CallOffNeedDateDefault | null}
+   */
+  const needDateForLine = (poId, lineId) => {
+    const section = allSections.find((s) => s.po.id === poId && s.line.id === lineId);
+    return section ? needDateFor(section.po.supplierId, section.line.materialCode) : null;
+  };
   const { open, run, createOne, createSeries } = callOffActions({
     t,
     toast,
@@ -241,7 +301,8 @@ const BuyerCallOffs = () => {
     setForm,
     setSeries,
     setSeriesRows,
-    setPanel
+    setPanel,
+    needDateForLine
   });
 
   /**
@@ -447,6 +508,7 @@ const BuyerCallOffs = () => {
         createSeries={createSeries}
         createOne={createOne}
         formRelease={formRelease}
+        needDateInfo={panelNeedDateInfo}
       />
 
       {/* ── One call-off ──────────────────────────────────────────────────── */}

@@ -28,8 +28,8 @@ import { ropFisikLastChecks, ropFisikPrRecommendations } from './callOffTriggerR
 /** @import { DemandAnticipationSupplyRow } from '../../transitions/supplyBelowDemandRules' */
 /** @import { DaHistoryRow } from '../../transitions/demandAnticipationHistory' */
 import { allDemandAnticipationHistory } from './demandAnticipationHistoryReadModel';
-/** @import { SupplierWeeklyPublication } from './daConfirmationReadModel' */
-import { supplierWeeklyPublication } from './daConfirmationReadModel';
+/** @import { LatestWeeklyPublication, SupplierWeeklyPublication } from './daConfirmationReadModel' */
+import { latestWeeklyPublication, supplierWeeklyPublication } from './daConfirmationReadModel';
 /** @import { SupplierDaRow } from './demandAnticipationReadModel' */
 import { allCapacityHeadsUp } from './capacityHeadsUpReadModel';
 import { allStrategicBufferInputs } from './strategicBufferInputsReadModel';
@@ -656,6 +656,18 @@ export class MockProcurementService {
   async getSupplierWeeklyPublication(scope) {
     if (scope.personaType !== 'supplier' || !scope.supplierId) return null;
     return supplierWeeklyPublication(scope.supplierId);
+  }
+
+  /**
+   * BL-465 (CLO-6) — the newest weekly plan publication in the hub, whichever
+   * supplier holds its materials, so the capacity deadline is the same for every
+   * supplier. Identity only (week, publication id, published date): no demand
+   * figures (DRC-D10). Null when the hub holds no publication with any material.
+   * @param {QueryScope} _scope
+   * @returns {Promise<LatestWeeklyPublication | null>}
+   */
+  async getLatestWeeklyPublication(_scope) {
+    return latestWeeklyPublication();
   }
 
   /**

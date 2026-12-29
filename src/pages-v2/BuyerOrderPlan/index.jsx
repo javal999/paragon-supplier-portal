@@ -15,12 +15,20 @@ import AboutThisPage, { CollapsedSection } from '@components/forecast/AboutThisP
 import { forecastCrumb, forecastTitle } from '@components/forecast/forecastPages';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { usePageTab } from '@hooks/usePageTab';
-import { useOrderPlan, usePurchaseOrders } from '@services/query/hooks';
+import {
+  useInventory,
+  useOrderPlan,
+  usePurchaseOrders,
+  useSafetyStock,
+  useSuppliers
+} from '@services/query/hooks';
 import { CALL_OFF_PO_STATES } from '@services/transitions/callOffRules';
 /** @import { Recommendation } from '@services/engine/orderSizing' */
 /** @import { WarehouseKind } from '@services/engine/types' */
 /** @import { RecRow } from './utils' */
 import { sdcClock } from '@services/sdc/clock';
+import { useCallOffViews } from '../callOffs/callOffDisplay';
+import { buildNeedDateLookup } from '../callOffs/needDateDefaults';
 import { isLive } from '@services/liveness';
 import { whyId } from './utils';
 import { useDraftCallOff } from './hooks/useDraftCallOff';
@@ -96,6 +104,10 @@ const BuyerOrderPlan = () => {
   const { t } = useTranslation();
   const query = useOrderPlan();
   const posQuery = usePurchaseOrders({ status: [...CALL_OFF_PO_STATES] });
+  const inventoryQuery = useInventory();
+  const safetyStockQuery = useSafetyStock();
+  const suppliersQuery = useSuppliers();
+  const callOffViews = useCallOffViews();
   const planAvailability = useVerbAvailability('calloff:plan');
   const [kind, setKind] = useState(/** @type {WarehouseKind} */ ('packaging'));
   // FUX2 B3 — the one recommendation whose "Why this quantity" panel is open.
@@ -103,11 +115,25 @@ const BuyerOrderPlan = () => {
   const crumb = forecastCrumb(t, 'whatToOrder');
   const run = query.data ?? null;
   const today = sdcClock.now().slice(0, 10);
+  const needDateFor = useMemo(
+    () =>
+      buildNeedDateLookup({
+        today,
+        positions: inventoryQuery.data?.items ?? [],
+        safetyStock: safetyStockQuery.data ?? null,
+        suppliers: suppliersQuery.data?.items ?? [],
+        views: callOffViews.views
+      }),
+    [today, inventoryQuery.data, safetyStockQuery.data, suppliersQuery.data, callOffViews.views]
+  );
   // X-03 — the registry's own answer, read at render; the verb reads it again at release.
   const releaseWithheld = !isLive('engineDataset');
-  const { drafted, pending, createDraft } = useDraftCallOff(today, releaseWithheld);
-  // CAP-12 drafts are held here, not in their section, so they outlive a change of tab.
-  const gapDrafts = useDraftGapCallOff(today);
+  const { drafted, pending, needDateOf, setNeedDate, createDraft } = useDraftCallOff(
+    releaseWithheld,
+    needDateFor
+  );
+  // CAP-12 drafts and typed need dates are held here, not in their section, so they outlive a change of tab.
+  const gapDrafts = useDraftGapCallOff(needDateFor);
   const { tab, select } = usePageTab(ORDER_PLAN_TABS);
 
   const w = run?.warehouses.find((x) => x.kind === kind) ?? run?.warehouses[0] ?? null;
@@ -124,15 +150,41 @@ const BuyerOrderPlan = () => {
     [w]
   );
 
-  if (query.isPending || posQuery.isPending) return <LoadingState breadcrumb={crumb} />;
-  if (query.isError || posQuery.isError)
+  if (
+    query.isPending ||
+    posQuery.isPending ||
+    inventoryQuery.isPending ||
+    safetyStockQuery.isPending ||
+    suppliersQuery.isPending ||
+    callOffViews.isPending
+  )
+    return <LoadingState breadcrumb={crumb} />;
+  if (
+    query.isError ||
+    posQuery.isError ||
+    inventoryQuery.isError ||
+    safetyStockQuery.isError ||
+    suppliersQuery.isError ||
+    callOffViews.error
+  )
     return (
       <ErrorState
         breadcrumb={crumb}
-        error={query.error ?? posQuery.error}
+        error={
+          query.error ??
+          posQuery.error ??
+          inventoryQuery.error ??
+          safetyStockQuery.error ??
+          suppliersQuery.error ??
+          callOffViews.error
+        }
         onRetry={() => {
           void query.refetch();
           void posQuery.refetch();
+          void inventoryQuery.refetch();
+          void safetyStockQuery.refetch();
+          void suppliersQuery.refetch();
+          callOffViews.refetch();
         }}
       />
     );
@@ -194,6 +246,9 @@ const BuyerOrderPlan = () => {
                 planAvailability={planAvailability}
                 pending={pending}
                 releaseWithheld={releaseWithheld}
+                today={today}
+                needDateOf={needDateOf}
+                onNeedDate={setNeedDate}
                 onDraft={createDraft}
               />
             ) : null}
@@ -204,7 +259,7 @@ const BuyerOrderPlan = () => {
             ) : null}
 
             {/* CAP-12 — the hub's own gaps, separate from the engine's list above (brief §6). */}
-            <BelowDemandSection today={today} drafts={gapDrafts} />
+            <BelowDemandSection drafts={gapDrafts} today={today} />
 
             {/* BL-199 (DRC-13 BR-02) — no umbrella PO balance left at ROP Fisik: a PR in SAP. */}
             <RopFisikPrSection />

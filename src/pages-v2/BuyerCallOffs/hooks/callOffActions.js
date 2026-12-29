@@ -3,6 +3,7 @@
 /** @import { useRefusalText } from '@hooks/useRefusalText' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 /** @import { CallOffForm, Panel, SeriesForm, SeriesRow, UmbrellaLine } from '../utils' */
+/** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 import { refusedByPolicy } from '@services/transitions/refusalMessage';
 import { POLICY_HOOKS } from '@services/transitions/policyHooks';
 import { numberOf } from '../../callOffs/callOffDisplay';
@@ -21,6 +22,8 @@ import { numberOf } from '../../callOffs/callOffDisplay';
  * @property {(s: SeriesForm) => void} setSeries
  * @property {(rows: SeriesRow[]) => void} setSeriesRows
  * @property {(p: Panel) => void} setPanel
+ * @property {(poId: string, lineId: string) => CallOffNeedDateDefault | null} needDateForLine
+ *   The shared default need date for the panel's supplier × material (BL-460).
  */
 
 /**
@@ -44,16 +47,30 @@ export function callOffActions({
   setForm,
   setSeries,
   setSeriesRows,
-  setPanel
+  setPanel,
+  needDateForLine
 }) {
-  const resetForms = () => {
-    setForm({ quantity: '', needDate: '', type: 'forecast', reason: '', comment: '' });
-    setSeries({ total: '', perCallOff: '', cadence: 'weekly', firstDate: '' });
+  /** @param {Panel} next */
+  const resetForms = (next) => {
+    const info = next && next.kind !== 'callOff' ? needDateForLine(next.poId, next.lineId) : null;
+    setForm({
+      quantity: '',
+      needDate: next?.kind === 'new' ? (info?.needDate ?? '') : '',
+      type: 'forecast',
+      reason: '',
+      comment: ''
+    });
+    setSeries({
+      total: '',
+      perCallOff: '',
+      cadence: 'weekly',
+      firstDate: next?.kind === 'series' ? (info?.needDate ?? '') : ''
+    });
     setSeriesRows([]);
   };
   /** @param {Panel} next */
   const open = (next) => {
-    resetForms();
+    resetForms(next);
     if (next?.kind === 'callOff') {
       const v = views.find((x) => x.callOff.id === next.id);
       if (v) {

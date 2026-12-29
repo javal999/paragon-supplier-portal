@@ -260,12 +260,17 @@ flowchart LR
   query["<b>services/query</b><br/><i>TanStack Query hooks</i>"]
   ctx["<b>DataServiceContext</b><br/><i>IDataService seam</i>"]
   mock["<b>mockDataService</b><br/><i>in-memory fixtures</i>"]
+  log["<b>withCommandLog</b><br/><i>?ut=1 only: saves and replays commands</i>"]
+  ls["<b>localStorage</b><br/><i>command log, capacity and weekly drafts</i>"]
   http["<b>httpDataService</b><br/><i>designed, not built</i>"]
   cmd["<b>transitions</b><br/><i>flows + dispatcher</i>"]
   sap["<b>SAP S/4HANA · TMS</b><br/><i>not connected</i>"]
 
   gate --> pages --> query --> ctx
   ctx --> mock
+  ctx -.-> log -.-> mock
+  log -.-> ls
+  pages -.-> ls
   ctx -.-> http -.-> sap
   mock --> cmd
 
@@ -275,7 +280,8 @@ flowchart LR
   classDef missing fill:#fbeaea,stroke:#a32222,color:#6b1616
   class pages,query,ctx,cmd own
   class gate vendor
-  class mock store
+  class mock,ls store
+  class log own
   class http,sap missing
 ```
 
@@ -298,6 +304,9 @@ there is no real data.
 | Shared UI | [`src/components/ui-v2/`](src/components/ui-v2/) | `Button` has no `'primary'` variant, so a solid button is a type error |
 | Data seam | [`src/services/data/`](src/services/data/) | `IDataService` typedef in `types.js`; the mock in `mock/` |
 | State machines | [`src/services/transitions/`](src/services/transitions/) | Flows, business roles, dispatcher, cascades |
+| Browser storage | `localStorage` | Prototype only. The user-test command log (`withCommandLog.js`, wraps the service only under `?ut=1`) and two drafts: capacity (`capacityDraft.js`) and weekly (`weeklyDraft.js`). A draft sends no command. Replaced by a database when `httpDataService` lands |
+| File intake | [`src/services/sdc/`](src/services/sdc/), `src/services/transitions/` | `.xlsx` parse and template write (`parseWorkbook.js`, `writeWeeklyTemplate.js`, dependency `write-excel-file`), the SAP wide LTP file (`ltpSapFile.js`). Files are read in the browser; nothing is uploaded to a server |
+| Gate return link | `gate/handler.js` | The gate page carries the opened link in a `next` field and returns to it after sign-in; `safeNext` accepts only a path on this site |
 | Forecast engine | [`src/services/engine/`](src/services/engine/) | In-house demand and material forecast, on synthetic data |
 | Contracts | [`docs/contracts/`](docs/contracts/) + [`src/services/contracts/`](src/services/contracts/) | Prose contracts C1–C12, pinned to code by tests |
 | Strings | [`src/lib/i18n.js`](src/lib/i18n.js) + [`src/lib/i18n/`](src/lib/i18n/) | English and Bahasa Indonesia; parity enforced by `fragments.test.js` |
@@ -601,7 +610,7 @@ GATE_USER=demo GATE_PASSWORD=demo GATE_SECRET=change-me \
 | `VITE_CHAOS=on` | `src/main.jsx` | Dev only: random latency and failures in the mock |
 | `VITE_CHAOS_MIN_MS`, `_MAX_MS`, `_FAILURE_RATE` | `withChaos.js` | Chaos tuning, defaults 200 / 900 / 0.15 |
 
-The supplier user test is opt-in and needs no variable. Open the test link, `<host>/?ut=1#/login` (or `<host>/#/login?ut=1`). A reader who is not signed in yet sees the password page first and is returned to the same link after it, so the link needs opening only once. The portal then applies the two PTI setups (`utSupplierSeed.js`), saves the commands that browser sends in `localStorage`, and replays them after a reload (`withCommandLog.js`). That browser remembers the mode. Every other visit is unchanged: fixtures only, and a reload resets. To end a session and clear the saved work, open `<host>/#/login?ut=0`. A browser that refuses writes still gets the setup, and the sample-data banner then says changes reset, because they do. Work that a replay could not apply again is kept under `paragon.utLog.skipped`. The decision logic is `src/lib/utMode.js`.
+The supplier user test is opt-in and needs no variable. Open the test link, `<host>/?ut=1#/login` (or `<host>/#/login?ut=1`). A reader who is not signed in yet sees the password page first and is returned to the same link after it, so the link needs opening only once. In this mode the sign-in page shows the supplier form only, the demo buttons and the PTI | Pemasok switch are hidden, and a PTI seat left in the browser moves to the supplier side. The portal then applies the two PTI setups (`utSupplierSeed.js`), saves the commands that browser sends in `localStorage`, and replays them after a reload (`withCommandLog.js`). That browser remembers the mode. Every other visit is unchanged: fixtures only, and a reload resets. To end a session and clear the saved work, open `<host>/#/login?ut=0`. A browser that refuses writes still gets the setup, and the sample-data banner then says changes reset, because they do. Work that a replay could not apply again is kept under `paragon.utLog.skipped`. The decision logic is `src/lib/utMode.js`.
 
 ## Status
 
