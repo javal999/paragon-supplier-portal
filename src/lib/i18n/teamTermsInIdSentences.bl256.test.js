@@ -52,12 +52,7 @@ const ROWS = [
     'Protection buffer =',
     /buffer (proteksi|strategis)/i
   ],
-  [
-    drcBuffersId,
-    'buffers.protection.reason.strategicLevel',
-    'strategic buffer',
-    /buffer strategis/i
-  ]
+  [drcBuffersId, 'buffers.protection.col.buffer', 'Protection buffer', /buffer proteksi/i]
 ];
 
 describe('BL-256 — TL-D17 in the Indonesian sentences', () => {

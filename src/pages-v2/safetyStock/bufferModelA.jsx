@@ -339,19 +339,27 @@ const BufferModelAPanel = ({ materialCode, uom, suppliers, figures }) => {
                     </div>
                   </td>
                   <td className="py-2 pr-4 text-right">
-                    <Qty value={b.protection.value} uom={uom} testId={`${id}-protection`} />
-                    {b.protection.value !== null && b.protection.difference !== null ? (
-                      <div
-                        className="text-xs text-text-tertiary"
-                        data-testid={`${id}-protection-basis`}
-                      >
-                        {t('sst.buffers.protectionBasis', {
-                          b: formatNumber(Math.round(b.protection.avgB ?? 0)),
-                          a: formatNumber(Math.round(b.protection.avgA ?? 0)),
-                          p: b.coverWeeks
-                        })}
-                      </div>
-                    ) : null}
+                    {s.protectionOn === false ? (
+                      <span className="text-xs text-text-tertiary" data-testid={`${id}-protection`}>
+                        {t('buffers.protection.switchedOff')}
+                      </span>
+                    ) : (
+                      <>
+                        <Qty value={b.protection.value} uom={uom} testId={`${id}-protection`} />
+                        {b.protection.value !== null && b.protection.difference !== null ? (
+                          <div
+                            className="text-xs text-text-tertiary"
+                            data-testid={`${id}-protection-basis`}
+                          >
+                            {t('sst.buffers.protectionBasis', {
+                              b: formatNumber(Math.round(b.protection.avgB ?? 0)),
+                              a: formatNumber(Math.round(b.protection.avgA ?? 0)),
+                              p: b.coverWeeks
+                            })}
+                          </div>
+                        ) : null}
+                      </>
+                    )}
                   </td>
                   <td className="py-2 pr-4 text-right">
                     <Qty value={b.festive.value} uom={uom} testId={`${id}-festive`} />

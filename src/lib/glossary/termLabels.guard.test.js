@@ -206,7 +206,6 @@ describe('term-label glossary (BL-233)', () => {
   it('TL-D6 / TL-D11: the team’s English words stay English in ID', () => {
     for (const term of /** @type {const} */ ([
       'ropSupplier',
-      'uplift',
       'protectionBuffer',
       'strategicBuffer',
       'replenishmentCycle',

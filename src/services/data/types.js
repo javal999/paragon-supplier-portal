@@ -3364,9 +3364,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {(scope: QueryScope) => Promise<Page<import('../transitions/osipRopRules').NpdReview>>} getNpdReviews DRC-12a (BL-198) — the open "Review ROP after first order" tasks: a material
  *   whose NPD tag the hub saw drop, until the planner sets or confirms its OSIP level. PTI only:
  *   a supplier scope reads an empty page.
- * @property {(scope: QueryScope) => Promise<Page<import('../transitions/drcBufferRules').ProtectionBufferInput>>} getProtectionBufferInputs DRC-9c (BL-205, [Proposed]) — per supplier × material, the OSIP level in
- *   force and the production MPQ (orderMultiple) the protection buffer reads beside the LTP. PTI
- *   only: a supplier scope reads an empty page.
  * @property {(scope: QueryScope) => Promise<Page<import('./mock/strategicBufferInputsReadModel').StrategicBufferInput>>} getStrategicBufferInputs PEX-D10 — the strategic buffer from LTP Festive − LTP A per supplier × material
  *   and calendar month, for materials with an uploaded LTP Festive. PTI only: a supplier scope reads an empty page.
  * @property {(scope: QueryScope) => Promise<Page<import('./mock/capacityHeadsUpReadModel').HeadsUpRow>>} getCapacityHeadsUp BL-269 (PEX-4) — the 12-month capacity heads-up per supplier × planning group:
