@@ -187,6 +187,9 @@ export const hubEn = {
   // BL-199 (DRC-13 BR-02) — no umbrella PO balance left at ROP Fisik.
   'hub.home.task.ropFisikPr':
     'Create a PR in SAP: materials at ROP Fisik with no umbrella PO balance left',
+  // BL-487 — at ROP Fisik, a PO line whose need date could not be calculated.
+  'hub.home.task.callOffNoNeedDate':
+    'Call-offs to create by hand: no draft because the need date is missing',
   'hub.home.task.missingCommitments': 'Missing forecast commitments',
   'hub.home.task.commitmentExceptions': 'Forecast commitments outside tolerance to review',
   // IA P-03 — UC1 step 2 and UC5 step 3 start from My tasks.
@@ -411,6 +414,8 @@ export const hubId = {
   'hub.home.task.npdRopReview':
     'Tinjau ROP setelah pesanan pertama: material bukan NPD lagi, tinjau berdasarkan CO dan IR (permintaan nyata)',
   'hub.home.task.ropFisikPr': 'Buat PR di SAP: material pada ROP Fisik tanpa saldo PO induk',
+  'hub.home.task.callOffNoNeedDate':
+    'Call-off yang harus dibuat manual: tidak ada draf karena tanggal kebutuhan belum tersedia',
   'hub.home.task.missingCommitments': 'Komitmen prakiraan yang belum masuk',
   'hub.home.task.commitmentExceptions': 'Komitmen prakiraan di luar toleransi untuk ditinjau',
   'hub.home.task.requisitionsToApprove': 'Permintaan pembelian untuk disetujui',

@@ -155,6 +155,7 @@ export function buyerTodoTasks({
   const gapPlans = (capacityPlans?.items ?? []).filter((p) => planStatus(p) === 'gap');
   const reviews = npdReviews?.items ?? [];
   const prRecs = ropFisikPrs?.items ?? [];
+  const undatedLines = ropFisikPrs?.noNeedDate ?? [];
   const lines = forecastLines?.items ?? [];
   const missingLines = lines.filter((l) => deadlineState(l, forecastNow()) === 'overdue');
   const exceptionLines = lines.filter((l) => l.state === 'exception');
@@ -363,6 +364,19 @@ export function buyerTodoTasks({
           : [];
       }),
       to: deepLink('/buyer/order-plan')
+    },
+    {
+      // BL-487 — at ROP Fisik a PO line got no draft, because its need date
+      // could not be calculated: the planner creates the call-off by hand. "To
+      // act" shows the reason per line. No deadline exists, so it is amber.
+      id: 'calloff-no-need-date',
+      act: 'calloff:plan',
+      roles: ['MP'],
+      label: t('hub.home.task.callOffNoNeedDate'),
+      count: undatedLines.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      to: deepLink('/buyer/call-offs', { tab: 'toAct' })
     },
     {
       // REQ-E06-03 BR-06 — after the deadline, a missing commitment escalates to the planner.
