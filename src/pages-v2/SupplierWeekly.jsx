@@ -44,7 +44,7 @@ import {
 import { updateCycleSettings } from '@services/transitions/inventoryConfig';
 import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
 import { weeklyUpdateStatus } from '@services/transitions/updateCycle';
-import { daConfirmationDueAt, daStockCutoffAt } from '@services/transitions/daConfirmationRules';
+import { daStockCutoffAt } from '@services/transitions/daConfirmationRules';
 import { dayOf } from '@services/transitions/inventoryRules';
 import {
   declareFiguresOf,
@@ -801,7 +801,9 @@ const SupplierWeekly = () => {
     }
   };
 
-  const confirmationDue = pub === null ? null : daConfirmationDueAt(pub.publishedAt, calendar);
+  // BL-483 — the one deadline: the first publication of a weekly plan sets it
+  // (`supplierWeeklyPublication.dueAt` reads `daDeadlinePublication`).
+  const confirmationDue = pub === null ? null : pub.dueAt;
   const stockCutoff = daStockCutoffAt(nowIso, calendar, settings);
   const stockDay = t(`adminSet.unit.weekday.${settings.cutoffDay}`);
 
@@ -842,8 +844,32 @@ const SupplierWeekly = () => {
             </span>
           )}
           {confirmationDue !== null && (
-            <span className="inline-flex items-center rounded-sm border border-warning/30 bg-warning-soft px-2 py-0.5 text-xs text-warning-hover">
+            <span
+              className="inline-flex items-center rounded-sm border border-warning/30 bg-warning-soft px-2 py-0.5 text-xs text-warning-hover"
+              data-testid="weekly-plan-due"
+            >
               {t('wk.due.confirmation')} · <Data>{formatDateTime(confirmationDue)}</Data>
+            </span>
+          )}
+          {pub !== null && pub.planUpdatedAt !== null && (
+            <span data-testid="weekly-plan-updated">
+              <StatusPill variant="info">
+                {t('wk.plan.updated', { date: formatDate(pub.planUpdatedAt) })}
+              </StatusPill>
+            </span>
+          )}
+          {pub !== null && pub.overdueWeek !== null && (
+            <span data-testid="weekly-plan-overdue">
+              <StatusPill variant="danger">
+                {t('wk.plan.overdue', { date: formatDate(pub.overdueWeek) })}
+              </StatusPill>
+            </span>
+          )}
+          {pub !== null && pub.carriedFromWeek !== null && (
+            <span data-testid="weekly-plan-carried-forward">
+              <StatusPill variant="neutral">
+                {t('wk.plan.carriedForward', { week: weekLabel(pub.carriedFromWeek) })}
+              </StatusPill>
             </span>
           )}
           <span className="inline-flex items-center rounded-sm border border-border-subtle bg-bg-hover px-2 py-0.5 text-xs text-text-secondary">
