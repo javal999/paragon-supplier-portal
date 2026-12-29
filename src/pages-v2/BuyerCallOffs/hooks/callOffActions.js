@@ -29,6 +29,7 @@ import { numberOf } from '../../callOffs/callOffDisplay';
  *   BL-461b — the open PO lines the quantity goes to, oldest PO first.
  * @property {CallOffSeriesAllocation} seriesAllocation BL-464 — the previewed
  *   series allocated over the open PO lines in date order, aligned with `seriesRows`.
+ * @property {SeriesResult | null} seriesResult BL-464 — the outcome of a save that stopped, or null.
  * @property {(r: SeriesResult | null) => void} setSeriesResult BL-464 — which
  *   call-offs of the series were saved and which were not.
  */
@@ -58,6 +59,7 @@ export function callOffActions({
   needDateForLine,
   allocate,
   seriesAllocation,
+  seriesResult,
   setSeriesResult
 }) {
   /** @param {Panel} next */
@@ -154,8 +156,10 @@ export function callOffActions({
       return plan && plan.created ? [{ row, index, plan }] : [];
     });
     if (callOffs.length === 0) return;
+    // A second try goes on where the first one stopped.
     /** @type {SeriesResultItem[]} */
-    const saved = [];
+    const saved = [...(seriesResult?.saved ?? [])];
+    const before = saved.length;
     /** @type {SeriesResultItem[]} */
     const notSaved = [];
     /** @type {Set<number>} */
@@ -183,7 +187,12 @@ export function callOffActions({
         // which call-offs were saved and which were not.
         for (let j = k; j < callOffs.length; j += 1) {
           const it = callOffs[j];
-          notSaved.push({ n: j + 1, date: it.row.date, quantity: it.plan.quantity });
+          notSaved.push({
+            n: before + j + 1,
+            date: it.row.date,
+            quantity: it.plan.quantity,
+            lines: it.plan.lines
+          });
         }
         setSeriesResult({ saved, notSaved });
         if (savedIndexes.size > 0) {
@@ -191,7 +200,7 @@ export function callOffActions({
         }
         return;
       }
-      saved.push({ n: k + 1, date: row.date, quantity: plan.quantity });
+      saved.push({ n: before + k + 1, date: row.date, quantity: plan.quantity, lines: plan.lines });
       savedIndexes.add(index);
     }
     toast({ variant: 'success', title: t('co.toast.seriesCreated', { count: saved.length }) });

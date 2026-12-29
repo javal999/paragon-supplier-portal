@@ -564,9 +564,12 @@ export function generateCallOffSeries(input) {
  * what the earlier ones leave. A row no open PO line covers is not created
  * (`created: false`); a row covered in part is created for the covered part
  * only (`quantity` is the covered part). The returned rows stay aligned with
- * the rows asked for.
+ * the rows asked for. `savedLines` are the lines of the call-offs of this
+ * series that are drafts already (a save that stopped at a refusal): a draft
+ * takes nothing from a PO line, so they are counted here too.
  * @param {{
  *   readonly rows: readonly CallOffSeriesRowInput[];
+ *   readonly savedLines?: readonly (readonly import('../data/types').CallOffLine[])[];
  *   readonly pos: readonly PurchaseOrder[];
  *   readonly callOffs: readonly CallOff[];
  *   readonly receipts?: readonly Pick<import('@data/mockGoodsReceipts').GoodsReceipt, 'poNumber' | 'status'>[];
@@ -577,6 +580,7 @@ export function generateCallOffSeries(input) {
  */
 export function allocateCallOffSeries({
   rows,
+  savedLines = [],
   pos,
   callOffs,
   receipts = [],
@@ -595,8 +599,16 @@ export function allocateCallOffSeries({
       created: false
     };
   });
-  /** @type {CallOff[]} */
-  const earlier = [];
+  // What a call-off of this series takes is no longer left on its PO lines for
+  // the ones after it; drafts take nothing, so it is counted as released.
+  const taken = (
+    /** @type {string} */ id,
+    /** @type {readonly import('../data/types').CallOffLine[]} */ lines
+  ) =>
+    /** @type {CallOff} */ (
+      /** @type {unknown} */ ({ id: `series-${id}`, status: 'Awaiting Confirmation', lines })
+    );
+  const earlier = savedLines.map((lines, i) => taken(`saved-${i}`, lines));
   const ordered = rows
     .map((row, index) => ({ row, index }))
     .filter(({ row }) => isPositiveQty(row.quantity))
@@ -621,17 +633,7 @@ export function allocateCallOffSeries({
       created: allocation.lines.length > 0
     };
     if (allocation.lines.length > 0) {
-      // What this row takes is left on its PO lines for the rows after it;
-      // drafts take nothing, so the preview counts them as released.
-      earlier.push(
-        /** @type {CallOff} */ (
-          /** @type {unknown} */ ({
-            id: `series-preview-${index}`,
-            status: 'Awaiting Confirmation',
-            lines: allocation.lines
-          })
-        )
-      );
+      earlier.push(taken(`preview-${index}`, allocation.lines));
     }
   }
   return { rows: out, missing };

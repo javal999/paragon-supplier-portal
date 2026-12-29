@@ -256,6 +256,30 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     expect(summary(saved)).toEqual([['2027-01-05', 2000, [[PO_A_ID, 2000]]]]);
     // The saved draft is the previewed call-off, not a re-allocation.
     expect(previewed[0]).toEqual([`${qty(2000)} PCS`, '2027-01-05']);
+
+    // The saved 2,000 still counts: PO A has 1,000 left for the rest, not 3,000.
+    // (The page still holds the PO list it read before PO B was emptied.)
+    await waitFor(() => expect(previewRows()).toHaveLength(2));
+    const first = panel().getByTestId('calloff-series-lines-1');
+    expect(first).toHaveTextContent(PO_A_NO);
+    expect(first).toHaveTextContent(PO_B_NO);
+    expect(first).toHaveTextContent(qty(1000));
+    expect(first).not.toHaveTextContent(qty(2000));
+    // With PO B back, a second try makes the 2 call-offs that are left.
+    setRemaining(PO_B_ID, LINE_B, 5000);
+    fireEvent.click(panel().getByRole('button', { name: 'Create 2 drafts' }));
+    await waitFor(() => expect(seriesDrafts()).toHaveLength(3));
+    expect(summary(seriesDrafts()).slice(1)).toEqual([
+      [
+        '2027-01-12',
+        2000,
+        [
+          [PO_A_ID, 1000],
+          [PO_B_ID, 1000]
+        ]
+      ],
+      ['2027-01-19', 1000, [[PO_B_ID, 1000]]]
+    ]);
   });
 
   it('AC-6: open POs cover 4,500; the preview has 2,000, 2,000 and 500, and 500 is not covered', async () => {

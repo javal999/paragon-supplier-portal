@@ -358,6 +358,8 @@ const BuyerCallOffs = () => {
   const seriesAllocation =
     panel?.kind === 'series' && panelLine
       ? allocateCallOffSeries({
+          // The drafts a stopped save already made count too.
+          savedLines: (seriesResult?.saved ?? []).map((s) => s.lines),
           rows: seriesRows.map((r) => ({ date: r.date, quantity: numberOf(r.quantity) })),
           pos: posItems,
           callOffs: allCallOffs,
@@ -383,6 +385,7 @@ const BuyerCallOffs = () => {
     needDateForLine,
     allocate,
     seriesAllocation,
+    seriesResult,
     setSeriesResult
   });
 

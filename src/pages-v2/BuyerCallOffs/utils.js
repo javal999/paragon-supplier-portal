@@ -93,8 +93,8 @@ export const actionKey = (v) =>
 
 /**
  * BL-464 — one call-off of a series, as the save result names it: its place
- * in the preview (`n`, 1-based), its need date and its quantity.
- * @typedef {{ n: number; date: string; quantity: number }} SeriesResultItem
+ * in the series (`n`, 1-based), its need date, its quantity and its PO lines.
+ * @typedef {{ n: number; date: string; quantity: number; lines: readonly import('@services/data/types').CallOffLine[] }} SeriesResultItem
  */
 
 /**
