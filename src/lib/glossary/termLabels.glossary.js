@@ -530,11 +530,11 @@ export const TERM_LABEL_GLOSSARY =
     },
     freeToCallOff: {
       label: { en: 'Free to call off', id: 'Bebas untuk call-off' },
-      en: 'What PTI can still call off from the supplier’s estimated stock, after the call-offs already confirmed.',
-      id: 'Yang masih dapat di-call-off PTI dari perkiraan stok pemasok, setelah call-off yang sudah dikonfirmasi.',
+      en: 'What PTI can still call off from the supplier’s estimated stock, after the call-offs already confirmed. A call-off without an answer is not subtracted.',
+      id: 'Yang masih dapat di-call-off PTI dari perkiraan stok pemasok, setelah call-off yang sudah dikonfirmasi. Call-off yang belum dijawab tidak dikurangi.',
       formula: {
-        en: 'Supplier available − already called off, not shipped.',
-        id: 'Tersedia di pemasok − sudah di-call-off, belum dikirim.'
+        en: 'Supplier available − already called off, not shipped. Call-offs without an answer are not subtracted.',
+        id: 'Tersedia di pemasok − sudah di-call-off, belum dikirim. Call-off yang belum dijawab tidak dikurangi.'
       }
     },
     ptiInbound: {
