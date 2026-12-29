@@ -189,4 +189,27 @@ describe('BL-483 · one deadline across the supplier pages', () => {
     // Control: Monday's own publication would set 14 Oct.
     expect(daConfirmationDueAt('2026-10-05T12:00:00.000Z', hubWorkingCalendar())).toBe(DUE_14_OCT);
   });
+
+  it('point 7 · a confirmation given before the second publication is treated as today', () => {
+    const recordedAt = '2026-09-01T03:00:00.000Z';
+    confirmWeek('2026-08-31', 'dap-0001', recordedAt);
+    sdcClock.set('2026-09-02T03:00:00.000Z');
+    expect(supplierWeeklyPublication('sup-007')?.confirmedAt).toBe(recordedAt);
+
+    // A correction of the same weekly plan on Saturday 5 September.
+    addPublication('2026-08-31', '2026-09-05T12:00:00.000Z');
+    sdcClock.set('2026-09-05T03:00:00.000Z');
+    const after = supplierWeeklyPublication('sup-007');
+    // The confirmation stays in force, the deadline does not move, and the
+    // page says the plan was updated before that deadline.
+    expect(after?.confirmedAt).toBe(recordedAt);
+    expect(after?.dueAt).toBe(DUE_8_SEP);
+    expect(after?.planUpdatedAt).toBe('2026-09-05T12:00:00.000Z');
+    expect(after?.overdueWeek).toBe(null);
+    expect(after?.carriedFromWeek).toBe(null);
+    // Control: the correction's own date would set Wednesday 16 September.
+    expect(daConfirmationDueAt('2026-09-05T12:00:00.000Z', hubWorkingCalendar())).toBe(
+      '2026-09-16T16:59:00.000Z'
+    );
+  });
 });
