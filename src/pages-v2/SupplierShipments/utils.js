@@ -15,8 +15,7 @@ import {
   deliveryAsns,
   deliveryBatchesByLine,
   deliveryShippedQty,
-  isConfirmedAndAccepted,
-  shortfallDecisionFor
+  isConfirmedAndAccepted
 } from '@services/transitions/callOffRules';
 import {
   callOffLines,
@@ -201,7 +200,8 @@ export function draftForm(asn, po) {
 
 /**
  * BL-462a — the first delivery of a call-off that can still take an ASN: one
- * with no live ASN, else one the planner chose to wait for the rest on.
+ * with no live ASN, else one shipped short with a quantity still open.
+ * BL-492 — the supplier ships the rest without waiting for a decision of PTI.
  * @param {CallOff} callOff
  * @param {readonly ASN[]} asns
  * @returns {string}
@@ -212,11 +212,7 @@ export function firstOpenDeliveryId(callOff, asns) {
     const live = deliveryAsns(callOff.id, d.id, asns);
     if (live.length === 0) return true;
     const shipped = deliveryShippedQty(callOff, d.id, asns);
-    return (
-      shipped > 0 &&
-      shipped < deliveryQuantity(d) &&
-      shortfallDecisionFor(callOff, d.id)?.decision === 'wait'
-    );
+    return shipped > 0 && shipped < deliveryQuantity(d);
   });
   return open?.id ?? approved[0]?.id ?? '';
 }
