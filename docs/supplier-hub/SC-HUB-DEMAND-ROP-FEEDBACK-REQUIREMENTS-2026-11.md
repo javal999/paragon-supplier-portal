@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **[Proposed].** Drafted 2026-11-27 from the team's working workbook. Nothing here is ruled. The only built behaviour cited is DRF-11, which the existing build already carries. **Amended 2026-12-28:** DRF-D11 is ruled (CLO-8 BR-06) |
+| Status | **[Proposed].** Drafted 2026-11-27 from the team's working workbook. Nothing here is ruled. The only built behaviour cited is DRF-11, which the existing build already carries. **Amended 2026-12-28:** DRF-D11 is ruled (CLO-8 BR-06). **Amended 2026-12-29:** the line on festive stock in section 2 is decided (CLO-8 BR-04) |
 | Date | 2026-11-27 |
 | Source | `Coret-coret demand ROP.xlsx`, SharePoint site FSE Laboratory, file id `9759FB48-7672-4E65-82BC-555C6364B5E4`; 27 sheets, 16 visible; downloaded 2026-11-27. Cited `[Sheet, row]` |
 | Sheet author | Comments in the workbook carry Widara Novianti's name on six of eight cells, one threaded note reads "LT 4 pekan", and one comment is by Achmad Fahlevi |
@@ -57,7 +57,7 @@ These passages match built behaviour. No backlog row is raised for them. Where a
 | "DA = PO" [Simulasi DA row 40] | DA is the planning signal; physical deliveries go through call-offs | [BG] REQ-E06; DRC-2, built |
 | "Feedstock reconcile … jika ya → ubah DA W37, jika tidak → masukkan ke DA W36" [Simulasi PCEB rows 59–61] | PO On Hold carries the end-of-period choice, and the feedstock grace is 14 calendar days | [BL-271], [BL-347] |
 | "Tidak ada end force … diganti istilahnya menjadi PO on hold dengan 3 decision dari supplier diakhir period" [Simulasi SSTP row 98] | PO On Hold with planner suggestion and supplier choice at end of grace | [BL-271], built MR !100/!117 |
-| "Max stock include festive" [Simulasi SSTP row 95] | Strategic buffer (CNY, festive) is part of ROP Order under model A | [BL-339], built MR !170 |
+| "Max stock include festive" [Simulasi SSTP row 95] | Strategic buffer (CNY, festive) is part of ROP Order under model A. **Decided 2026-12-29 (owner):** season or event stock does not change PTI's max stock (CLO-8 BR-04) | [BL-339], built MR !170 |
 | "Liability serap dalam bentuk feedstock boleh" [Simulasi SSTP row 96] | Feedstock liability rule and the max-stock cap | DRC-15a/15b |
 | Expiry date mandatory for RM [Q SCHUB item 6] | Raw material with stock on hand above 0 requires batches, each with an expiry date; packaging optional | [BL-289], built MR !113 |
 | "Download template" exists beside upload [Q SCHUB item 7 context] | Download template and Upload template sit in the Stock header | [BL-290], built MR !113 |

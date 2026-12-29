@@ -183,7 +183,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 
 **PEX-7 PO On Hold [M04 2; Table; Owner, 2026-11-05, Q7]**
 
-> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** BR-02's grace start and PEX-D7's start move from "the day the quantity first appears" to the end of liability (owner, 2026-12-03). The length stays 14 calendar days. Open: MFU-Q1 (BL-446).
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** BR-02's grace start and PEX-D7's start move from "the day the quantity first appears" to the end of liability (owner, 2026-12-03). The length stays 14 calendar days. Open: MFU-Q1 (BL-446). **Answered 2026-12-29:** the end of liability is the PO end date (MFU-3 BR-07) [Owner, 2026-12-29].
 - BR-01. PO On Hold (supplier × material) = open PO quantity that DA over the horizon does not absorb: max(0, OSPO − Σ DA not yet called off over the horizon) [Proposed]. **Amended 2026-12-28:** the plan runs up to the PO end date, not only over the horizon, with DA inside the lead time and LTP A after it [Owner, 2026-12-28; CLO-7 BR-04].
 - BR-02. The grace period starts on the day a PO On Hold quantity first appears [Proposed]. Its length is 14 calendar days by default, editable per supplier × material [Owner, 2026-11-18; supersedes PEX-D23 for the grace]. The no-movement period (BR-03) stays 14 working days.
 - BR-03. The "no stock movement" period for the FG option is 14 working days on the hub calendar by default, editable per supplier × material [Owner, 2026-11-05, Q7; working days: Owner, 2026-11-09, PEX-D23].
@@ -193,7 +193,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 **PEX-8 PO On Hold decision [M04 2; Table; Owner, 2026-11-05, Q3–Q6]**
 - BR-01. The planner suggests one option per PO On Hold line. The supplier sees the suggestion and chooses the final option. The supplier's choice is final [Owner, 2026-11-05, Q6].
 - BR-02. The hub pre-selects the suggestion from the conditions below; the planner can change it before sending.
-- **Ruled [Owner, 2026-11-12], PEX-D27 (BL-296):** at the end of the grace period the call-off draws the pair's open PO lines oldest first (CAP-9); its need date is the end of the grace period + the DRC-6 lead time, the fulfil-by date of PEX-10. Accepted as built in MR !117 (`src/services/transitions/poOnHoldExecution.js`). **Still open:** the FG option's data definitions (PIPO flag, Max PTI, "no stock movement") wait on Mba Septi (BL-297). The end of the grace period is counted in calendar days (PEX-7 BR-02 as amended); the need date is the end + the DRC-6 lead time.
+- **Ruled [Owner, 2026-11-12], PEX-D27 (BL-296):** at the end of the grace period the call-off draws the pair's open PO lines oldest first (CAP-9); its need date is the end of the grace period + the DRC-6 lead time, the fulfil-by date of PEX-10. Accepted as built in MR !117 (`src/services/transitions/poOnHoldExecution.js`). **Still open:** the FG option's data definitions (PIPO flag, Max PTI, "no stock movement") wait on Mba Septi (BL-297). **Amended 2026-12-29:** Max PTI is defined (BR-03). The other two still wait. The end of the grace period is counted in calendar days (PEX-7 BR-02 as amended); the need date is the end + the DRC-6 lead time.
 - **Built beyond BR-01 [Proposed], MR !135 (BL-315):** a line whose decision has executed and that still has a quantity on hold takes a new decision (round 2, 3 and so on): the planner suggests again, the supplier can choose again, and the grace period restarts on the hub day. Each round is a new decision through the same verbs `t_poonhold_suggest` and `t_poonhold_choose`; the old decision and its execution row are never changed. No meeting or owner answer says whether a remainder may be suggested again, so the four calls are listed in `DECISION-GUIDE.md` (!135-1 to !135-4). As built, a call-off an earlier round made does not count against the week's DA room, so repeated rounds with FS + spread can put a week's call-offs above its DA (BL-317); the owner has not ruled (!135-3a). A call-off the execution created also carries a "From PO On Hold" marker on the Call-offs pages (BL-314, [Proposed]).
 
   | Option | Condition (all must hold) | At the end of the grace period |
@@ -202,7 +202,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
   | FS + spread | Demand dropped and is still above 0 | The remainder is spread over the next weeks' call-offs, following DA [Owner, 2026-11-05, Q3] |
   | Absorb as FG | Not PIPO, AND no demand at all, AND no stock movement for the set period (BR-03 of PEX-7) | Absorbed up to the cap; the rest stays on hold |
 
-- BR-03. FG cap = (Max PTI + min(Max Supplier, SOH Supplier)) − SOH PTI, floored at 0 [Table; Owner, 2026-11-05, Q4].
+- BR-03. FG cap = (Max PTI + min(Max Supplier, SOH Supplier)) − SOH PTI, floored at 0 [Table; Owner, 2026-11-05, Q4]. **Amended 2026-12-29:** Max PTI is PTI's max stock, one value per material, kept by MP. It is no longer typed per supplier × material. Until a value is entered, the calculated value is used and marked (CLO-8 BR-03) [Owner, 2026-12-29].
 - BR-04. A quantity above the cap stays PO On Hold and goes back to the planner.
 - BR-05. The supplier's choice and the planner's suggestion are both recorded, with time and who, on an append-only ledger.
 - BR-06. A supplier who has not chosen by the end of the grace period: the planner's suggestion applies, marked "no supplier response" [Proposed].
@@ -260,7 +260,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
 | D1 | Grace period 14 calendar days per supplier × material | Owner, 2026-11-18 (supersedes PEX-D23 for the grace) | Value | Planner |
 | D2 | No-movement period 14 working days per supplier × material | Owner, 2026-11-05, Q7; 2026-11-09 (PEX-D23) | Value | Planner |
 | D3 | Utilisation bands: <70% amber, 70–100% green, >100% red | M04 1 (70%); the rest Proposed | Value | Planner |
-| D4 | Grace period starts when the remainder first appears | Proposed | Rule | Mba Septi |
+| D4 | Grace period starts when the remainder first appears. **Replaced 2026-12-29:** it starts at the PO end date (MFU-3 BR-07) | Proposed; replaced by the owner, 2026-12-29 | Rule | Mba Septi |
 | D5 | Supplier silence at the end of the grace period applies the planner's suggestion | Proposed | Rule | Planner |
 | D6 | LTP inputs by file upload until a feed exists | Proposed | Source | Mas Ghifari |
 | D7 | Brand split by the material's gross requirement pegs per brand, recomputed per month (the hub holds no FG LTP) | Owner, 2026-11-12 (PEX-D26) | Rule | Planner |

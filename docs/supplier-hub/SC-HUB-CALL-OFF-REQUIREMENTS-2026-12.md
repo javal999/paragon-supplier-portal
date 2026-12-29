@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Version | 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. A quantity that no open PO covers recommends no PR: CLO-2 BR-04. The stock update moves from Thursday to Tuesday: CLO-6. New: CLO-7 and CLO-8). Previous: 1.0, 2026-12-28 |
-| Status | Rules marked [Owner, 2026-12-28] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
-| Sources | The owner's 8 call-off notes (2026-12-28, in Indonesian, section 1) and the owner's answers of the same day to 9 points. Version 1.1: the owner's later answers of the same day |
-| Covers | CLO-1 to CLO-8. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, REQ-E08-08, CR-05, MR-1, MR-7, DRC-2, DRC-4, DRC-8, DRC-9c, DRC-10, DRC-13, AIB-1, DRF-33, PEX-5, PEX-7, PSC-1, PSC-4 and PSC-6 |
+| Version | 1.2, 2026-12-29 (the owner's answers of that day: CLO-7 BR-03 and BR-04, CLO-8 BR-03 and BR-04. CLO-Q5 is closed). Previous: 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. A quantity that no open PO covers recommends no PR: CLO-2 BR-04. The stock update moves from Thursday to Tuesday: CLO-6. New: CLO-7 and CLO-8). Previous: 1.0, 2026-12-28 |
+| Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
+| Sources | The owner's 8 call-off notes (2026-12-28, in Indonesian, section 1) and the owner's answers of the same day to 9 points. Version 1.1: the owner's later answers of the same day. Version 1.2: the owner's answers of 2026-12-29 |
+| Covers | CLO-1 to CLO-8. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, REQ-E08-08, CR-05, MR-1, MR-7, DRC-2, DRC-4, DRC-8, DRC-9c, DRC-10, DRC-13, AIB-1, CAP-12, DRF-33, MFU-3, PEX-5, PEX-7, PEX-8, PSC-1, PSC-4, PSC-6 and SMD-4 |
 | Build | The portal follows as separate work [Owner, 2026-12-28] |
 
 ## 1. The owner's notes
@@ -98,8 +98,8 @@
 
 - BR-01. The safety order in DA week 1 is not mandatory every week. The hub calculates it (DRC-7). MP keeps, changes or removes it for the week, or follows demand sensing. ROP Order still uses the calculated value. Amends DRC-2 BR-02, and PEX-5 BR-04, PSC-1 BR-11 and PSC-4 BR-02, which repeat it. [Owner, 2026-12-28; the calculated value as the starting value is Proposed]
 - BR-02. The DA page shows the safety order of the last 4 weeks, so MP sees when it is repeated. A change is stored with a reason. [Proposed]
-- BR-03. ROP Order is the only source for a new PR: PR quantity = ROP Order − PTI stock − open PO − open PR, never below 0. The difference between total DA and open PO is shown to MP and does not create a PR. Amends DRC-4 BR-02 and DRC-13 BR-02. [Owner, 2026-12-28]
-- BR-04. PO On Hold = open PO − plan not yet called off, never below 0. The plan runs from week 1 to the PO end date: DA inside the lead time, LTP A after it. Amends PSC-6 BR-03 and BR-04, and the formula in PEX-7 BR-01 that they use. [Owner, 2026-12-28]
+- BR-03. ROP Order is the only source for a new PR: PR quantity = ROP Order − PTI stock − open PO − open PR, never below 0. The difference between total DA and open PO is shown to MP and does not create a PR. Amends DRC-4 BR-02 and DRC-13 BR-02. [Owner, 2026-12-28] What to order also shows only the gap and recommends no new PO. Amends CAP-12 BR-02. [Owner, 2026-12-29]
+- BR-04. PO On Hold = open PO − plan not yet called off, never below 0. The plan runs from week 1 to the PO end date: DA inside the lead time, LTP A after it. Amends PSC-6 BR-03 and BR-04, and the formula in PEX-7 BR-01 that they use. [Owner, 2026-12-28] The grace period starts at the same PO end date (MFU-3 BR-07). [Owner, 2026-12-29]
 - BR-05. With several POs, the plan goes to the PO with the earliest end date first. Without an end date, the lead time is used and the figure is marked. [Proposed]
 - AC-01. LTP A 1,000, 1,000, 1,200 and 800 with a calculated safety order of 500: total DA is 4,500, or 4,000 when MP sets the safety order to 0. [BR-01]
 - AC-02. ROP Order 710, stock 200, open PO 300, no open PR: the PR quantity is 210. [BR-03]
@@ -109,8 +109,8 @@
 
 - BR-01. Free to call off subtracts only call-offs that are confirmed and not yet shipped. A released call-off without an answer is not subtracted. Its quantity is shown next to the free quantity. [Owner, 2026-12-28; the display is Proposed]
 - BR-02. PTI stock is compared as one total per material, because all of it is held in one plant (DRC-13 BR-05). [Owner, 2026-12-28]
-- BR-03. Max stock is separate master data. It is entered and adjusted by hand, and is no longer calculated from ROP Fisik. This replaces the max stock formula in DRC-10. The minimum delivery quantity decides the size of a delivery, also above max stock (DRC-13 BR-03). [Owner, 2026-12-28] This is PTI's max stock, one value per material. The supplier's max stock stays as it is, kept by Procurement. MP maintains PTI's value, with a start date, a reason and a history. Until a value is entered, the calculated value is used and marked "Calculated, not yet set". [Proposed]
-- BR-04. The stock for a season or event can be kept by PTI, by the supplier or by both. MP sets the split per material. [Owner, 2026-12-28] The PTI part is added to ROP Fisik during the event. It does not change max stock. MP sees a warning when ROP Fisik with the PTI part is above max stock. [Proposed]
+- BR-03. Max stock is separate master data. It is entered and adjusted by hand, and is no longer calculated from ROP Fisik. This replaces the max stock formula in DRC-10. The minimum delivery quantity decides the size of a delivery, also above max stock (DRC-13 BR-03). [Owner, 2026-12-28] This is PTI's max stock, one value per material. MP maintains it and collects the first values. PO On Hold reads this value, not the typed "Max PTI" (PEX-8 BR-03). Until a value is entered, the calculated value is used and marked. That is an exception to "N/A" with the reason (SMD-4 BR-02). [Owner, 2026-12-29] The supplier's max stock stays as it is, kept by Procurement. Each value of PTI has a start date, a reason and a history. The mark reads "Calculated, not yet set". [Proposed]
+- BR-04. The stock for a season or event can be kept by PTI, by the supplier or by both. MP sets the split per material. [Owner, 2026-12-28] Season or event stock does not change max stock. This replaces "Max stock include festive" in the team's workbook (DRF, section 2). [Owner, 2026-12-29] The PTI part is added to ROP Fisik during the event. MP sees a warning when ROP Fisik with the PTI part is above max stock. [Proposed]
 - BR-05. The risk class describes the supplier's stock. [Owner, 2026-12-28]
 - BR-06. Protection buffer = (average LTP B − average LTP A) × cover weeks, never below 0, on every page, also on Capacity. This closes BL-423. [Owner, 2026-12-28]
 - BR-07. An open alert is not raised a second time. Alerts are grouped by supplier. A week with capacity below demand needs a reason. A file row for a material that is not assigned to the supplier is refused. [Owner, 2026-12-28]
@@ -123,5 +123,5 @@
 | CLO-Q1 | The owner decided on 2026-12-28: one ASN, with 1 sequence and 1 SAP inbound delivery per PO (CLO-3 BR-05). IT still confirms that the SAP upload (ZWME021) accepts it | IT |
 | CLO-Q2 | The [Proposed] rules above | Owner |
 | CLO-Q3 | The source of demand sensing, and how it reaches the hub (CLO-7 BR-01) | Owner |
-| CLO-Q4 | Which SAP date is the PO end date (CLO-7 BR-04) | IT |
-| CLO-Q5 | Who maintains PTI's max stock (proposal: the Material Planner), and who collects the first values (CLO-8 BR-03) | Owner |
+| CLO-Q4 | Which SAP date is the PO end date (CLO-7 BR-04). The grace period starts at the same date (MFU-3 BR-07) | IT |
+| CLO-Q5 | Who maintains PTI's max stock (proposal: the Material Planner), and who collects the first values (CLO-8 BR-03). **Answered 2026-12-29 (owner):** the Material Planner does both | Closed |

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft 2026-12-03, amended 2026-12-28 (MFU-1, MFU-3 BR-10, MFU-7 BR-02). Proposed; not folded in |
+| Status | Draft 2026-12-03, amended 2026-12-28 (MFU-1, MFU-3 BR-10, MFU-7 BR-02) and 2026-12-29 (MFU-3 BR-07 and BR-08; MFU-Q1 is closed). Proposed; not folded in |
 | Date | 2026-12-03 |
 | Source meeting | Weekly SC Hub, 2026-12-03, cited `[MoM 3 Dec §n]` with the meeting's own section number. The meeting text was given in the session and is not stored in this repository; Annex A restates each point and where it lands |
 | Owner review | The five questions the review raised were answered on 2026-12-03, cited `[Owner, 2026-12-03]` with the answer number (1 to 5) |
@@ -10,9 +10,9 @@
 | Covers | MFU-1 to MFU-8, decisions MFU-D1 to MFU-D5, builder calls MFU-C1 to MFU-C10, questions MFU-Q1 to MFU-Q6, backlog BL-434 to BL-454 |
 | Companion | `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-1 to SMD-5): the parameter register, import, history, "N/A" and the supplier closure calendar |
 | Amends | PSC-6 BR-01, BR-06, AC-01 (grace start); PEX-7 BR-02 and PEX-D7 (grace start); DRC-15a BR-01 (daily read); REQ-E06-04 note; DRF-2, DRF-19, DRF-D12; REQ-E08-02 note; REQ-E07-04 (new BR-19); REQ-E07-06 (new BR-07) |
-| Waits on | The owner: the end-of-liability reading, the COA rule, the GSSP roles. The Material Planner (Mba Septi, Mas Ary): the LTP A, Festive and LTP B data, the PIPO ad hoc PO scenario, the performance metric definitions, the closure rules by material type |
+| Waits on | The owner: the end-of-liability reading (answered 2026-12-29), the COA rule, the GSSP roles. The Material Planner (Mba Septi, Mas Ary): the LTP A, Festive and LTP B data, the PIPO ad hoc PO scenario, the performance metric definitions, the closure rules by material type |
 | Tags | `[MoM 3 Dec §n]`, `[Owner, 2026-12-03]`, `[Code]`, `[Proposed]`; other tags as in the documents each rule amends |
-| Terms | **Weekly confirmation** the supplier's page `/supplier/weekly` (BL-365). **ROP Supplier** the reorder point the system calculates for the supplier (DRC-D15). **End of liability** the end of the Zone Liability window of a PO line (MFU-3, question MFU-Q1). **Reconciliation timing** end of liability plus the grace. **GSSP** a role named in the meeting; its expansion and duties are not recorded in these documents and are defined later [Owner, 2026-12-03, answer 5] |
+| Terms | **Weekly confirmation** the supplier's page `/supplier/weekly` (BL-365). **ROP Supplier** the reorder point the system calculates for the supplier (DRC-D15). **End of liability** the PO end date (MFU-3 BR-07; until 2026-12-29 it read: the end of the Zone Liability window of a PO line). **Reconciliation timing** end of liability plus the grace. **GSSP** a role named in the meeting; its expansion and duties are not recorded in these documents and are defined later [Owner, 2026-12-03, answer 5] |
 | New IDs | Requirements MFU-n, rules MFU-n BR-nn, acceptance criteria MFU-n AC-nn, decisions MFU-Dn, builder calls MFU-Cn, questions MFU-Qn |
 
 ---
@@ -121,8 +121,8 @@
 
 *Grace and timing*
 - BR-06. The grace period **starts at the end of liability**. It lasts 14 calendar days (PSC-D2). Days 1 to 14 after the end of liability are in grace, and the quantity moves to PO On Hold on day 15. [Owner, 2026-12-03, answer 2; amends PSC-6 BR-01, BR-06; PEX-7 BR-02]
-- BR-07. **End of liability** for a PO line is the last day of the Zone Liability window that covered the line's quantity: the order date of the PO the line belongs to, plus the material's lead time (DRC-6), in calendar days. A PO carries one order date, and its lines carry no date of their own [Code: `PurchaseOrder.orderDate`]. This reading is [Proposed] and is question MFU-Q1; the build waits on it. [PEX-1 BR-01; MFU-C2]
-- BR-08. **Reconciliation timing** = end of liability + grace. The page shows it as a date on each line. The meeting asked to confirm this formula again. [MoM 3 Dec §4]
+- BR-07. **End of liability** for a PO line is the last day of the Zone Liability window that covered the line's quantity: the order date of the PO the line belongs to, plus the material's lead time (DRC-6), in calendar days. A PO carries one order date, and its lines carry no date of their own [Code: `PurchaseOrder.orderDate`]. This reading is [Proposed] and is question MFU-Q1; the build waits on it. [PEX-1 BR-01; MFU-C2] **Replaced 2026-12-29:** the end of liability is the PO end date, the same date that PO On Hold uses (CLO-7 BR-04) [Owner, 2026-12-29]. IT confirms which SAP date it is (CLO-Q4). A PO without an end date uses the order date plus the lead time, and the date is marked [Proposed; as in CLO-7 BR-05].
+- BR-08. **Reconciliation timing** = end of liability + grace. The page shows it as a date on each line. The meeting asked to confirm this formula again. [MoM 3 Dec §4] **Amended 2026-12-29:** with BR-07 as replaced, it is the PO end date + 14 calendar days.
 - BR-09. The end-of-grace need date keeps its rule: the end of the grace plus the lead time, in calendar days (PSC-6 BR-08). [PSC-6]
 - BR-10. A quantity not fully consumed by the end of the lead time creates **no new PO**. The leftover goes to the PO On Hold decision (PEX-8), whose options act on existing PO lines. "Carry to next PO" stays a display and creates nothing. [MoM 3 Dec §4; Code: `poOnHoldExecutor.js`] **Amended 2026-12-28:** the leftover is the open PO quantity that the plan does not use up to the PO end date, not up to the end of the lead time [Owner, 2026-12-28; CLO-7 BR-04].
 
@@ -146,7 +146,7 @@
 
 **Data and integration.** The reconcile read (`feedstockReconcile.js`), PO On Hold (`poOnHold.js`, `poOnHoldExecution.js`), the consumption record (`ConsumptionPanel.jsx`), a new append-only mark ledger. The grace start moves from "first appears" to "end of liability", so the stored grace start per line changes.
 
-**Open items.** MFU-Q1 (end of liability), MFU-Q3 (allocation). The 14-day length is unchanged.
+**Open items.** MFU-Q1 (end of liability), MFU-Q3 (allocation). The 14-day length is unchanged. **Answered 2026-12-29:** MFU-Q1 (BR-07).
 
 ---
 
@@ -277,7 +277,7 @@
 | ID | Decision | Outcome | Source |
 |---|---|---|---|
 | MFU-D1 | Reconcile cadence | The feedstock reconcile is weekly | **Owner, 2026-12-03** (answer 1). Reading: MFU-C1 |
-| MFU-D2 | Grace start | The feedstock and PO On Hold grace starts at the end of liability | **Owner, 2026-12-03** (answer 2). Reading of "end of liability": MFU-C2, question MFU-Q1 |
+| MFU-D2 | Grace start | The feedstock and PO On Hold grace starts at the end of liability | **Owner, 2026-12-03** (answer 2). Reading of "end of liability": MFU-C2, question MFU-Q1. **Answered 2026-12-29 (owner):** the PO end date |
 | MFU-D3 | Missing ROP | The screen shows "N/A" with the reason | **Owner, 2026-12-03** (answer 3). Resolves DRF-D12 (BL-424) |
 | MFU-D4 | COA on the ASN | Mandatory or optional is not ruled. The owner will confirm later | **Owner, 2026-12-03** (answer 4). BL-447 |
 | MFU-D5 | GSSP | The roles are defined later | **Owner, 2026-12-03** (answer 5). BL-448 |
@@ -287,7 +287,7 @@
 | Ref | Call | Alternative |
 |---|---|---|
 | MFU-C1 | "Weekly" means a weekly reconcile act, mark and count. The page keeps its as-of read of today's figures. | A weekly snapshot only, with no live read |
-| MFU-C2 | End of liability, per PO line = the PO's order date + the material's lead time (the Zone Liability window of PEX-1 BR-01). | (B) The last delivery date on the PO line. (C) One rolling end per supplier × material, equal to the end of today's Zone Liability. A is recommended because the dashboard is per PO |
+| MFU-C2 | End of liability, per PO line = the PO's order date + the material's lead time (the Zone Liability window of PEX-1 BR-01). | (B) The last delivery date on the PO line. (C) One rolling end per supplier × material, equal to the end of today's Zone Liability. A is recommended because the dashboard is per PO. **Decided 2026-12-29 (owner):** the PO end date (MFU-3 BR-07), so A is not taken |
 | MFU-C3 | "Confirm all" writes the figures shown now and does not carry any forward. "Confirm the week" stays separate. A summary comes first. | One button that does both. Or "Confirm all" with no summary |
 | MFU-C4 | The weekly "Upload data" reuses the stock template and validator. | A separate weekly template |
 | MFU-C5 | The supplier ROP "Flag as wrong" opens a question and changes no figure. | A flag that holds the alert until the planner answers |
@@ -301,7 +301,7 @@
 
 | ID | Question | Who answers | Blocks |
 |---|---|---|---|
-| MFU-Q1 | Which date is the end of liability for a PO line: the order date plus the lead time (MFU-C2 A), the last delivery date (B), or a rolling end per supplier × material (C)? | Owner; Material Planner | BL-438, BL-439 |
+| MFU-Q1 | Which date is the end of liability for a PO line: the order date plus the lead time (MFU-C2 A), the last delivery date (B), or a rolling end per supplier × material (C)? **Answered 2026-12-29 (owner):** the PO end date, the same date as in CLO-7 BR-04. The SAP date is CLO-Q4 | Closed | BL-438, BL-439 |
 | MFU-Q2 | The meeting said ROP PTI and ROP Supplier use the same formula. The code differs by the safety term: ROP Supplier has none. Is that intended? | Material Planner | MFU-2 BR-03 |
 | MFU-Q3 | Is first in, first out the right way to allocate material consumption to PO lines? | Material Planner | BL-439 |
 | MFU-Q4 | Which closure actions (missed, spread, move) apply to which material types? | Material Planner | BL-443 |

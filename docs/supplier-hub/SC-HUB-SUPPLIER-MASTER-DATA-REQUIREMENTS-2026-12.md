@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft 2026-12-03. Proposed; not folded in |
+| Status | Draft 2026-12-03, amended 2026-12-29 (SMD-4 BR-02). Proposed; not folded in |
 | Date | 2026-12-03 |
 | Source | The weekly SC Hub meeting of 2026-12-03, point 3 "Master Data Management", cited `[MoM 3 Dec §3]`; the sheet "Parameter PM" (rows 94 to 110), cited `[Sheet]` with the sheet's own row number `No`; the owner's answers of 2026-12-03, cited `[Owner, 2026-12-03]` |
 | Code read | Local ref `gitlab/main` at `fa2e95f7` (2026-12-02). No fetch was run (this clone has no GitLab credentials), so merges after that commit are not seen. The checked-out tree was not used |
@@ -149,7 +149,7 @@
 
 **Business rules.**
 - BR-01. The mandatory mark stays in `mark` mode: it shows and does not block a save. The date `block` mode starts is a ruling, set by changing one constant (`MASTER_DATA_ENFORCEMENT`). [PEX-14; Proposed]
-- BR-02. Any figure that needs a missing parameter reads **"N/A"** with the reason beside it. The reason names the missing parameter and who supplies it. The figure is never zero and never a typed fallback. [Owner, 2026-12-03, answer 3]
+- BR-02. Any figure that needs a missing parameter reads **"N/A"** with the reason beside it. The reason names the missing parameter and who supplies it. The figure is never zero and never a typed fallback. [Owner, 2026-12-03, answer 3] **Amended 2026-12-29:** one exception. Until PTI's max stock is entered, the calculated value is used and marked (CLO-8 BR-03) [Owner, 2026-12-29].
 - BR-03. The reason follows one pattern: "{figure}: N/A. {parameter} is missing. Supplied by {owner or source}." The ROP Supplier read already names its missing input and says "Not available" (`OSIP_ROP_READ`); that wording changes to "N/A" with the owner's term. The Indonesian text is [Proposed] and goes through the term-label review. [Owner, 2026-12-03; Proposed]
 - BR-04. A completeness view lists, per supplier, which mandatory parameters are missing and for how many materials, with a link to the import or the entry. The counts are derived, not typed. [Proposed]
 - BR-05. A rule that needs the figure does not run on "N/A". The supplier-below-ROP alert shows "Not evaluated: ROP Supplier is N/A", not "OK". [Proposed]

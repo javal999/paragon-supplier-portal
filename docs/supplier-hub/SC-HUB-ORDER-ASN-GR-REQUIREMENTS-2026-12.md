@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.0, 2026-12-28 |
-| Status | Rules marked [Owner, 2026-12-28] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
-| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules |
+| Version | 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
+| Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
+| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Version 1.1: the owner's answers of 2026-12-29 |
 | Covers | OAG-1 to OAG-7. Amends REQ-E07-01, REQ-E07-02, REQ-E07-04, REQ-E07-06, REQ-E10-01, CR-10 and AIB-1 |
 | Not covered | The call-off notes of the same meeting. They are in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6) |
 | Build | The portal follows as separate work, BACKLOG BL-472 to BL-480 |
@@ -54,7 +54,7 @@
 ### OAG-3 "PO changes" for the Material Planner
 
 - BR-01. A new menu lists each rejected or deleted PO line with its PO, supplier, material, quantity, need date and reason. [Owner, 2026-12-28]
-- BR-02. The planner records 1 follow-up per line: New PO, Move demand or No action. [Owner, 2026-12-28]
+- BR-02. The planner records 1 follow-up per line: New PO, Move demand or No action. [Owner, 2026-12-28] **Amended 2026-12-29:** "New PO" only links to the PR from ROP Order (CLO-7 BR-03), so the same quantity is not ordered twice [Owner, 2026-12-29].
 - BR-03. The menu records the decision. It does not create a PO or move demand. A PO is created in SAP. [Proposed]
 - BR-04. A line appears after Procurement approved its rejection. [Proposed]
 - BR-05. Lines deleted in SAP appear once the SAP feed carries the deletion. [Proposed; IT]

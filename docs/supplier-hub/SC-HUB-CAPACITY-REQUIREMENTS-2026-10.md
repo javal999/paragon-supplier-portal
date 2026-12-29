@@ -259,9 +259,9 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 ### CAP-12 Additional PO when PO < DA
 
 - BR-01. For each week, if the open PO quantity for supplier × material is below DA, the shortfall is DA − open PO [MOM 4 D3].
-- BR-02. The hub recommends an additional PO for the shortfall on What to order, marked "PO below DA". The planner raises it; the hub does not post a PO to SAP itself [Proposed, CAP-D4].
-- BR-03. A blanket PO with remaining quantity is offered first, as a call-off, before a new PO.
-- AC-01. DA 30,000 and open PO 22,000 in week 6 recommend 8,000 additional.
+- BR-02. The hub recommends an additional PO for the shortfall on What to order, marked "PO below DA". The planner raises it; the hub does not post a PO to SAP itself [Proposed, CAP-D4]. **Replaced 2026-12-29:** What to order shows only the gap and recommends no new PO. ROP Order decides every new PR (CLO-7 BR-03) [Owner, 2026-12-29].
+- BR-03. A blanket PO with remaining quantity is offered first, as a call-off, before a new PO. **Amended 2026-12-29:** the call-off on an open PO stays [Proposed]. No new PO follows it [Owner, 2026-12-29].
+- AC-01. DA 30,000 and open PO 22,000 in week 6 recommend 8,000 additional. **Amended 2026-12-29:** the page shows a gap of 8,000 and recommends no new PO [BR-02].
 
 ---
 
@@ -280,7 +280,7 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 | CAP-D1 | Is "needs confirmation" the same as "Needs additional capacity", and does the supplier confirm it per week? | Yes, and yes (CAP-3 BR-03) | Accepted, 2026-10-12 |
 | CAP-D2 | What should Discontinued trigger? | Alert to planner and Procurement to find another source (CAP-4 BR-03) | Accepted, 2026-10-12 |
 | CAP-D3 | In Move demand, does the planner choose pcs or kg, or does the unit follow the material? | Follows the material's base unit (CAP-8 BR-02) | Accepted, 2026-10-12 |
-| CAP-D4 | Does "create additional PO" mean the hub recommends it, or posts it? | Recommends; the planner raises it (CAP-12 BR-02) | Accepted, 2026-10-12 |
+| CAP-D4 | Does "create additional PO" mean the hub recommends it, or posts it? | Recommends; the planner raises it (CAP-12 BR-02) | Accepted, 2026-10-12; superseded 2026-12-29 (owner): What to order recommends no new PO |
 | CAP-D5 | Order of the CAP-1 waves | Wave 1 Capacity (both) + Demand forecast; wave 2 MRQ, Reschedule, Order plan, Simulation; wave 3 Stabilise and the commitment page | Accepted, 2026-10-12 |
 | CAP-D6 | Monthly view editable? | No, read only (CAP-2 BR-05) | Accepted, 2026-10-12 |
 | CAP-D7 | Exports keep one row per week? | Yes (CAP-1 BR-10) | Accepted, 2026-10-12 |
@@ -291,7 +291,7 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 | CAP-D12 | Formula | Stock and reorder point counted once, in week 1; later weeks equal the LTP; open orders not netted; one function checked by Ary's fixture | Accepted, 2026-10-13; superseded 2026-10-19 by DRC-2 BR-02 (DA = LTP, safety order in week 1) |
 | CAP-D13 | Freezing | Append-only publication store; "Publish demand anticipation" verb on `forecast:publish`; a frozen week keeps its first value; "would be" beside it; horizon rolls on publish | Accepted, 2026-10-13; freezing superseded 2026-10-19 by DRC-2 (rolling horizon with carry-over). The append-only store is kept and stamped per DRC-D16 |
 | CAP-D14 | Consumption | Recorded by the planner (typed or uploaded), marked as awaiting the SAP goods-issue feed; split by demand anticipation share | Accepted, 2026-10-13 |
-| CAP-D15 | Open supply and the extra PO | Released call-offs by need week; call-off on the oldest blanket line first, otherwise "New PO needed"; own section on What to order | Accepted, 2026-10-13 |
+| CAP-D15 | Open supply and the extra PO | Released call-offs by need week; call-off on the oldest blanket line first, otherwise "New PO needed"; own section on What to order | Accepted, 2026-10-13; "New PO needed" superseded 2026-12-29 (owner): only the gap shows (CAP-12 BR-02) |
 | CAP-D16 | Ary's numbers | Golden fixture and test; placeholders in one config block | Accepted, 2026-10-13; the fixture moves to BL-209 beside the PPT 7 to 9 fixtures (DRC design rule 4) |
 | CAP-D17 | How the frozen window moves | Fixed 4-week horizons; Publish freezes the horizon containing the current week, once, never a future one | Accepted, 2026-10-13; superseded 2026-10-19 by DRC-2 BR-01 (horizon = lead time, rolling weekly) |
 | CAP-D18 | Monthly view on the commitment table | The Commitment-per-material table's own month periods stay editable in Monthly; the combined-month view elsewhere stays read only (CAP-2 BR-05). Exception ruled by the owner | Owner, 2026-11-20 |
