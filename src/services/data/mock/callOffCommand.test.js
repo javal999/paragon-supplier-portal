@@ -201,7 +201,7 @@ describe('drafts — edit and dismiss need a reason (REQ-E09-01 BR-03)', () => {
   });
 });
 
-describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, AC-02)', () => {
+describe('supplier confirmation, no tolerance (REQ-E09-03 BR-02..BR-04, CLO-4 BR-05, AC-01, AC-02)', () => {
   // co-0003: sup-007, forecast-based, 15,000, awaiting confirmation.
   it('confirm as requested → Confirmed, accepted automatically', async () => {
     expect((await verb('t_calloff_confirm', 'co-0003')).status).toBe('done');
@@ -211,16 +211,15 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     });
   });
 
-  // ⚠️ PREMISE CHANGED AT BL-47 (CR-05 revised 2026-09-21). These read "forecast
-  // 10% over, JIT no limit" and "any date change to approval (PQ-08 open)".
-  // Now: 5% over for every type; a shortfall is accepted as a visible partial;
-  // later always to approval; earlier to approval, the early allowance being
-  // 0 days (BL-56, decided 2026-11-02). Each boundary is walked through the real verb on both sides.
-  it('forecast-based: exactly +5% is accepted automatically', async () => {
+  // ⚠️ PREMISE CHANGED AT BL-463a (CLO-4 BR-05, owner 2026-12-28): CR-05 and
+  // its tolerance are retired. Exact quantity on the need date is accepted
+  // automatically; any other quantity or date — higher or lower, earlier or
+  // later — waits for the planner.
+  it('forecast-based: exactly +5% now waits for the planner', async () => {
     await verb('t_calloff_confirm_changes', 'co-0003', { confirmedQty: 15750 });
     expect(callOffStore.get('co-0003')).toMatchObject({
       status: 'Confirmed with Changes',
-      confirmation: { approval: 'auto', deliveries: [{ quantity: 15750 }] }
+      confirmation: { approval: 'awaiting', deliveries: [{ quantity: 15750 }] }
     });
   });
 
@@ -231,7 +230,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     ).toBe('awaiting');
   });
 
-  it('JIT takes the SAME 5%: +5% accepted, beyond it waits (it had no limit before BL-47)', async () => {
+  it('JIT: any difference waits too — +5% waits and beyond it waits', async () => {
     const atLimit = await release({ quantity: 1000, type: 'jit' });
     await verb(
       't_calloff_confirm_changes',
@@ -242,7 +241,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
       /** @type {import('../types').CallOff} */ (
         callOffStore.get(/** @type {NonNullable<typeof atLimit.entityId>} */ (atLimit.entityId))
       ).confirmation?.approval
-    ).toBe('auto');
+    ).toBe('awaiting');
     const beyond = await release({ quantity: 1000, type: 'jit' });
     await verb(
       't_calloff_confirm_changes',
@@ -256,11 +255,11 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     ).toBe('awaiting');
   });
 
-  it('a shortfall is accepted as a partial delivery — it does not wait for the planner', async () => {
+  it('a shortfall waits for the planner — a partial delivery that stays pending', async () => {
     await verb('t_calloff_confirm_changes', 'co-0003', { confirmedQty: 9000 });
     expect(callOffStore.get('co-0003')).toMatchObject({
       status: 'Confirmed with Changes',
-      confirmation: { approval: 'auto', deliveries: [{ quantity: 9000 }] }
+      confirmation: { approval: 'awaiting', deliveries: [{ quantity: 9000 }] }
     });
   });
 
@@ -277,7 +276,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     });
   });
 
-  it('an earlier date goes to approval: the early allowance is 0 days (BL-56)', async () => {
+  it('an earlier date goes to approval (no early allowance; CLO-4 BR-05)', async () => {
     const needDate = /** @type {import('../types').CallOff} */ (callOffStore.get('co-0003'))
       .needDate;
     const dayBefore = new Date(Date.parse(`${needDate}T00:00:00.000Z`) - 86_400_000)

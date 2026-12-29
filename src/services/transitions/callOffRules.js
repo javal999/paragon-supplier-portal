@@ -23,8 +23,7 @@ import { ANTICIPATION_DAYS, DRIFT_COUNT } from '../chase/deliveryChase';
 /** @import { WorkingCalendar } from '@lib/workingCalendar' */
 import { addWorkingDays, documentInstant } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
-/** @import { CallOffTolerance } from './callOffTolerance' */
-import { callOffConfirmWorkingDays, callOffTolerance } from './callOffTolerance';
+import { callOffConfirmWorkingDays } from './callOffTolerance';
 import { callOffLines, callOffLineQty } from './callOffLines';
 
 const DAY_MS = 86_400_000;
@@ -329,28 +328,25 @@ export function proposedDeliveries(callOff, kind, input) {
 }
 
 /**
- * What the tolerance rule found in one confirmation (BR-03, CR-05 as revised on
- * 2026-09-21). Each finding names the rule that applied and whether it sends
- * the confirmation to the planner, so both call-off screens can show the rule
- * AND its reason from the same derivation the verb uses.
+ * What the confirmation rule found (CLO-4 BR-05, BL-463a — CR-05 and its
+ * tolerance are retired). Each finding names the difference and whether it
+ * sends the confirmation to the planner, so both call-off screens can show the
+ * rule AND its reason from the same derivation the verb uses.
  *
- * · `asRequested` — the released quantity on the need date.
- * · `overWithin`  — over the released quantity, within the 5% allowance.
- * · `overBeyond`  — more than 5% over: waits for the planner.
- * · `short`       — less than released: a partial delivery, accepted and kept
- *                   visible, never a reason to wait.
- * · `late`        — a delivery after the need date: always waits for the planner.
- * · `early`       — a delivery before the need date, beyond the early allowance
- *                   (0 days, decided with BL-56): waits for the planner.
+ * · `asRequested` — exactly the released quantity on the need date.
+ * · `over`        — more than the released quantity: waits for the planner.
+ * · `short`       — less than the released quantity: waits for the planner.
+ * · `late`        — a delivery after the need date: waits for the planner.
+ * · `early`       — a delivery before the need date: waits for the planner.
+ * · `split`       — an answer in several deliveries: always waits for the planner.
  */
-/** @typedef {'asRequested' | 'overWithin' | 'overBeyond' | 'short' | 'late' | 'early'} ToleranceFindingKind */
+/** @typedef {'asRequested' | 'over' | 'short' | 'late' | 'early' | 'split'} ToleranceFindingKind */
 
 /**
  * `qty`:  Quantity over or short of the released quantity.
  * `pct`:  That quantity as a percentage of the released quantity (display only; the decision is exact).
  * `days`:  For `late` / `early`: the largest number of days off the need date.
  * `date`:  For `late` / `early`: the delivery date furthest from the need date.
- * `limit`:  The limit the finding was measured against (percent, or days for `early`).
  *
  * @typedef {{
  *   readonly kind: ToleranceFindingKind;
@@ -359,14 +355,13 @@ export function proposedDeliveries(callOff, kind, input) {
  *   readonly pct?: number;
  *   readonly days?: number;
  *   readonly date?: string;
- *   readonly limit?: number;
  * }} ToleranceFinding
  */
 
-/** Where a confirmation falls against the tolerances (BR-03). */
+/** Where a confirmation falls against the rule (CLO-4 BR-05). */
 /**
- * `within`:  Accepted automatically — nothing needs the planner.
- * `short`:  A shortfall: a visible partial delivery, which does NOT make `within` false.
+ * `within`:  Accepted automatically — exactly the requested quantity on the need date, one delivery.
+ * `short`:  A shortfall: waits for the planner like any other difference.
  *
  * @typedef {{
  *   readonly within: boolean;
@@ -386,22 +381,19 @@ export function proposedDeliveries(callOff, kind, input) {
 const pctOf = (part, whole) => Math.round((part / whole) * 10_000) / 100;
 
 /**
+ * CLO-4 BR-05 (BL-463a) — no tolerance. Exactly the requested quantity on the
+ * need date, in one delivery, is accepted at once. Any other quantity or date,
+ * higher or lower, earlier or later, waits for the planner; an answer in
+ * several deliveries always waits (task 13A changes how several deliveries are
+ * answered).
  * @param {Pick<CallOff, 'quantity' | 'needDate'>} callOff
  * @param {readonly CallOffDelivery[]} deliveries
- * @param {CallOffTolerance} [tol]
  * @returns {ToleranceCheck}
  */
-export function checkTolerance(
-  callOff,
-  deliveries,
-  // Read at every call (BL-32): a default parameter is evaluated per call, so
-  // the administrator's value in force decides, never a copy taken at load.
-  tol = callOffTolerance()
-) {
+export function checkTolerance(callOff, deliveries) {
   const total = deliveries.reduce((s, d) => s + d.quantity, 0);
   const over = total - callOff.quantity;
-  // Exact comparison, no floating-point multiply: over / quantity > pct / 100.
-  const overQty = over > 0 && over * 100 > tol.overPct * callOff.quantity;
+  const overQty = over > 0;
   const short = over < 0;
   const byDate = [...deliveries].sort((a, b) => a.date.localeCompare(b.date));
   const latest = byDate[byDate.length - 1]?.date ?? callOff.needDate;
@@ -409,42 +401,34 @@ export function checkTolerance(
   const lateBy = Math.max(0, daysBetween(callOff.needDate, latest));
   const earlyBy = Math.max(0, daysBetween(earliest, callOff.needDate));
   const late = lateBy > 0;
-  const early = earlyBy > tol.earlyDays;
+  const early = earlyBy > 0;
+  const split = deliveries.length > 1;
 
   /** @type {ToleranceFinding[]} */
   const findings = [];
   if (over > 0) {
     findings.push({
-      kind: overQty ? 'overBeyond' : 'overWithin',
-      needsApproval: overQty,
+      kind: 'over',
+      needsApproval: true,
       qty: over,
-      pct: pctOf(over, callOff.quantity),
-      limit: tol.overPct
+      pct: pctOf(over, callOff.quantity)
     });
   }
   if (short) {
     findings.push({
       kind: 'short',
-      needsApproval: false,
+      needsApproval: true,
       qty: -over,
       pct: pctOf(-over, callOff.quantity)
     });
   }
   if (late) findings.push({ kind: 'late', needsApproval: true, days: lateBy, date: latest });
-  if (earlyBy > 0) {
-    // An earlier date inside the allowance is accepted and says so; with the
-    // placeholder at 0 days (BL-56) every earlier date needs approval.
-    findings.push({
-      kind: 'early',
-      needsApproval: early,
-      days: earlyBy,
-      date: earliest,
-      limit: tol.earlyDays
-    });
-  }
+  if (early) findings.push({ kind: 'early', needsApproval: true, days: earlyBy, date: earliest });
+  if (split) findings.push({ kind: 'split', needsApproval: true });
   if (findings.length === 0) findings.push({ kind: 'asRequested', needsApproval: false });
 
-  return { within: !overQty && !late && !early, overQty, short, early, late, findings };
+  const within = !findings.some((f) => f.needsApproval);
+  return { within, overQty, short, early, late, findings };
 }
 
 /**
@@ -734,25 +718,19 @@ function earlierAsns(callOffId, asns, asn) {
  * · Quantity, per material: the call-off's shipped total (its earlier shipped
  *   ASNs plus this one) against the agreed total — the approved deliveries,
  *   so a call-off confirmed with changes or re-agreed is compared with what
- *   was agreed, not the original release (edge case 5). Over by more than
- *   `callOff.overPct` warns; under warns only once the ASN is marked final.
+ *   was agreed, not the original release (edge case 5). Any quantity over the
+ *   agreed total warns; under warns only once the ASN is marked final
+ *   (CLO-4 BR-06, BL-463a — no tolerance).
  * · Date: the ETA against the agreed delivery this ASN fills (deliveries fill
- *   in date order, as `isAtRisk` reads them). Earlier than the agreed date
- *   minus `callOff.earlyAllowanceDays` warns; any day later warns.
+ *   in date order, as `isAtRisk` reads them). Any date that differs, earlier
+ *   or later, warns.
  * · Material: an ASN line whose material is not the call-off's.
  * @param {CallOff} callOff
  * @param {readonly ASN[]} asns
  * @param {AsnForCallOffCheck} asn
- * @param {CallOffTolerance} [tol]
  * @returns {CallOffWarning[]}
  */
-export function callOffWarnings(
-  callOff,
-  asns,
-  asn,
-  // Read at every call (BL-32), as `checkTolerance` does.
-  tol = callOffTolerance()
-) {
+export function callOffWarnings(callOff, asns, asn) {
   /** @type {CallOffWarning[]} */
   const out = [];
   const callOffNumber = callOff.callOffNumber;
@@ -776,11 +754,11 @@ export function callOffWarnings(
   const slots = [...approvedDeliveries(callOff)].sort((a, b) => a.date.localeCompare(b.date));
   const agreed = slots.reduce((s, d) => s + d.quantity, 0);
   const diff = shipped - agreed;
-  // Exact comparison, as CR-05's: diff / agreed > pct / 100.
-  if (diff > 0 && diff * 100 > tol.overPct * agreed) {
+  // CLO-4 BR-06 — any quantity above the agreed total warns (no tolerance).
+  if (diff > 0) {
     out.push({
       kind: 'qtyOver',
-      detail: { callOffNumber, shipped, agreed, pct: pctOf(diff, agreed), limit: tol.overPct }
+      detail: { callOffNumber, shipped, agreed, pct: pctOf(diff, agreed) }
     });
   }
   if (diff < 0 && asn.callOffFinal === true) {
@@ -796,10 +774,10 @@ export function callOffWarnings(
     const days = daysBetween(slot.date, eta);
     if (days > 0) {
       out.push({ kind: 'late', detail: { callOffNumber, eta, agreedDate: slot.date, days } });
-    } else if (-days > tol.earlyDays) {
+    } else if (days < 0) {
       out.push({
         kind: 'early',
-        detail: { callOffNumber, eta, agreedDate: slot.date, days: -days, limit: tol.earlyDays }
+        detail: { callOffNumber, eta, agreedDate: slot.date, days: -days }
       });
     }
   }
@@ -856,13 +834,12 @@ export function unlinkedCallOffWarning(poLine, callOffs, asn) {
  * @param {AsnForCallOffCheck} asn
  * @param {readonly Pick<CallOffView, 'callOff' | 'delivery'>[]} views
  * @param {readonly ASN[]} asns
- * @param {CallOffTolerance} [tol]
  * @returns {CallOffWarning[]}
  */
-export function asnCallOffWarnings(asn, views, asns, tol = callOffTolerance()) {
+export function asnCallOffWarnings(asn, views, asns) {
   if (asn.callOffId) {
     const c = views.find((v) => v.callOff.id === asn.callOffId)?.callOff;
-    return c ? callOffWarnings(c, asns, asn, tol) : [];
+    return c ? callOffWarnings(c, asns, asn) : [];
   }
   const open = views.filter(isOpenCallOff).map((v) => v.callOff);
   const lines = /** @type {Map<string, Pick<POLineItem, 'id' | 'materialCode'>>} */ (new Map());

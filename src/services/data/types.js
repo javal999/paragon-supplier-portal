@@ -2115,7 +2115,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `callOffNumber`:  The call-off the ASN ships.
  * `shipped`:  qtyOver / qtyUnder — the call-off's shipped total (earlier ASNs plus this one) and agreed total.
  * `pct`:  qtyOver / qtyUnder — the difference as a percentage of the agreed total.
- * `limit`:  qtyOver — `callOff.overPct`; early — `callOff.earlyAllowanceDays`.
  * `eta`:  early / late — the ASN's ETA and the agreed date it was compared with.
  * `materialCode`:  material / unlinked — the ASN line's material.
  * `expectedMaterial`:  material — the call-off's material.
@@ -2126,7 +2125,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   readonly shipped?: number;
  *   readonly agreed?: number;
  *   readonly pct?: number;
- *   readonly limit?: number;
  *   readonly eta?: string;
  *   readonly agreedDate?: string;
  *   readonly days?: number;

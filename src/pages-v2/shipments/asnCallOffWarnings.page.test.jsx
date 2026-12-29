@@ -73,7 +73,7 @@ describe('supplier — the call-off warnings before submit (MR-6 BR-10, BR-12)',
 
     const warnings = await screen.findByTestId('asn-wizard-warnings');
     expect(warnings).toHaveTextContent(
-      'Quantity 11,000 vs 10,000 called off on CO-2026-0006 (+10%; allowance 5%)'
+      'Quantity 11,000 vs 10,000 called off on CO-2026-0006 (+10%)'
     );
 
     fireEvent.click(screen.getByRole('checkbox'));
@@ -191,9 +191,7 @@ describe('planner — "Mismatch" with the current figures, and "not in declared 
     });
     const marker = await screen.findByTestId(`asn-mismatch-${asnNumber}`);
     expect(marker).toHaveTextContent('Mismatch');
-    expect(marker).toHaveTextContent(
-      'Quantity 11,000 vs 10,000 called off on CO-2026-0006 (+10%; allowance 5%)'
-    );
+    expect(marker).toHaveTextContent('Quantity 11,000 vs 10,000 called off on CO-2026-0006 (+10%)');
     expect(screen.getByTestId(`asn-not-declared-${asnNumber}-${MAT}`)).toHaveTextContent(
       'Not in declared stock'
     );

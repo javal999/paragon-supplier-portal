@@ -280,7 +280,7 @@ describe('Supplier Call-offs page (REQ-E09-03, REQ-E09-04)', () => {
       target: { value: '2026-09-09' }
     });
     expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent(
-      'Outside tolerance'
+      'Differs from the request'
     );
     fireEvent.click(panel().getByRole('button', { name: 'Send confirmation' }));
     await waitFor(() =>
@@ -291,14 +291,16 @@ describe('Supplier Call-offs page (REQ-E09-03, REQ-E09-04)', () => {
     );
   });
 
-  it('confirm as requested is within tolerance', async () => {
+  it('confirm as requested matches the request', async () => {
     renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER });
     fireEvent.click(
       within(await screen.findByTestId('supplier-calloff-row-co-0003')).getByRole('button', {
         name: /Respond/
       })
     );
-    expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent('Within tolerance');
+    expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent(
+      'Matches the request'
+    );
     fireEvent.click(panel().getByRole('button', { name: 'Send confirmation' }));
     await waitFor(() =>
       expect(
@@ -379,38 +381,42 @@ describe('CR-05 on the screens — the applied rule and its reason (BL-47)', () 
   const typeQty = (value) =>
     fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value } });
 
-  it('supplier, before sending: exactly +5% is within, and the rule says why', async () => {
+  it('supplier, before sending: exactly +5% waits for PTI, and the rule says why (CLO-4 BR-05)', async () => {
     await respondTo('co-0003'); // 15,000 PCS
     typeQty('15750');
-    expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent('Within tolerance');
+    expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent(
+      'Differs from the request'
+    );
     expect(panel().getByTestId('supplier-calloff-tolerance-rule')).toHaveTextContent(
-      '750 PCS over the requested quantity (5%). Up to 5% over is accepted automatically.'
+      '750 PCS over the requested quantity (5%). Any difference from the request waits for PTI approval.'
     );
   });
 
-  it('supplier, before sending: one unit beyond +5% is outside, and the rule says PTI must approve', async () => {
+  it('supplier, before sending: one unit beyond +5% also waits, and the rule says PTI must approve', async () => {
     await respondTo('co-0003');
     typeQty('15751');
     expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent(
-      'Outside tolerance'
+      'Differs from the request'
     );
     expect(panel().getByTestId('supplier-calloff-tolerance-rule')).toHaveTextContent(
-      'More than 5% over needs PTI approval.'
+      '751 PCS over the requested quantity (5.01%). Any difference from the request waits for PTI approval.'
     );
   });
 
-  it('supplier, before sending: a shortfall is within — a partial delivery that stays visible', async () => {
+  it('supplier, before sending: a shortfall waits too and is shown as a partial delivery', async () => {
     await respondTo('co-0003');
     typeQty('9000');
-    expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent('Within tolerance');
+    expect(panel().getByTestId('supplier-calloff-tolerance')).toHaveTextContent(
+      'Differs from the request'
+    );
     expect(panel().getByTestId('supplier-calloff-tolerance-rule')).toHaveTextContent(
-      '6,000 PCS short of the requested quantity (40%). Accepted as a partial delivery'
+      '6,000 PCS short of the requested quantity (40%). A shortfall waits for PTI approval.'
     );
     fireEvent.click(panel().getByRole('button', { name: 'Send confirmation' }));
     await waitFor(() =>
       expect(callOffStore.get('co-0003')).toMatchObject({
         status: 'Confirmed with Changes',
-        confirmation: { approval: 'auto' }
+        confirmation: { approval: 'awaiting' }
       })
     );
   });
@@ -423,7 +429,7 @@ describe('CR-05 on the screens — the applied rule and its reason (BL-47)', () 
     );
     fireEvent.click(within(row).getByRole('button', { name: /Review/ }));
     expect(panel().getByTestId('calloff-tolerance-applied')).toHaveTextContent(
-      'A later date always needs PTI approval.'
+      'A later date waits for PTI approval.'
     );
   });
 

@@ -38,6 +38,7 @@ import {
   effectiveIn,
   groupOverrideKey,
   isAddressableSettingKey,
+  isRetiredSettingKey,
   sectionOfKey,
   settingRefusal,
   staleOverrideKey,
@@ -98,6 +99,8 @@ function replay(rows) {
   const rejected = [];
   for (const [i, row] of rows.entries()) {
     const r = /** @type {Record<string, unknown> | null} */ (row);
+    // BL-463a — a value saved for a retired setting is ignored, not refused.
+    if (r && typeof r === 'object' && isRetiredSettingKey(r.key)) continue;
     if (
       !r ||
       typeof r !== 'object' ||
