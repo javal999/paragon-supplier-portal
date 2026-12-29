@@ -157,7 +157,10 @@ const DispatchSection = ({
   };
   const firstDraft = deliveries[0]?.asns.find((a) => a.status === 'Draft');
   const showForm = chosen !== undefined && isMarkable(chosen);
-  const waitsForPti = deliveries.some((d) => d.state === 'shortfall');
+  // BL-492 — a delivery shipped short with an open rest: the supplier reads
+  // that PTI is informed, that the rest can ship now, and that PTI can still
+  // close it. It does not wait for a decision of PTI.
+  const shortOpen = deliveries.some((d) => d.shippedQty > 0 && d.remainingQty > 0);
   // BL-463b — a delivery without batch data asks for it first (BatchDataSection),
   // and the mark step says so rather than offering "Mark as shipped".
   const firstNeedsBatch = deliveries.find(
@@ -203,13 +206,13 @@ const DispatchSection = ({
       ) : held ? (
         <>
           {showForm && <p className="text-xs text-text-tertiary">{t('co.markShipped.intro')}</p>}
-          {waitsForPti && (
-            <p className="text-sm text-text-secondary" data-testid="calloff-mark-waits-pti">
-              {t('co.markShipped.waitsForPti')}
+          {shortOpen && (
+            <p className="text-sm text-text-secondary" data-testid="calloff-mark-short-shipment">
+              {t('co.markShipped.shortShipment')}
             </p>
           )}
           {!showForm &&
-            !waitsForPti &&
+            !shortOpen &&
             !needsBatch &&
             !deliveries.some((d) => d.state === 'draft') && (
               <p className="text-sm text-text-secondary" data-testid="calloff-mark-done">

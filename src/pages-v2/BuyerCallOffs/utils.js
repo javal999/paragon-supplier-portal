@@ -39,7 +39,7 @@ export const needsAction = (v) =>
   v.confirmation === 'Escalated' ||
   v.delivery === 'atRisk';
 
-/** @typedef {'all' | 'awaitingApproval' | 'escalated' | 'atRisk' | 'drift'} StatusFilter */
+/** @typedef {'all' | 'awaitingApproval' | 'escalated' | 'atRisk' | 'drift' | 'shortfall'} StatusFilter */
 
 /**
  * @typedef {| { kind: 'new'; poId: string; lineId: string }

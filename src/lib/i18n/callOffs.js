@@ -18,6 +18,9 @@ export const callOffsEn = {
   'co.pti.filter.escalated': 'Escalated',
   'co.pti.filter.atRisk': 'At risk',
   'co.pti.filter.drift': 'Delivery drift',
+  // BL-492 — the planner's heads-up: call-offs with a delivery shipped short
+  // that PTI has not answered "Wait for the rest" for.
+  'co.pti.filter.shortfall': 'Short shipments',
   'co.pti.filter.empty': 'No call-offs match this filter right now.',
   'co.sup.filter.toConfirm': 'Awaiting your confirmation',
   'co.sup.filter.dueSoon': 'Due soon, no notice',
@@ -498,7 +501,6 @@ export const callOffsEn = {
   'co.deliveryState.readyToShip': 'Ready to ship',
   'co.deliveryState.draft': 'Draft ASN',
   'co.deliveryState.shipped': 'Shipped',
-  'co.deliveryState.shortfall': 'Shipped short',
   'co.deliveryState.waitingRest': 'Waiting for the rest',
   'co.deliveryState.closed': 'Rest closed',
   'co.deliveryState.received': 'Received',
@@ -511,8 +513,8 @@ export const callOffsEn = {
   'co.markShipped.forDelivery': 'Mark as shipped — delivery {{n}}',
   'co.markShipped.delivery': 'Delivery',
   'co.markShipped.allShipped': 'This call-off is shipped. It needs no other ASN.',
-  'co.markShipped.waitsForPti':
-    'You shipped less than agreed. PTI decides whether to wait for the rest or to close it.',
+  'co.markShipped.shortShipment':
+    'You shipped less than agreed. PTI is informed: you can ship the rest now, and PTI can still close it.',
   'co.markShipped.deliveryOption': 'Delivery {{n}} · {{quantity}} {{uom}} · {{date}}',
   'co.respond.addDelivery': 'Add delivery',
   'co.respond.removeDelivery': 'Remove delivery',
@@ -582,6 +584,7 @@ export const callOffsId = {
   'co.pti.filter.escalated': 'Dieskalasi',
   'co.pti.filter.atRisk': 'Berisiko',
   'co.pti.filter.drift': 'Pergeseran pengiriman',
+  'co.pti.filter.shortfall': 'Pengiriman kurang',
   'co.pti.filter.empty': 'Tidak ada call-off yang cocok dengan filter ini saat ini.',
   'co.sup.filter.toConfirm': 'Menunggu konfirmasi Anda',
   'co.sup.filter.dueSoon': 'Segera jatuh tempo, belum ada pemberitahuan',
@@ -1048,7 +1051,6 @@ export const callOffsId = {
   'co.deliveryState.readyToShip': 'Siap dikirim',
   'co.deliveryState.draft': 'Draf ASN',
   'co.deliveryState.shipped': 'Dikirim',
-  'co.deliveryState.shortfall': 'Dikirim kurang',
   'co.deliveryState.waitingRest': 'Menunggu sisanya',
   'co.deliveryState.closed': 'Sisa ditutup',
   'co.deliveryState.received': 'Diterima',
@@ -1061,8 +1063,8 @@ export const callOffsId = {
   'co.markShipped.forDelivery': 'Tandai sudah dikirim — pengiriman {{n}}',
   'co.markShipped.delivery': 'Pengiriman',
   'co.markShipped.allShipped': 'Call-off ini sudah dikirim. Tidak perlu ASN lain.',
-  'co.markShipped.waitsForPti':
-    'Anda mengirim kurang dari yang disepakati. PTI memutuskan untuk menunggu sisanya atau menutupnya.',
+  'co.markShipped.shortShipment':
+    'Anda mengirim kurang dari yang disepakati. PTI sudah diberi tahu: Anda dapat mengirim sisanya sekarang, dan PTI masih dapat menutupnya.',
   'co.markShipped.deliveryOption': 'Pengiriman {{n}} · {{quantity}} {{uom}} · {{date}}',
   'co.respond.addDelivery': 'Tambah pengiriman',
   'co.respond.removeDelivery': 'Hapus pengiriman',

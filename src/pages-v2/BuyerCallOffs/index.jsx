@@ -202,7 +202,14 @@ const BuyerCallOffs = () => {
   // umbrella rows that match.
   useUrlEnumParam(
     'status',
-    /** @type {StatusFilter[]} */ (['all', 'awaitingApproval', 'escalated', 'atRisk', 'drift']),
+    /** @type {StatusFilter[]} */ ([
+      'all',
+      'awaitingApproval',
+      'escalated',
+      'atRisk',
+      'drift',
+      'shortfall'
+    ]),
     setStatusFilter
   );
   const { drilledViews, allSections, sections } = useCallOffSections({
@@ -285,6 +292,8 @@ const BuyerCallOffs = () => {
   const escalated = views.filter((v) => v.confirmation === 'Escalated').length;
   const atRisk = views.filter((v) => v.delivery === 'atRisk').length;
   const drift = deliveryDrift(views);
+  // BL-492 — call-offs with a delivery shipped short that needs PTI's attention.
+  const shortShipments = views.filter((v) => v.deliveries.some((d) => d.shortfallHeadsUp)).length;
   // CAP-9 BR-04 — the run-out per blanket PO line, and the supplier × material
   // groups running out (within a PO drill-through, the group that PO is in).
   const runOuts = runOutQuery.data?.items ?? [];
@@ -623,6 +632,7 @@ const BuyerCallOffs = () => {
               escalated={escalated}
               atRisk={atRisk}
               driftCount={drift.length}
+              shortShipments={shortShipments}
             />
 
             <div className="space-y-6">

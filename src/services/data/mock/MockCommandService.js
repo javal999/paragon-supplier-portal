@@ -110,8 +110,9 @@ import {
   poNumberOf,
   openBatches,
   deliveryAsnRefusal,
+  deliveryShipmentRefusal,
+  callOffAsnQuantity,
   deliveryBatches,
-  shortfallDecisionFor,
   deliveryAsns,
   movedDeliveries,
   deliveryShippedQty,
@@ -1568,6 +1569,22 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
     if (seen.has(batchKey))
       return { ok: false, reason: `line ${i + 1}: batch given twice (${line.materialCode})` };
     seen.add(batchKey);
+  }
+  // BL-492 — once a call-off delivery has shipped, nobody can ship more than
+  // the quantity still open on it; a delivery whose rest is closed (or that is
+  // fully shipped) takes no ASN. Checked on create and on submit, so a draft
+  // opened for the rest before "Close the rest" is refused at submit.
+  if (callOff) {
+    const deliveryId = nonBlank(payload.deliveryId) ?? (asn ? asnDeliveryId(asn) : undefined);
+    const asnQty = callOffAsnQuantity(callOff, lines);
+    const deliveryRefusal = deliveryShipmentRefusal(
+      callOff,
+      deliveryId,
+      asnStore.all(),
+      asnQty,
+      asn?.asnNumber
+    );
+    if (deliveryRefusal) return { ok: false, reason: deliveryRefusal };
   }
   return { ok: true };
 });
@@ -3599,6 +3616,18 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_DISPATCH_VALID, ({ entityId, payload }) => {
   }
   if (!isPositiveQty(payload.quantity))
     return { ok: false, reason: 'quantity must be greater than zero' };
+  // BL-492 — Mark as shipped follows the same rule as Create ASN: the rest of a
+  // short delivery ships no more than the quantity still open on it. A notice
+  // that names an existing ASN skips this rule.
+  if (!nonBlank(payload.asnNumber)) {
+    const qtyRefusal = deliveryShipmentRefusal(
+      c,
+      payload.deliveryId,
+      asnStore.all(),
+      payload.quantity
+    );
+    if (qtyRefusal) return { ok: false, reason: qtyRefusal };
+  }
   if (nonBlank(payload.asnNumber)) {
     const asn = asnStore.get(String(payload.asnNumber));
     const poNumber = callOffLines(c)[0]?.poNumber ?? '';
@@ -3647,19 +3676,14 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_BATCH_VALID, ({ entityId, payload }) => {
   }
   const shipped = deliveryShippedQty(c, entry.id, asnStore.all());
   const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
-  if (shipped > 0) {
-    if (remaining <= 0) {
-      return {
-        ok: false,
-        reason: `BATCH_LOCKED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped; its batch data can no longer change`
-      };
-    }
-    if (shortfallDecisionFor(c, entry.id)?.decision !== 'wait') {
-      return {
-        ok: false,
-        reason: `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.seq + 1} of ${c.callOffNumber}; PTI must choose Wait for the rest or Close the rest before the rest can take batch data`
-      };
-    }
+  if (shipped > 0 && remaining <= 0) {
+    return {
+      ok: false,
+      reason:
+        (entry.closedQuantity ?? 0) > 0
+          ? `BATCH_LOCKED: the rest of delivery ${entry.seq + 1} of ${c.callOffNumber} is closed; its batch data can no longer change`
+          : `BATCH_LOCKED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped; its batch data can no longer change`
+    };
   }
   const refusal = callOffBatchRefusal({
     deliveryNo: entry.seq + 1,
