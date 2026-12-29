@@ -2,6 +2,7 @@
 /** @import { TFunction } from 'i18next' */
 /** @import { useEnumLabel } from '@hooks/useEnumLabel' */
 /** @import { GoodsReceipt, Supplier } from '@services/data/types' */
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import { ChevronRight } from 'lucide-react';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
@@ -9,12 +10,14 @@ import TableRow from '@components/ui-v2/TableRow';
 import TableCell from '@components/ui-v2/TableCell';
 import StatusPill from '@components/ui-v2/StatusPill';
 import Data from '@components/ui-v2/Data';
+import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
 import { COUNTRY_FLAG, STATUS_VARIANT } from '../const';
 import { formatDate } from '../utils';
 
 /**
  * @typedef {object} GoodsReceiptTableProps
  * @property {GoodsReceipt[]} filtered The rows after tab, date and search filters.
+ * @property {ReadonlyMap<string, LineMatch>} matchByGrId BL-473 — the item a search matched on each row (when the document text did not match).
  * @property {Map<string, Supplier>} supplierById Supplier lookup, for the country line.
  * @property {(id: string) => void} onSelect Opens a GR in the side panel.
  * @property {TFunction} t
@@ -28,7 +31,7 @@ import { formatDate } from '../utils';
  * `BuyerGoodsReceipt.jsx` by the Phase 5 page split (no behaviour change).
  * @type {React.FC<GoodsReceiptTableProps>}
  */
-const GoodsReceiptTable = ({ filtered, supplierById, onSelect, t, el }) => (
+const GoodsReceiptTable = ({ filtered, matchByGrId, supplierById, onSelect, t, el }) => (
   <div className="border border-border-subtle rounded-lg bg-white overflow-hidden">
     <Table>
       <TableHeader>
@@ -63,6 +66,10 @@ const GoodsReceiptTable = ({ filtered, supplierById, onSelect, t, el }) => (
                     {t('oc.drill.receipt.withoutAsn')}
                   </span>
                 )}
+                <MatchedItemNote
+                  match={matchByGrId.get(g.id) ?? null}
+                  testId={`buyer-gr-match-${g.id}`}
+                />
               </TableCell>
               <TableCell>
                 <div className="text-sm text-text-primary">{g.supplierName}</div>

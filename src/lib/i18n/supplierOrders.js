@@ -28,6 +28,9 @@ export const supplierOrdersEn = {
   // IA P-11 — the page title is the menu label.
   'supplierOrders.header.title': 'Purchase orders',
   'supplierOrders.header.subtitle': 'Purchase orders received from Paragon Corp — {{supplier}}.',
+  // — BL-473 — one search box: PO number and items —
+  'supplierOrders.search.placeholder': 'Search by PO number, material or trade name…',
+  'supplierOrders.search.label': 'Search orders by PO number, material or trade name',
   // — Meta line —
   'supplierOrders.meta.orders.one': '{{count}} order',
   'supplierOrders.meta.orders.other': '{{count}} orders',
@@ -173,6 +176,9 @@ export const supplierOrdersId = {
   // — Page header —
   'supplierOrders.header.title': 'Pesanan pembelian',
   'supplierOrders.header.subtitle': 'Pesanan pembelian diterima dari Paragon Corp — {{supplier}}.',
+  // — BL-473 — satu kotak cari: nomor PO dan item —
+  'supplierOrders.search.placeholder': 'Cari berdasarkan nomor PO, material, atau nama dagang…',
+  'supplierOrders.search.label': 'Cari pesanan berdasarkan nomor PO, material, atau nama dagang',
   // — Meta line —
   'supplierOrders.meta.orders.one': '{{count}} pesanan',
   'supplierOrders.meta.orders.other': '{{count}} pesanan',

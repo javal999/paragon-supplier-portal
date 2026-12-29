@@ -4,13 +4,20 @@
 /** @import { ASN, CallOffWarning, Supplier } from '@services/data/types' */
 /** @import { ShipmentDisplayState } from '@services/data/shipmentDisplayState' */
 /** @import { useModeLabel } from '@hooks/useModeLabel' */
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import ShipmentRow from './ShipmentRow';
 
 /**
+ * @typedef {object} ShipmentTableRow
+ * @property {Shipment} shipment
+ * @property {LineMatch | null} match  BL-473 — the item a search matched, when an item is what found the row.
+ */
+
+/**
  * @typedef {object} ShipmentsTableProps
- * @property {Shipment[]} filtered  The rows left after the PO drill, tab, mode and search filters.
+ * @property {ShipmentTableRow[]} filtered  The rows left after the PO drill, tab, mode and search filters.
  * @property {Map<string, Supplier>} supplierById
  * @property {Map<string, { asn: ASN; warnings: CallOffWarning[] }>} asnByNumber
  *   Each ASN with its CURRENT call-off warnings (MR-6 BR-12).
@@ -42,10 +49,11 @@ const ShipmentsTable = ({ filtered, supplierById, asnByNumber, displayOf, onSele
         <TableHeaderCell> </TableHeaderCell>
       </TableHeader>
       <tbody>
-        {filtered.map((s) => (
+        {filtered.map(({ shipment: s, match }) => (
           <ShipmentRow
             key={s.id}
             s={s}
+            match={match}
             sup={supplierById.get(s.supplierId)}
             asnEntry={asnByNumber.get(s.asnNumber)}
             displayOf={displayOf}

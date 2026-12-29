@@ -18,6 +18,12 @@ import { useASNs, useShipments, useSuppliers } from '@services/query/hooks';
 import { useCallOffViews } from '../callOffs/callOffDisplay';
 import { asnCallOffWarnings } from '@services/transitions/callOffRules';
 import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import {
+  bestLineMatch,
+  documentNumberMatches,
+  useMaterialMatcher
+} from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import AsnShelfLifeExceptions from '../shipments/AsnShelfLifeExceptions';
 import PageMetaLine from '@components/ui-v2/PageMetaLine';
 import ProvenanceMarker from '@components/ui-v2/ProvenanceMarker';
@@ -77,6 +83,9 @@ const BuyerShipments = () => {
   // MR-6 BR-12 (edge case 6) — the planner's "Mismatch" marker is the CURRENT
   // comparison with the call-off, recomputed on read, never the stored copy.
   const { views: callOffViewList } = useCallOffViews();
+  // BL-473 — the one search box also reads each row's lines (material code,
+  // material name, or its supplier's trade name).
+  const matchOf = useMaterialMatcher();
   const asnByNumber = useMemo(() => {
     const all = asnsQuery.data?.items ?? [];
     return new Map(
@@ -140,23 +149,32 @@ const BuyerShipments = () => {
 
   const drilledPo = drilledPoNumber(drill);
   const filtered = useMemo(() => {
-    return shipments.filter((s) => {
-      if (drilledPo !== null && s.poNumber !== drilledPo) return false;
-      if (!matchesGroup(displayOf(s), tab)) return false;
-      if (selectedModes.length > 0 && !selectedModes.includes(s.mode)) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        if (
-          !s.asnNumber.toLowerCase().includes(q) &&
-          !s.poNumber.toLowerCase().includes(q) &&
-          !s.supplierName.toLowerCase().includes(q) &&
-          !s.trackingNumber.toLowerCase().includes(q)
-        )
-          return false;
+    const q = search.trim();
+    /** @type {Array<{ shipment: Shipment; match: LineMatch | null }>} */
+    const out = [];
+    for (const s of shipments) {
+      if (drilledPo !== null && s.poNumber !== drilledPo) continue;
+      if (!matchesGroup(displayOf(s), tab)) continue;
+      if (selectedModes.length > 0 && !selectedModes.includes(s.mode)) continue;
+      if (q !== '') {
+        if (documentNumberMatches(q, [s.asnNumber, s.poNumber, s.supplierName, s.trackingNumber])) {
+          out.push({ shipment: s, match: null });
+          continue;
+        }
+        const hit = bestLineMatch(
+          q,
+          s.lineItems.map((li) => ({ code: li.materialCode, description: li.description })),
+          s.supplierId,
+          matchOf
+        );
+        if (hit === null) continue;
+        out.push({ shipment: s, match: hit });
+        continue;
       }
-      return true;
-    });
-  }, [shipments, tab, selectedModes, search, drilledPo, displayOf]);
+      out.push({ shipment: s, match: null });
+    }
+    return out;
+  }, [shipments, tab, selectedModes, search, drilledPo, displayOf, matchOf]);
 
   // IA P-08 — Home's "Inbound shipments to receive" counts ASNs, not shipment
   // rows, so `?asns=toReceive` lists exactly those ASNs (the same predicate,
@@ -191,6 +209,32 @@ const BuyerShipments = () => {
     }
     return out;
   }, [asnsQuery.data, shipments, drilledPo]);
+
+  // BL-473 — the same one search box filters the hub ASN block as well as the
+  // sample shipments table: an ASN, PO, supplier or tracking number, or a
+  // material of its lines (matched on that ASN's own supplier's trade name).
+  const hubAsnRows = useMemo(() => {
+    const q = search.trim();
+    if (q === '')
+      return hubAsns.map((asn) => ({ asn, match: /** @type {LineMatch | null} */ (null) }));
+    /** @type {Array<{ asn: import('@services/data/types').ASN; match: LineMatch | null }>} */
+    const out = [];
+    for (const a of hubAsns) {
+      const supplierName = supplierById.get(a.supplierId)?.name ?? '';
+      if (documentNumberMatches(q, [a.asnNumber, a.poReference, a.trackingNumber, supplierName])) {
+        out.push({ asn: a, match: null });
+        continue;
+      }
+      const hit = bestLineMatch(
+        q,
+        (a.lineItems ?? []).map((li) => ({ code: li.materialCode, description: li.description })),
+        a.supplierId,
+        matchOf
+      );
+      if (hit !== null) out.push({ asn: a, match: hit });
+    }
+    return out;
+  }, [hubAsns, search, supplierById, matchOf]);
 
   /** @param {ShipmentMode} m */
   const toggleMode = (m) => {
@@ -308,7 +352,7 @@ const BuyerShipments = () => {
       </div>
 
       {/* BL-476 — the ASNs suppliers submitted or cancelled in the hub. */}
-      <HubAsnSection asns={hubAsns} supplierById={supplierById} />
+      <HubAsnSection asns={hubAsnRows} hasAny={hubAsns.length > 0} supplierById={supplierById} />
 
       {/* BR-04 / AC-02 — the filter is visible, and the way back is offered. */}
       <PoFilterBanner drill={drill} persona="buyer" count={drilledAsns.length} />
