@@ -63,7 +63,7 @@ const typeSoh = (value) =>
   fireEvent.change(screen.getByTestId(`da-confirm-soh-${CODE}`), { target: { value } });
 
 describe('PSC-1 AC-01 · the Friday publication and both deadlines', () => {
-  it('shows the publication and the Wednesday confirmation and Thursday stock deadlines', async () => {
+  it('shows the publication and the confirmation and stock deadlines', async () => {
     const row = ownRow();
     renderWithProviders(<SupplierDemandAnticipation />, { identity: SUPPLIER, route: ROUTE });
     await screen.findByTestId('da-confirm');
@@ -74,13 +74,13 @@ describe('PSC-1 AC-01 · the Friday publication and both deadlines', () => {
     const cutoff = screen.getByTestId('da-confirm-stock-cutoff').textContent ?? '';
     expect(due).toContain('23:59 WIB');
     expect(cutoff).toContain('23:59 WIB');
-    // The two deadlines are different days: Wednesday, then Thursday.
+    // The two deadlines are different days: the confirmation first, then stock.
     expect(due).not.toBe(cutoff);
     // The confirmation deadline is after the publication it confirms.
     expect(Date.parse(row.confirmation.dueAt)).toBeGreaterThan(Date.parse(row.publishedAt));
   });
 
-  it('the stock page shows the Thursday cutoff too (the same weekly cycle)', async () => {
+  it('the stock page shows the stock cutoff too (the same weekly cycle)', async () => {
     renderWithProviders(<SupplierInventory />, {
       identity: SUPPLIER,
       route: '/supplier/inventory'

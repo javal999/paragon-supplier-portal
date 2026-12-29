@@ -25,7 +25,7 @@ export const supplierDemandAnticipationEn = {
   'supDa.confirm.zones':
     'Zone Liability is the published demand anticipation inside the lead time; Zone Capacity is the demand after it. Both read the same Friday publication.',
   'supDa.confirm.deadline.confirmation': 'Confirmation due (Wednesday 23:59 WIB)',
-  'supDa.confirm.deadline.stock': 'New stock data cutoff (Thursday 23:59 WIB)',
+  'supDa.confirm.deadline.stock': 'New stock data cutoff ({{day}} 23:59 WIB)',
   'supDa.confirm.badge.notConfirmed': 'First confirmation due',
   'supDa.confirm.badge.carriedForward': 'Carried forward',
   'supDa.confirm.badge.confirmed': 'Confirmed',
@@ -95,7 +95,7 @@ export const supplierDemandAnticipationId = {
   'supDa.confirm.zones':
     'Zone Liability adalah demand anticipation yang diterbitkan di dalam lead time; Zone Capacity adalah permintaan setelahnya. Keduanya membaca publikasi Jumat yang sama.',
   'supDa.confirm.deadline.confirmation': 'Batas konfirmasi (Rabu 23:59 WIB)',
-  'supDa.confirm.deadline.stock': 'Batas data stok baru (Kamis 23:59 WIB)',
+  'supDa.confirm.deadline.stock': 'Batas data stok baru ({{day}} 23:59 WIB)',
   'supDa.confirm.badge.notConfirmed': 'Konfirmasi pertama jatuh tempo',
   'supDa.confirm.badge.carriedForward': 'Diteruskan',
   'supDa.confirm.badge.confirmed': 'Dikonfirmasi',

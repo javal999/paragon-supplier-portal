@@ -31,8 +31,8 @@ import { useDaConfirmation } from '@services/query/commandHooks';
 //
 // The page is the one-time confirmation surface (BR-04). It states the two
 // deadlines side by side — the Wednesday 23:59 WIB confirmation (BR-02) and the
-// Thursday 23:59 WIB new-stock cutoff the stock page already counts (BR-03) —
-// and lists what the week's confirmation covers: every material with a
+// new-stock cutoff the stock page already counts (BR-03; the default day is
+// Tuesday since CLO-6) — and lists what the week's confirmation covers: every material with a
 // published DA, the open POs with a due response, the capacity groups in the
 // horizon, the Foresight periods published this week and the feedstock rows
 // (BR-10). The shipping notices are read-only from the first ASN (BR-05,
@@ -118,7 +118,9 @@ const DaConfirmationPanel = ({ rows, positions, supplierId, nowIso }) => {
   const first = rows[0];
   const week = first.planningWeek;
   const confirmation = first.confirmation;
-  const stockCutoff = daStockCutoffAt(nowIso, hubWorkingCalendar(), updateCycleSettings());
+  const settings = updateCycleSettings();
+  const stockCutoff = daStockCutoffAt(nowIso, hubWorkingCalendar(), settings);
+  const stockDay = t(`adminSet.unit.weekday.${settings.cutoffDay}`);
   const own = positions.filter((p) => p.supplierId === supplierId);
   /** @param {string} code */
   const positionOf = (code) => own.find((p) => p.materialCode === code);
@@ -244,7 +246,7 @@ const DaConfirmationPanel = ({ rows, positions, supplierId, nowIso }) => {
         </div>
         <div>
           <dt className="text-label text-text-tertiary uppercase">
-            {t('supDa.confirm.deadline.stock')}
+            {t('supDa.confirm.deadline.stock', { day: stockDay })}
           </dt>
           <dd className="text-sm text-text-primary">
             <Data data-testid="da-confirm-stock-cutoff">{formatDateTime(stockCutoff)}</Data>
