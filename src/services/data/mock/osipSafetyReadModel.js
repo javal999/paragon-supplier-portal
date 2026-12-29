@@ -57,6 +57,15 @@ import {
   protectionBufferOnFor
 } from './bufferModelARead';
 import { ltpInputStore } from './stores/ltpInputStore';
+import { eventCalendarStore } from '../../transitions/eventCalendarStore';
+import { festiveWindows } from '../../transitions/drcBufferRules';
+import {
+  activeEventSplit,
+  eventStockWindows,
+  splitsFor,
+  splitsInForce
+} from '../../transitions/eventStockSplitRules';
+import { eventStockSplitStore } from './stores/eventStockSplitStore';
 
 /**
  * The planner's value for one key, or null (the default applies).
@@ -172,6 +181,10 @@ export function osipSafetyInputs(nowIso = sdcClock.now()) {
   const week = mondayOf(dayOf(nowIso));
   const inForce = consumptionInForce(consumptionStore.all());
   const perPallet = new Map(data.volumes.map((v) => [v.materialCode, v.unitsPerPallet]));
+  // BL-482c (CLO-8 BR-04) — the event stock splits in force and the event
+  // windows of the 3 kinds, read once for every supplier × material.
+  const splitLatest = splitsInForce(eventStockSplitStore.all());
+  const eventWindows = eventStockWindows(eventCalendarStore.inForce(), festiveWindows());
 
   // DRC-11 — each SKU's weekly demand before this week, stock-outs filled.
   /** @type {Map<string, number[]>} */
@@ -216,6 +229,15 @@ export function osipSafetyInputs(nowIso = sdcClock.now()) {
     );
     const suppliers = sources.map((s) => {
       const breakdown = leadTimeBreakdown(s);
+      // BL-482c — the split that counts this week for this supplier × material
+      // (the highest PTI percentage among the events running), and the ledger.
+      const eventSplits = splitsFor(splitLatest, s.supplierId, code);
+      const eventStockActive = activeEventSplit({
+        week,
+        windows: eventWindows,
+        splits: eventSplits
+      });
+      const eventSplitHistory = eventStockSplitStore.forPair(s.supplierId, code).slice().reverse();
       const leadTimeWeeks = breakdown.totalWeeks;
       const supplier = mockSuppliers.find((x) => x.id === s.supplierId);
       // [Team B2] long enough for the 13-week SD as well as the horizon.
@@ -271,7 +293,14 @@ export function osipSafetyInputs(nowIso = sdcClock.now()) {
         // BL-198 — DRC-10 "highest LTP over the next 3 months" (NPD).
         ltpNext3m: hubWeeks(nowIso, npdLtpWeeks()).map((w) =>
           groupWeekLtp(lines, s.supplierId, [code], w)
-        )
+        ),
+        // BL-482c — the event stock split in force for this supplier × material
+        // in this hub week, and its ledger.
+        eventStockPct: eventStockActive ? eventStockActive.pct : null,
+        eventStockKind: eventStockActive ? eventStockActive.kind : null,
+        eventStockActive,
+        eventSplits,
+        eventSplitHistory
       });
     });
     out.set(code, {

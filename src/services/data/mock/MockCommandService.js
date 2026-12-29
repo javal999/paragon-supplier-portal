@@ -208,6 +208,7 @@ import { osipParamTarget } from './targets/osipParam';
 import { ltpInputTarget } from './targets/ltpInput';
 import { safetyOrderChoiceTarget } from './targets/safetyOrderChoice';
 import { ptiMaxStockTarget } from './targets/ptiMaxStock';
+import { eventStockSplitTarget } from './targets/eventStockSplit';
 import { eventCalendarTarget } from './targets/eventCalendar';
 import { promotionTarget } from './targets/promotion';
 import { capacityMonthTarget } from './targets/capacityMonth';
@@ -6995,6 +6996,8 @@ const TARGETS = {
   osipParam: osipParamTarget,
   // BL-482d (CLO-8 BR-03) — PTI's maximum stock per material, append-only.
   ptiMaxStock: ptiMaxStockTarget,
+  // BL-482c (CLO-8 BR-04) — the event stock split per kind, supplier and material, append-only.
+  eventStockSplit: eventStockSplitTarget,
   // BL-267 (PEX-5) — LTP A, Festive, B uploads and the LTP choice, append-only.
   ltpInput: ltpInputTarget,
   // BL-481a (CLO-7) — the planner's safety-order choice for DA week 1, append-only.

@@ -31,6 +31,8 @@ import { osipSafety } from './osipSafetyRules';
  *   readonly koli: number | null;
  *   readonly moq: number;
  *   readonly cycleStock: number | null;
+ *   readonly ropFisikBase: number | null;
+ *   readonly eventStock: import('./eventStockSplitRules').EventStockEffect;
  * }} SupplierRopInput
  */
 
@@ -56,7 +58,9 @@ export function supplierRopInputs(osipInputs, ropInputs) {
       supplyArea: s.supplyArea,
       koli: s.koli,
       moq: s.moq,
-      cycleStock: figs.ropFisik.cycle ?? null
+      cycleStock: figs.ropFisik.cycle ?? null,
+      ropFisikBase: figs.ropFisik.base ?? null,
+      eventStock: figs.eventStock
     };
   });
 }

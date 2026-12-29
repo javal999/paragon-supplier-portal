@@ -335,7 +335,8 @@ const BuyerSafetyStock = () => {
         calculatedMaxStock(
           m.osip.suppliers.map((s, i) => ({
             supplierId: s.supplierId,
-            rop: supplierRops[i].ropFisik.value,
+            // BL-482c — the calculated max stock leaves PTI's event stock part out.
+            rop: supplierRops[i].ropFisik.base ?? supplierRops[i].ropFisik.value,
             minDelivery: minimumDeliveryOf(s, rules),
             area: s.supplyArea,
             koli: s.koli,
@@ -668,6 +669,9 @@ const BuyerSafetyStock = () => {
             uom={current.uom}
             suppliers={current.osip.suppliers}
             figures={ropFigures.get(current.materialCode) ?? []}
+            ptiMaxValue={
+              variant ? (ptiMaxFigures.get(current.materialCode) ?? null) : current.ptiMax.value
+            }
           />
           <RopDetail
             materialCode={current.materialCode}

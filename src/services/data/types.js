@@ -699,6 +699,7 @@ export class DataError extends Error {
  * `mrpController`:  Material C4 — the material's MRP controller (MR-5 BR-03), narrowed per reader.
  * `tradeName`: Material C2 — this supplier's APPROVED trade name for the material (MR-3 BR-02), shown beside PTI's description. Projected at read, never stored; absent while no name is approved or the material is no longer assigned.
  * `feedstock`: BL-194 (DRC-8) — the supplier's latest feedstock confirmation for the material, projected at read; absent while none is on record. A separate line, never part of `supplierSoh` (MoM 2B).
+ * `eventStock`: BL-482c (CLO-8 BR-04) — the events the supplier keeps stock for, on the supplier's own read only: the event, its dates and the quantity the supplier keeps. Absent when no split or no running/upcoming window.
  *
  * @typedef {{
  *   readonly supplierId: string;
@@ -733,7 +734,31 @@ export class DataError extends Error {
  *   readonly tradeName?: string;
  *   readonly feedstock?: FeedstockConfirmation;
  *   readonly pullAgreement?: boolean;
+ *   readonly eventStock?: readonly EventStockKeep[];
  * }} InventoryPosition
+ */
+
+/**
+ * BL-482c (CLO-8 BR-04) — one event the supplier keeps stock for: the event,
+ * its dates, and the quantity the supplier keeps (its part of the strategic
+ * buffer). `status`: 'running' — the window covers this hub week; 'upcoming' —
+ * its first week is later. `expected`: true before a CNY or Typhoon window
+ * starts, where the quantity includes the Material Buffer part and is marked
+ * "Expected". `quantity`: the supplier's part in whole units, null when no
+ * part of the strategic buffer is available.
+ * @typedef {{
+ *   readonly kind: import('../transitions/eventStockSplitRules').EventStockEventKind;
+ *   readonly startsOn: string;
+ *   readonly endsOn: string;
+ *   readonly status: 'running' | 'upcoming';
+ *   readonly expected: boolean;
+ *   readonly pct: number;
+ *   readonly available: boolean;
+ *   readonly total: number;
+ *   readonly pti: number;
+ *   readonly quantity: number | null;
+ *   readonly missing: readonly ('festive' | 'material')[];
+ * }} EventStockKeep
  */
 
 // ─── Supplier feedstock confirmation (BL-194 · DRC-8 BR-a; DRC-D17) ─────────
