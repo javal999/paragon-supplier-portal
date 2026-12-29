@@ -20,6 +20,12 @@ export const shipmentsEn = {
   // IA P-08 — the ASNs Home's "Inbound shipments to receive" counts.
   'shipments.toReceive.title': 'ASNs to receive',
   'shipments.toReceive.empty': 'No ASN is submitted or in transit.',
+  // BL-476 — the hub's ASN store on PTI's Shipments & ASN page.
+  'shipments.hubAsns.title': 'Advance ship notices from the hub',
+  'shipments.hubAsns.hint': 'Submitted or cancelled by suppliers in the hub.',
+  'shipments.hubAsns.empty': 'No ASNs from the hub yet.',
+  'shipments.hubAsns.cancelled': 'Cancelled: {{reason}} · {{time}}',
+  'shipments.hubAsns.note': 'Note: {{note}}',
   'shipments.crumb.shipments': 'SHIPMENTS & ASN',
   // — Page header —
   'shipments.header.title': 'Shipments & ASN',
@@ -132,6 +138,12 @@ export const shipmentsId = {
   'shipments.crumb.transact': 'TRANSAKSI',
   'shipments.toReceive.title': 'ASN untuk diterima',
   'shipments.toReceive.empty': 'Tidak ada ASN yang diajukan atau dalam perjalanan.',
+  // BL-476 — penyimpanan ASN hub di halaman Pengiriman & ASN PTI.
+  'shipments.hubAsns.title': 'Pemberitahuan pengiriman dari hub',
+  'shipments.hubAsns.hint': 'Diajukan atau dibatalkan pemasok di hub.',
+  'shipments.hubAsns.empty': 'Belum ada ASN dari hub.',
+  'shipments.hubAsns.cancelled': 'Dibatalkan: {{reason}} · {{time}}',
+  'shipments.hubAsns.note': 'Catatan: {{note}}',
   'shipments.crumb.shipments': 'PENGIRIMAN & ASN',
   // — Page header —
   'shipments.header.title': 'Pengiriman & ASN',

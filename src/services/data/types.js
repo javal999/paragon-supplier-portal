@@ -2152,6 +2152,10 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   each request, each decision and each ETA change that reopened it is a new
  *   entry; nothing earlier is edited. Whether an exception stands is derived
  *   from the entries (`shelfLifeExceptionOf`). Absent until the first request.
+ * @property {string} [cancelReason] BL-476 — the code from the `asnCancel` reason
+ *   list, set when the supplier cancels the ASN, and its note, if one was given.
+ * @property {string} [cancelNote] BL-476 — the note stored with the cancel reason.
+ * @property {string} [cancelledAt] BL-476 — when the supplier cancelled the ASN (hub clock ISO).
  */
 
 /** MR-6 BR-10 / BR-11 — how an ASN differs from its call-off. */

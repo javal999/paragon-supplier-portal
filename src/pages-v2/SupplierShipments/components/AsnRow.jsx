@@ -23,6 +23,8 @@ import { fmtDate } from '../utils';
  */
 const AsnRow = ({ asn, isOpen, asnVerbs, onToggleExpand, onSubmitAsn, onCancelAsn }) => {
   const { t } = useTranslation();
+  // BL-476 — once in transit the ASN can no longer be cancelled; the row says so.
+  const pastCancel = !ASN_CANCELLABLE_STATES.includes(asn.status) && asn.status !== 'Cancelled';
   return (
     <TableRow>
       <TableCell pin="left">
@@ -101,8 +103,14 @@ const AsnRow = ({ asn, isOpen, asnVerbs, onToggleExpand, onSubmitAsn, onCancelAs
           ) : (
             <HandoffNotice availability={asnVerbs.cancel} testId="handoff-asn-cancel" />
           ))}
-        {!ASN_CANCELLABLE_STATES.includes(asn.status) && asn.status !== 'Discrepancy' && (
-          <span className="text-text-tertiary text-xs">—</span>
+        {asn.status === 'Cancelled' && <span className="text-text-tertiary text-xs">—</span>}
+        {pastCancel && (
+          <span
+            className="inline-block max-w-[240px] whitespace-normal text-text-tertiary text-xs"
+            data-testid={`asn-in-transit-note-${asn.asnNumber}`}
+          >
+            {t('fc.asn.cancel.tooLate')}
+          </span>
         )}
       </TableCell>
       <TableCell pin="right">

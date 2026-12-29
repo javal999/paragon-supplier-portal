@@ -171,6 +171,18 @@ function useInvalidateProcurement() {
   };
 }
 
+// BL-476 — a supplier's ASN submit or cancel is read by PTI on Shipments & ASN
+// in the same session. Refresh the buyer-scope procurement cache too, so a warm
+// PTI cache (staleTime 30 s) does not keep the old status until it expires.
+function useInvalidateBuyerProcurement() {
+  const qc = useQueryClient();
+  const key = scopeKey({ personaType: 'buyer', supplierId: null });
+  return () =>
+    qc.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === 'procurement' && q.queryKey[q.queryKey.length - 1] === key
+    });
+}
+
 /**
  * @typedef {object} PoConfirmVars
  * @property {string} poId
@@ -495,6 +507,7 @@ export function useAdvanceShipNoticeSubmit() {
   const svc = useDataService();
   const scope = useScope();
   const invalidate = useInvalidateProcurement();
+  const invalidateBuyer = useInvalidateBuyerProcurement();
 
   return /** @type {typeof useMutation<CommandResult, Error, AsnSubmitVars>} */ (useMutation)({
     mutationFn: ({
@@ -528,31 +541,52 @@ export function useAdvanceShipNoticeSubmit() {
         }
       }),
     onSuccess: (result) => {
-      if (result.status !== 'failed') invalidate(scope);
+      if (result.status !== 'failed') {
+        invalidate(scope);
+        // BL-476 — PTI's Shipments & ASN sees the submitted ASN in the same session.
+        invalidateBuyer();
+      }
     }
   });
 }
 
 /**
+ * @typedef {object} AsnCancelVars
+ * @property {string} asnNumber
+ * @property {string} cancelReason BL-476 — an active code from the `asnCancel` reason list.
+ * @property {string} [cancelNote] BL-476 — required when the reason is `other`.
+ */
+
+/**
  * Cancel a Draft or Submitted ASN before anything was received (fires
  * `t_asn_cancel`). A cancelled ASN stops counting toward open quantity.
+ * BL-476 — the cancel names a reason, and `other` carries a note.
  */
 export function useAdvanceShipNoticeCancel() {
   const svc = useDataService();
   const scope = useScope();
   const invalidate = useInvalidateProcurement();
+  const invalidateBuyer = useInvalidateBuyerProcurement();
 
-  return /** @type {typeof useMutation<CommandResult, Error, { asnNumber: string }>} */ (
-    useMutation
-  )({
-    mutationFn: ({ asnNumber }) =>
+  return /** @type {typeof useMutation<CommandResult, Error, AsnCancelVars>} */ (useMutation)({
+    mutationFn: ({ asnNumber, cancelReason, cancelNote }) =>
       svc.commands.dispatch(scope, {
         transitionId: 't_asn_cancel',
         entity: 'advanceShipNotice',
-        entityId: asnNumber
+        entityId: asnNumber,
+        payload: {
+          cancelReason,
+          ...(typeof cancelNote === 'string' && cancelNote.trim() !== ''
+            ? { cancelNote: cancelNote.trim() }
+            : {})
+        }
       }),
     onSuccess: (result) => {
-      if (result.status !== 'failed') invalidate(scope);
+      if (result.status !== 'failed') {
+        invalidate(scope);
+        // BL-476 — PTI's Shipments & ASN and call-off list refresh in the same session.
+        invalidateBuyer();
+      }
     }
   });
 }

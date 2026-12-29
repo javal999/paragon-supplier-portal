@@ -153,7 +153,7 @@ describe('AC-4 — a single PO shows Create ASN, then View ASN, then Create ASN 
       transitionId: 't_asn_cancel',
       entity: 'advanceShipNotice',
       entityId: asnNumber,
-      payload: {}
+      payload: { cancelReason: 'transport' }
     });
     expect(cancelled.status).toBe('done');
 

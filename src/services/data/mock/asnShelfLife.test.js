@@ -335,7 +335,8 @@ describe('the exception (MR-6 BR-08, BR-09)', () => {
     const res = await svc.dispatch(sup007, {
       transitionId: 't_asn_cancel',
       entity: 'advanceShipNotice',
-      entityId: draft
+      entityId: draft,
+      payload: { cancelReason: 'transport' }
     });
     expect(res.status).toBe('done');
     expect(/** @type {import('../types').ASN} */ (asnStore.get(draft)).status).toBe('Cancelled');

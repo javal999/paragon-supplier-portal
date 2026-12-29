@@ -152,7 +152,8 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     const cancel = await svc.dispatch(sup007, {
       transitionId: 't_asn_cancel',
       entity: 'advanceShipNotice',
-      entityId: firstId
+      entityId: firstId,
+      payload: { cancelReason: 'transport' }
     });
     expect(cancel.status).toBe('done');
     expect(asnStore.get(firstId)?.status).toBe('Cancelled');
@@ -188,7 +189,8 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     const cancel = await svc.dispatch(sup007, {
       transitionId: 't_asn_cancel',
       entity: 'advanceShipNotice',
-      entityId: id
+      entityId: id,
+      payload: { cancelReason: 'transport' }
     });
     expect(cancel.status).toBe('done');
     const cancelled = asnStore.get(id);

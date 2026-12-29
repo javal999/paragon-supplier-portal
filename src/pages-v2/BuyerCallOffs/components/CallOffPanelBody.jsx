@@ -24,6 +24,7 @@ import ReviewSection from './ReviewSection';
  * @typedef {object} PanelBodyProps
  * @property {CallOffView} view
  * @property {readonly LinkedAsn[]} linkedAsns -  The call-off's ASNs, each with the current comparison (edge case 6).
+ * @property {readonly import('@services/data/types').ASN[]} cancelledAsns -  BL-476 — the call-off's cancelled ASNs, with reason and time.
  * @property {CallOffForm} form
  * @property {(f: PanelBodyProps['form']) => void} setForm
  * @property {boolean} busy
@@ -59,7 +60,8 @@ const CallOffPanelBody = ({
   run,
   numberOf,
   checkRelease,
-  linkedAsns
+  linkedAsns,
+  cancelledAsns
 }) => {
   // BL-32 / DRC-5 (BL-191) — the coded reason of a change; "LTP dropped" makes
   // a later need date a delay the supplier must approve.
@@ -107,7 +109,7 @@ const CallOffPanelBody = ({
       <RopFisikFigures callOff={c} />
       <CallOffFacts view={view} />
 
-      <CallOffHistory view={view} linkedAsns={linkedAsns} />
+      <CallOffHistory view={view} linkedAsns={linkedAsns} cancelledAsns={cancelledAsns} />
 
       {/* Planner review of a confirmation outside tolerance (BR-04). */}
       {awaitingApproval && (

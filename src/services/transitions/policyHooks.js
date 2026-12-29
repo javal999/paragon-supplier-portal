@@ -122,6 +122,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   ASN_ETA_NEEDS_REAPPROVAL: 'asn_eta_needs_reapproval',
   /** ASN cancel: nothing has been received against the ASN yet. */
   ASN_CANCEL_NOT_RECEIVED: 'asn_cancel_not_received',
+  /** BL-476 — ASN cancel names an active reason from `asnCancel`; `other` needs a note. */
+  ASN_CANCEL_REASON_VALID: 'asn_cancel_reason_valid',
   /** ASN create / submit (BL-51, BR-05): a 3PL the ASN names is on the 3PL list
    *  and still offered. An ASN naming no 3PL is untouched. */
   ASN_THREE_PL_LISTED: 'asn_three_pl_listed',

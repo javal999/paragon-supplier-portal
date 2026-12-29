@@ -223,6 +223,10 @@ describe('ASN cancel on the Shipments page (REQ-E07-04)', () => {
   it('cancels a Draft ASN after the confirmation step', async () => {
     renderWithProviders(<SupplierShipments />, { identity: SUPPLIER });
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel ASN ASN-2025-00215' }));
+    // BL-476 — cancelling names a reason.
+    fireEvent.change(panel().getByLabelText('Reason for cancelling'), {
+      target: { value: 'transport' }
+    });
     fireEvent.click(panel().getByRole('button', { name: 'Yes, cancel this ASN' }));
     await waitFor(() => expect(asnStore.get('ASN-2025-00215')?.status).toBe('Cancelled'));
   });
