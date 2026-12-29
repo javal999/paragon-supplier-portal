@@ -9,7 +9,6 @@
 /** @import { AsnForm } from './const' */
 import { formatDate } from '@lib/format';
 import { asnCallOffWarnings } from '@services/transitions/callOffRules';
-import { sequencesInUse } from '@services/transitions/shipmentNotice';
 import { carrierFor, defaultCarrier } from '../shipments/CarrierPicker';
 import { openLinesFor, readLines, seedLines } from '../shipments/asnLines';
 import { EMPTY_FORM } from './const';
@@ -62,17 +61,16 @@ export const missingLogistics = (form) => {
 };
 
 /**
- * AIB-1 BR-03 / BR-04 (BL-348) — the inbound-upload fields the supplier must
- * enter, in the order the form shows them; empty when both are present. Kept
- * apart from `missingLogistics` so the hint can name the right reason: the
- * sequence and the Surat Jalan are the inbound's identity, not its logistics.
- * @param {Pick<AsnForm, 'sequence' | 'externalId'>} form
- * @returns {readonly ('sequence' | 'externalId')[]}
+ * AIB-1 BR-04 (BL-348) / BL-474 — the inbound-upload field the supplier still
+ * types, in the order the form shows it; empty when present. The sequence is
+ * assigned by the hub at submit, so only the Surat Jalan (External ID) is
+ * required from the supplier.
+ * @param {Pick<AsnForm, 'externalId'>} form
+ * @returns {readonly 'externalId'[]}
  */
 export const missingInboundRefs = (form) => {
-  /** @type {('sequence' | 'externalId')[]} */
+  /** @type {('externalId')[]} */
   const out = [];
-  if (String(form.sequence ?? '').trim() === '') out.push('sequence');
   if (String(form.externalId ?? '').trim() === '') out.push('externalId');
   return out;
 };
@@ -86,12 +84,13 @@ export const newAsnForm = () => ({ ...EMPTY_FORM, ...defaultCarrier() });
 /**
  * UCX-P3 (BL-364) / UCX-F8, UCX-F32 — EVERY field the details step still
  * needs, in the order the form shows them, as ONE list: the logistics fields,
- * the inbound identity (sequence, Surat Jalan) and the batch of each line the
- * form carries. The step rule and the one message read this list, so the
- * screen never blocks **Next** without naming every gap (the two messages this
- * replaces named one group each).
+ * the Surat Jalan (External ID) and the batch of each line the form carries.
+ * (BL-474: the sequence is assigned by the hub at submit, not asked here.)
+ * The step rule and the one message read this list, so the screen never blocks
+ * **Next** without naming every gap (the two messages this replaces named one
+ * group each).
  * `batch:<material>` entries name a line whose batch is blank.
- * @param {Pick<AsnForm, 'carrier' | 'trackingNumber' | 'shipDate' | 'eta' | 'sequence' | 'externalId'>} form
+ * @param {Pick<AsnForm, 'carrier' | 'trackingNumber' | 'shipDate' | 'eta' | 'externalId'>} form
  * @param {Pick<AsnLinesRead, 'lines'>} read
  * @returns {readonly string[]}
  */
@@ -105,16 +104,14 @@ export const missingDeliveryFields = (form, read) => [
 
 /**
  * UCX-P3 (BL-364) — the wizard's form for a DRAFT ASN its call-off opened:
- * the values the draft stored (carrier, tracking, dates, sequence, Surat
- * Jalan, lines) with the fixture's em-dash placeholders read as empty. A
- * draft without a sequence takes the prefilled next free number, so the
- * field is never blank on the step the supplier lands on.
+ * the values the draft stored (carrier, tracking, dates, Surat Jalan, lines)
+ * with the fixture's em-dash placeholders read as empty. A draft carries no
+ * sequence (BL-474); the hub assigns it at submit.
  * @param {ASN} asn
  * @param {PurchaseOrder | undefined} po  The draft's PO, when the page can see it.
- * @param {string} [sequence]  The next free sequence, used only when the draft holds none.
  * @returns {Partial<AsnForm>}
  */
-export function draftForm(asn, po, sequence) {
+export function draftForm(asn, po) {
   /** @param {string} v */
   const real = (v) => (v && v !== '—' ? v : '');
   /** @type {Record<string, LineEntry>} */
@@ -137,7 +134,6 @@ export function draftForm(asn, po, sequence) {
     trackingNumber: real(asn.trackingNumber),
     shipDate: real(asn.shipDate ?? ''),
     eta: real(asn.eta),
-    sequence: real(asn.sequence ?? '') || String(sequence ?? ''),
     externalId: real(asn.externalId ?? ''),
     lines,
     overShipReason: asn.overShipReason ?? '',
@@ -193,7 +189,6 @@ export function submitLinesFor(asn, shippablePos, asns, receipts = []) {
  * @property {OpenLine[]} wizardOpenLines  That PO's open lines.
  * @property {AsnLinesRead} wizardRead  Every line through the one line rule (AR-11).
  * @property {CallOffWarning[]} wizardWarnings  What the confirm step warns about.
- * @property {readonly string[]} sequencesInUse  UCX-P3 — the sequences the supplier's live ASNs hold, for the visible hint.
  * @property {(s: number) => boolean} isStepValid  Whether step `s` may advance.
  */
 
@@ -234,7 +229,6 @@ export function readWizard({
     asns,
     ...(excludeAsn ? { excludeAsn } : {}),
     eta: form.eta,
-    sequence: form.sequence,
     externalId: form.externalId,
     overShipReason: form.overShipReason,
     batches: declaredBatches,
@@ -267,8 +261,8 @@ export function readWizard({
   // and the named gaps cannot disagree.
   const step2Valid =
     missingDeliveryFields(form, wizardRead).length === 0 &&
-    // AIB-1 BR-03 / BR-04 — the sequence and the SJ, and the sequence rules
-    // over the entered lines (one sequence = one ASN, AIB-D1).
+    // AIB-1 BR-04 — the Surat Jalan and the line rules (BL-474: the hub assigns
+    // the sequence at submit, so it is judged on the number it will assign).
     wizardRead.sequenceRead.ok &&
     // MR-6 BR-08 — a line short on shelf life does not stop the wizard: step 3
     // asks Quality for an exception instead of submitting.
@@ -286,7 +280,6 @@ export function readWizard({
     wizardOpenLines,
     wizardRead,
     wizardWarnings,
-    sequencesInUse: sequencesInUse(asns),
     isStepValid
   };
 }

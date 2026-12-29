@@ -37,8 +37,7 @@ const SUBMIT = {
   trackingNumber: 'B 1234 XY',
   eta: '2026-09-20',
   shipDate: '2026-09-18',
-  // AIB-1 BR-03 / BR-04 (BL-348) — a unique sequence and the Surat Jalan.
-  sequence: '31',
+  // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the sequence.
   externalId: 'SJ-TEST-31'
 };
 
@@ -76,8 +75,6 @@ const submitAsn = (entityId, payload = {}) =>
     entityId,
     payload: {
       ...SUBMIT,
-      // AIB-1 BR-03 / BR-04 (BL-348) — per-ASN so two submits never collide.
-      sequence: entityId.replace(/\D/g, '').slice(-4),
       externalId: `SJ-${entityId}`,
       ...payload
     }

@@ -2036,7 +2036,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {AsnStatus} status
  * @property {string} carrier
  * @property {string} [sequence] AIB-1 BR-03 / BR-04 (BL-348) — the ZWME021 inbound
- *   upload sequence the supplier enters. One sequence = one ASN, all its lines
+ *   upload sequence the hub assigns. One sequence = one ASN, all its lines
  *   share the PO, delivery date and External ID (AIB-D1).
  * @property {string} [externalId] AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number,
  *   which is the inbound upload's External ID. Required to submit.

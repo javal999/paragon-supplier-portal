@@ -19,6 +19,7 @@ import { supplierDocumentStore } from './stores/supplierDocumentStore';
 import { supplierApplicationStore } from './stores/supplierApplicationStore';
 import { VENDOR_BEARING_REQUEST_TYPE } from '../../transitions/flows/supplierApplication.flow';
 import { NO_PERSON } from '@context/noPerson';
+import { nextFreeSequence } from '../../transitions/shipmentNotice';
 /** @import { RFQ, RFQStatus, RFQCategory } from '@data/mockRfqs' */
 /** @import { Quotation, QuotationStatus } from '@data/mockQuotations' */
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
@@ -629,6 +630,43 @@ const shelfLifeEventFor = (transitionId, current, lines, eta, payload, scope) =>
 const threePlFromPayload = (payload, stored) =>
   Object.prototype.hasOwnProperty.call(payload, 'threePlId') ? nonBlank(payload.threePlId) : stored;
 
+/**
+ * BL-474 — the next ZWME021 sequence for a supplier: the highest its ASNs have
+ * ever used (Cancelled counts), plus one. A caller-supplied sequence is never
+ * read; the hub assigns it itself.
+ * @param {string} supplierId
+ * @returns {string}
+ */
+const nextAsnSequence = (supplierId) => {
+  const fromRecords =
+    Number(nextFreeSequence(asnStore.all().filter((a) => a.supplierId === supplierId))) - 1;
+  const highest = Math.max(fromRecords, asnStore.sequenceHighWater(supplierId));
+  return String(highest + 1);
+};
+
+/**
+ * BL-474 — the sequence the ASN carries after this transition, or undefined
+ * when the record must carry none. Assigned when the ASN is submitted (or a
+ * shelf-life exception is requested); kept when it moves from Awaiting exception
+ * to Submitted (and on cancel / ETA change); cleared when it returns to Draft.
+ * @param {string | undefined} transitionId
+ * @param {ASN | undefined} current
+ * @returns {string | undefined}
+ */
+const hubAssignedSequence = (transitionId, current) => {
+  if (!current) return undefined;
+  if (transitionId === 't_asn_submit' || transitionId === 't_asn_request_exception') {
+    return nextAsnSequence(current.supplierId);
+  }
+  if (transitionId === 't_asn_approve_exception') {
+    return nonBlank(current.sequence) ?? nextAsnSequence(current.supplierId);
+  }
+  if (transitionId === 't_asn_reject_exception') {
+    return undefined;
+  }
+  return current.sequence;
+};
+
 /** @type {CommandTarget} */
 const advanceShipNoticeTarget = {
   readState: (id) => asnStore.get(id)?.status ?? null,
@@ -651,6 +689,10 @@ const advanceShipNoticeTarget = {
       return;
     }
     const current = asnStore.get(id);
+    const assignedSequence = hubAssignedSequence(transitionId, current);
+    if (current && assignedSequence !== undefined) {
+      asnStore.noteSequence(current.supplierId, assignedSequence);
+    }
     const shipDate = nonBlank(payload.shipDate) ?? current?.shipDate;
     if (toState === 'Submitted' && current) {
       recordShipmentStarted(current.asnNumber, current.poReference, shipDate);
@@ -673,33 +715,38 @@ const advanceShipNoticeTarget = {
     // empty value (the carrier typed by name instead) clears it; one that says
     // nothing keeps the draft's.
     const threePlId = threePlFromPayload(payload, current?.threePlId);
-    asnStore.update(id, ({ threePlId: _stored, callOffFinal: storedFinal, ...a }) => ({
-      ...a,
-      ...(threePlId ? { threePlId } : {}),
-      status: /** @type {AsnStatus} */ (toState),
-      carrier: typeof payload.carrier === 'string' && payload.carrier ? payload.carrier : a.carrier,
-      trackingNumber:
-        typeof payload.trackingNumber === 'string' && payload.trackingNumber
-          ? payload.trackingNumber
-          : a.trackingNumber,
-      eta: typeof payload.eta === 'string' && payload.eta ? payload.eta : a.eta,
-      // AIB-1 BR-03 / BR-04 — the sequence and the Surat Jalan (External ID)
-      // the submission carried; a payload that says nothing keeps the draft's.
-      ...(nonBlank(payload.sequence) ? { sequence: nonBlank(payload.sequence) } : {}),
-      ...(nonBlank(payload.externalId) ? { externalId: nonBlank(payload.externalId) } : {}),
-      ...(shipDate ? { shipDate } : {}),
-      ...(nonBlank(payload.packingListFile)
-        ? { packingListFile: nonBlank(payload.packingListFile) }
-        : {}),
-      ...(nonBlank(payload.overShipReason)
-        ? { overShipReason: nonBlank(payload.overShipReason) }
-        : {}),
-      ...callOffFinalFrom(payload, storedFinal),
-      lineItems: entered
-        ? mergeAsnLines(a.lineItems, entered, findPoByNumber(a.poReference))
-        : a.lineItems,
-      ...(event ? { shelfLifeException: [...(a.shelfLifeException ?? []), event] } : {})
-    }));
+    asnStore.update(
+      id,
+      ({ threePlId: _stored, callOffFinal: storedFinal, sequence: _storedSeq, ...a }) => ({
+        ...a,
+        ...(threePlId ? { threePlId } : {}),
+        ...(assignedSequence !== undefined ? { sequence: assignedSequence } : {}),
+        status: /** @type {AsnStatus} */ (toState),
+        carrier:
+          typeof payload.carrier === 'string' && payload.carrier ? payload.carrier : a.carrier,
+        trackingNumber:
+          typeof payload.trackingNumber === 'string' && payload.trackingNumber
+            ? payload.trackingNumber
+            : a.trackingNumber,
+        eta: typeof payload.eta === 'string' && payload.eta ? payload.eta : a.eta,
+        // AIB-1 BR-04 — the Surat Jalan (External ID) the submission carried; a
+        // payload that says nothing keeps the draft's. (BL-474: the sequence is
+        // assigned by the hub above and ignores any caller-sent value.)
+        ...(nonBlank(payload.externalId) ? { externalId: nonBlank(payload.externalId) } : {}),
+        ...(shipDate ? { shipDate } : {}),
+        ...(nonBlank(payload.packingListFile)
+          ? { packingListFile: nonBlank(payload.packingListFile) }
+          : {}),
+        ...(nonBlank(payload.overShipReason)
+          ? { overShipReason: nonBlank(payload.overShipReason) }
+          : {}),
+        ...callOffFinalFrom(payload, storedFinal),
+        lineItems: entered
+          ? mergeAsnLines(a.lineItems, entered, findPoByNumber(a.poReference))
+          : a.lineItems,
+        ...(event ? { shelfLifeException: [...(a.shelfLifeException ?? []), event] } : {})
+      })
+    );
     // MR-6 BR-12 — the call-off warnings the supplier was shown, kept on the
     // submitted ASN for the record. Computed here from the merged record by the
     // same rule the form shows (so a payload cannot choose them); never a block.
@@ -763,9 +810,9 @@ const advanceShipNoticeTarget = {
       ...(nonBlank(payload.threePlId) ? { threePlId: nonBlank(payload.threePlId) } : {}),
       trackingNumber: typeof payload.trackingNumber === 'string' ? payload.trackingNumber : '',
       eta: typeof payload.eta === 'string' ? payload.eta : '',
-      // AIB-1 BR-03 / BR-04 — the supplier enters the sequence and the SJ; a
-      // draft may still be missing them (the quick "Create ASN" action).
-      ...(nonBlank(payload.sequence) ? { sequence: nonBlank(payload.sequence) } : {}),
+      // AIB-1 BR-04 — the SJ stays typed by the supplier; the sequence is
+      // assigned by the hub at submit (BL-474), so a draft carries none and a
+      // caller-sent sequence is ignored.
       ...(nonBlank(payload.externalId) ? { externalId: nonBlank(payload.externalId) } : {}),
       details: {
         originCity: po?.supplierName ?? '',
@@ -949,14 +996,16 @@ const asnSubmissionRead = (asn, payload, waive) => {
 };
 
 // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules, checked on the
-// draft merged with what the submission adds. One sequence = one ASN (AIB-D1),
-// so the supplier's OTHER non-cancelled ASNs are the peers a sequence may not
-// already belong to.
+// draft merged with what the submission adds. BL-474 — the hub assigns the
+// sequence at submit, so the policy judges the number the hub will assign, not
+// a missing one (and ignores any value a caller sent). One sequence = one ASN
+// (AIB-D1), so the supplier's OTHER non-cancelled ASNs are the peers a sequence
+// may not already belong to.
 bindPolicyHook(POLICY_HOOKS.ASN_SEQUENCE_RULES, ({ entityId, payload }) => {
   const asn = asnStore.get(entityId);
   if (!asn) return { ok: false, reason: 'entity missing' };
   const read = asnSubmissionRead(asn, payload, false);
-  const sequence = nonBlank(payload.sequence) ?? asn.sequence;
+  const sequence = nextAsnSequence(asn.supplierId);
   const externalId = nonBlank(payload.externalId) ?? asn.externalId;
   const seqRead = asnSequenceRead({
     sequence,
