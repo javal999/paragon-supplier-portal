@@ -1449,7 +1449,7 @@ export const TERM_LABEL_GLOSSARY =
       id: 'Diterima: kuantitas yang benar-benar tiba pada baris itu.'
     },
     grAccepted: {
-      label: { en: 'Accepted', id: 'Diterima' },
+      label: { en: 'Accepted', id: 'Lolos inspeksi' },
       en: 'The received quantity that passed inspection.',
       id: 'Kuantitas diterima yang lolos inspeksi.',
       notToConfuse: {

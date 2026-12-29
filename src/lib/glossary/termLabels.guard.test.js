@@ -283,7 +283,9 @@ describe('term-label glossary (BL-233)', () => {
   });
 
   it('TL-D12 on the goods receipts and TL-D11 on the order summary', () => {
-    expect(TERM_LABEL_GLOSSARY.grAccepted.label).toEqual({ en: 'Accepted', id: 'Diterima' });
+    // TL-D46 replaces "Diterima" (TL-D12, TL-D29): the received column has that name.
+    expect(TERM_LABEL_GLOSSARY.grAccepted.label).toEqual({ en: 'Accepted', id: 'Lolos inspeksi' });
+    expect(TERM_LABEL_GLOSSARY.grReceived.label.id).toBe('Diterima');
     expect(TERM_LABEL_GLOSSARY.supDiscrepancy.label.id).toBe('Ketidaksesuaian');
     expect(TERM_LABEL_GLOSSARY.supDifference.label.id).toBe('Selisih');
     expect(TERM_LABEL_GLOSSARY.summaryCallOffs.label.id).toBe('Call-off');
