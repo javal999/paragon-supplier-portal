@@ -23,7 +23,6 @@
 /** @import { Q1Material } from './inputs' */
 import { Q1_WEEK_COUNT, q1Monday } from '@lib/datasetMode';
 import { ceilingTo, cycleStock, ropOrder, safetyOrder } from '../../../../transitions/osipRules';
-import { pipoWeeks, splitPipoLtp } from '../../../../transitions/pipoTransitionRules';
 import {
   CLOSED_WEEKS,
   EXCEPTIONS,
@@ -88,28 +87,15 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
 /**
  * The material's LTP before the monthly plan changes. After the sheet's last
- * week the W01 to W13 pattern repeats [Assumed]; the PIPO pair is one demand
- * line split by the portal's own switch rule.
+ * week the W01 to W13 pattern repeats [Assumed]; a phase-out code has no more.
  * @param {Q1Material} m
  * @returns {number[]}
  */
 function baseLtp(m) {
-  if (m.story === 'pipoOld' || m.story === 'pipoNew') {
-    const weeks = pipoWeeks(q1Monday(1), LTP_WEEKS);
-    const split = splitPipoLtp(
-      weeks.map(() => PIPO.weeklyDemand),
-      {
-        fromCode: PIPO.oldCode,
-        toCode: PIPO.newCode,
-        switchWeek: q1Monday(PIPO.switchWeek),
-        share: PIPO.share,
-        runOutWeeks: PIPO.runOutWeeks
-      },
-      weeks
-    );
-    return [...(m.story === 'pipoOld' ? split.from : split.to)];
-  }
-  return Array.from({ length: LTP_WEEKS }, (_, i) => m.ltp[i] ?? m.ltp[i % 13]);
+  return Array.from(
+    { length: LTP_WEEKS },
+    (_, i) => m.ltp[i] ?? (m.story === 'pipoOld' ? 0 : m.ltp[i % 13])
+  );
 }
 
 /**
@@ -247,11 +233,14 @@ function runMaterial(m, poBase) {
 
   // Before W01: the first PO, and the call-offs released on 28 December.
   // OSPO on the opening Monday is the sheet's OSPO, so the PO also holds W01's call-offs.
-  addPo(0, '2026-11-02', m.ospo);
+  // A material without open PO (the phase-out code) starts with no order at all.
+  if (m.ospo > 0) addPo(0, '2026-11-02', m.ospo);
   callOffWeek(1, m.soh, []);
-  const calledBefore = sum(callOffs.map((c) => c.quantity));
-  pos[0] = { ...pos[0], quantity: m.ospo + calledBefore };
-  left.set(pos[0].id, m.ospo);
+  if (m.ospo > 0) {
+    const calledBefore = sum(callOffs.map((c) => c.quantity));
+    pos[0] = { ...pos[0], quantity: m.ospo + calledBefore };
+    left.set(pos[0].id, m.ospo);
+  }
 
   let stock = m.soh;
   let fg = m.supplierStock;
@@ -261,7 +250,8 @@ function runMaterial(m, poBase) {
     const a = ltpA(m, week);
     const ltp = a[week - 1];
     const planned = expected(m, week, week);
-    const used = Math.round(ltp * USE_FACTOR[week - 1]);
+    // The phase-out code's use is one process order, which is a fixed quantity.
+    const used = m.story === 'pipoOld' ? ltp : Math.round(ltp * USE_FACTOR[week - 1]);
     const ospoOpening = sum([...left.values()]);
 
     // Step 2 — the ROP Order of this Monday, on the first Monday of a month.
@@ -310,7 +300,7 @@ function runMaterial(m, poBase) {
     const nextShip = sum(partsOf(week + 1).map((p) => p.shipped));
     const wanted = Math.max(0, shipped + nextShip + m.supplierStock / 2 - fg);
     const active =
-      m.story === 'pipoOld' ? sum(a.slice(week, week + 3)) > 0 : m.story !== 'pipoNew' || week >= 5;
+      m.story === 'pipoOld' ? sum(a.slice(week, week + 3)) > 0 : m.story !== 'pipoNew' || week >= 2;
     const produced = active ? Math.min(capacity, ceilingTo(wanted, m.koli), feed) : 0;
     const fgClosing = fg + produced - shipped;
     const feedReceived = active ? Math.max(0, m.feedstock - (feed - produced)) : 0;
@@ -358,7 +348,8 @@ function runMaterial(m, poBase) {
  * [Assumed] The order before the quarter: one PO, called off once, delivered in
  * the week of 21 December and closed. Without it the portal reads the first
  * order as still open and plans the material as a new product. The phase-in
- * code really is new, so it has none.
+ * code really is new, so it has none; the phase-out code had its last delivery
+ * in September, before the 12 weeks of history without use.
  * @param {Q1Material} m
  * @param {number} poBase
  * @returns {{ pos: Q1Po[], callOffs: Q1CallOff[] }}
@@ -367,7 +358,8 @@ function previousOrder(m, poBase) {
   if (m.story === 'pipoNew') return { pos: [], callOffs: [] };
   const quantity = ceilingTo(m.moq, m.mdq);
   const id = `po-q1-${poBase}`;
-  const week = -1;
+  const phaseOut = m.story === 'pipoOld';
+  const week = phaseOut ? -14 : -1;
   return {
     pos: [
       {
@@ -376,7 +368,7 @@ function previousOrder(m, poBase) {
         lineId: `li-q1-${poBase}`,
         code: m.code,
         orderWeek: week,
-        orderDate: '2026-10-05',
+        orderDate: phaseOut ? '2026-08-03' : '2026-10-05',
         quantity
       }
     ],

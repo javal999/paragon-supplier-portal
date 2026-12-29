@@ -78,19 +78,17 @@ describe('Q1 2027 timeline — the stories', () => {
     );
   });
 
-  it('the two PIPO codes together always carry the one demand line until the March plan', () => {
+  it('PIPO: the old code ends on the sheet’s 770 pieces, and the new one starts after it', () => {
     const [old, next] = [PIPO.oldCode, PIPO.newCode].map(
       (code) =>
         /** @type {import('./timeline').Q1Track} */ (
           q1Tracks().find((t) => t.material.code === code)
         )
     );
-    for (let i = 0; i < PIPO.switchWeek; i += 1)
-      expect(old.weeks[i].ltp + next.weeks[i].ltp).toBe(PIPO.weeklyDemand);
-    // The phase-out leaves a remainder at PTI, at the supplier and on the PO.
-    const last = old.weeks[Q1_WEEK_COUNT - 1];
-    expect(last.ltp).toBe(0);
-    expect(Math.min(last.closing, last.fgClosing, last.ospoClosing)).toBeGreaterThan(0);
+    expect(old.weeks.map((w) => w.closing)).toEqual(old.weeks.map(() => 770));
+    // Nothing is ordered or called off for a code that stops.
+    expect(sum(old.weeks.map((w) => w.newPo + w.calledOff))).toBe(0);
+    next.weeks.forEach((w) => expect(w.ltp > 0).toBe(w.week >= 4 && w.week % 2 === 0));
   });
 
   it('LTP and the first weeks are the workbook’s own figures', () => {

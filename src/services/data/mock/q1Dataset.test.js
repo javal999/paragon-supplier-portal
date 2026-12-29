@@ -63,6 +63,6 @@ describe('Q1 2027 data set in the portal', () => {
     const { MATERIAL_MASTER } = await import('../../sdc/fixtures');
     expect(DECLARED_PRESENT).toBe('2026-08-31');
     expect(purchaseOrderStore.get('po-1910')).toBeDefined();
-    expect(Object.keys(MATERIAL_MASTER)).not.toContain('PK-PIPO-7701');
+    expect(Object.keys(MATERIAL_MASTER)).not.toContain('PK-PIPO-7702');
   });
 });

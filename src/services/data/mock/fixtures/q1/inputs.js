@@ -3,8 +3,10 @@
 //
 // Source workbook: "Coret-coret demand ROP.xlsx" (copy of 24 November 2026),
 // sheets "Simulasi SSTP - stable (2)", "Simulasi PCEB - stable (2)",
-// "Simulasi Invisible - fluktuatif" and "LTP W32". The sheet "Simulasi PIPO" is
-// not in that copy, so the PIPO pair is made up from end to end.
+// "Simulasi Invisible - fluktuatif" and "LTP W32". The sheet "Simulasi PIPO" was
+// read in the live workbook on 29 December 2026; the other three sheets were
+// unchanged there. It holds the phase-out code only, so the phase-in code is
+// made up from end to end.
 //
 // `[Sheet]`   the number is typed or calculated in the workbook.
 // `[Assumed]` the workbook has no such number; it is hypothetical.
@@ -61,15 +63,14 @@ const TUBES = {
   originCity: 'Surabaya, ID'
 };
 
-/** [Assumed] The PIPO pair's one demand line; the switch rule splits it. */
+/**
+ * The PIPO pair: the sheet's phase-out code, and a made-up code that follows it.
+ * `switchWeek` [Assumed]: the first week the new code carries demand (25 January).
+ */
 export const PIPO = Object.freeze({
-  oldCode: 'PK-PIPO-7701',
+  oldCode: '2000021708',
   newCode: 'PK-PIPO-7702',
-  weeklyDemand: 40_000,
-  /** The first week the new code carries demand (W08 = 22 February). */
-  switchWeek: 8,
-  share: 0.5,
-  runOutWeeks: 4
+  switchWeek: 4
 });
 
 /** @type {readonly Q1Material[]} */
@@ -158,49 +159,51 @@ export const Q1_MATERIALS = Object.freeze([
     history: [64_624, 129_248, 64_624, 64_624, 0, 64_624, 64_624, 64_624, 0, 64_624, 64_624, 64_624] // [Assumed] same pattern; W52 and W53 are [Sheet]
   },
   {
-    // [Assumed] every number: the sheet "Simulasi PIPO" was not available.
+    // Sheet "Simulasi PIPO": the last process order uses 7,222 of 7,992 pieces and
+    // nothing is planned after it. The sheet's W50 2026 is used as W01 2027.
     code: PIPO.oldCode,
-    label: 'SAMPLE JAR 30 G — OLD DESIGN (phase-out)',
+    label: 'STC VAR CVM LIP MOUSSE 17 W (phase-out)',
     story: 'pipoOld',
     ...PACKAGING,
-    unitPrice: 2_100,
-    soh: 32_000,
-    ropFisik: 24_000,
-    maxStock: 50_000,
-    mdq: 10_000,
-    moq: 20_000,
-    mpq: 5_000,
-    koli: 100,
-    leadTimeWeeks: 4,
-    deliveryDays: [2],
-    ospo: 360_000,
-    weeklyCapacity: 60_000,
-    supplierStock: 60_000,
-    feedstock: 80_000,
-    ltp: Array.from({ length: 13 }, () => PIPO.weeklyDemand),
-    history: Array.from({ length: 12 }, () => PIPO.weeklyDemand)
+    unitPrice: 150, // [Assumed]
+    soh: 7_992, // [Sheet] SOH of 11 December, used as the W01 opening
+    ropFisik: 0, // [Sheet]
+    maxStock: 0, // [Sheet]
+    mdq: 10_000, // [Sheet]
+    moq: 10_000, // [Sheet]
+    mpq: 7_104, // [Sheet]
+    koli: 100, // [Sheet]
+    leadTimeWeeks: 5, // [Sheet]
+    deliveryDays: [2], // [Assumed] Wednesday
+    ospo: 0, // [Sheet]
+    weeklyCapacity: 20_000, // [Assumed]
+    supplierStock: 0, // [Assumed] nothing left at the supplier
+    feedstock: 0, // [Sheet] "Safety feedstock di supplier"
+    ltp: [7_222, ...Array.from({ length: 12 }, () => 0)], // [Sheet]
+    history: Array.from({ length: 12 }, () => 0) // [Assumed] fits the sheet's ROP Fisik of 0
   },
   {
-    // [Assumed] every number.
+    // [Assumed] every number: the sheet has no phase-in code. The order sizes are
+    // the old code's; one production batch (MPQ) every second week.
     code: PIPO.newCode,
-    label: 'SAMPLE JAR 30 G — NEW DESIGN (phase-in)',
+    label: 'SAMPLE STICKER LIP MOUSSE 17, NEW DESIGN (phase-in)',
     story: 'pipoNew',
     ...PACKAGING,
-    unitPrice: 2_250,
+    unitPrice: 160,
     soh: 0,
-    ropFisik: 24_000,
-    maxStock: 50_000,
+    ropFisik: 14_208, // two production batches, the portal’s own rule
+    maxStock: 14_300,
     mdq: 10_000,
-    moq: 20_000,
-    mpq: 5_000,
+    moq: 10_000,
+    mpq: 7_104,
     koli: 100,
-    leadTimeWeeks: 4,
+    leadTimeWeeks: 5,
     deliveryDays: [2],
-    ospo: 300_000,
-    weeklyCapacity: 60_000,
+    ospo: 60_000,
+    weeklyCapacity: 20_000,
     supplierStock: 0,
-    feedstock: 80_000,
-    ltp: Array.from({ length: 13 }, () => 0),
+    feedstock: 20_000,
+    ltp: [0, 0, 0, 7_104, 0, 7_104, 0, 7_104, 0, 7_104, 0, 7_104, 0],
     history: []
   }
 ]);
