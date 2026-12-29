@@ -80,6 +80,8 @@ export const supplierOrdersEn = {
   // — Row / footer actions —
   'supplierOrders.action.confirm': 'Confirm',
   'supplierOrders.action.createAsn': 'Create ASN',
+  'supplierOrders.action.goToCallOffs': 'Go to call-offs',
+  'supplierOrders.action.viewAsn': 'View ASN',
   'supplierOrders.action.view': 'View',
   'supplierOrders.action.close': 'Close',
   'supplierOrders.action.requestChange': 'Request change instead',
@@ -221,6 +223,8 @@ export const supplierOrdersId = {
   // — Row / footer actions —
   'supplierOrders.action.confirm': 'Konfirmasi',
   'supplierOrders.action.createAsn': 'Buat ASN',
+  'supplierOrders.action.goToCallOffs': 'Buka call-off',
+  'supplierOrders.action.viewAsn': 'Lihat ASN',
   'supplierOrders.action.view': 'Lihat',
   'supplierOrders.action.close': 'Tutup',
   'supplierOrders.action.requestChange': 'Minta perubahan sebagai gantinya',

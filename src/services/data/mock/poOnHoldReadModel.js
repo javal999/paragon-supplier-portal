@@ -188,7 +188,13 @@ function pairFigureData(nowIso) {
   const figures = [];
   for (const [key, da] of pairs) {
     const [supplierId, materialCode] = key.split('|');
-    const lines = blanketBalances(pos, callOffs, supplierId, materialCode).map((l) => ({
+    const lines = blanketBalances(
+      pos,
+      callOffs,
+      supplierId,
+      materialCode,
+      goodsReceiptStore.all()
+    ).map((l) => ({
       poId: l.poId,
       poNumber: l.poNumber,
       lineId: l.lineId,

@@ -4,8 +4,9 @@ import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
-/** @import { PurchaseOrder } from '@services/data/types' */
+/** @import { CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { VerbAvailability } from '@services/transitions/handoff' */
+import { poRoute } from '@services/transitions/poDeliveryRoute';
 import { fmtDate } from '../utils';
 import { isLineOpen } from '@services/transitions/callOffRules';
 
@@ -13,9 +14,9 @@ import { isLineOpen } from '@services/transitions/callOffRules';
  * The "awaiting ASN" panel: one row per confirmed PO with no ASN yet, each
  * offering Create ASN — or, for a seat that does not hold `asn:create`, the
  * handoff notice in that slot.
- * @type {React.FC<{ pendingPOs: readonly PurchaseOrder[]; create: VerbAvailability; onCreateAsnForPO: (poId: string) => void }>}
+ * @type {React.FC<{ pendingPOs: readonly PurchaseOrder[]; create: VerbAvailability; onCreateAsnForPO: (poId: string) => void; onGoToCallOffs: (po: PurchaseOrder) => void; callOffs: readonly CallOff[] }>}
  */
-const PendingAsnPanel = ({ pendingPOs, create, onCreateAsnForPO }) => {
+const PendingAsnPanel = ({ pendingPOs, create, onCreateAsnForPO, onGoToCallOffs, callOffs }) => {
   const { t } = useTranslation();
   return (
     <section className="bg-warning-soft border-l-2 border-warning rounded-md px-4 py-3">
@@ -34,6 +35,7 @@ const PendingAsnPanel = ({ pendingPOs, create, onCreateAsnForPO }) => {
           return (
             <div
               key={po.id}
+              data-testid={`pending-asn-${po.id}`}
               className="bg-bg-surface border border-border-subtle rounded-md px-3 py-2 grid grid-cols-1 sm:grid-cols-[140px_1fr_180px_140px] gap-3 items-center text-sm"
             >
               <Data className="font-bold text-text-primary">{po.poNumber}</Data>
@@ -43,7 +45,11 @@ const PendingAsnPanel = ({ pendingPOs, create, onCreateAsnForPO }) => {
                 <Data>{fmtDate(po.requestedDeliveryDate)}</Data>
               </span>
               <div className="justify-self-end">
-                {create.kind === 'held' ? (
+                {poRoute(po, callOffs) === 'callOffs' ? (
+                  <Button variant="outline" onClick={() => onGoToCallOffs(po)}>
+                    {t('supplierOrders.action.goToCallOffs')}
+                  </Button>
+                ) : create.kind === 'held' ? (
                   <Button variant="outline" icon={Plus} onClick={() => onCreateAsnForPO(po.id)}>
                     {t('asn.create.action')}
                   </Button>

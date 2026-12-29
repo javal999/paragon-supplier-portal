@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 /** @import { TFunction } from 'i18next' */
-/** @import { PurchaseOrder } from '@services/data/types' */
+/** @import { CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { useNextAct } from '@hooks/useVerbAvailability' */
 import StatusPill from '@components/ui-v2/StatusPill';
 import NextActLine from '@components/ui-v2/NextActLine';
@@ -9,6 +9,7 @@ import Data from '@components/ui-v2/Data';
 import { poDisplayStatus } from '@services/data/poResponseProjection';
 import { formatIDR, formatDate } from '@lib/format';
 import { isOverdue } from '../utils';
+import { poRoute } from '@services/transitions/poDeliveryRoute';
 
 /**
  * @typedef {object} PoKeyFactsProps
@@ -16,6 +17,7 @@ import { isOverdue } from '../utils';
  * @property {PurchaseOrder | null} livePO  The same PO's live row; every fact reads it, so a review shows at once.
  * @property {string} nowIso  The orders clock, for the display status.
  * @property {ReturnType<typeof useNextAct>} nextAct  Who acts next on the PO.
+ * @property {readonly CallOff[]} [callOffs] BL-475 — the PO's call-offs, for the route.
  * @property {TFunction} t
  */
 
@@ -25,7 +27,7 @@ import { isOverdue } from '../utils';
  * out of `BuyerOrders.jsx` by the Phase 5 page split (no behaviour change).
  * @type {React.FC<PoKeyFactsProps>}
  */
-const PoKeyFacts = ({ selectedPO, livePO, nowIso, nextAct, t }) => (
+const PoKeyFacts = ({ selectedPO, livePO, nowIso, nextAct, callOffs = [], t }) => (
   <section>
     <h3 className="text-label text-text-tertiary uppercase mb-3">
       {t('buyerOrders.panel.keyFacts')}
@@ -71,6 +73,14 @@ const PoKeyFacts = ({ selectedPO, livePO, nowIso, nextAct, t }) => (
           <span className="mt-1 block">
             <NextActLine act={nextAct} testId="next-act-buyer-po" />
           </span>
+        </dd>
+      </div>
+      <div>
+        <dt className="text-text-tertiary">{t('buyerOrders.panel.field.route')}</dt>
+        <dd data-testid="po-delivery-route" className="text-text-primary font-medium">
+          {poRoute(livePO ?? selectedPO, callOffs) === 'callOffs'
+            ? t('buyerOrders.route.callOffs')
+            : t('buyerOrders.route.single')}
         </dd>
       </div>
       <div>

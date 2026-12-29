@@ -86,6 +86,8 @@ export const supplierShipmentsEn = {
   'supplierShipments.wizard.select.requestedDelivery': 'Requested Delivery:',
   'supplierShipments.wizard.select.deliveryAddress': 'Delivery Address:',
   'supplierShipments.wizard.select.channel': 'Channel:',
+  'asn.single.notUsed': '{{qty}} {{uom}} of {{material}} will not be used.',
+  'asn.single.noSecondAsn': 'This order is delivered once: no second ASN is possible.',
   // — Wizard: step 2 (shipment details) —
   'supplierShipments.wizard.details.title': 'Shipment details',
   'supplierShipments.wizard.details.short': 'Details',
@@ -214,6 +216,8 @@ export const supplierShipmentsId = {
   'supplierShipments.wizard.select.requestedDelivery': 'Pengiriman Diminta:',
   'supplierShipments.wizard.select.deliveryAddress': 'Alamat Pengiriman:',
   'supplierShipments.wizard.select.channel': 'Kanal:',
+  'asn.single.notUsed': '{{qty}} {{uom}} dari {{material}} tidak akan dipakai.',
+  'asn.single.noSecondAsn': 'Pesanan ini dikirim sekali: ASN kedua tidak dapat dibuat.',
   // — Wizard: step 2 (shipment details) —
   'supplierShipments.wizard.details.title': 'Detail pengiriman',
   'supplierShipments.wizard.details.short': 'Detail',

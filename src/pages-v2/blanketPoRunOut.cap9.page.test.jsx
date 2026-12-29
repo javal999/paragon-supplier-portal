@@ -30,6 +30,10 @@ beforeEach(() => {
   callOffStore.reset();
   asnStore.reset();
   purchaseOrderStore.reset();
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data and has a
+  // receipt; this walk keeps it on the call-off route (mrp) so its blanket
+  // projection stays as the CAP-9 sample expects.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
   inventoryAlertLedger.reset();
   sdcClock.reset();
 });

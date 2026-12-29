@@ -41,6 +41,10 @@ beforeEach(() => {
   sdcClock.reset();
   callOffStore.reset();
   purchaseOrderStore.reset();
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; this walk
+  // keeps it on the call-off route (mrp) so the oldest blanket line is the
+  // same line the CAP-12 draft mechanics are pinned on.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
   demandAnticipationStore.reset();
   forecastVersionStore.reset();
 });

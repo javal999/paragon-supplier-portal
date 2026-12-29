@@ -43,6 +43,10 @@ beforeEach(() => {
   callOffTriggerStore.reset();
   ptiStockStore.reset();
   purchaseOrderStore.reset();
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; this walk
+  // keeps it on the call-off route (mrp) so its line still offers New call-off
+  // and the draft mechanics are unchanged.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
 });
 afterEach(async () => {
   sdcClock.reset();

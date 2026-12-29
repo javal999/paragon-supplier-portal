@@ -270,6 +270,14 @@ export class DataError extends Error {
  */
 
 /**
+ * BL-475 (OAG-1 BR-02) — the SAP document type that sets a PO's route. `mrp`
+ * and `directMaterial` route through call-offs; every other type is delivered
+ * once (1 PO = 1 ASN). The names are the hub's own until IT supplies the real
+ * SAP codes.
+ */
+/** @typedef {'mrp' | 'directMaterial' | 'generalGoods' | 'generalService' | 'subcontract' | 'maintenance' | 'asset' | 'project' | 'sparepart' | 'capex' | 'opex'} PoDocumentType */
+
+/**
  * @typedef {object} PurchaseOrder
  * @property {string} id
  * @property {string} poNumber
@@ -287,6 +295,10 @@ export class DataError extends Error {
  * @property {number} daysOverdue
  * @property {number} acknowledgmentTimeHours
  * @property {POLineItem[]} lineItems
+ * @property {PoDocumentType} [documentType] BL-475 — the document type that sets the route (OAG-1 BR-02).
+ * @property {'single'} [deliveryRoute] BL-475 — Procurement's switch of a callOffs PO to one delivery; wins over
+ *   the document type (OAG-1 BR-03).
+ * @property {string} [deliveryRouteReason] BL-475 — the reason recorded with that switch.
  * @property {PoResponse} [response] The supplier's answer to the order (REQ-E07-02) — absent until the supplier
  *   approves, adjusts or rejects. Whether the PO is ESCALATED is never stored:
  *   it is derived at read time from the response deadline and the clock

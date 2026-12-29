@@ -92,8 +92,10 @@ describe('the two halves are composed, and neither answered this before', () => 
     }
     // …and Confirmed is now the supplier's own act. BL-479 — Procurement decides
     // on a rejected line and the supplier answers a refusal from Confirmed too.
+    // BL-475 — Procurement can also switch the PO to one delivery.
     expect(userVerbsFrom('purchaseOrder', 'Confirmed').map((v) => v.id)).toEqual([
       't_po_shipping_notice',
+      't_po_switch_delivery_route',
       't_po_line_rejection_approve',
       't_po_line_rejection_refuse',
       't_po_line_answer'

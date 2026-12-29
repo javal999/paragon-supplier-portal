@@ -62,7 +62,7 @@ const createAsn = (payload) =>
   svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
-    payload: { poReference: PO, ...payload }
+    payload: { poReference: PO, callOffId: 'co-0006', ...payload }
   });
 /**
  * @param {string} entityId

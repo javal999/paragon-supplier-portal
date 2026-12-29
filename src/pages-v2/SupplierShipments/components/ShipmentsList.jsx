@@ -4,8 +4,15 @@ import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import { useVerbAvailabilities } from '@hooks/useVerbAvailability';
 import { statusLabelKey } from '@lib/statusLabel';
-/** @import { ASN, PurchaseOrder } from '@services/data/types' */
+/** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { StatusFilter } from '../const' */
+import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import {
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished
+} from '@services/transitions/poDeliveryRoute';
 import { PicFilter, usePicFilter } from '../../materials/picDisplay';
 import AsnDetailRow from './AsnDetailRow';
 import AsnRow from './AsnRow';
@@ -20,7 +27,10 @@ import PendingAsnPanel from './PendingAsnPanel';
  * @property {(asnNumber: string) => void} onSubmitAsn
  * @property {(asnNumber: string) => void} onCancelAsn
  * @property {(poId: string) => void} onCreateAsnForPO
+ * @property {(po: PurchaseOrder) => void} onGoToCallOffs
  * @property {PurchaseOrder[]} confirmedPOs
+ * @property {readonly CallOff[]} callOffs
+ * @property {readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'status'>[]} receipts
  */
 
 /**
@@ -37,7 +47,10 @@ const ShipmentsList = ({
   onSubmitAsn,
   onCancelAsn,
   onCreateAsnForPO,
-  confirmedPOs
+  onGoToCallOffs,
+  confirmedPOs,
+  callOffs,
+  receipts
 }) => {
   const { t } = useTranslation();
   // Material C4 — the PIC filter (by name: a supplier never sees the code). An
@@ -73,9 +86,14 @@ const ShipmentsList = ({
   );
 
   const pendingPOs = useMemo(() => {
-    const asnPoRefs = new Set(asns.map((a) => a.poReference));
-    return confirmedPOs.filter((po) => !asnPoRefs.has(po.poNumber));
-  }, [confirmedPOs, asns]);
+    return confirmedPOs.filter((po) => {
+      if (poRoute(po, callOffs) === 'callOffs') {
+        return !asns.some((a) => a.poReference === po.poNumber && isActiveAsn(a));
+      }
+      if (singleDeliveryFinished(po, callOffs, receipts)) return false;
+      return !singleDeliveryActiveAsn(po, callOffs, asns, receipts);
+    });
+  }, [confirmedPOs, asns, callOffs, receipts]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -84,6 +102,8 @@ const ShipmentsList = ({
           pendingPOs={pendingPOs}
           create={asnVerbs.create}
           onCreateAsnForPO={onCreateAsnForPO}
+          onGoToCallOffs={onGoToCallOffs}
+          callOffs={callOffs}
         />
       )}
 

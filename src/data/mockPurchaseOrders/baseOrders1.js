@@ -13,6 +13,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-001',
     poNumber: 'PO-2025-00101',
+    documentType: 'generalGoods',
     prReference: 'PR-2025-00281',
     sourceOfSupply: 'PIR: INF-2025-0045',
     supplierId: 'sup-001',
@@ -50,6 +51,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-002',
     poNumber: 'PO-2025-00102',
+    documentType: 'directMaterial',
     prReference: 'PR-2025-00284',
     sourceOfSupply: 'PIR: INF-2025-0051',
     supplierId: 'sup-002',
@@ -78,6 +80,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-003',
     poNumber: 'PO-2025-00103',
+    documentType: 'generalGoods',
     supplierId: 'sup-003',
     supplierName: 'Sample Fragrance House Indonesia',
     status: POStatus.PARTIALLY_DELIVERED,
@@ -113,6 +116,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-004',
     poNumber: 'PO-2025-00104',
+    documentType: 'maintenance',
     supplierId: 'sup-004',
     supplierName: 'Sample Aromatics Sdn. Bhd.',
     status: POStatus.ACKNOWLEDGED,
@@ -139,6 +143,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-005',
     poNumber: 'PO-2025-00105',
+    documentType: 'generalService',
     supplierId: 'sup-005',
     supplierName: 'Sample Personal Care Emulsifiers GmbH',
     status: POStatus.SENT,
@@ -174,6 +179,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-006',
     poNumber: 'PO-2025-00106',
+    documentType: 'sparepart',
     prReference: 'PR-2026-00340',
     sourceOfSupply: 'PIR: INF-2026-0089',
     supplierId: 'sup-006',
@@ -202,6 +208,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-007',
     poNumber: 'PO-2025-00107',
+    documentType: 'mrp',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
     status: POStatus.CONFIRMED,
@@ -228,6 +235,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-008',
     poNumber: 'PO-2025-00108',
+    documentType: 'directMaterial',
     prReference: 'PR-2026-00341',
     sourceOfSupply: 'Outline Agreement: OA-4600001234',
     supplierId: 'sup-007',
@@ -256,6 +264,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-009',
     poNumber: 'PO-2025-00109',
+    documentType: 'generalGoods',
     supplierId: 'sup-008',
     supplierName: 'PT Sample Carton Packaging',
     status: POStatus.DELIVERED,
@@ -282,6 +291,7 @@ export const baseOrders1Raw = [
   {
     id: 'po-010',
     poNumber: 'PO-2025-00110',
+    documentType: 'opex',
     supplierId: 'sup-009',
     supplierName: 'Sample Vitamins Co.',
     status: POStatus.ACKNOWLEDGED,

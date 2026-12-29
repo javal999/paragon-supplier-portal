@@ -28,6 +28,8 @@ const LINE_2 = 'li-029b';
 const seedRejectedLine = ({ decision } = {}) =>
   purchaseOrderStore.update(PO_ID, (po) => ({
     ...po,
+    // BL-475 — the sample PO is delivered once; these walks need the call-off route.
+    documentType: 'mrp',
     status: POStatus.CONFIRMED,
     confirmedDeliveryDate: po.requestedDeliveryDate,
     response: { option: 'approve', respondedAt: ordersNow() },
@@ -103,6 +105,7 @@ describe('BL-479 · Call-offs page — a line that is not open', () => {
     purchaseOrderStore.reset();
     purchaseOrderStore.update(PO_ID, (po) => ({
       ...po,
+      documentType: 'mrp',
       status: POStatus.CONFIRMED,
       response: { option: 'approve', respondedAt: ordersNow() },
       lineItems: po.lineItems.map((li, i) => ({
