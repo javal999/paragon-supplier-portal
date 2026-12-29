@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.3, 2026-12-29 (OAG-1 BR-06 and BR-08: a PO with one delivery closes after its receipt). Previous: 1.2, 2026-12-29 (OAG-1 BR-07: no call-off on a PO with one delivery). Previous: 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
+| Version | 1.4, 2026-12-29 (OAG-2 BR-10 and OAG-3 BR-04: a rejected line stops counting as supply at the rejection). Previous: 1.3, 2026-12-29 (OAG-1 BR-06 and BR-08: a PO with one delivery closes after its receipt). Previous: 1.2, 2026-12-29 (OAG-1 BR-07: no call-off on a PO with one delivery). Previous: 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
 | Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
-| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Versions 1.1 to 1.3: the owner's answers of 2026-12-29 |
+| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Versions 1.1 to 1.4: the owner's answers of 2026-12-29 |
 | Covers | OAG-1 to OAG-7. Amends REQ-E07-01, REQ-E07-02, REQ-E07-04, REQ-E07-06, REQ-E10-01, CR-10 and AIB-1 |
 | Not covered | The call-off notes of the same meeting. They are in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6) |
 | Build | The portal follows as separate work, BACKLOG BL-472 to BL-480 |
@@ -51,16 +51,18 @@
 - BR-07. SAP marks a closed line "delivery completed", so SAP expects no goods receipt. IT builds the message to SAP. [Meeting 2026-12-23]
 - BR-08. While a rejection waits for Procurement, the line cannot be called off or shipped. [Proposed]
 - BR-09. When PTI sends the supplier's counter-offer back, the supplier answers every line again, and the earlier line rejection is no longer in force. [Proposed]
+- BR-10. A rejected line stops counting as supply as soon as the supplier rejects it, not when Procurement approves the rejection. When Procurement refuses the rejection, the line counts again. This holds for the open PO in demand anticipation and the PR quantity (CLO-7 BR-03), and for PO On Hold (CLO-7 BR-04). It also holds for blanket POs that run out (CAP-9) and for Feedstock reconcile (DRC-15a). [Owner, 2026-12-29]
 - AC-01. A supplier confirms line 1 and rejects line 2: the PO is confirmed, line 1 can be called off or shipped, and line 2 waits for Procurement. [BR-01, BR-08]
 - AC-02. A rejected line without a reason is refused. [BR-01]
 - AC-03. After approval, a call-off, an ASN and a receipt on the line are refused, and the line still shows with its flag. [BR-06]
+- AC-04. PO-2026-00129 has 10,000 of PK-PETB-8801 and 10,000 of PK-PETB-8802. The other open PO of PK-PETB-8802 is 38,000, and its total DA is 83,900. The supplier confirms the first line and rejects the second: open PO stays 38,000, and the gap to total DA is 45,900. After Procurement refuses the rejection, open PO is 48,000 and the gap is 35,900. [BR-10]
 
 ### OAG-3 "PO changes" for the Material Planner
 
 - BR-01. A new menu lists each rejected or deleted PO line with its PO, supplier, material, quantity, need date and reason. [Owner, 2026-12-28]
 - BR-02. The planner records 1 follow-up per line: New PO, Move demand or No action. [Owner, 2026-12-28] **Amended 2026-12-29:** "New PO" only links to the PR from ROP Order (CLO-7 BR-03), so the same quantity is not ordered twice [Owner, 2026-12-29].
 - BR-03. The menu records the decision. It does not create a PO or move demand. A PO is created in SAP. [Proposed]
-- BR-04. A line appears after Procurement approved its rejection. [Proposed]
+- BR-04. A line appears after Procurement approved its rejection. [Proposed] Its quantity leaves the supply earlier, when the supplier rejects the line (OAG-2 BR-10). [Owner, 2026-12-29]
 - BR-05. Lines deleted in SAP appear once the SAP feed carries the deletion. [Proposed; IT]
 - AC-01. An approved rejection of 20,000 pieces appears as "To decide". After the planner records Move demand, it is listed as decided, with the time. [BR-01, BR-02]
 
