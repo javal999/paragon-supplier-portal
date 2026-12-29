@@ -27,6 +27,7 @@ import SupplierHome from '@pages-v2/SupplierHome';
 import BuyerSuppliers from '@pages-v2/BuyerSuppliers';
 import BuyerSupplierProfile from '@pages-v2/BuyerSupplierProfile';
 import BuyerOrders from '@pages-v2/BuyerOrders';
+import BuyerPoChanges from '@pages-v2/BuyerPoChanges';
 import BuyerSourcing from '@pages-v2/BuyerSourcing';
 import BuyerRfi from '@pages-v2/BuyerRfi';
 import BuyerRfp from '@pages-v2/BuyerRfp';
@@ -164,6 +165,14 @@ const ROUTES = [
     pattern: '/buyer/orders',
     at: '/buyer/orders',
     element: <BuyerOrders />,
+    identity: BUYER
+  },
+  {
+    // BL-480 (OAG-3) — the Material Planner's PO changes page.
+    name: 'buyer/po-changes',
+    pattern: '/buyer/po-changes',
+    at: '/buyer/po-changes',
+    element: <BuyerPoChanges />,
     identity: BUYER
   },
   {

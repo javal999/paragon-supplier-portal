@@ -573,6 +573,29 @@ const purchaseOrderTarget = {
         });
       }
 
+      // BL-480 (OAG-3 BR-02) — the planner records the follow-up on a closed
+      // PO line (state-preserving). Appended: the earlier follow-ups keep their
+      // own time and the last one counts.
+      if (transitionId === 't_po_line_followup') {
+        const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
+        const choice = /** @type {import('../types').PoLineFollowUpChoice} */ (payload.choice);
+        const note = text(payload.note);
+        next.lineItems = po.lineItems.map((li) =>
+          li.id === lineId && li.rejection
+            ? {
+                ...li,
+                rejection: {
+                  ...li.rejection,
+                  followUps: [
+                    ...(li.rejection.followUps ?? []),
+                    { choice, ...(note ? { note } : {}), decidedAt: now }
+                  ]
+                }
+              }
+            : li
+        );
+      }
+
       // Shipping notice (t_po_shipping_notice, state-preserving).
       const completion = text(payload.expectedCompletionDate);
       if (completion) {

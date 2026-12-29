@@ -38,6 +38,8 @@ export const hubEn = {
   'hub.nav.pti.replies': 'Supplier follow-ups',
   'hub.nav.pti.orderSummary': 'Order summary',
   'hub.nav.pti.purchaseOrders': 'Purchase orders',
+  // BL-480 (OAG-3) — the Material Planner's PO changes page, below Purchase orders.
+  'hub.nav.pti.poChanges': 'PO changes',
   'hub.nav.pti.shipments': 'Shipments & ASN',
   // AIB-2 (BL-350) — the Expeditor's inbound list.
   'hub.nav.pti.inbound': 'Inbound acknowledgments',
@@ -294,6 +296,7 @@ export const hubId = {
   'hub.nav.pti.replies': 'Tindak lanjut pemasok',
   'hub.nav.pti.orderSummary': 'Ringkasan pesanan',
   'hub.nav.pti.purchaseOrders': 'Pesanan pembelian',
+  'hub.nav.pti.poChanges': 'Perubahan PO',
   'hub.nav.pti.shipments': 'Pengiriman & ASN',
   'hub.nav.pti.inbound': 'Konfirmasi inbound',
   'hub.nav.pti.goodsReceipts': 'Penerimaan barang',

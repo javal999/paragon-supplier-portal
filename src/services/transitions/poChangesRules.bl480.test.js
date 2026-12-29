@@ -148,7 +148,10 @@ describe('BL-480 · PO changes list derivation', () => {
   });
 
   it('search matches the PO, the supplier and the item (code or description)', () => {
-    const row = closedLineRows([olderPo])[0];
+    const row = closedLineRows(
+      [olderPo],
+      [{ id: 'sup-007', name: 'PT Sample Packaging Indonesia' }]
+    )[0];
     expect(matchesPoChange(row, 'PO-2026-00901')).toBe(true);
     expect(matchesPoChange(row, 'packaging')).toBe(true);
     expect(matchesPoChange(row, 'pk-petb-8802')).toBe(true);
@@ -159,10 +162,13 @@ describe('BL-480 · PO changes list derivation', () => {
 
   it('needsFollowUp is true only for a closed line with no follow-up yet', () => {
     const closedUndecided = newerPo.lineItems[0];
+    const baseRejection = /** @type {import('../data/types').PoLineRejection} */ (
+      closedUndecided.rejection
+    );
     const closedDecided = {
       ...closedUndecided,
       rejection: {
-        ...closedUndecided.rejection,
+        ...baseRejection,
         followUps: [
           { choice: /** @type {const} */ ('newPo'), decidedAt: '2026-09-02T01:00:00.000Z' }
         ]

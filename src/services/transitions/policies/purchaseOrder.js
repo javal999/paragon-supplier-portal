@@ -11,6 +11,8 @@
 /** @import { PolicyHookFn } from '../dispatcher' */
 import { POLICY_HOOKS } from '../policyHooks';
 import { activeReasonCodes, isActiveReasonCode, reasonCodeStore } from '../reasonCodes';
+import { isLineClosed } from '../callOffRules';
+import { isFollowUpChoice } from '../poChangesRules';
 import { bindPolicyHook } from './bindings';
 
 // — PO confirm: each confirmed line qty must be > 0 and ≤ the ordered qty, and
@@ -406,3 +408,44 @@ const poLineAnswerValid = ({ entityId, payload, target }) => {
 };
 
 bindPolicyHook(POLICY_HOOKS.PO_LINE_ANSWER_VALID, poLineAnswerValid);
+
+// — BL-480 (OAG-3) — the planner's follow-up on a closed PO line ——————————
+
+/** Why the planner's follow-up on a closed PO line is refused, or null. */
+/** @typedef {'unknownLine' | 'notClosed' | 'choice' | 'note'} LineFollowupRefusal */
+
+/**
+ * The ONE expression of a planner's follow-up: the line exists on the order and
+ * is closed (Procurement approved the rejection), the choice is one of the
+ * three, and a note, when given, is text.
+ * @param {unknown} payload
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @returns {LineFollowupRefusal | null}
+ */
+export function lineFollowupRefusal(payload, po) {
+  const p = objectOf(payload);
+  const line = lineOf(po, p.lineId);
+  if (!line) return 'unknownLine';
+  if (!isLineClosed(line)) return 'notClosed';
+  if (!isFollowUpChoice(p.choice)) return 'choice';
+  if (p.note !== undefined && typeof p.note !== 'string') return 'note';
+  return null;
+}
+
+/** @type {PolicyHookFn} */
+const poLineFollowupValid = ({ entityId, payload, target }) => {
+  const po = /** @type {PurchaseOrder | null} */ (target.readEntity(entityId));
+  if (!po) return { ok: false, reason: 'entity missing' };
+  const refusal = lineFollowupRefusal(payload, po);
+  if (refusal === 'unknownLine') return { ok: false, reason: 'unknown line' };
+  if (refusal === 'notClosed') {
+    return { ok: false, reason: 'only a line closed by Procurement can take a follow-up' };
+  }
+  if (refusal === 'choice') {
+    return { ok: false, reason: 'follow-up must be New PO, Move demand or No action' };
+  }
+  if (refusal === 'note') return { ok: false, reason: 'a note must be text' };
+  return { ok: true };
+};
+
+bindPolicyHook(POLICY_HOOKS.PO_LINE_FOLLOWUP_VALID, poLineFollowupValid);

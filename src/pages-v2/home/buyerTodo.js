@@ -35,7 +35,8 @@ import {
 import { isRetryable } from '@services/data/sapInterfaceRules';
 import { cancelledAsnsAwaitingNew, isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
-import { deliveryDrift, isDriftResult, isLineClosed } from '@services/transitions/callOffRules';
+import { deliveryDrift, isDriftResult } from '@services/transitions/callOffRules';
+import { needsFollowUp } from '@services/transitions/poChangesRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
 import { gapWeeks, planStatus } from '@services/transitions/capacityRules';
 import { deadlineState } from '@services/transitions/forecastRules';
@@ -147,13 +148,15 @@ export function buyerTodoTasks({
       .filter((li) => li.rejection !== undefined && li.rejection.decision === undefined)
       .map((line) => ({ po, line }))
   );
+  // BL-480 (OAG-3) — the planner's follow-up on a closed PO line. The task
+  // counts only the lines with no follow-up yet; a decided line is kept with
+  // its time on the PO changes page.
   const closedPoLines = poItems.flatMap((po) =>
-    po.lineItems.filter((li) => isLineClosed(li)).map((line) => ({ po, line }))
+    po.lineItems.filter((li) => needsFollowUp(li)).map((line) => ({ po, line }))
   );
   /** @param {readonly { readonly po: { readonly id: string } }[]} rows */
   const poIdsOf = (rows) => [...new Set(rows.map(({ po }) => po.id))];
   const pendingPoIds = poIdsOf(pendingLineRejections);
-  const closedPoIds = poIdsOf(closedPoLines);
   const closedLinesDetail = closedPoLines
     .map(
       ({ po, line }) =>
@@ -264,18 +267,17 @@ export function buyerTodoTasks({
           : deepLink('/buyer/orders', { view: 'list' })
     },
     {
-      // BL-479 — the planner is told which lines Procurement closed; the planner does not decide here.
+      // BL-480 (OAG-3) — the planner records the follow-up on every undecided
+      // closed PO line on PO changes; a line with a follow-up no longer counts.
       id: 'closed-po-lines',
+      act: 'pochange:decide',
       roles: ['MP'],
       label: t('hub.home.task.closedPoLines'),
       count: closedPoLines.length,
       deadlines: [],
       noDeadlineAmber: true,
       subjectsLine: closedLinesDetail,
-      to:
-        closedPoIds.length === 1
-          ? deepLink('/buyer/orders', { po: closedPoIds[0] })
-          : deepLink('/buyer/orders', { view: 'list' })
+      to: '/buyer/po-changes'
     },
     {
       id: 'counter-offers',
