@@ -95,12 +95,15 @@ function lastWorkingDayAtOrBefore(date, calendar) {
 }
 
 /**
- * PSC-1 BR-02 — the confirmation deadline: 23:59 WIB on the Wednesday after
- * the publication. Edge case (BR-02, [Proposed]): a non-working publication day
- * moves the deadline by the same working-day count, and a non-working Wednesday
- * moves it back to the last working day before it. A late publication moves the
- * deadline with its own date, because the deadline is measured from the
- * publication the supplier is confirming.
+ * PSC-1 BR-02, BL-483 — the deadline of ONE publication: 23:59 WIB on the
+ * Wednesday after it. Edge case (BR-02, [Proposed]): a non-working publication
+ * day moves the deadline by the same working-day count, and a non-working
+ * Wednesday moves it back to the last working day before it.
+ *
+ * BL-483 — this is the deadline of a weekly plan's FIRST publication.
+ * `daDeadlinePublication` picks the publication that counts, and a later
+ * publication of the same weekly plan (the same `planningWeek`) does not move
+ * this deadline.
  * @param {string} publishedAt ISO instant of the publication
  * @param {WorkingCalendar} calendar
  * @returns {string} ISO instant of the deadline
@@ -123,6 +126,102 @@ export function daConfirmationDueAt(publishedAt, calendar) {
   const movedWednesday = shiftDate(nominalWednesday, -movedBy);
   const effectiveWednesday = lastWorkingDayAtOrBefore(movedWednesday, calendar);
   return instantOf(effectiveWednesday, DA_CONFIRMATION_RULES.confirmationTime, calendar);
+}
+
+/**
+ * The fields of a publication that pick a weekly plan's deadline and decide
+ * whether a plan holds one of a supplier's materials.
+ * @typedef {{
+ *   readonly planningWeek: string;
+ *   readonly publishedAt: string;
+ *   readonly entries?: readonly { readonly supplierId: string }[];
+ * }} DaPlanPublication
+ */
+
+/**
+ * BL-483 — the publication whose deadline the supplier's pages show.
+ *
+ * A weekly plan is the publications that share one `planningWeek` (a
+ * correction of the same week). Its FIRST publication sets its deadline
+ * (`daConfirmationDueAt`); a later publication of the same plan does not move
+ * it. Each weekly plan has its own deadline, and the page shows the earliest
+ * deadline that has not passed — the latest one when every deadline has
+ * passed. In the hub a publication belongs to the week (Monday to Sunday) it
+ * is published in, so a Friday plan and Monday's correction are two weekly
+ * plans and the earlier Wednesday still shows while it has not passed.
+ *
+ * Reads every publication, also those that do not hold a supplier's materials,
+ * so a supplier that appears only in a later publication gets the same
+ * deadline as the others.
+ * @template {{ readonly planningWeek: string; readonly publishedAt: string }} P
+ * @param {readonly P[]} publications  Every publication, oldest first.
+ * @param {string} nowIso
+ * @param {WorkingCalendar} calendar
+ * @returns {P | null} the first publication of the weekly plan whose deadline counts
+ */
+export function daDeadlinePublication(publications, nowIso, calendar) {
+  /** @type {Map<string, P>} */
+  const firstByWeek = new Map();
+  for (const p of publications) {
+    const seen = firstByWeek.get(p.planningWeek);
+    if (seen === undefined || Date.parse(p.publishedAt) < Date.parse(seen.publishedAt))
+      firstByWeek.set(p.planningWeek, p);
+  }
+  if (firstByWeek.size === 0) return null;
+  const plans = [...firstByWeek.values()].map((p) => ({
+    p,
+    dueAt: Date.parse(daConfirmationDueAt(p.publishedAt, calendar))
+  }));
+  const now = Date.parse(nowIso);
+  const open = plans
+    .filter((x) => x.dueAt >= now)
+    .sort((a, b) => a.dueAt - b.dueAt || a.p.planningWeek.localeCompare(b.p.planningWeek));
+  if (open.length > 0) return open[0].p;
+  const passed = plans.sort(
+    (a, b) => b.dueAt - a.dueAt || b.p.planningWeek.localeCompare(a.p.planningWeek)
+  );
+  return passed[0].p;
+}
+
+/**
+ * BL-483 — the weekly plans for which a supplier is overdue: the plan holds at
+ * least one of this supplier's materials, its deadline has passed, and the
+ * supplier has not covered it with any confirmation. A confirmation for a
+ * later plan counts for every earlier plan this supplier did not confirm
+ * (BL-483 point 8), and an earlier confirmation is carried forward (PSC-1
+ * BR-04) — so once the supplier has confirmed any plan, no plan is overdue.
+ * @param {readonly DaPlanPublication[]} publications  Every publication, oldest first.
+ * @param {readonly { readonly supplierId: string; readonly week: string }[]} records  Confirmation records.
+ * @param {string} supplierId
+ * @param {string} nowIso
+ * @param {WorkingCalendar} calendar
+ * @returns {string[]} the overdue planning weeks, oldest first
+ */
+export function daOverduePlanWeeks(publications, records, supplierId, nowIso, calendar) {
+  // BR-04 carries an earlier confirmation forward to later plans; BL-483
+  // point 8 counts a confirmation for a later plan for every earlier plan this
+  // supplier did not confirm. An earlier or a later confirmation therefore
+  // covers every plan.
+  if (records.some((r) => r.supplierId === supplierId)) return [];
+  /** @type {Map<string, { first: DaPlanPublication; holds: boolean }>} */
+  const plans = new Map();
+  for (const p of publications) {
+    const holds = p.entries?.some((e) => e.supplierId === supplierId) ?? false;
+    const seen = plans.get(p.planningWeek);
+    if (seen === undefined) plans.set(p.planningWeek, { first: p, holds });
+    else {
+      if (Date.parse(p.publishedAt) < Date.parse(seen.first.publishedAt)) seen.first = p;
+      if (holds) seen.holds = true;
+    }
+  }
+  const now = Date.parse(nowIso);
+  return [...plans.entries()]
+    .filter(
+      ([, plan]) =>
+        plan.holds && Date.parse(daConfirmationDueAt(plan.first.publishedAt, calendar)) < now
+    )
+    .map(([week]) => week)
+    .sort();
 }
 
 /**

@@ -73,7 +73,7 @@ import { standingAgreements } from '../../transitions/daAgreementRules';
 import { osipSafetySizes } from './osipSafetyReadModel';
 /** @import { SupplierDaRowCore } from '../../transitions/supplierDaView' */
 import { supplierDaRows } from '../../transitions/supplierDaView';
-import { daConfirmationDueAt } from '../../transitions/daConfirmationRules';
+import { daConfirmationDueAt, daDeadlinePublication } from '../../transitions/daConfirmationRules';
 /** @import { DaConfirmationView } from './daConfirmationReadModel' */
 import { daConfirmationView } from './daConfirmationReadModel';
 import { hubWorkingCalendar } from '../../transitions/workingCalendarStore';
@@ -458,7 +458,14 @@ export function demandAnticipationUnabsorbed(nowIso = sdcClock.now()) {
  */
 export function supplierDemandAnticipation() {
   const calendar = hubWorkingCalendar();
-  return supplierDaRows(demandAnticipationStore.all()).map((r) => {
+  const publications = demandAnticipationStore.all();
+  const rows = supplierDaRows(publications);
+  if (rows.length === 0) return [];
+  // BL-483 — the one deadline: the first publication of a weekly plan sets it.
+  const deadline = daDeadlinePublication(publications, sdcClock.now(), calendar);
+  if (deadline === null) return [];
+  const dueAt = daConfirmationDueAt(deadline.publishedAt, calendar);
+  return rows.map((r) => {
     const entry = materialEntry(r.materialCode);
     return {
       ...r,
@@ -468,7 +475,7 @@ export function supplierDemandAnticipation() {
       // PSC-1 — the confirmation is per supplier × week (BR-10).
       confirmation: {
         ...daConfirmationView(r.supplierId, r.planningWeek),
-        dueAt: daConfirmationDueAt(r.publishedAt, calendar),
+        dueAt,
         publishedAt: r.publishedAt
       }
     };

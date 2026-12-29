@@ -53,7 +53,7 @@ import {
   singleDeliveryFinished
 } from '@services/transitions/poDeliveryRoute';
 import { useCallOffViews } from './callOffs/callOffDisplay';
-import { planStatus } from '@services/transitions/capacityRules';
+import { isCapacityConfirmationDue, planStatus } from '@services/transitions/capacityRules';
 import { positionRisk, stockFreshness } from '@services/transitions/inventoryRules';
 import { deadlineState } from '@services/transitions/forecastRules';
 import { forecastNow } from './forecasts/forecastDisplay';
@@ -202,9 +202,7 @@ const SupplierHome = () => {
         weekly !== null && (weekly.reminder !== null || stalePositions.length > 0);
       const weeklyMissing = weeklyShown ? weekly.status.missing : [];
       const weeklyText = weekly ? weeklyStatusText(weekly.status, positions, inventoryNow()) : null;
-      const capacityDue = (capacity.data?.items ?? []).filter(
-        (p) => planStatus(p) === 'notStarted' || planStatus(p) === 'outdated'
-      );
+      const capacityDue = (capacity.data?.items ?? []).filter(isCapacityConfirmationDue);
       // UCX-P1 / UCX-F23 — "Confirm capacity" opens the group that is Not
       // started, not the first group on the page. The shared value is the
       // fallback when every due plan is merely outdated.

@@ -11,11 +11,18 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { DaConfirmation } from '../types' */
+import { sdcClock } from '../../sdc';
 import { daConfirmationStore } from './stores/daConfirmationStore';
 import { demandAnticipationStore } from './stores/demandAnticipationStore';
 import { supplierDaRows } from '../../transitions/supplierDaView';
-import { daConfirmationStatus } from '../../transitions/daConfirmationRules';
+import {
+  daConfirmationDueAt,
+  daConfirmationStatus,
+  daDeadlinePublication,
+  daOverduePlanWeeks
+} from '../../transitions/daConfirmationRules';
 /** @import { DaConfirmationStatus } from '../../transitions/daConfirmationRules' */
+import { hubWorkingCalendar } from '../../transitions/workingCalendarStore';
 
 /**
  * Every confirmation record, oldest first.
@@ -139,6 +146,14 @@ export function daSohBefore(supplierId, week, materialCodes, stockSoh) {
 /**
  * `materialCodes`:  The supplier's materials the publication holds, sorted.
  * `confirmedAt`:  When this week's confirmation was recorded; null when not yet.
+ * `dueAt`:  BL-483 — the one deadline shown on the supplier pages
+ *   (`daDeadlinePublication`): the first publication of a weekly plan sets it.
+ * `planUpdatedAt`:  BL-483 — when PTI published again after the publication
+ *   that set the shown deadline, while that deadline has not passed; else null.
+ * `overdueWeek`:  BL-483 — the latest weekly plan this supplier is overdue for
+ *   (never confirmed, deadline passed, holds its material); else null.
+ * `carriedFromWeek`:  PSC-1 BR-04 — the week the confirmation in force was last
+ *   given, when this week carries forward; else null.
  *
  * @typedef {{
  *   readonly week: string;
@@ -146,6 +161,10 @@ export function daSohBefore(supplierId, week, materialCodes, stockSoh) {
  *   readonly publishedAt: string;
  *   readonly materialCodes: readonly string[];
  *   readonly confirmedAt: string | null;
+ *   readonly dueAt: string | null;
+ *   readonly planUpdatedAt: string | null;
+ *   readonly overdueWeek: string | null;
+ *   readonly carriedFromWeek: string | null;
  * }} SupplierWeeklyPublication
  */
 
@@ -156,9 +175,8 @@ export function daSohBefore(supplierId, week, materialCodes, stockSoh) {
  * @returns {SupplierWeeklyPublication | null}
  */
 export function supplierWeeklyPublication(supplierId) {
-  const own = supplierDaRows(demandAnticipationStore.all()).filter(
-    (r) => r.supplierId === supplierId
-  );
+  const publications = demandAnticipationStore.all();
+  const own = supplierDaRows(publications).filter((r) => r.supplierId === supplierId);
   if (own.length === 0) return null;
   // The newest publication (a re-publication of the same week supersedes the
   // earlier one at read), then only the pairs that publication itself holds.
@@ -171,11 +189,40 @@ export function supplierWeeklyPublication(supplierId) {
       own.filter((r) => r.publicationId === latest.publicationId).map((r) => r.materialCode)
     )
   ].sort();
+
+  const nowIso = sdcClock.now();
+  const calendar = hubWorkingCalendar();
+  // BL-483 — the one deadline on the supplier pages.
+  const deadlinePublication = daDeadlinePublication(publications, nowIso, calendar);
+  const dueAt =
+    deadlinePublication === null
+      ? null
+      : daConfirmationDueAt(deadlinePublication.publishedAt, calendar);
+  // "Plan updated on": PTI published again after the publication that set the
+  // shown deadline, and the shown deadline has not passed yet.
+  const latestIndex = publications.findIndex((p) => p.id === latest.publicationId);
+  const deadlineIndex =
+    deadlinePublication === null ? -1 : publications.indexOf(deadlinePublication);
+  const planUpdatedAt =
+    dueAt !== null && latestIndex > deadlineIndex && Date.parse(nowIso) <= Date.parse(dueAt)
+      ? latest.publishedAt
+      : null;
+  const records = daConfirmationStore.all();
+  const { status, carriedFromWeek } = daConfirmationStatus(
+    records,
+    supplierId,
+    latest.planningWeek
+  );
+  const overdue = daOverduePlanWeeks(publications, records, supplierId, nowIso, calendar);
   return {
     week: latest.planningWeek,
     publicationId: latest.publicationId,
     publishedAt: latest.publishedAt,
     materialCodes: codes,
-    confirmedAt: daConfirmationFor(supplierId, latest.planningWeek)?.recordedAt ?? null
+    confirmedAt: daConfirmationFor(supplierId, latest.planningWeek)?.recordedAt ?? null,
+    dueAt,
+    planUpdatedAt,
+    overdueWeek: overdue.length > 0 ? overdue[overdue.length - 1] : null,
+    carriedFromWeek: status === 'carriedForward' ? carriedFromWeek : null
   };
 }
