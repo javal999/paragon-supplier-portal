@@ -10,22 +10,37 @@ import { qty } from '../../callOffs/callOffDisplay';
 /**
  * MR-6 BR-01 to BR-04 — the batch field. With declared batches on offer it is
  * a picker showing batch, available quantity and expiry, and picking one fills
- * the expiry; the supplier may still type a batch instead (edge case 4).
- * Without any, it is free text, marked as not in declared stock.
- * @type {React.FC<{ materialCode: string; entry: LineEntry; options: readonly AvailableBatch[]; onChange: (patch: Partial<LineEntry>) => void; disabled?: boolean; }>}
+ * the expiry (and the manufacturing date when the batch carries one); the
+ * supplier may still type a batch instead (edge case 4). Without any, it is
+ * free text, marked as not in declared stock. BL-462b — with several batches
+ * of one material (`multi`), the label names the batch row (`batchNo`).
+ * @type {React.FC<{ materialCode: string; entry: LineEntry; options: readonly AvailableBatch[]; onChange: (patch: Partial<LineEntry>) => void; disabled?: boolean; multi?: boolean; batchNo?: number; }>}
  */
-const BatchCell = ({ materialCode, entry, options, onChange, disabled = false }) => {
+const BatchCell = ({
+  materialCode,
+  entry,
+  options,
+  onChange,
+  disabled = false,
+  multi = false,
+  batchNo = 1
+}) => {
   const { t } = useTranslation();
   const mode = batchModeOf(entry, options);
+  const batchLabel = multi
+    ? t('fc.asn.batchForN', { material: materialCode, n: batchNo })
+    : t('fc.asn.batchFor', { material: materialCode });
+  const typedLabel =
+    options.length > 0
+      ? multi
+        ? t('fc.asn.batch.typedForN', { material: materialCode, n: batchNo })
+        : t('fc.asn.batch.typedFor', { material: materialCode })
+      : batchLabel;
   const typed = (
     <>
       <input
         type="text"
-        aria-label={
-          options.length > 0
-            ? t('fc.asn.batch.typedFor', { material: materialCode })
-            : t('fc.asn.batchFor', { material: materialCode })
-        }
+        aria-label={typedLabel}
         value={entry.batch}
         disabled={disabled}
         onChange={(ev) => onChange({ batch: ev.target.value, batchSource: 'typed' })}
@@ -45,12 +60,17 @@ const BatchCell = ({ materialCode, entry, options, onChange, disabled = false })
       return;
     }
     const o = options.find((x) => x.batchNumber === value);
-    onChange({ batch: value, batchSource: 'declared', expiry: o?.expiryDate ?? '' });
+    onChange({
+      batch: value,
+      batchSource: 'declared',
+      expiry: o?.expiryDate ?? '',
+      manufacturingDate: o?.manufacturingDate ?? ''
+    });
   };
   return (
     <>
       <select
-        aria-label={t('fc.asn.batchFor', { material: materialCode })}
+        aria-label={batchLabel}
         value={mode === 'declared' ? entry.batch.trim() : TYPE_BATCH}
         disabled={disabled}
         onChange={(ev) => pick(ev.target.value)}

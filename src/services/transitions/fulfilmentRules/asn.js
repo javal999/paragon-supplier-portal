@@ -217,6 +217,8 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  * @property {number} shippedQty
  * @property {string} [batchNumber]
  * @property {string} [expiryDate]
+ * @property {string} [manufacturingDate] -  BL-462b — the batch's manufacturing date, filled from the call-off's batch data.
+ * @property {string} [batchChangeReason] -  BL-462b — why the supplier changed the batch from the call-off's batch data.
  * @property {AsnBatchSource} [batchSource] -  MR-6 BR-04 — picked from declared stock, or typed.
  */
 
@@ -232,6 +234,7 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  * @property {number} shippedQty
  * @property {string} [lotNumber]
  * @property {string} [expiryDate]
+ * @property {string} [manufacturingDate]
  * @property {string} [eta]
  */
 
@@ -321,7 +324,7 @@ export function openValueForLine(po, line, asns, excludeAsn) {
 
 /**
  * A stored ASN line as the rule reads it, carrying the ASN's ETA.
- * @param {Pick<AsnLineItem, 'materialCode' | 'shippedQty' | 'lotNumber' | 'expiryDate'>} line
+ * @param {Pick<AsnLineItem, 'materialCode' | 'shippedQty' | 'lotNumber' | 'expiryDate' | 'manufacturingDate'>} line
  * @param {string | undefined} eta
  * @returns {AsnLineCheck}
  */
@@ -330,6 +333,7 @@ export const asnLineCheckOf = (line, eta) => ({
   shippedQty: line.shippedQty,
   lotNumber: line.lotNumber,
   ...(line.expiryDate !== undefined ? { expiryDate: line.expiryDate } : {}),
+  ...(line.manufacturingDate !== undefined ? { manufacturingDate: line.manufacturingDate } : {}),
   ...(eta !== undefined ? { eta } : {})
 });
 

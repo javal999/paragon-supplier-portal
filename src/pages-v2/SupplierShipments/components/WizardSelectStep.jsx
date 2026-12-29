@@ -53,7 +53,13 @@ const WizardSelectStep = ({
         deliveryId
       });
     } else {
-      updateForm({ callOffId: id, deliveryId: '', callOffFinal: false });
+      // BL-462b — the one delivery's date and batch data fill the form too.
+      updateForm({
+        callOffId: id,
+        deliveryId: '',
+        callOffFinal: false,
+        ...deliveryPatch(c, '', form, asns)
+      });
     }
   };
   return (

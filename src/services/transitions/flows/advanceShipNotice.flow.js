@@ -72,6 +72,9 @@ export const advanceShipNoticeFlow = {
         POLICY_HOOKS.ASN_CREATE_PO_APPROVED,
         POLICY_HOOKS.ASN_CALLOFF_CONFIRMED,
         POLICY_HOOKS.ASN_LINES_WITHIN_OPEN,
+        // BL-462b — a batch the ASN changes against the call-off's batch data
+        // needs a reason.
+        POLICY_HOOKS.ASN_BATCH_CHANGE_REASON,
         // BL-475 — the PO's delivery route: a callOffs PO takes an ASN only
         // from a confirmed call-off; a single PO one active ASN, not after
         // its first goods receipt.
@@ -95,6 +98,9 @@ export const advanceShipNoticeFlow = {
       policyHooks: [
         POLICY_HOOKS.ASN_SUBMIT_COMPLETE,
         POLICY_HOOKS.ASN_LINES_WITHIN_OPEN,
+        // BL-462b — a batch the ASN changes against the call-off's batch data
+        // needs a reason.
+        POLICY_HOOKS.ASN_BATCH_CHANGE_REASON,
         // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules, checked
         // before the ASN would become an SAP inbound delivery.
         POLICY_HOOKS.ASN_SEQUENCE_RULES,
@@ -135,6 +141,9 @@ export const advanceShipNoticeFlow = {
       policyHooks: [
         POLICY_HOOKS.ASN_SHELF_LIFE_EXCEPTION_ONLY,
         POLICY_HOOKS.ASN_LINES_WITHIN_OPEN,
+        // BL-462b — a batch the ASN changes against the call-off's batch data
+        // needs a reason.
+        POLICY_HOOKS.ASN_BATCH_CHANGE_REASON,
         // AIB-1 BR-03 / BR-04 — an exception request carries what a submission
         // carries, so the sequence rules apply here too.
         POLICY_HOOKS.ASN_SEQUENCE_RULES,
@@ -154,7 +163,11 @@ export const advanceShipNoticeFlow = {
       trigger: 'user',
       requiredRole: 'asn:approve-shelf-life',
       requiredFields: [],
-      policyHooks: [POLICY_HOOKS.ASN_SUBMIT_COMPLETE, POLICY_HOOKS.ASN_LINES_WITHIN_OPEN],
+      policyHooks: [
+        POLICY_HOOKS.ASN_SUBMIT_COMPLETE,
+        POLICY_HOOKS.ASN_LINES_WITHIN_OPEN,
+        POLICY_HOOKS.ASN_BATCH_CHANGE_REASON
+      ],
       surfaceable: { surfaced: true },
       version: 1
     },

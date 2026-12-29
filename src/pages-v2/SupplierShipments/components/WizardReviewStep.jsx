@@ -5,6 +5,7 @@ import FormSection from '@components/ui-v2/FormSection';
 /** @import { AsnLinesRead } from '../../shipments/asnLines' */
 /** @import { AsnForm } from '../const' */
 import { AsnSubmitWarnings } from '../../shipments/CallOffWarnings';
+import { batchLabelText } from '../../shipments/batchChangeText';
 import { ShelfLifeRequestBox } from '../../shipments/ShelfLifeParts';
 import { fmtDate } from '../utils';
 import { qty } from '../../callOffs/callOffDisplay';
@@ -37,15 +38,30 @@ const WizardReviewStep = ({
             [t('supplierShipments.wizard.review.field.poNumber'), selectedPO?.poNumber ?? '—'],
             ...wizardRead.lines.map((l) => [
               `${t('supplierShipments.wizard.review.field.material')} · ${l.line.materialCode}`,
+              // BL-462b — several batches of one material: the key names the batch.
               `${l.line.description} · ${
                 Number.isFinite(l.input.shippedQty) ? qty(l.input.shippedQty) : '—'
               } ${l.line.uom} · ${t('fc.asn.col.batch')} ${l.input.batchNumber || '—'}${
                 l.input.batchSource === 'typed' ? ` (${t('fc.asn.batch.notDeclared')})` : ''
               }${
+                l.input.manufacturingDate
+                  ? ` · ${t('fc.asn.col.mfgShort')} ${fmtDate(l.input.manufacturingDate)}`
+                  : ''
+              }${
                 l.input.expiryDate
                   ? ` · ${t('fc.asn.col.expiryShort')} ${fmtDate(l.input.expiryDate)}`
                   : ''
-              }`
+              }${
+                l.batchChange
+                  ? ` · ${t('fc.asn.batch.changedFrom', {
+                      old: l.batchChange.oldBatch
+                        ? batchLabelText(t, l.batchChange.oldBatch)
+                        : t('fc.asn.batch.noStored'),
+                      next: batchLabelText(t, l.batchChange.newBatch)
+                    })}${l.input.batchChangeReason ? ` (${l.input.batchChangeReason})` : ''}`
+                  : ''
+              }`,
+              `${t('supplierShipments.wizard.review.field.material')} · ${l.line.materialCode} · ${l.input.batchNumber || l.entryIndex || 0}`
             ]),
             [t('supplierShipments.wizard.review.field.carrier'), form.carrier],
             [t('fc.asn.trackingOrVehicle'), form.trackingNumber || '—'],
@@ -60,8 +76,8 @@ const WizardReviewStep = ({
             ...(form.overShipReason.trim()
               ? [[t('fc.asn.detail.overShipReason'), form.overShipReason.trim()]]
               : [])
-          ].map(([k, v]) => (
-            <div key={k} className="bg-bg-hover rounded-md px-3 py-2">
+          ].map(([k, v, key]) => (
+            <div key={key ?? k} className="bg-bg-hover rounded-md px-3 py-2">
               <div className="text-label text-text-tertiary uppercase mb-0.5">{k}</div>
               <div className="text-sm font-semibold text-text-primary">{v}</div>
             </div>

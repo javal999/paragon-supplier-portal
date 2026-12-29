@@ -115,6 +115,10 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** ASN submit (BR-04): ship date, expected arrival (not before the ship
    *  date) and a batch number on every line. */
   ASN_SUBMIT_COMPLETE: 'asn_submit_complete',
+  /** BL-462b (CLO-4 BR-04) — a batch the ASN changes against the call-off's
+   *  stored batch data needs a reason. On an ASN that names a call-off whose
+   *  delivery has batch data; a PO-level ASN is unaffected. */
+  ASN_BATCH_CHANGE_REASON: 'asn_batch_change_reason',
   /** MR-6 BR-08 — a shelf-life exception request: the ASN would pass every
    *  submission check but the shelf-life rule, at least one line fails that
    *  rule, and the reason is substance (`asnLineRefusal`, `onlyShelfLifeRefused`). */

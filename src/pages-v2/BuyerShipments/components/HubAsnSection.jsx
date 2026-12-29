@@ -9,6 +9,7 @@ import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
 import { formatDateTime } from '@lib/format';
 import { useReasonLabel } from '../../admin/reasonCodeDisplay';
 import { HUB_ASN_STATUS_VARIANT } from '../const';
+import { batchLabelText } from '../../shipments/batchChangeText';
 
 /**
  * `match`: BL-473 — the line of the ASN a search matched, when an item is what
@@ -84,6 +85,32 @@ const HubAsnSection = ({ asns, hasAny, supplierById }) => {
                       · {t('shipments.hubAsns.note', { note: a.cancelNote })}
                     </span>
                   )}
+                </div>
+              )}
+              {/* BL-462b (CLO-4 BR-04) — every batch the supplier changed against
+                  the call-off's batch data: old batch, new batch, reason. */}
+              {a.batchChanges && a.batchChanges.length > 0 && (
+                <div
+                  className="w-full text-xs"
+                  data-testid={`hub-asn-batch-changes-${a.asnNumber}`}
+                >
+                  <span className="text-text-tertiary uppercase">
+                    {t('fc.asn.batchChanges.title')}:{' '}
+                  </span>
+                  <span className="text-text-primary">
+                    {a.batchChanges
+                      .map((c) =>
+                        t('fc.asn.batchChanges.entry', {
+                          material: c.materialCode,
+                          old: c.oldBatch
+                            ? batchLabelText(t, c.oldBatch)
+                            : t('fc.asn.batch.noStored'),
+                          next: batchLabelText(t, c.newBatch),
+                          reason: c.reason
+                        })
+                      )
+                      .join(' · ')}
+                  </span>
                 </div>
               )}
             </li>

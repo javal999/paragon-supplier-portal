@@ -10,6 +10,8 @@
 import { normalizeQty } from '@lib/localeNumber';
 import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 import { lineRejectionState } from '@services/transitions/callOffRules';
+import { asnBatchChanges } from '@services/transitions/asnBatchChange';
+/** @import { AsnBatchChange, CallOffBatch } from '@services/data/types' */
 /** @import { AsnBatchSource, AsnLineCheck, AsnLineInput, AvailableBatch } from '@services/transitions/fulfilmentRules' */
 import {
   asnLineRefusal,
@@ -25,15 +27,41 @@ import {
 
 /** One line as the supplier types it (REQ-E07-04 BR-04): text, parsed once. */
 /**
+ * `manufacturingDate`:  BL-462b — the batch's manufacturing date, filled from the call-off's batch data (YYYY-MM-DD).
+ * `changeReason`:  BL-462b — why the supplier changed the batch from the call-off's batch data.
  * @typedef {object} LineEntry
  * @property {string} qty
  * @property {string} batch
+ * @property {string} manufacturingDate
  * @property {string} expiry
  * @property {AsnBatchSource} batchSource -  MR-6 BR-04 — whether the supplier is picking from declared stock or typing.
+ * @property {string} changeReason
  */
 
 /** @type {LineEntry} */
-export const EMPTY_LINE = { qty: '', batch: '', expiry: '', batchSource: 'declared' };
+export const EMPTY_LINE = {
+  qty: '',
+  batch: '',
+  manufacturingDate: '',
+  expiry: '',
+  batchSource: 'declared',
+  changeReason: ''
+};
+
+/**
+ * BL-462b — one line entry prefilled from one batch of the call-off's batch
+ * data: its quantity, batch number, manufacturing date and expiry date.
+ * @param {Pick<CallOffBatch, 'batchNumber' | 'quantity' | 'manufacturingDate' | 'expiryDate' | 'source'>} b
+ * @returns {LineEntry}
+ */
+export const batchLineEntry = (b) => ({
+  qty: String(b.quantity),
+  batch: b.batchNumber,
+  manufacturingDate: b.manufacturingDate ?? '',
+  expiry: b.expiryDate ?? '',
+  batchSource: b.source,
+  changeReason: ''
+});
 
 /**
  * @typedef {object} OpenLine
@@ -75,13 +103,14 @@ export const openLinesFor = (po, asns, excludeAsn, receipts = []) =>
   }));
 
 /**
- * Seed the line entries: each open line proposes its open quantity.
+ * Seed the line entries: each open line proposes its open quantity. BL-462b —
+ * a material holds a list of entries, one per batch (one to start with).
  * @param {readonly OpenLine[]} lines
- * @returns {Record<string, LineEntry>}
+ * @returns {Record<string, LineEntry[]>}
  */
 export const seedLines = (lines) =>
   Object.fromEntries(
-    lines.map((l) => [l.materialCode, { ...EMPTY_LINE, qty: l.open > 0 ? String(l.open) : '' }])
+    lines.map((l) => [l.materialCode, [{ ...EMPTY_LINE, qty: l.open > 0 ? String(l.open) : '' }]])
   );
 
 /**
@@ -112,7 +141,7 @@ export const batchesByMaterial = (supplierId, positions, asns) => {
  * supplier picks one (`declared`) or chooses to type one (`typed`, edge case 4).
  * With none on offer, it is always typed (BR-04). A declared pick that is no
  * longer on offer reads as typed, never as declared.
- * @param {LineEntry} entry
+ * @param {{ readonly batch: string; readonly batchSource: AsnBatchSource }} entry
  * @param {readonly AvailableBatch[]} options
  * @returns {AsnBatchSource}
  */
@@ -135,75 +164,62 @@ export const batchModeOf = (entry, options) =>
  * @property {string} overShipReason
  * @property {Readonly<Record<string, readonly AvailableBatch[]>>} batches -  Declared batches on offer, per material.
  * @property {Pick<CallOff, 'materialCode' | 'quantity'>} [callOff] -  BL-140 — the released call-off the ASN names; a value-limit line is raised against it.
+ * @property {readonly import('@services/transitions/asnBatchChange').StoredBatchRef[]} [storedBatches] -  BL-462b — the open batch data of the call-off delivery; the old batch against which a changed batch is read.
+ * @property {readonly AsnBatchChange[]} [recordedChanges] -  BL-462b — changes already recorded on the draft (their reasons stand).
  */
 
 /**
- * The entered lines as the verb reads them, with what the form can see about them.
- * @param {Record<string, LineEntry>} entries
+ * The entered lines as the verb reads them, with what the form can see about
+ * them. BL-462b — `entries` holds a list per material (one entry per batch);
+ * a changed batch (against `ctx.storedBatches`) needs a reason, read through
+ * the one rule the command layer calls.
+ * @param {Record<string, readonly LineEntry[]>} entries
  * @param {readonly OpenLine[]} open
  * @param {AsnLinesContext} ctx
  */
 export const readLines = (entries, open, ctx) => {
   const po = ctx.po ?? { poNumber: '', lineItems: [] };
-  const lines = open
-    .filter((l) => entries[l.materialCode] && entries[l.materialCode].qty.trim() !== '')
-    .map((l) => {
-      const e = entries[l.materialCode];
-      const shippedQty = readQty(e.qty);
-      const batch = e.batch.trim();
-      const options = ctx.batches[l.materialCode] ?? [];
-      const batchSource = batchModeOf(e, options);
-      /** @type {AsnLineCheck} */
-      const check = {
-        materialCode: l.materialCode,
-        shippedQty,
-        lotNumber: batch,
-        ...(e.expiry ? { expiryDate: e.expiry } : {}),
-        ...(ctx.eta ? { eta: ctx.eta } : {})
-      };
-      // As drafted (is it above open?) and as submitted (is it complete?).
-      const drafted = asnLineRefusal(check, po, ctx.asns, {
-        excludeAsn: ctx.excludeAsn,
-        requireBatch: false,
-        receipts: ctx.receipts,
-        callOff: ctx.callOff
-      });
-      const submitted = asnLineRefusal(check, po, ctx.asns, {
-        excludeAsn: ctx.excludeAsn,
-        overShipReason: ctx.overShipReason,
-        requireBatch: true,
-        receipts: ctx.receipts,
-        callOff: ctx.callOff
-      });
-      const picked =
-        batchSource === 'declared' ? options.find((o) => o.batchNumber === batch) : undefined;
-      return {
-        line: l,
-        input: /** @type {AsnLineInput} */ ({
-          materialCode: l.materialCode,
-          shippedQty,
-          batchNumber: batch,
-          ...(e.expiry ? { expiryDate: e.expiry } : {}),
-          ...(batch ? { batchSource } : {})
-        }),
-        refusal: submitted,
-        qtyOk: drafted !== 'quantity',
-        over: drafted === 'overOpen',
-        batchSource,
-        // MR-6 BR-03 — a warning only; it never blocks.
-        aboveAvailable: picked && batchAboveAvailable(check, options) ? picked.available : null,
-        // MR-6 d step 4 — "Expiry <date> · <n> months left at ETA".
-        shelfLife: shelfLifeLineView(check)
-      };
+  /** @type {ReturnType<typeof readOne>[]} */
+  const lines = [];
+  for (const l of open) {
+    const list = entries[l.materialCode] ?? [];
+    list.forEach((e, entryIndex) => {
+      if (!e || e.qty.trim() === '') return;
+      lines.push(readOne(l, e, entryIndex, ctx, po));
     });
+  }
+  const stored = ctx.storedBatches ?? [];
+  // BL-462b — with no batch data (a PO-level ASN, or a delivery still waiting
+  // for it) there is no old batch, so no batch counts as changed.
+  const { changes } =
+    stored.length > 0
+      ? asnBatchChanges(
+          lines.map((x) => ({
+            materialCode: x.input.materialCode,
+            lotNumber: x.input.batchNumber,
+            manufacturingDate: x.input.manufacturingDate,
+            expiryDate: x.input.expiryDate,
+            batchChangeReason: x.input.batchChangeReason
+          })),
+          stored,
+          ctx.recordedChanges ?? []
+        )
+      : { changes: [] };
+  for (const change of changes) {
+    const line = lines[change.lineIndex];
+    if (!line) continue;
+    line.batchChange = change;
+    line.batchChangeMissing = change.reason === '';
+  }
   return {
     lines,
     overCount: lines.filter((l) => l.over).length,
     aboveAvailable: lines.filter((l) => l.aboveAvailable !== null),
-    complete: lines.length > 0 && lines.every((l) => l.refusal === null),
+    complete: lines.length > 0 && lines.every((l) => l.refusal === null && !l.batchChangeMissing),
     // MR-6 BR-08 — shelf life is the one thing wrong: the supplier may ask for
     // an exception instead of submitting (the verb's own test).
-    onlyShelfLife: onlyShelfLifeRefused(lines.map((l) => l.refusal)),
+    onlyShelfLife:
+      !lines.some((l) => l.batchChangeMissing) && onlyShelfLifeRefused(lines.map((l) => l.refusal)),
     // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules through the
     // SAME function the submit policy hook calls, so the form cannot drift from
     // the verb (AR-11). BL-474 — the hub assigns the sequence at submit, so the
@@ -226,5 +242,70 @@ export const readLines = (entries, open, ctx) => {
     })
   };
 };
+
+/**
+ * One entered batch line read through the one line rule.
+ * @param {OpenLine} l
+ * @param {LineEntry} e
+ * @param {number} entryIndex
+ * @param {AsnLinesContext} ctx
+ * @param {Pick<PurchaseOrder, 'poNumber' | 'lineItems'>} po
+ */
+function readOne(l, e, entryIndex, ctx, po) {
+  const shippedQty = readQty(e.qty);
+  const batch = e.batch.trim();
+  const mfg = (e.manufacturingDate ?? '').trim();
+  const options = ctx.batches[l.materialCode] ?? [];
+  const batchSource = batchModeOf(e, options);
+  /** @type {AsnLineCheck} */
+  const check = {
+    materialCode: l.materialCode,
+    shippedQty,
+    lotNumber: batch,
+    ...(mfg ? { manufacturingDate: mfg } : {}),
+    ...(e.expiry ? { expiryDate: e.expiry } : {}),
+    ...(ctx.eta ? { eta: ctx.eta } : {})
+  };
+  // As drafted (is it above open?) and as submitted (is it complete?).
+  const drafted = asnLineRefusal(check, po, ctx.asns, {
+    excludeAsn: ctx.excludeAsn,
+    requireBatch: false,
+    receipts: ctx.receipts,
+    callOff: ctx.callOff
+  });
+  const submitted = asnLineRefusal(check, po, ctx.asns, {
+    excludeAsn: ctx.excludeAsn,
+    overShipReason: ctx.overShipReason,
+    requireBatch: true,
+    receipts: ctx.receipts,
+    callOff: ctx.callOff
+  });
+  const picked =
+    batchSource === 'declared' ? options.find((o) => o.batchNumber === batch) : undefined;
+  const reason = (e.changeReason ?? '').trim();
+  return {
+    line: l,
+    entryIndex,
+    input: /** @type {AsnLineInput} */ ({
+      materialCode: l.materialCode,
+      shippedQty,
+      batchNumber: batch,
+      ...(mfg ? { manufacturingDate: mfg } : {}),
+      ...(e.expiry ? { expiryDate: e.expiry } : {}),
+      ...(reason ? { batchChangeReason: reason } : {}),
+      ...(batch ? { batchSource } : {})
+    }),
+    refusal: submitted,
+    qtyOk: drafted !== 'quantity',
+    over: drafted === 'overOpen',
+    batchSource,
+    // MR-6 BR-03 — a warning only; it never blocks.
+    aboveAvailable: picked && batchAboveAvailable(check, options) ? picked.available : null,
+    // MR-6 d step 4 — "Expiry <date> · <n> months left at ETA".
+    shelfLife: shelfLifeLineView(check),
+    batchChange: /** @type {AsnBatchChange | null} */ (null),
+    batchChangeMissing: false
+  };
+}
 
 /** @typedef {ReturnType<typeof readLines>} AsnLinesRead */

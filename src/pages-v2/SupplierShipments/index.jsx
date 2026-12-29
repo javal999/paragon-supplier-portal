@@ -154,10 +154,19 @@ const SupplierShipments = () => {
     draftStartedFor.current = startDraftNumber;
     wizard.startFromDraft(
       asn,
-      SHIPPABLE_POS.find((p) => p.poNumber === asn.poReference)
+      SHIPPABLE_POS.find((p) => p.poNumber === asn.poReference),
+      (callOffsQuery.data?.items ?? []).find((c) => c.id === asn.callOffId),
+      asns
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startDraftNumber, asns, SHIPPABLE_POS, asnsQuery.isPending, posQuery.isPending]);
+  }, [
+    startDraftNumber,
+    asns,
+    SHIPPABLE_POS,
+    asnsQuery.isPending,
+    posQuery.isPending,
+    callOffsQuery.data
+  ]);
   useEffect(() => {
     if (startPoId === null) return;
     // UCX-P3 — a draft address already names the PO AND the draft's values;
@@ -190,11 +199,15 @@ const SupplierShipments = () => {
         ...deliveryPatch(callOff, did, base, asns),
         deliveryId: did
       });
-    } else {
+    } else if (callOff) {
+      // BL-462b — the single delivery's date and batch data fill the form.
       wizard.updateForm({
         ...base,
-        ...(callOff ? { callOffId: callOff.id } : {})
+        callOffId: callOff.id,
+        ...deliveryPatch(callOff, '', base, asns)
       });
+    } else {
+      wizard.updateForm({ ...base });
     }
     // `wizard.updateForm` is a fresh closure each render over a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -306,7 +319,11 @@ const SupplierShipments = () => {
       callOffViewList,
       receipts,
       // UCX-P3 — the draft being completed is not its own open quantity.
-      ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {})
+      ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {}),
+      recordedChanges:
+        wizard.draftAsn !== null
+          ? (asns.find((a) => a.asnNumber === wizard.draftAsn)?.batchChanges ?? [])
+          : []
     });
 
   const allCallOffs = callOffsQuery.data?.items ?? [];
