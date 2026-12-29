@@ -41,7 +41,7 @@ import { POStatus } from '@services/data/types';
 import { deliveryDrift, releaseCheck } from '@services/transitions/callOffRules';
 /** @import { ReleaseCadence } from '@services/delivery/types' */
 import { numberOf, useCallOffViews } from '../callOffs/callOffDisplay';
-import { RopFisikNotYet } from '../callOffs/ropFisikTrigger';
+import { RopFisikNoNeedDate, RopFisikNotYet } from '../callOffs/ropFisikTrigger';
 import { ptiPicOf, usePicFilter } from '../materials/picDisplay';
 import { buildNeedDateLookup } from '../callOffs/needDateDefaults';
 import { useMaterialMatcher } from '@components/ui-v2/MaterialSearch';
@@ -440,6 +440,14 @@ const BuyerCallOffs = () => {
           <RunningOutList groups={runOutGroups} />
         ) : (
           <>
+            {/* BL-487 — a PO line with no draft, because its need date could not be calculated. */}
+            {onToAct ? (
+              <RopFisikNoNeedDate
+                testId="calloff-no-need-date"
+                className="mb-4"
+                onCreate={(l) => open({ kind: 'new', poId: l.poId, lineId: l.lineId })}
+              />
+            ) : null}
             {/* U-04 (BL-252) — To act says when the ROP Fisik trigger has drafted nothing yet. */}
             {onToAct && !views.some((v) => v.callOff.origin === 'ropFisik') ? (
               <RopFisikNotYet testId="calloff-rop-fisik-empty" className="mb-4" />

@@ -23,7 +23,11 @@ import { osipSafetyInputs } from './osipSafetyReadModel';
 import { npdReviews, osipRopInputs, systemRopFigures } from './osipRopReadModel';
 import { whatIfPairs, whatIfSandbox } from './whatIfSandboxReadModel';
 /** @import { WhatIfPair, WhatIfSandbox } from './whatIfSandboxReadModel' */
-import { ropFisikLastChecks, ropFisikPrRecommendations } from './callOffTriggerReadModel';
+import {
+  ropFisikLastChecks,
+  ropFisikNoNeedDate,
+  ropFisikPrRecommendations
+} from './callOffTriggerReadModel';
 /** @import { RopFisikPrPage } from '../../transitions/callOffTriggerRules' */
 /** @import { DemandAnticipationSupplyRow } from '../../transitions/supplyBelowDemandRules' */
 /** @import { DaHistoryRow } from '../../transitions/demandAnticipationHistory' */
@@ -1272,8 +1276,13 @@ export class MockProcurementService {
     // is left at ROP Fisik. A recommendation only: the hub posts nothing to
     // SAP. PTI only (X-03). U-04 (BL-252): with the trigger's last check per
     // material, so an empty list can say whether the trigger has run.
-    if (scope.personaType !== 'buyer') return { items: [], lastChecks: [] };
-    return { items: ropFisikPrRecommendations(), lastChecks: ropFisikLastChecks() };
+    if (scope.personaType !== 'buyer') return { items: [], lastChecks: [], noNeedDate: [] };
+    // BL-487: and the PO lines left without a draft for want of a need date.
+    return {
+      items: ropFisikPrRecommendations(),
+      lastChecks: ropFisikLastChecks(),
+      noNeedDate: ropFisikNoNeedDate()
+    };
   }
 
   /**

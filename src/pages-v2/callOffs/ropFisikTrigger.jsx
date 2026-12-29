@@ -1,6 +1,11 @@
 /** @import React from 'react' */
 /** @import { CallOff } from '@services/data/types' */
+/** @import { NoNeedDateView } from '@services/transitions/callOffTriggerRules' */
 import { useTranslation } from 'react-i18next';
+import { AlertTriangle } from 'lucide-react';
+import Button from '@components/ui-v2/Button';
+import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
+import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import StatusPill from '@components/ui-v2/StatusPill';
 import Data from '@components/ui-v2/Data';
 import { CALL_OFF_TRIGGER_QUESTIONS } from '@services/transitions/callOffTriggerRules';
@@ -62,6 +67,8 @@ export const RopFisikNotYet = ({ testId, className = '' }) => {
   // a call-off at ROP Fisik: "not yet" would be false (the startup seed, BL-199).
   if (query.data.lastChecks.some((c) => c.state === 'drafted' || c.state === 'pending'))
     return null;
+  // BL-487 — a "no draft" message already says what the check found.
+  if (query.data.noNeedDate.length > 0) return null;
   const last = query.data.lastChecks.reduce(
     (latest, c) => (latest === null || c.observedAt > latest ? c.observedAt : latest),
     /** @type {string | null} */ (null)
@@ -78,6 +85,60 @@ export const RopFisikNotYet = ({ testId, className = '' }) => {
         </>
       )}
     </p>
+  );
+};
+
+/**
+ * BL-487 — one warning per PO line the trigger could not draft on, because no
+ * need date could be calculated: the material, quantity, supplier, PO and what
+ * is missing. Its action opens the new call-off form on that line, where the
+ * planner types the date. Renders nothing while no message is open.
+ * @type {React.FC<{
+ *   testId: string;
+ *   onCreate: (line: NoNeedDateView) => void;
+ *   className?: string;
+ * }>}
+ */
+export const RopFisikNoNeedDate = ({ testId, onCreate, className = '' }) => {
+  const { t } = useTranslation();
+  const query = useRopFisikPrRecommendations();
+  const planAvailability = useVerbAvailability('calloff:plan');
+  const lines = query.data?.noNeedDate ?? [];
+  if (lines.length === 0) return null;
+  const planHeld = planAvailability.kind === 'held';
+  return (
+    <div
+      role="status"
+      data-testid={testId}
+      className={`bg-warning-soft border-l-2 border-warning rounded px-4 py-3 text-sm text-warning-hover space-y-2 ${className}`}
+    >
+      {lines.map((l) => (
+        <div
+          key={l.lineId}
+          className="flex flex-wrap items-center gap-x-3 gap-y-2"
+          data-testid={`${testId}-${l.lineId}`}
+        >
+          <AlertTriangle size={14} aria-hidden="true" className="shrink-0" />
+          <span className="flex-1 min-w-[240px]">
+            {t(`co.trigger.noDraft.${l.reason}`, {
+              material: l.materialCode,
+              quantity: qty(l.quantity),
+              uom: l.uom,
+              supplier: l.supplierName,
+              po: l.poNumber
+            })}
+          </span>
+          {planHeld ? (
+            <Button variant="outline" onClick={() => onCreate(l)}>
+              {t('co.trigger.noDraft.action')}
+            </Button>
+          ) : null}
+        </div>
+      ))}
+      {planHeld ? null : (
+        <HandoffNotice availability={planAvailability} testId="handoff-calloff-no-need-date" />
+      )}
+    </div>
   );
 };
 

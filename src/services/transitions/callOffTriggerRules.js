@@ -41,6 +41,7 @@
 /** @import { BlanketBalance } from './supplyBelowDemandRules' */
 /** @import { CallOff } from '../data/types' */
 /** @import { DeliveryResult } from './callOffRules' */
+/** @import { NeedDateGap } from './callOffNeedDate' */
 /** @import { Stamped } from './osipRules' */
 import { oldestFirst } from './blanketPoRules';
 import { isReleased } from './callOffRules';
@@ -478,8 +479,10 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   covered     — at or below, but released call-offs already fill up to Max.
  *   belowMpq    — at or below, room left but less than an MPQ.
  *   drafted     — drafts created (and a PR recommendation when `prQty` > 0).
+ *   noNeedDate  — a call-off is needed, but no PO line has a need date: no draft,
+ *                 a message per line (BL-487) and any PR recommendation.
  *   prRecommended — no blanket balance at all: only the PR recommendation.
- * @typedef {'noRop' | 'above' | 'pending' | 'waiting' | 'covered' | 'belowMpq' | 'drafted' | 'prRecommended'} TriggerState
+ * @typedef {'noRop' | 'above' | 'pending' | 'waiting' | 'covered' | 'belowMpq' | 'drafted' | 'noNeedDate' | 'prRecommended'} TriggerState
  */
 
 /**
@@ -507,10 +510,27 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  */
 
 /**
+ * BL-487 — a PO line the check would have drafted on, but no need date could be
+ * calculated for it, so no draft exists. `callOffIdsAtCheck`: the call-offs on
+ * that line at the check; a call-off has no creation date, so a later one is
+ * known by its absence here.
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poNumber: string;
+ *   readonly lineId: string;
+ *   readonly supplierId: string;
+ *   readonly quantity: number;
+ *   readonly reason: NeedDateGap;
+ *   readonly callOffIdsAtCheck: readonly string[];
+ * }} UndraftedLine
+ */
+
+/**
  * One row of the trigger ledger: what one SOH update did for one material.
  * `armed`: whether the next drop may draft. Under `reArm: 'everyCheck'`
  * (FSR-D6) it is true after a draft or a PR recommendation too; under
  * 'aboveRopFisik' (DRC-B37) it is false until SOH is seen above ROP Fisik.
+ * `undrafted` (BL-487): the lines left without a draft for want of a need date.
  * @typedef {{
  *   readonly materialCode: string;
  *   readonly observedAt: string;
@@ -520,6 +540,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   readonly callOffIds: readonly string[];
  *   readonly prQty: number;
  *   readonly figures: Stamped<TriggerFigures>;
+ *   readonly undrafted?: readonly UndraftedLine[];
  * }} TriggerRow
  */
 
@@ -527,11 +548,14 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  * `ropAvailable`: the material has a ROP Fisik.
  * `pendingDraft`: a call-off of the material is in Draft (any origin).
  * `allocation`: what drafting would do now (read only when it drafts).
+ * `datedCallOffs` (BL-487): how many of the allocation's call-offs have a need
+ * date. Omitted, all of them do.
  * @typedef {{
  *   readonly ropAvailable: boolean;
  *   readonly atOrBelow: boolean;
  *   readonly pendingDraft: boolean;
  *   readonly allocation: TriggerAllocation;
+ *   readonly datedCallOffs?: number;
  * }} TriggerStepInput
  */
 
@@ -545,6 +569,8 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  * keeps the trigger armed after a draft or a PR recommendation, so a still-low
  * SOH drafts again on the next check and `waiting` is never produced;
  * 'aboveRopFisik' (DRC-B37) disarms it until an `above` row.
+ * BL-487 [Owner, 2026-12-29]: when no line has a need date nothing is drafted;
+ * the state is `noNeedDate`, and the trigger is not used up.
  * @param {Pick<TriggerRow, 'armed'> | undefined} prev
  * @param {TriggerStepInput} input
  * @param {CallOffTriggerRules} [rules]
@@ -552,7 +578,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  */
 export function triggerStep(
   prev,
-  { ropAvailable, atOrBelow, pendingDraft, allocation },
+  { ropAvailable, atOrBelow, pendingDraft, allocation, datedCallOffs = allocation.callOffs.length },
   rules = CALL_OFF_TRIGGER_RULES
 ) {
   const everyCheck = rules.reArm === 'everyCheck';
@@ -562,6 +588,8 @@ export function triggerStep(
   if (pendingDraft) return { state: 'pending', armed, draft: false, prQty: 0 };
   if (!armed) return { state: 'waiting', armed, draft: false, prQty: 0 };
   if (allocation.room <= 0) return { state: 'covered', armed, draft: false, prQty: 0 };
+  if (allocation.callOffs.length > 0 && datedCallOffs === 0)
+    return { state: 'noNeedDate', armed, draft: false, prQty: allocation.prQty };
   if (allocation.callOffs.length > 0)
     return { state: 'drafted', armed: everyCheck, draft: true, prQty: allocation.prQty };
   if (allocation.prQty > 0)
@@ -590,10 +618,12 @@ export function triggerStep(
 
 /**
  * The open PR recommendations, with the trigger's last check per material
- * (U-04, BL-252), so an empty list can say whether the trigger has run.
+ * (U-04, BL-252), so an empty list can say whether the trigger has run, and
+ * the PO lines left without a draft for want of a need date (BL-487).
  * @typedef {{
  *   readonly items: PrRecommendationView[];
  *   readonly lastChecks: readonly TriggerLastCheck[];
+ *   readonly noNeedDate: readonly NoNeedDateView[];
  *   readonly cursor?: string | null;
  *   readonly total?: number;
  * }} RopFisikPrPage
@@ -627,4 +657,46 @@ export function openPrRecommendations(ledger) {
       figures: r.figures
     }))
     .sort((a, b) => a.materialCode.localeCompare(b.materialCode));
+}
+
+/**
+ * BL-487 — an open "no draft, enter a need date" message, one per PO line.
+ * @typedef {UndraftedLine & { readonly materialCode: string }} NoNeedDateLine
+ */
+
+/**
+ * That message as PTI reads it, with the supplier's name and the unit.
+ * @typedef {NoNeedDateLine & { readonly supplierName: string; readonly uom: string }} NoNeedDateView
+ */
+
+/**
+ * The states whose check looked at the PO lines, so its list of undrafted lines
+ * replaces the material's earlier one.
+ * @type {readonly TriggerState[]}
+ */
+const LINES_CHECKED = ['drafted', 'noNeedDate', 'prRecommended', 'belowMpq'];
+
+/**
+ * BL-487 [Owner, 2026-12-29] — the open messages: the lines the latest check
+ * that looked at the PO lines left without a draft. They close when SOH is seen
+ * above ROP Fisik (`above`), when released call-offs cover the need
+ * (`covered`), when a later check drafts the line, or when a call-off exists on
+ * the line that was not there at the check.
+ * @param {readonly TriggerRow[]} ledger  Oldest first.
+ * @param {readonly Pick<CallOff, 'id' | 'poLineId'>[]} callOffs
+ * @returns {NoNeedDateLine[]}
+ */
+export function openNoNeedDateLines(ledger, callOffs) {
+  /** @type {Map<string, readonly UndraftedLine[]>} */
+  const open = new Map();
+  for (const row of ledger) {
+    if (LINES_CHECKED.includes(row.state)) open.set(row.materialCode, row.undrafted ?? []);
+    else if (row.state === 'above' || row.state === 'covered') open.delete(row.materialCode);
+  }
+  return [...open]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([materialCode, lines]) => lines.map((l) => ({ ...l, materialCode })))
+    .filter(
+      (l) => !callOffs.some((c) => c.poLineId === l.lineId && !l.callOffIdsAtCheck.includes(c.id))
+    );
 }

@@ -50,7 +50,12 @@ import { consumptionStore } from './stores/consumptionStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { osipParamKey, switchIsOn } from '../../transitions/osipParams';
 import { ltpWeeks, materialLtpInputs } from '../../transitions/ltpInputRules';
-import { coverageWeeksFor, coverWeeksFor, materialBufferSwitchFor } from './bufferModelARead';
+import {
+  coverageWeeksFor,
+  coverWeeksFor,
+  materialBufferSwitchFor,
+  protectionBufferOnFor
+} from './bufferModelARead';
 import { ltpInputStore } from './stores/ltpInputStore';
 
 /**
@@ -247,9 +252,7 @@ export function osipSafetyInputs(nowIso = sdcClock.now()) {
         safetyOn: switchIsOn(
           osipParamStore.valueOf(osipParamKey('safetyStockOn', { materialCode: code }))
         ),
-        protectionOn: switchIsOn(
-          osipParamStore.valueOf(osipParamKey('protectionBufferOn', { materialCode: code }))
-        ),
+        protectionOn: protectionBufferOnFor(code),
         switchNotes: switchNotes(code),
         fDays: ownNumber('f', { supplierId: s.supplierId }),
         bottleneckLeadTimeDays: ownNumber('bottleneckLeadTimeDays', {

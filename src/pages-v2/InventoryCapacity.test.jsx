@@ -1009,7 +1009,7 @@ describe('Home tasks', () => {
     );
   });
 
-  it('supplier: the weekly stock status, capacity confirmations due, and its alerts as lane rows', async () => {
+  it('supplier: the weekly stock status, capacity updates needed, and its alerts as lane rows', async () => {
     renderWithProviders(<SupplierHome />, { identity: SUPPLIER });
     // Inventory UX S-02 — a manual supplier's out-of-date figures sit on the
     // one weekly row, not on a separate "Stock figures to update" row.
@@ -1018,7 +1018,7 @@ describe('Home tasks', () => {
     );
     expect(screen.queryByTestId('home-task-stale-stock')).toBeNull();
     expect(await screen.findByTestId('home-task-capacity-due')).toHaveTextContent(
-      'Capacity confirmations due'
+      'Capacity updates needed'
     );
     // The alerts are rows of the lanes now: no block of their own, and no row
     // for the stale-figure alert (the weekly row above already says it).

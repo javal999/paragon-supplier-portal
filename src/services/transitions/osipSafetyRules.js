@@ -110,6 +110,8 @@ export const OSIP_SAFETY_QUESTIONS = Object.freeze({
  *   model A's buffer inputs: the LTP B and LTP Festive series over `ltp`'s
  *   weeks (null where the series is not uploaded), the per-material cover
  *   setting P, and whether the Material Buffer switch is on this week.
+ * `protectionOn`:  PEX-13 — the material's protection buffer switch, on by
+ *   default; off, ROP Order adds 0 for the buffer (BR-05).
  *
  * @typedef {{
  *   readonly supplierId: string;
@@ -135,6 +137,7 @@ export const OSIP_SAFETY_QUESTIONS = Object.freeze({
  *   readonly coverWeeks?: number | null;
  *   readonly coverageWeeks?: number | null;
  *   readonly materialBufferOn?: boolean;
+ *   readonly protectionOn?: boolean;
  *   readonly materialBufferSource?: 'calendar' | 'override';
  *   readonly eventWindow?: { readonly id: string; readonly kind: 'CNY' | 'Typhoon'; readonly startsOn: string; readonly endsOn: string } | null;
  * }} OsipSafetyInput
@@ -143,12 +146,10 @@ export const OSIP_SAFETY_QUESTIONS = Object.freeze({
 /**
  * One supplier × material's inputs, with the supplier's name for the page and
  * [Team E2] whether the supplier is on a pull agreement.
- * PEX-13: `protectionOn` is the material's protection buffer switch and `switchNotes` the latest
- * ledger row of each switch, for the page.
+ * PEX-13: `switchNotes` is the latest ledger row of each switch, for the page.
  * @typedef {OsipSafetyInput & {
  *   readonly supplierName: string;
  *   readonly pullAgreement?: boolean;
- *   readonly protectionOn?: boolean;
  *   readonly switchNotes?: Partial<Record<'safetyStockOn' | 'protectionBufferOn', { readonly reason: string | null; readonly setAt: string; readonly on: boolean }>>;
  * }} OsipSupplierInput
  */
