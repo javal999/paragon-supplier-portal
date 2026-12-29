@@ -18,6 +18,7 @@ import {
 import { MOCK_ASNS } from '../data/mock/fixtures/supplierShipments';
 import { MockCommandService, commandAuditSink } from '../data/mock/MockCommandService';
 import { asnStore } from '../data/mock/stores/asnStore';
+import { callOffStore } from '../data/mock/stores/callOffStore';
 import { purchaseOrderStore } from '../data/mock/stores/purchaseOrderStore';
 /** @import { QueryScope } from '../data/types' */
 import { DataError } from '../data/types';
@@ -57,6 +58,7 @@ const linkOf = (n) => trackingUrlFor(asn(n).threePlId, asn(n).trackingNumber);
 
 beforeEach(() => {
   threePlStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   commandAuditSink.clear();
 });
@@ -286,9 +288,34 @@ describe('BL-51 · the ASN names its 3PL through the ASN verbs', () => {
       entityId: 'po-008',
       payload: { confirmedQuantities: [150000] }
     });
+  /** BL-463b — batch data for co-0013's delivery, through the new verb. */
+  const seedBatch = async () => {
+    const c = callOffStore.get('co-0013');
+    if ((c?.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+    const res = await svc.dispatch(sup, {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0013',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-008',
+            poLineId: 'li-008a',
+            batchNumber: 'LOT-13',
+            manufacturingDate: '2026-08-01',
+            quantity: 95000
+          }
+        ]
+      }
+    });
+    expect(res.status, res.reason).toBe('done');
+  };
+
   /** @param {string} threePlId */
-  const create = (threePlId) =>
-    svc.dispatch(sup, {
+  const create = async (threePlId) => {
+    await seedBatch();
+    return svc.dispatch(sup, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
       payload: {
@@ -301,8 +328,12 @@ describe('BL-51 · the ASN names its 3PL through the ASN verbs', () => {
         eta: '2026-09-30'
       }
     });
+  };
 
-  beforeEach(() => purchaseOrderStore.reset());
+  beforeEach(() => {
+    purchaseOrderStore.reset();
+    callOffStore.reset();
+  });
 
   it('a 3PL no longer offered is refused on a NEW ASN (THREE_PL_NOT_LISTED), by the verb', async () => {
     await confirmPo();

@@ -377,6 +377,7 @@ export const TRANSITION_PURPOSE = Object.freeze({
     purposeKey: 'processFlows.purpose.t_calloff_reject_confirmation'
   },
   t_calloff_dispatch: { purposeKey: 'processFlows.purpose.t_calloff_dispatch' },
+  t_calloff_batch: { purposeKey: 'processFlows.purpose.t_calloff_batch' },
   t_calloff_shortfall_decision: {
     purposeKey: 'processFlows.purpose.t_calloff_shortfall_decision'
   },

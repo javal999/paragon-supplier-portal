@@ -24,6 +24,7 @@ export * from './invoiceRollup';
 export * from './fulfilmentRules';
 export * from './fulfilmentConfig';
 export * from './callOffRules';
+export * from './callOffBatches';
 export * from './callOffTolerance';
 export * from './inventoryConfig';
 export * from './inventoryRules';

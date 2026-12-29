@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { callOffStore } from './stores/callOffStore';
 import { asnStore } from './stores/asnStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { invoiceStore } from './stores/invoiceStore';
@@ -28,6 +29,8 @@ import {
   supplierInvoiceStage
 } from '../../transitions/fulfilmentRules';
 import { invoicePriceTolerance } from '../../transitions/fulfilmentConfig';
+import { approvedDeliveriesWithIds } from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { NO_PERSON } from '@context/noPerson';
 
 const svc = new MockCommandService();
@@ -54,6 +57,7 @@ const buyer = {
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   goodsReceiptStore.reset();
   invoiceStore.reset();
@@ -74,13 +78,62 @@ const PO = 'PO-2025-00107';
 const MAT = 'PK-PETB-8801';
 const OPEN_AT_START = 80_000;
 
+/**
+ * BL-463b — save batch data for a call-off delivery through the new verb when
+ * the delivery has none open, bounded by what its line still has to ship.
+ * @param {string} callOffId
+ * @param {number} requestedQty
+ */
+const ensureBatchFor = async (callOffId, requestedQty) => {
+  const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
+  if (!c) return;
+  if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const batches = lines.map((line, i) => {
+    const key = `${line.poId}|${line.poLineId}`;
+    const left = (c.batches ?? [])
+      .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
+      .reduce((sum, b) => sum + b.quantity, 0);
+    const cap = Math.max(0, line.quantity - left);
+    return {
+      poId: line.poId,
+      poLineId: line.poLineId,
+      batchNumber: `LOT-SEED-${i + 1}`,
+      manufacturingDate: '2026-08-01',
+      expiryDate: '2027-08-31',
+      quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
+    };
+  });
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: callOffId,
+    payload: { deliveryId: 'd1', batches }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {Record<string, unknown>} payload */
-const createAsn = (payload, scope = sup007) =>
-  svc.dispatch(scope, {
+const createAsn = async (payload, scope = sup007) => {
+  const callOffId =
+    typeof payload.callOffId === 'string' && payload.callOffId !== ''
+      ? payload.callOffId
+      : 'co-0006';
+  const ask = Array.isArray(payload.lines)
+    ? /** @type {{ shippedQty?: number }[]} */ (payload.lines).reduce(
+        (sum, l) => sum + (Number(l.shippedQty) || 0),
+        0
+      )
+    : 0;
+  await ensureBatchFor(callOffId, ask);
+  return svc.dispatch(scope, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: { poReference: PO, callOffId: 'co-0006', ...payload }
   });
+};
 
 /**
  * @param {string} transitionId

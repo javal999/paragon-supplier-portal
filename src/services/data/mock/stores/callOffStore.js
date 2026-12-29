@@ -36,6 +36,7 @@ const clone = (c) => ({
   ...c,
   ...(c.lines ? { lines: c.lines.map((l) => ({ ...l })) } : {}),
   ...(c.deliveries ? { deliveries: c.deliveries.map(cloneDelivery) } : {}),
+  ...(c.batches ? { batches: c.batches.map((b) => ({ ...b })) } : {}),
   ...(c.shortfallDecisions
     ? { shortfallDecisions: c.shortfallDecisions.map((d) => ({ ...d })) }
     : {}),

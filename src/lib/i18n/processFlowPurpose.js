@@ -531,6 +531,8 @@ export const processFlowPurposeEn = {
     'The planner does not accept the confirmation from the supplier and explains why. The call-off goes back to the supplier to confirm again.',
   'processFlows.purpose.t_calloff_dispatch':
     'The supplier tells PTI the goods have left, with the expected arrival. It is the heads-up the planner needs; an ASN for the same call-off counts as one.',
+  'processFlows.purpose.t_calloff_batch':
+    'The supplier records the batch numbers, manufacturing dates and quantities for one delivery of a call-off, so the goods can be shipped and the planner reads the batch before they leave.',
   'processFlows.purpose.t_calloff_shortfall_decision':
     'The planner answers a delivery the supplier shipped short: wait for the rest, or close it and return the open amount to the umbrella order.',
 
@@ -1243,6 +1245,8 @@ export const processFlowPurposeId = {
     'Perencana tidak menerima konfirmasi pemasok dan menjelaskan alasannya. Call-off kembali ke pemasok untuk dikonfirmasi ulang.',
   'processFlows.purpose.t_calloff_dispatch':
     'Pemasok memberi tahu PTI bahwa barang sudah berangkat, beserta perkiraan tiba. Inilah kabar yang dibutuhkan perencana; ASN untuk call-off yang sama juga dihitung.',
+  'processFlows.purpose.t_calloff_batch':
+    'Pemasok mencatat nomor batch, tanggal produksi dan kuantitas untuk satu pengiriman call-off, agar barang dapat dikirim dan perencana membaca batch sebelum barang berangkat.',
   'processFlows.purpose.t_calloff_shortfall_decision':
     'Perencana menjawab pengiriman yang dikirim pemasok dengan jumlah kurang: tunggu sisanya, atau tutup dan kembalikan sisa jumlahnya ke pesanan induk.',
 

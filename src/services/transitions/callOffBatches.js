@@ -1,0 +1,323 @@
+// ────────────────────────────────────────────────────────────────────────────
+// BL-463b (CLO-4, task 12B) — the batch data between a call-off delivery's
+// confirmation and its ASN. PURE: every input is handed in.
+//
+// A call-off has 1 or more deliveries; batch data belongs to ONE delivery and
+// to ONE line of it. Two lines of a delivery can carry the same material, so
+// the line key is poId + poLineId, never the material code.
+//
+// A batch is OPEN (still to ship, editable) while it carries no `asnNumber`.
+// When an ASN is submitted its delivery's open batches are linked to it
+// (`asnNumber`), so they do not count for the rest after a short shipment; when
+// that ASN is cancelled the link is cleared and the batch data is in use again.
+// ────────────────────────────────────────────────────────────────────────────
+
+/** @import { CallOff, CallOffBatch, CallOffDelivery, CallOffDeliveryLine } from '../data/types' */
+/** @import { CallOffLineSource } from './callOffLines' */
+import { deliveryLinesOf } from './callOffLines';
+
+/** A call-off's stored batches plus the fields that read its lines. */
+/** @typedef {Pick<CallOff, 'batches'> & CallOffLineSource} BatchSource */
+import { shelfLifeRuleFor } from './fulfilmentConfig';
+import { isCalendarDate } from './fulfilmentRules/shared';
+
+/**
+ * The key of a delivery line: its PO and PO line.
+ * @param {Pick<CallOffDeliveryLine, 'poId' | 'poLineId'>} line
+ * @returns {string}
+ */
+export const batchLineKey = (line) => `${line.poId}|${line.poLineId}`;
+
+/**
+ * One batch's own line key.
+ * @param {Pick<CallOffBatch, 'poId' | 'poLineId'>} batch
+ * @returns {string}
+ */
+const batchKey = (batch) => batchLineKey(batch);
+
+/**
+ * The quantity a set of batches carries (0 for anything not a finite number).
+ * @param {readonly Pick<CallOffBatch, 'quantity'>[]} batches
+ * @returns {number}
+ */
+export const batchQty = (batches) =>
+  batches.reduce((sum, b) => sum + (Number.isFinite(b.quantity) ? b.quantity : 0), 0);
+
+/**
+ * Every stored batch of one delivery (open and shipped), in stored order.
+ * @param {BatchSource} callOff
+ * @param {string} deliveryId
+ * @returns {readonly CallOffBatch[]}
+ */
+export const deliveryBatches = (callOff, deliveryId) =>
+  (callOff.batches ?? []).filter((b) => b.deliveryId === deliveryId);
+
+/**
+ * The open (not yet shipped) batches of one delivery: the ones the supplier can
+ * still change and the next ASN will carry.
+ * @param {BatchSource} callOff
+ * @param {string} deliveryId
+ * @returns {readonly CallOffBatch[]}
+ */
+export const openBatches = (callOff, deliveryId) =>
+  deliveryBatches(callOff, deliveryId).filter((b) => !b.asnNumber);
+
+/**
+ * One line of a delivery with its batch position.
+ * `batches`:  Every stored batch of the line (open and shipped).
+ * `open`:  The open batches of the line.
+ * `left`:  What already left on submitted ASNs: the quantity of the line's batches carrying `asnNumber`.
+ * `remaining`:  The line quantity less what left (never below 0): what batch data still has to cover.
+ * `batched`:  The open batch quantity of the line.
+ * `missing`:  `remaining` less `batched` (never below 0): the shortfall the planner sees.
+ *
+ * @typedef {{
+ *   readonly key: string;
+ *   readonly line: CallOffDeliveryLine;
+ *   readonly batches: readonly CallOffBatch[];
+ *   readonly open: readonly CallOffBatch[];
+ *   readonly left: number;
+ *   readonly remaining: number;
+ *   readonly batched: number;
+ *   readonly missing: number;
+ * }} BatchLinePosition
+ */
+
+/**
+ * The batch position of every line of one delivery, in delivery-line order.
+ * @param {BatchSource} callOff
+ * @param {CallOffDelivery} delivery
+ * @param {string} deliveryId
+ * @returns {BatchLinePosition[]}
+ */
+export function batchLinesOf(callOff, delivery, deliveryId) {
+  return deliveryLinesOf(callOff, delivery).map((line) => batchLineOf(callOff, line, deliveryId));
+}
+
+/**
+ * One delivery line's batch position.
+ * @param {BatchSource} callOff
+ * @param {CallOffDeliveryLine} line
+ * @param {string} deliveryId
+ * @returns {BatchLinePosition}
+ */
+function batchLineOf(callOff, line, deliveryId) {
+  const key = batchLineKey(line);
+  const batches = deliveryBatches(callOff, deliveryId).filter((b) => batchKey(b) === key);
+  const open = batches.filter((b) => !b.asnNumber);
+  const left = batchQty(batches.filter((b) => b.asnNumber));
+  const remaining = Math.max(0, line.quantity - left);
+  const batched = batchQty(open);
+  return {
+    key,
+    line,
+    batches,
+    open,
+    left,
+    remaining,
+    batched,
+    missing: Math.max(0, remaining - batched)
+  };
+}
+
+/**
+ * Whether a delivery has batch data for every line: at least one open batch on
+ * each line of the delivery. The quantity may be lower than the line's (a
+ * partial batch is saved as the lower quantity); `callOffBatchRefusal` is what
+ * bounds it.
+ * @param {BatchSource} callOff
+ * @param {CallOffDelivery} delivery
+ * @param {string} deliveryId
+ * @returns {boolean}
+ */
+export function deliveryHasBatchData(callOff, delivery, deliveryId) {
+  const lines = deliveryLinesOf(callOff, delivery);
+  if (lines.length === 0) return false;
+  const open = openBatches(callOff, deliveryId);
+  return lines.every((line) => open.some((b) => batchKey(b) === batchLineKey(line)));
+}
+
+/** The refusal codes of the batch rule. */
+/** @typedef {| 'BATCH_REQUIRED'
+ *   | 'BATCH_LINE_UNKNOWN'
+ *   | 'BATCH_NUMBER_REQUIRED'
+ *   | 'BATCH_MFG_REQUIRED'
+ *   | 'BATCH_MFG_FUTURE'
+ *   | 'BATCH_EXPIRY_REQUIRED'
+ *   | 'BATCH_EXPIRY_INVALID'
+ *   | 'BATCH_QTY_REQUIRED'
+ *   | 'BATCH_OVER_LINE'} BatchRefusalCode */
+
+/**
+ * Why a set of batch data is refused, as structured facts the form and the
+ * command layer both read (and name the line through).
+ * `lineNo`:  The 1-based line of the delivery the refusal is about.
+ * `deliveryNo`:  The 1-based delivery number.
+ * `sum` / `cap`:  For `BATCH_OVER_LINE`: what the batches total, and what is still to ship on the line.
+ *
+ * @typedef {{
+ *   readonly code: BatchRefusalCode;
+ *   readonly deliveryNo?: number;
+ *   readonly lineNo?: number;
+ *   readonly materialCode?: string;
+ *   readonly batchNumber?: string;
+ *   readonly sum?: number;
+ *   readonly cap?: number;
+ *   readonly today?: string;
+ * }} BatchRefusal
+ */
+
+/**
+ * Why a set of batch data for one delivery is refused, or null. The supplier's
+ * form and the `t_calloff_batch` policy hook both call this one function.
+ *
+ * Rules (BL-463b):
+ *   · every line of the delivery needs at least 1 batch;
+ *   · each batch needs a batch number, a manufacturing date (not after the
+ *     hub's today, `today`) and a quantity above zero;
+ *   · a shelf-life material needs an expiry date;
+ *   · the batch quantities of a line may fall short of its quantity (fewer
+ *     goods ready) but never exceed what the line still has to ship (its
+ *     quantity less the batches that already left on a submitted ASN).
+ *
+ * @param {{
+ *   readonly deliveryNo: number;
+ *   readonly lines: readonly CallOffDeliveryLine[];
+ *   readonly storedBatches?: readonly CallOffBatch[];
+ *   readonly batches: unknown;
+ *   readonly today: string;
+ * }} input
+ * @returns {BatchRefusal | null}
+ */
+export function callOffBatchRefusal({ deliveryNo, lines, storedBatches = [], batches, today }) {
+  if (!Array.isArray(batches)) {
+    return { code: 'BATCH_REQUIRED', deliveryNo };
+  }
+  /** @type {readonly Record<string, unknown>[]} */
+  const rows = batches.filter((b) => b !== null && typeof b === 'object');
+  const lineByKey = new Map(lines.map((line, i) => [batchLineKey(line), { line, lineNo: i + 1 }]));
+  for (const raw of rows) {
+    const key = `${String(raw.poId ?? '')}|${String(raw.poLineId ?? '')}`;
+    if (!lineByKey.has(key)) {
+      const batchNumber = typeof raw.batchNumber === 'string' ? raw.batchNumber.trim() : '';
+      return { code: 'BATCH_LINE_UNKNOWN', deliveryNo, batchNumber: batchNumber || '?' };
+    }
+  }
+  for (const [key, { line, lineNo }] of lineByKey) {
+    const mine = rows.filter(
+      (raw) => `${String(raw.poId ?? '')}|${String(raw.poLineId ?? '')}` === key
+    );
+    if (mine.length === 0) {
+      return {
+        code: 'BATCH_REQUIRED',
+        deliveryNo,
+        lineNo,
+        materialCode: line.materialCode
+      };
+    }
+    let sum = 0;
+    for (const raw of mine) {
+      const batchNumber = typeof raw.batchNumber === 'string' ? raw.batchNumber.trim() : '';
+      if (batchNumber === '') {
+        return {
+          code: 'BATCH_NUMBER_REQUIRED',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode
+        };
+      }
+      const mfg = typeof raw.manufacturingDate === 'string' ? raw.manufacturingDate.trim() : '';
+      if (!isCalendarDate(mfg)) {
+        return {
+          code: 'BATCH_MFG_REQUIRED',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode
+        };
+      }
+      if (mfg > today) {
+        return {
+          code: 'BATCH_MFG_FUTURE',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode,
+          batchNumber,
+          today
+        };
+      }
+      const expiry = typeof raw.expiryDate === 'string' ? raw.expiryDate.trim() : '';
+      const rule = shelfLifeRuleFor(line.materialCode);
+      if (rule?.relevant && expiry === '') {
+        return {
+          code: 'BATCH_EXPIRY_REQUIRED',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode
+        };
+      }
+      if (expiry !== '' && !isCalendarDate(expiry)) {
+        return {
+          code: 'BATCH_EXPIRY_INVALID',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode
+        };
+      }
+      const quantity = raw.quantity;
+      if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0) {
+        return {
+          code: 'BATCH_QTY_REQUIRED',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode
+        };
+      }
+      sum += quantity;
+    }
+    const left = batchQty(storedBatches.filter((b) => b.asnNumber && batchKey(b) === key));
+    const cap = Math.max(0, line.quantity - left);
+    if (sum > cap) {
+      return {
+        code: 'BATCH_OVER_LINE',
+        deliveryNo,
+        lineNo,
+        materialCode: line.materialCode,
+        sum,
+        cap
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * The command-layer text of a batch refusal. The form renders its own words
+ * from the same structured refusal, in the reader's language, naming the line.
+ * @param {BatchRefusal} refusal
+ * @returns {string}
+ */
+export function batchRefusalMessage(refusal) {
+  const line = `line ${refusal.lineNo ?? 1} (${refusal.materialCode ?? ''})`;
+  switch (refusal.code) {
+    case 'BATCH_REQUIRED':
+      return refusal.lineNo === undefined
+        ? `BATCH_REQUIRED: delivery ${refusal.deliveryNo ?? 1} needs batch data`
+        : `BATCH_REQUIRED: ${line} of delivery ${refusal.deliveryNo ?? 1} needs at least 1 batch`;
+    case 'BATCH_LINE_UNKNOWN':
+      return `BATCH_LINE_UNKNOWN: batch ${refusal.batchNumber ?? '?'} is not on a line of delivery ${refusal.deliveryNo ?? 1}`;
+    case 'BATCH_NUMBER_REQUIRED':
+      return `BATCH_NUMBER_REQUIRED: ${line} needs a batch number`;
+    case 'BATCH_MFG_REQUIRED':
+      return `BATCH_MFG_REQUIRED: ${line} needs a manufacturing date (YYYY-MM-DD)`;
+    case 'BATCH_MFG_FUTURE':
+      return `BATCH_MFG_FUTURE: ${line} batch ${refusal.batchNumber ?? ''} has a manufacturing date after today (${refusal.today ?? ''})`;
+    case 'BATCH_EXPIRY_REQUIRED':
+      return `BATCH_EXPIRY_REQUIRED: ${line} needs an expiry date for a shelf-life material`;
+    case 'BATCH_EXPIRY_INVALID':
+      return `BATCH_EXPIRY_INVALID: ${line} has an expiry date that is not a date (YYYY-MM-DD)`;
+    case 'BATCH_QTY_REQUIRED':
+      return `BATCH_QTY_REQUIRED: ${line} needs a quantity above zero`;
+    case 'BATCH_OVER_LINE':
+      return `BATCH_OVER_LINE: ${line} of delivery ${refusal.deliveryNo ?? 1} has batches totalling ${refusal.sum ?? 0}, above the ${refusal.cap ?? 0} still to ship`;
+  }
+}

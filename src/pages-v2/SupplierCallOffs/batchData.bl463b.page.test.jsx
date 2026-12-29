@@ -43,7 +43,12 @@ const openCallOff = async (id, number, identity = SUPPLIER) => {
   return panel();
 };
 
-/** @param {import('@testing-library/react').Queries} p @param {string} material @param {number} n */
+/**
+ * @param {ReturnType<typeof within>} p
+ * @param {string} material
+ * @param {number} n
+ * @param {'batch' | 'mfg' | 'expiry' | 'qty'} [kind]
+ */
 const field = (p, material, n, kind) =>
   p.getByLabelText(
     i18n.t(

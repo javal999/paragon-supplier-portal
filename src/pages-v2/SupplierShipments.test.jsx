@@ -6,6 +6,7 @@ import { mockDataService } from '@services/data/mock/mockDataService';
 import { withChaos } from '@services/data/mock/withChaos';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
+import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import { commandAuditSink } from '@services/data/mock/MockCommandService';
 /** @import { IDataService, QueryScope } from '@services/data/types' */
@@ -16,10 +17,48 @@ import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   goodsReceiptStore.reset();
   commandAuditSink.clear();
 });
+
+/**
+ * BL-463b — save batch data for a call-off delivery through the new verb so
+ * the ASN can be created.
+ * @param {string} callOffId
+ * @param {string} poId
+ * @param {string} poLineId
+ * @param {number} quantity
+ */
+const seedBatch = async (callOffId, poId, poLineId, quantity) => {
+  const res = await mockDataService.commands.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: /** @type {const} */ ({ kind: 'UNATTRIBUTED', reason: 'NO_PERSON_IN_SESSION' })
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: callOffId,
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId,
+            poLineId,
+            batchNumber: 'LOT-SHIP',
+            manufacturingDate: '2026-08-01',
+            quantity
+          }
+        ]
+      }
+    }
+  );
+  if (res.status !== 'done') throw new Error(`batch: ${res.reason ?? ''}`);
+};
 
 const alwaysFails = withChaos(mockDataService, { minMs: 0, maxMs: 0, failureRate: 1 });
 const alwaysPending = withChaos(mockDataService, { minMs: 1e7, maxMs: 1e7, failureRate: 0 });
@@ -111,6 +150,8 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
       entityId: 'po-008',
       payload: { confirmedQuantities: [150000] }
     });
+    // BL-463b — the confirmed delivery needs its batch data before an ASN.
+    await seedBatch('co-0013', 'po-008', 'li-008a', 95000);
 
     // Creation verb: no input id; the store assigns the ASN number (no fabrication).
     const createRes = await mockDataService.commands.dispatch(supScope, {
@@ -357,6 +398,8 @@ describe('deep link — the seed waits for every read it derives from', () => {
     // ASN-2025-00402's 120,000 in full, and the receipt is the authority. So
     // the ASN here ships the 80,000 that is open, and a kept-open receipt for
     // 76,000 leaves 4,000 owed — what the addressed wizard must propose.
+    // BL-463b — batch data first.
+    await seedBatch('co-0006', 'po-007', 'li-007a', 10000);
     const created = await mockDataService.commands.dispatch(supScope, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',

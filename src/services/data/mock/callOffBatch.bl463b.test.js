@@ -186,6 +186,7 @@ describe('BL-463b — batch data before the ASN', () => {
     expect(asn.reason).toMatch(/BATCH_DATA_REQUIRED/);
     expect(asn.reason).toMatch(/add batch data first/i);
     // One rule answers both: the refusal detail is the same text.
+    /** @param {string | undefined} reason */
     const detail = (reason) => /BATCH_DATA_REQUIRED:.*$/.exec(reason ?? '')?.[0];
     expect(detail(dispatch.reason)).toBeTruthy();
     expect(detail(asn.reason)).toBe(detail(dispatch.reason));

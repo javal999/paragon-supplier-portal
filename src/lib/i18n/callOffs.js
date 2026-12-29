@@ -496,7 +496,8 @@ export const callOffsEn = {
   // BL-462a (task 13A) — several deliveries, each with its own ASN.
   'co.deliveries.title': 'Deliveries',
   'co.deliveries.line': 'Delivery {{n}}',
-  'co.deliveryState.awaitingAsn': 'Waiting for ASN',
+  'co.deliveryState.awaitingBatch': 'Waiting for batch data',
+  'co.deliveryState.readyToShip': 'Ready to ship',
   'co.deliveryState.draft': 'Draft ASN',
   'co.deliveryState.shipped': 'Shipped',
   'co.deliveryState.shortfall': 'Shipped short',
@@ -526,7 +527,46 @@ export const callOffsEn = {
   'co.new.deliveryQty': 'Delivery {{n}} quantity ({{uom}})',
   'co.new.deliveryTotal': 'Total: {{quantity}} {{uom}}',
   'co.asn.delivery': 'Delivery',
-  'co.asn.deliveryOption': 'Delivery {{n}} · {{quantity}} {{uom}} · {{date}}'
+  'co.asn.deliveryOption': 'Delivery {{n}} · {{quantity}} {{uom}} · {{date}}',
+  // BL-463b (task 12B) — batch data between the confirmation and the ASN.
+  'co.batch.title': 'Batch data',
+  'co.batch.delivery': 'Delivery {{n}}',
+  'co.batch.add': 'Add batch data',
+  'co.batch.edit': 'Edit batch data',
+  'co.batch.save': 'Save batch data',
+  'co.batch.cancel': 'Cancel',
+  'co.batch.addRow': 'Add batch',
+  'co.batch.removeRow': 'Remove batch',
+  'co.batch.lineTitle': 'Line {{n}} · {{material}} · {{quantity}} {{uom}}',
+  'co.batch.batchField': 'Batch number for {{material}} (batch {{n}})',
+  'co.batch.typedField': 'Batch number not in the list for {{material}} (batch {{n}})',
+  'co.batch.mfgField': 'Manufacturing date for {{material}} (batch {{n}})',
+  'co.batch.expiryField': 'Expiry date for {{material}} (batch {{n}})',
+  'co.batch.qtyField': 'Quantity for {{material}} (batch {{n}})',
+  'co.batch.expiryHint': 'Required for a shelf-life material',
+  'co.batch.missing': '{{quantity}} {{uom}} missing',
+  'co.batch.savedToast': 'Batch data saved for delivery {{n}}',
+  'co.batch.made': 'Made {{date}}',
+  'co.batch.expires': 'Expires {{date}}',
+  'co.batch.noExpiry': 'No expiry date',
+  'co.batch.locked': 'Batch data can no longer change: the ASN is submitted.',
+  'co.batch.refusal.BATCH_REQUIRED': 'Line {{line}} ({{material}}) needs at least 1 batch.',
+  'co.batch.refusal.BATCH_NUMBER_REQUIRED': 'Line {{line}} ({{material}}) needs a batch number.',
+  'co.batch.refusal.BATCH_MFG_REQUIRED': 'Line {{line}} ({{material}}) needs a manufacturing date.',
+  'co.batch.refusal.BATCH_MFG_FUTURE':
+    'Line {{line}} ({{material}}) batch {{batch}} has a manufacturing date after today ({{today}}).',
+  'co.batch.refusal.BATCH_EXPIRY_REQUIRED':
+    'Line {{line}} ({{material}}) needs an expiry date for a shelf-life material.',
+  'co.batch.refusal.BATCH_EXPIRY_INVALID':
+    'Line {{line}} ({{material}}) has an expiry date that is not a date.',
+  'co.batch.refusal.BATCH_QTY_REQUIRED':
+    'Line {{line}} ({{material}}) needs a quantity above zero.',
+  'co.batch.refusal.BATCH_OVER_LINE':
+    'Line {{line}} ({{material}}) of delivery {{n}} has batches totalling {{sum}}, above the {{cap}} still to ship.',
+  'co.batch.refusal.BATCH_LINE_UNKNOWN': 'Batch {{batch}} is not on a line of delivery {{n}}.',
+  'co.markShipped.needsBatch':
+    'Add batch data first for delivery {{n}} before marking it as shipped.',
+  'co.markShipped.waitingBatch': 'Add batch data for each delivery before marking it as shipped.'
 };
 
 /** @type {Record<string, string>} */
@@ -1009,7 +1049,8 @@ export const callOffsId = {
   // BL-462a (task 13A) — several deliveries, each with its own ASN.
   'co.deliveries.title': 'Pengiriman',
   'co.deliveries.line': 'Pengiriman {{n}}',
-  'co.deliveryState.awaitingAsn': 'Menunggu ASN',
+  'co.deliveryState.awaitingBatch': 'Menunggu data batch',
+  'co.deliveryState.readyToShip': 'Siap dikirim',
   'co.deliveryState.draft': 'Draf ASN',
   'co.deliveryState.shipped': 'Dikirim',
   'co.deliveryState.shortfall': 'Dikirim kurang',
@@ -1039,5 +1080,48 @@ export const callOffsId = {
   'co.new.deliveryQty': 'Jumlah pengiriman {{n}} ({{uom}})',
   'co.new.deliveryTotal': 'Total: {{quantity}} {{uom}}',
   'co.asn.delivery': 'Pengiriman',
-  'co.asn.deliveryOption': 'Pengiriman {{n}} · {{quantity}} {{uom}} · {{date}}'
+  'co.asn.deliveryOption': 'Pengiriman {{n}} · {{quantity}} {{uom}} · {{date}}',
+  // BL-463b (task 12B) — data batch antara konfirmasi dan ASN.
+  'co.batch.title': 'Data batch',
+  'co.batch.delivery': 'Pengiriman {{n}}',
+  'co.batch.add': 'Tambah data batch',
+  'co.batch.edit': 'Ubah data batch',
+  'co.batch.save': 'Simpan data batch',
+  'co.batch.cancel': 'Batal',
+  'co.batch.addRow': 'Tambah batch',
+  'co.batch.removeRow': 'Hapus batch',
+  'co.batch.lineTitle': 'Baris {{n}} · {{material}} · {{quantity}} {{uom}}',
+  'co.batch.batchField': 'Nomor batch untuk {{material}} (batch {{n}})',
+  'co.batch.typedField': 'Nomor batch di luar daftar untuk {{material}} (batch {{n}})',
+  'co.batch.mfgField': 'Tanggal produksi untuk {{material}} (batch {{n}})',
+  'co.batch.expiryField': 'Tanggal kedaluwarsa untuk {{material}} (batch {{n}})',
+  'co.batch.qtyField': 'Kuantitas untuk {{material}} (batch {{n}})',
+  'co.batch.expiryHint': 'Wajib untuk material dengan masa simpan',
+  'co.batch.missing': 'Kurang {{quantity}} {{uom}}',
+  'co.batch.savedToast': 'Data batch disimpan untuk pengiriman {{n}}',
+  'co.batch.made': 'Diproduksi {{date}}',
+  'co.batch.expires': 'Kedaluwarsa {{date}}',
+  'co.batch.noExpiry': 'Tanpa tanggal kedaluwarsa',
+  'co.batch.locked': 'Data batch tidak dapat diubah lagi: ASN sudah dikirim.',
+  'co.batch.refusal.BATCH_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan setidaknya 1 batch.',
+  'co.batch.refusal.BATCH_NUMBER_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan nomor batch.',
+  'co.batch.refusal.BATCH_MFG_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan tanggal produksi.',
+  'co.batch.refusal.BATCH_MFG_FUTURE':
+    'Baris {{line}} ({{material}}) batch {{batch}} memiliki tanggal produksi setelah hari ini ({{today}}).',
+  'co.batch.refusal.BATCH_EXPIRY_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan tanggal kedaluwarsa untuk material dengan masa simpan.',
+  'co.batch.refusal.BATCH_EXPIRY_INVALID':
+    'Baris {{line}} ({{material}}) memiliki tanggal kedaluwarsa yang bukan tanggal.',
+  'co.batch.refusal.BATCH_QTY_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan kuantitas di atas nol.',
+  'co.batch.refusal.BATCH_OVER_LINE':
+    'Baris {{line}} ({{material}}) pada pengiriman {{n}} memiliki batch berjumlah {{sum}}, di atas {{cap}} yang masih perlu dikirim.',
+  'co.batch.refusal.BATCH_LINE_UNKNOWN': 'Batch {{batch}} tidak ada pada baris pengiriman {{n}}.',
+  'co.markShipped.needsBatch':
+    'Tambah data batch dulu untuk pengiriman {{n}} sebelum menandai sudah dikirim.',
+  'co.markShipped.waitingBatch':
+    'Tambah data batch untuk setiap pengiriman sebelum menandai sudah dikirim.'
 };

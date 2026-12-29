@@ -8,7 +8,41 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import SupplierCallOffs from './index';
+
+const svc = new MockCommandService();
+/** BL-463b — batch data for co-0006: the mark step requires it. */
+const seedBatch = async () => {
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-428',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
 
 beforeEach(() => {
   callOffStore.reset();
@@ -35,6 +69,7 @@ const filterIsEmpty = () => screen.findByTestId('supplier-calloff-filter-empty')
 
 describe('BL-428 — the call-off panel stays open after an act', () => {
   it('AC-1: "Mark as shipped" from "Due soon, no notice" keeps the link to the draft ASN', async () => {
+    await seedBatch();
     await openFrom('dueSoon', 'co-0006', 'View CO-2026-0006');
     fireEvent.click(await screen.findByTestId('calloff-mark-shipped'));
     await filterIsEmpty();
@@ -51,6 +86,7 @@ describe('BL-428 — the call-off panel stays open after an act', () => {
   });
 
   it('AC-2: a panel the supplier closed stays closed when the filter changes', async () => {
+    await seedBatch();
     await openFrom('dueSoon', 'co-0006', 'View CO-2026-0006');
     fireEvent.click(await screen.findByTestId('calloff-mark-shipped'));
     await filterIsEmpty();

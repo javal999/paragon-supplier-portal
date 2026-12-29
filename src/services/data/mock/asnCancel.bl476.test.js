@@ -129,6 +129,25 @@ const markAsShipped = async () => {
   const shippedDate = '2026-08-31';
   const expectedArrival = c.needDate;
   const quantity = 10_000;
+  // BL-463b — batch data first: the mark step and the ASN require it.
+  const batched = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: c.id,
+    payload: {
+      deliveryId: 'd1',
+      batches: [
+        {
+          poId: c.poId,
+          poLineId: c.poLineId,
+          batchNumber: 'LOT-476',
+          manufacturingDate: '2026-08-01',
+          quantity
+        }
+      ]
+    }
+  });
+  expect(batched.status, batched.reason).toBe('done');
   const notice = await svc.dispatch(sup007, {
     transitionId: 't_calloff_dispatch',
     entity: 'callOff',

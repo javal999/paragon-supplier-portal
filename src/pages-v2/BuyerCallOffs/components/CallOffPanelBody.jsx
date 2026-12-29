@@ -19,6 +19,7 @@ import { quantityRefusal, qty } from '../../callOffs/callOffDisplay';
 import { RopFisikFigures } from '../../callOffs/ropFisikTrigger';
 import { releaseWithheld } from '../utils';
 import CallOffFacts from './CallOffFacts';
+import BatchDataRead from './BatchDataRead';
 import CallOffHistory from './CallOffHistory';
 import ChangeSection from './ChangeSection';
 import DraftSection from './DraftSection';
@@ -136,6 +137,8 @@ const CallOffPanelBody = ({
       {/* BL-199 (DRC-13) — the figures behind a draft the hub made at ROP Fisik. */}
       <RopFisikFigures callOff={c} />
       <CallOffFacts view={view} />
+      {/* BL-463b (task 12B) — the batch data the planner reads before shipment. */}
+      <BatchDataRead view={view} />
 
       {/* BL-462a (AC-5) — a delivery shipped short: the planner sees the open
           quantity and chooses Wait for the rest or Close the rest. After Wait,

@@ -27,13 +27,14 @@ export const BATCH_CONSUMING_ASN_STATES = [
  * @property {string} batchNumber
  * @property {number} available
  * @property {string} [expiryDate]
+ * @property {string} [manufacturingDate]
  */
 
 /** The part of a stock record the batch rule reads. */
 /**
  * @typedef {object} DeclaredBatches
  * @property {string} declaredAt -  The stock record's as-of (ISO).
- * @property {readonly { batchNumber: string; qty: number; expiryDate?: string }[]} [batches]
+ * @property {readonly { batchNumber: string; qty: number; manufacturingDate?: string; expiryDate?: string }[]} [batches]
  */
 
 /**
@@ -66,7 +67,8 @@ export function availableBatches(supplierId, materialCode, asns, declaration) {
     .map((b) => ({
       batchNumber: b.batchNumber,
       available: b.qty - (taken.get(b.batchNumber.trim()) ?? 0),
-      ...(b.expiryDate ? { expiryDate: b.expiryDate } : {})
+      ...(b.expiryDate ? { expiryDate: b.expiryDate } : {}),
+      ...(b.manufacturingDate ? { manufacturingDate: b.manufacturingDate } : {})
     }))
     .filter((b) => b.available > 0);
 }

@@ -375,6 +375,7 @@ describe('BL32-READ · every reader of a value reads it through its accessor, at
       // MR-6 BR-06 (D2) — the ASN line rule reads the minimum through the master.
       shelfLifeDefaultMonths: ['src/services/transitions/fulfilmentConfig.js'],
       shelfLifeRuleFor: [
+        'src/services/transitions/callOffBatches.js',
         'src/services/transitions/fulfilmentConfig.js',
         'src/services/transitions/fulfilmentRules/asn.js',
         'src/services/transitions/fulfilmentRules/shelfLife.js'

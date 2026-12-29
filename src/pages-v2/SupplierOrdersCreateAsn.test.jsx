@@ -19,6 +19,9 @@ import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { POStatus } from '@services/data/types';
 import { isConfirmedAndAccepted, approvedDeliveries } from '@services/transitions/callOffRules';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import i18n from '@lib/i18n';
 import { supplierOrdersEn, supplierOrdersId } from '@lib/i18n/supplierOrders';
 import { supplierShipmentsEn, supplierShipmentsId } from '@lib/i18n/supplierShipments';
@@ -72,6 +75,47 @@ const confirmedPo = () => {
   return po;
 };
 
+const svc = new MockCommandService();
+/**
+ * BL-463b — save batch data for a call-off's first delivery through the new
+ * verb, so the mark step is offered.
+ * @param {import('@services/data/types').CallOff} c
+ */
+const seedBatch = async (c) => {
+  const line = c.lines?.[0] ?? {
+    poId: c.poId,
+    poLineId: c.poLineId,
+    materialCode: c.materialCode
+  };
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: c.supplierId,
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: c.id,
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: line.poId,
+            poLineId: line.poLineId,
+            batchNumber: 'LOT-UCX',
+            manufacturingDate: '2026-08-01',
+            expiryDate: '2027-08-31',
+            quantity: c.quantity
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against. */
 const confirmedCallOff = () => {
   const shippable = new Set(
@@ -84,7 +128,12 @@ const confirmedCallOff = () => {
       )
       .map((p) => p.id)
   );
-  const c = callOffStore.all().find((x) => shippable.has(x.poId) && isConfirmedAndAccepted(x));
+  const candidates = callOffStore
+    .all()
+    .filter((x) => shippable.has(x.poId) && isConfirmedAndAccepted(x));
+  // co-0006 is the confirmed call-off that can still ship (co-0001 is already
+  // received); this step is about the mark, so it stands on the one that offers it.
+  const c = candidates.find((x) => x.id === 'co-0006') ?? candidates[0];
   if (!c) throw new Error('fixture premise: sup-007 has a confirmed call-off on a shippable PO');
   return c;
 };
@@ -194,6 +243,7 @@ describe('Shipments & ASN — `tab=create&po=` starts the wizard for that PO', (
 describe('Call-offs — a confirmed call-off offers the one shipment step (UCX-P3)', () => {
   it('offers Mark as shipped, prefilled from the call-off, and not the old ASN link', async () => {
     const c = confirmedCallOff();
+    await seedBatch(c);
     renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER, route: '/supplier/call-offs' });
     fireEvent.click(
       within(await screen.findByTestId(`supplier-calloff-row-${c.id}`)).getByRole('button')
@@ -216,6 +266,7 @@ describe('Call-offs — a confirmed call-off offers the one shipment step (UCX-P
 
   it('a seat without the ASN atoms reads the wait instead', async () => {
     const c = confirmedCallOff();
+    await seedBatch(c);
     renderWithProviders(<SupplierCallOffs />, {
       identity: COMMERCIAL_ONLY,
       route: '/supplier/call-offs'
@@ -229,6 +280,7 @@ describe('Call-offs — a confirmed call-off offers the one shipment step (UCX-P
 
   it('reads in Indonesian', async () => {
     const c = confirmedCallOff();
+    await seedBatch(c);
     try {
       await i18n.changeLanguage('id');
       renderWithProviders(<SupplierCallOffs />, {

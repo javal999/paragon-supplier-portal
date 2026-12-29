@@ -11,6 +11,7 @@
 /** @import { ASN, CallOff, PurchaseOrder } from '../../../types' */
 import { ChannelType, POStatus } from '../../../types';
 import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
+import { withShippedBatchData } from '../shippedBatchData';
 import {
   SCENARIO_S1_ASNS,
   SCENARIO_S1_CALL_OFFS,
@@ -91,9 +92,6 @@ const SUP_012_CALL_OFF = (() => {
   );
 })();
 
-/** @type {readonly CallOff[]} */
-export const SCENARIO_S2_CALL_OFFS = Object.freeze([SUP_012_CALL_OFF]);
-
 /** @type {readonly ASN[]} */
 export const SCENARIO_S2_ASNS = Object.freeze([
   {
@@ -127,6 +125,15 @@ export const SCENARIO_S2_ASNS = Object.freeze([
       }
     ]
   }
+]);
+
+/** BL-463b — the batch data of the ASN that is in transit. */
+/** @type {readonly CallOff[]} */
+export const SCENARIO_S2_CALL_OFFS = Object.freeze([
+  withShippedBatchData(SUP_012_CALL_OFF, SCENARIO_S2_ASNS[0], {
+    manufacturingDate: '2026-11-25',
+    expiryDate: '2027-11-30'
+  })
 ]);
 
 /**

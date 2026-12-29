@@ -10,7 +10,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { POStatus } from '../types';
-/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType, CallOffLine, CallOffDelivery } from '../types' */
+/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffBatch, CallOffConfirmationKind, CallOffStatus, CallOffType, CallOffLine, CallOffDelivery } from '../types' */
 /** @import { GoodsReceipt, GRStatus, Disposition, InspectionResult, ReceiptDiscrepancyStatus } from '@data/mockGoodsReceipts' */
 import { receiptDiscrepancyStore } from './stores/receiptDiscrepancyStore';
 import { inboundAcknowledgmentStore } from './stores/inboundAcknowledgmentStore';
@@ -90,7 +90,12 @@ import {
   isConfirmedAndAccepted,
   approvedDeliveries,
   approvedDeliveriesWithIds,
+  asnDeliveryId,
+  callOffBatchRefusal,
+  batchRefusalMessage,
   deliveryAsnRefusal,
+  deliveryBatches,
+  shortfallDecisionFor,
   deliveryAsns,
   movedDeliveries,
   deliveryShippedQty,
@@ -931,6 +936,35 @@ const advanceShipNoticeTarget = {
         const warnings = asnCallOffWarnings(a, views, asnStore.all());
         return warnings.length > 0 ? { ...a, callOffWarnings: warnings } : a;
       });
+    }
+    // BL-463b — the batch data of the delivery leaves on a submitted ASN: its
+    // open batches are linked to it, so after a short shipment they do not
+    // count for the rest. Cancelling the ASN clears the link, so the batch
+    // data can be used again.
+    if (current?.callOffId && (toState === 'Submitted' || toState === 'Cancelled')) {
+      const callOff = callOffStore.get(current.callOffId);
+      if (callOff?.batches) {
+        if (toState === 'Submitted') {
+          const deliveryId = asnDeliveryId(current);
+          callOffStore.update(callOff.id, (c) => ({
+            ...c,
+            batches: (c.batches ?? []).map((b) =>
+              b.deliveryId === deliveryId && !b.asnNumber
+                ? { ...b, asnNumber: current.asnNumber }
+                : b
+            )
+          }));
+        } else {
+          callOffStore.update(callOff.id, (c) => ({
+            ...c,
+            batches: (c.batches ?? []).map((b) => {
+              if (b.asnNumber !== current.asnNumber) return b;
+              const { asnNumber: _left, ...open } = b;
+              return open;
+            })
+          }));
+        }
+      }
     }
   },
   // Creation scope: a supplier may draft an ASN only against its OWN PO.
@@ -2323,6 +2357,53 @@ const callOffTarget = {
       return;
     }
 
+    // BL-463b (CLO-4, task 12B) — the supplier's batch data for one delivery:
+    // it replaces the OPEN batches of that delivery (the ones not yet shipped
+    // on a submitted ASN) with the batches entered. Batches that left stay on
+    // the record, linked to their ASN.
+    if (transitionId === 't_calloff_batch') {
+      const approved = approvedDeliveriesWithIds(current);
+      const named = nonBlank(payload.deliveryId);
+      const entry = named ? approved.find((d) => d.id === named) : approved[0];
+      if (!entry) return;
+      const lineOf = new Map(
+        deliveryLinesOf(current, entry).map((l) => [`${l.poId}|${l.poLineId}`, l])
+      );
+      /** @type {CallOffBatch[]} */
+      const entered = (Array.isArray(payload.batches) ? payload.batches : [])
+        .filter((b) => b !== null && typeof b === 'object')
+        .map((raw) => {
+          const r = /** @type {Record<string, unknown>} */ (raw);
+          const poId = String(r.poId ?? '');
+          const poLineId = String(r.poLineId ?? '');
+          const line = lineOf.get(`${poId}|${poLineId}`);
+          const materialCode = line?.materialCode ?? String(r.materialCode ?? '');
+          const batchNumber = String(r.batchNumber ?? '').trim();
+          const expiryDate = nonBlank(r.expiryDate);
+          return {
+            deliveryId: entry.id,
+            poId,
+            poLineId,
+            materialCode,
+            batchNumber,
+            manufacturingDate: String(r.manufacturingDate ?? '').trim(),
+            ...(expiryDate ? { expiryDate } : {}),
+            quantity: Number(r.quantity),
+            // A batch is `declared` only when the supplier's latest stock
+            // record lists it; anything else is `typed` (not in declared stock).
+            source: batchSourceOf(current.supplierId, materialCode, batchNumber, 'declared')
+          };
+        });
+      callOffStore.update(id, (c) => ({
+        ...c,
+        batches: [
+          ...(c.batches ?? []).filter((b) => !(b.deliveryId === entry.id && !b.asnNumber)),
+          ...entered
+        ]
+      }));
+      return;
+    }
+
     // BL-461b (CLO-2 BR-07) — combine drafts of one supplier into this one: the
     // lines merge (one per PO line), the need date is the earliest, and the
     // other drafts are removed.
@@ -3104,6 +3185,66 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_DISPATCH_VALID, ({ entityId, payload }) => {
       };
     }
   }
+  return { ok: true };
+});
+
+// BL-463b (CLO-4, task 12B) — batch data of one delivery of a call-off. The
+// confirmation must be accepted (not awaiting the planner), the delivery may
+// not have shipped on a submitted ASN (until then its batch data can change),
+// and `callOffBatchRefusal` is the one rule the form repeats: each line has a
+// batch number, manufacturing date (not after the hub's today) and quantity,
+// a shelf-life material an expiry date, and no line exceeds what it still has
+// to ship. After "Wait for the rest" the rest takes its own batch data.
+bindPolicyHook(POLICY_HOOKS.CALLOFF_BATCH_VALID, ({ entityId, payload }) => {
+  const c = callOffStore.get(entityId);
+  if (!c) return { ok: false, reason: 'call-off not found' };
+  if (!isConfirmedAndAccepted(c)) {
+    return {
+      ok: false,
+      reason: `CALL_OFF_NOT_CONFIRMED: ${c.callOffNumber} is not confirmed (${
+        isAwaitingApproval(c) ? 'awaiting approval' : c.status
+      })`
+    };
+  }
+  const approved = approvedDeliveriesWithIds(c);
+  const named = nonBlank(payload.deliveryId);
+  if (approved.length > 1 && !named) {
+    return {
+      ok: false,
+      reason: `DELIVERY_REQUIRED: ${c.callOffNumber} has ${approved.length} deliveries; name the delivery this batch data is for`
+    };
+  }
+  const entry = named ? approved.find((d) => d.id === named) : approved[0];
+  if (!entry) {
+    return {
+      ok: false,
+      reason: `DELIVERY_NOT_FOUND: ${c.callOffNumber} has no delivery ${named ?? ''}`
+    };
+  }
+  const shipped = deliveryShippedQty(c, entry.id, asnStore.all());
+  const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
+  if (shipped > 0) {
+    if (remaining <= 0) {
+      return {
+        ok: false,
+        reason: `BATCH_LOCKED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped; its batch data can no longer change`
+      };
+    }
+    if (shortfallDecisionFor(c, entry.id)?.decision !== 'wait') {
+      return {
+        ok: false,
+        reason: `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.seq + 1} of ${c.callOffNumber}; PTI must choose Wait for the rest or Close the rest before the rest can take batch data`
+      };
+    }
+  }
+  const refusal = callOffBatchRefusal({
+    deliveryNo: entry.seq + 1,
+    lines: deliveryLinesOf(c, entry),
+    storedBatches: deliveryBatches(c, entry.id),
+    batches: payload.batches,
+    today: sdcClock.now().slice(0, 10)
+  });
+  if (refusal) return { ok: false, reason: batchRefusalMessage(refusal) };
   return { ok: true };
 });
 

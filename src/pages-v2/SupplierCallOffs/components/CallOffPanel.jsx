@@ -9,6 +9,7 @@ import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
 import CallOffDelays from '../../callOffs/CallOffDelays';
 /** @import { EMPTY } from '../const' */
 import CallOffDetails from './CallOffDetails';
+import BatchDataSection from './BatchDataSection';
 import DispatchSection from './DispatchSection';
 import RespondSection from './RespondSection';
 
@@ -86,15 +87,19 @@ const CallOffPanel = ({
           )}
 
           {isConfirmedAndAccepted(selected.callOff) && (
-            <DispatchSection
-              selected={selected}
-              form={form}
-              setForm={setForm}
-              busy={busy}
-              dispatchAvailability={dispatchAvailability}
-              asnWizard={asnWizard}
-              markShipped={markShipped}
-            />
+            <>
+              {/* BL-463b (task 12B) — batch data before the ASN. */}
+              <BatchDataSection selected={selected} />
+              <DispatchSection
+                selected={selected}
+                form={form}
+                setForm={setForm}
+                busy={busy}
+                dispatchAvailability={dispatchAvailability}
+                asnWizard={asnWizard}
+                markShipped={markShipped}
+              />
+            </>
           )}
         </div>
       )}

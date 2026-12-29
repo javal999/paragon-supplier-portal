@@ -56,6 +56,11 @@ const lines = (callOff) =>
     /** @type {NonNullable<CallOff['deliveries']>[number]} */ (callOff.deliveries?.[0])
   );
 
+/**
+ * @param {string} poId
+ * @param {string} poLineId
+ * @param {Record<string, unknown>} [over]
+ */
 const line = (poId, poLineId, over = {}) => ({
   poId,
   poLineId,

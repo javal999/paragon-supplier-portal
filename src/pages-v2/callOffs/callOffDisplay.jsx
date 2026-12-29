@@ -79,7 +79,8 @@ export const DeliveryPill = ({ status }) => {
 
 /** @type {Record<CallOffDeliveryState, StatusTone>} */
 const DELIVERY_STATE_TONE = {
-  awaitingAsn: 'neutral',
+  awaitingBatch: 'neutral',
+  readyToShip: 'info',
   draft: 'neutral',
   shipped: 'info',
   shortfall: 'warning',

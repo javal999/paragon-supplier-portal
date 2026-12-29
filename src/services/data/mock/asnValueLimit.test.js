@@ -18,6 +18,8 @@ import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 /** @import { ASN, CallOff, QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
+import { approvedDeliveriesWithIds } from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { openValueForLine } from '../../transitions/fulfilmentRules';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -50,13 +52,53 @@ beforeEach(() => {
 /** @returns {CallOff} */
 const callOff = () => /** @type {CallOff} */ (callOffStore.get(CO));
 
+/**
+ * BL-463b — save batch data for co-0020's delivery through the new verb when it
+ * has none open. FR-WARD-4410 is a shelf-life material, so an expiry date is
+ * required.
+ * @param {number} requestedQty
+ */
+const ensureBatch = async (requestedQty) => {
+  const c = callOff();
+  if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const batches = lines.map((line, i) => ({
+    poId: line.poId,
+    poLineId: line.poLineId,
+    batchNumber: `LOT-SEED-${i + 1}`,
+    manufacturingDate: '2026-08-01',
+    expiryDate: '2027-08-31',
+    quantity:
+      lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, line.quantity) : line.quantity
+  }));
+  const res = await svc.dispatch(sup003, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: CO,
+    payload: { deliveryId: 'd1', batches }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {Record<string, unknown>} payload */
-const createAsn = (payload) =>
-  svc.dispatch(sup003, {
+const createAsn = async (payload) => {
+  if (payload.callOffId) {
+    const ask = Array.isArray(payload.lines)
+      ? /** @type {{ shippedQty?: number }[]} */ (payload.lines).reduce(
+          (sum, l) => sum + (Number(l.shippedQty) || 0),
+          0
+        )
+      : 0;
+    await ensureBatch(ask);
+  }
+  return svc.dispatch(sup003, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: { poReference: PO_NUMBER, shipDate: callOff().needDate, ...payload }
   });
+};
 
 /**
  * @param {string} asnNumber

@@ -11,6 +11,9 @@ import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import SupplierCallOffs from '../SupplierCallOffs';
 
 /** @import { CallOff } from '@services/data/types' */
@@ -26,6 +29,36 @@ afterEach(async () => {
 
 const panel = () =>
   within(/** @type {HTMLElement} */ (document.querySelector('aside[role="dialog"]')));
+const svc = new MockCommandService();
+/** BL-463b — batch data for co-0006: the mark step requires it. */
+const seedBatch = async () => {
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-457',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
 /**
  * @param {string} key
  * @param {Record<string, unknown>} [opts]
@@ -92,6 +125,7 @@ describe.each([
     });
 
     it('Mark as shipped', async () => {
+      await seedBatch();
       await openCallOff('co-0006');
       const quantity = field('co.markShipped.quantity', { uom: 'PCS' });
       expect(quantity).toHaveValue('10000');

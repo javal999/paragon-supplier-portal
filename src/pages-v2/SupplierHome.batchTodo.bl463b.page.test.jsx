@@ -33,7 +33,7 @@ describe('BL-463b — the supplier To do lists deliveries without batch data', (
       asnStore.all(),
       goodsReceiptStore.all(),
       sdcClock.now()
-    );
+    ).filter((v) => v.callOff.supplierId === SUPPLIER.supplierId);
     const due = deliveriesAwaitingBatch(views);
     expect(due.length).toBeGreaterThan(1);
     const dates = due.map((d) => d.date);

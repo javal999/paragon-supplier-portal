@@ -228,6 +228,9 @@ export const hubEn = {
   'hub.home.task.sup.callOffsDue': 'Call-offs due within 7 days with no ASN or dispatch notice',
   // AIB-3 (BL-351) — PTI is chasing this supplier for an ASN.
   'hub.home.task.sup.callOffsMissingAsn': 'Call-offs PTI has sent: the ASN is still missing',
+  // BL-463b (task 12B) — deliveries without batch data, earliest date first.
+  'hub.home.task.sup.callOffsBatch': 'Deliveries without batch data',
+  'hub.home.task.sup.callOffsBatchLine': '{{number}} · delivery {{n}} · {{date}}',
   'hub.home.task.sup.staleStock': 'Stock figures to update',
   'hub.home.task.sup.capacityDue': 'Capacity updates needed',
   'hub.home.task.sup.newForecast': 'New forecast version to review',
@@ -461,6 +464,9 @@ export const hubId = {
   'hub.home.task.sup.callOffsDue':
     'Call-off yang jatuh tempo dalam 7 hari tanpa ASN atau pemberitahuan pengiriman',
   'hub.home.task.sup.callOffsMissingAsn': 'Call-off dari PTI: ASN-nya belum ada',
+  // BL-463b (task 12B) — pengiriman tanpa data batch, tanggal paling awal dulu.
+  'hub.home.task.sup.callOffsBatch': 'Pengiriman tanpa data batch',
+  'hub.home.task.sup.callOffsBatchLine': '{{number}} · pengiriman {{n}} · {{date}}',
   'hub.home.task.sup.staleStock': 'Angka stok yang perlu diperbarui',
   'hub.home.task.sup.capacityDue': 'Pembaruan kapasitas diperlukan',
   'hub.home.task.sup.newForecast': 'Versi prakiraan baru untuk ditinjau',

@@ -1,7 +1,7 @@
 /** @import React from 'react' */
 /** @import { useVerbAvailability } from '@hooks/useVerbAvailability' */
 /** @import { useAsnWizardAvailability } from '../../shipments/asnWizardEntry' */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Truck } from 'lucide-react';
@@ -128,20 +128,26 @@ const DispatchSection = ({
       : (openDeliveries[0] ?? formChosen ?? deliveries[0]);
   // BL-462a — after one delivery is shipped the form moves on to the next
   // delivery still waiting for an ASN, with that delivery's values.
-  // The effect runs only when the chosen delivery moves, not on every keystroke.
+  // BL-463b — the mark opens with the quantity of the batches, and follows it
+  // when the supplier saves a changed batch quantity. The effect runs only when
+  // the chosen delivery or its batch quantity moves, not on every keystroke.
+  const shownKey =
+    chosen && isMarkable(chosen) ? `${chosen.id}|${chosen.batchQty}|${chosen.state}` : '';
+  const lastShownKey = useRef('');
   useEffect(() => {
-    if (!multi || !chosen || chosen.id === form.deliveryId) return;
-    if (!isMarkable(chosen)) return;
+    if (!shownKey || shownKey === lastShownKey.current) return;
+    lastShownKey.current = shownKey;
+    if (!chosen || !isMarkable(chosen)) return;
     const { quantity, expectedArrival } = markDefaults(selected.callOff, chosen);
     setForm({
       ...form,
-      deliveryId: chosen.id,
+      deliveryId: multi ? chosen.id : '',
       shippedDate: DECLARED_PRESENT,
       expectedArrival,
       dispatchQty: String(quantity)
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [multi, chosen?.id, chosen?.state, form.deliveryId]);
+  }, [shownKey]);
   /** @param {string} id */
   const pickDelivery = (id) => {
     const d = deliveries.find((x) => x.id === id);
@@ -158,6 +164,12 @@ const DispatchSection = ({
   const firstDraft = deliveries[0]?.asns.find((a) => a.status === 'Draft');
   const showForm = chosen !== undefined && isMarkable(chosen);
   const waitsForPti = deliveries.some((d) => d.state === 'shortfall');
+  // BL-463b — a delivery without batch data asks for it first (BatchDataSection),
+  // and the mark step says so rather than offering "Mark as shipped".
+  const firstNeedsBatch = deliveries.find(
+    (d) => d.state === 'awaitingBatch' || d.state === 'waitingRest'
+  );
+  const needsBatch = firstNeedsBatch !== undefined;
   // The date the mark is compared with: the chosen delivery's own date.
   const agreedDate = multi && chosen ? chosen.date : selected.dueDate;
   return (
@@ -182,6 +194,15 @@ const DispatchSection = ({
           ))}
         </ul>
       )}
+      {needsBatch && (
+        <p
+          role="note"
+          className="text-sm text-text-secondary"
+          data-testid="calloff-mark-needs-batch"
+        >
+          {t('co.markShipped.needsBatch', { n: (firstNeedsBatch?.seq ?? 0) + 1 })}
+        </p>
+      )}
       {multiPo ? (
         <p
           role="note"
@@ -201,11 +222,14 @@ const DispatchSection = ({
               {t('co.markShipped.waitsForPti')}
             </p>
           )}
-          {!showForm && !waitsForPti && !deliveries.some((d) => d.state === 'draft') && (
-            <p className="text-sm text-text-secondary" data-testid="calloff-mark-done">
-              {t('co.markShipped.allShipped')}
-            </p>
-          )}
+          {!showForm &&
+            !waitsForPti &&
+            !needsBatch &&
+            !deliveries.some((d) => d.state === 'draft') && (
+              <p className="text-sm text-text-secondary" data-testid="calloff-mark-done">
+                {t('co.markShipped.allShipped')}
+              </p>
+            )}
           {multi && (
             <>
               {showForm && (

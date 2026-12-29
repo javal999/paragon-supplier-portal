@@ -13,9 +13,49 @@ import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import SupplierCallOffs from './index';
 
 /** @import { ASN, CallOff } from '@services/data/types' */
+
+const svc = new MockCommandService();
+/** @type {import('@services/data/types').QueryScope} */
+const sup007Scope = {
+  personaType: 'supplier',
+  supplierId: 'sup-007',
+  businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+  actor: NO_PERSON
+};
+
+/**
+ * BL-463b — save batch data for one delivery through the new verb.
+ * @param {CallOff} callOff
+ * @param {string} deliveryId
+ * @param {number} quantity
+ */
+const giveBatch = async (callOff, deliveryId, quantity) => {
+  const line = /** @type {NonNullable<CallOff['lines']>[number]} */ (callOff.lines?.[0]);
+  const res = await svc.dispatch(sup007Scope, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: callOff.id,
+    payload: {
+      deliveryId,
+      batches: [
+        {
+          poId: line.poId,
+          poLineId: line.poLineId,
+          batchNumber: `LOT-${deliveryId}`,
+          manufacturingDate: '2026-08-01',
+          quantity
+        }
+      ]
+    }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
 
 const panel = () =>
   within(/** @type {HTMLElement} */ (document.querySelector('aside[role="dialog"]')));
@@ -72,18 +112,19 @@ afterEach(async () => {
 });
 
 describe('the call-off shows the state of each delivery, and Mark as shipped names its delivery', () => {
-  it('shows both deliveries waiting for an ASN, and marking delivery 1 ships only delivery 1', async () => {
+  it('shows delivery 1 ready to ship once batched and delivery 2 waiting for batch data, and marking delivery 1 ships only delivery 1', async () => {
     const callOff = seedTwoDeliveries();
+    await giveBatch(callOff, 'd1', 1000);
     renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER });
     const row = await screen.findByTestId(`supplier-calloff-row-${callOff.id}`);
     fireEvent.click(within(row).getByRole('button', { name: new RegExp(callOff.callOffNumber) }));
 
     const deliveries = await panel().findByTestId('supplier-calloff-deliveries');
     expect(within(deliveries).getByTestId('supplier-calloff-delivery-d1')).toHaveTextContent(
-      i18n.t('co.deliveryState.awaitingAsn')
+      i18n.t('co.deliveryState.readyToShip')
     );
     expect(within(deliveries).getByTestId('supplier-calloff-delivery-d2')).toHaveTextContent(
-      i18n.t('co.deliveryState.awaitingAsn')
+      i18n.t('co.deliveryState.awaitingBatch')
     );
 
     fireEvent.click(panel().getByTestId('calloff-mark-shipped'));
@@ -128,6 +169,7 @@ describe('the call-off shows the state of each delivery, and Mark as shipped nam
 
   it('a short delivery 1 waits for PTI, and the mark step offers delivery 2', async () => {
     const callOff = seedTwoDeliveries();
+    await giveBatch(callOff, 'd2', 1000);
     addShipped(callOff, 'd1', 900);
     await openPanel(callOff);
     expect(panel().getByTestId('calloff-mark-waits-pti')).toBeInTheDocument();
@@ -143,6 +185,8 @@ describe('the call-off shows the state of each delivery, and Mark as shipped nam
         { deliveryId: 'd1', decision: 'wait', quantity: 100, at: '2026-08-30T00:00:00.000Z' }
       ]
     }));
+    // BL-463b — the rest takes its own batch data (100), then it is ready to ship.
+    await giveBatch(callOff, 'd1', 100);
     await openPanel(callOff);
     expect(panel().getByTestId('calloff-mark-delivery')).toHaveValue('d1');
     expect(
