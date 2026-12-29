@@ -113,16 +113,20 @@ describe('the two halves are composed, and neither answered this before', () => 
     // Without a waiting line the answers are the ones from before BL-479.
     for (const none of [clean, closed]) {
       expect(nextActFor('purchaseOrder', 'Confirmed', BUYER, none).kind).toBe('theirs');
-      expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, none).kind).toBe('external');
-      expect(nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, none).kind).toBe(
-        'external'
-      );
+      expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, none).kind).toBe('theirs');
     }
     expect(nextActFor('purchaseOrder', 'Confirmed', BUYER, pending).kind).toBe('mine');
-    expect(nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, pending).kind).toBe(
-      'theirs'
-    );
-    expect(nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, refused).kind).toBe('mine');
+    expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, pending).kind).toBe('mine');
+    // The supplier also holds the shipping notice, so the verb list tells the difference.
+    const supplierVerbs = (/** @type {readonly never[]} */ waiting) => {
+      const act = nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, waiting);
+      return act.kind === 'mine' ? act.verbs.map((v) => v.id) : [];
+    };
+    expect(supplierVerbs(/** @type {never} */ (pending))).toEqual(['t_po_shipping_notice']);
+    expect(supplierVerbs(/** @type {never} */ (refused))).toEqual([
+      't_po_shipping_notice',
+      't_po_line_answer'
+    ]);
     expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, refused).kind).toBe('theirs');
   });
 
