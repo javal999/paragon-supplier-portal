@@ -11,13 +11,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import i18n from '@lib/i18n';
 import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import SupplierGoodsReceipts from './SupplierGoodsReceipts';
 
-afterEach(() => i18n.changeLanguage('en'));
+beforeEach(() => goodsReceiptStore.reset());
+afterEach(async () => {
+  goodsReceiptStore.reset();
+  await i18n.changeLanguage('en');
+});
 
 /** The ids of the visible receipt rows, in DOM order. */
 const rowIds = () =>
@@ -140,5 +144,17 @@ describe('BL-472 — supplier Goods receipts search', () => {
 
     fireEvent.change(searchBox(), { target: { value: 'gr-2026-018' } });
     expect(rowIds()).toEqual(['gr-018']);
+  });
+
+  it('search — a receipt with no asnNumber does not break the search', async () => {
+    goodsReceiptStore.update('gr-015', (g) => {
+      const next = { ...g };
+      delete next.asnNumber;
+      return next;
+    });
+    await renderPage();
+
+    fireEvent.change(searchBox(), { target: { value: 'po-2026-00125' } });
+    expect(rowIds().sort()).toEqual(['gr-015', 'gr-016']);
   });
 });
