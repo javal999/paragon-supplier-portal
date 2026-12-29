@@ -108,7 +108,13 @@ export function useAsnWizard({
           lines: wizardRead.lines.map((l) => l.input),
           ...(form.packingList ? { packingListFile: form.packingList } : {}),
           ...(form.overShipReason.trim() ? { overShipReason: form.overShipReason.trim() } : {}),
-          ...(form.callOffId ? { callOffId: form.callOffId, callOffFinal: form.callOffFinal } : {})
+          ...(form.callOffId
+            ? {
+                callOffId: form.callOffId,
+                callOffFinal: form.callOffFinal,
+                ...(form.deliveryId ? { deliveryId: form.deliveryId } : {})
+              }
+            : {})
         });
         if (createRes.status === 'failed' || !createRes.entityId) {
           toast({

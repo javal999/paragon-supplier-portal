@@ -318,7 +318,7 @@ describe('supplier confirmation, no tolerance (REQ-E09-03 BR-02..BR-04, CLO-4 BR
           deliveries: [{ quantity: 1, date: '2026-09-09' }]
         })
       ).reason
-    ).toMatch(/splitCount/);
+    ).toMatch(/splitTotal/);
     expect(/** @type {import('../types').CallOff} */ (callOffStore.get('co-0003')).status).toBe(
       'Awaiting Confirmation'
     );

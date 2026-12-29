@@ -23,8 +23,8 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { ASN, CallOff } from '../data/types' */
-import { approvedDeliveries } from './callOffRules';
-import { callOffLines } from './callOffLines';
+import { approvedDeliveries, asnDeliveryId } from './callOffRules';
+import { callOffLines, deliveryLinesOf, deliveryQuantity } from './callOffLines';
 
 /**
  * A sequence number as an integer, or null when it is not one. A non-numeric
@@ -61,6 +61,9 @@ export function nextFreeSequence(asns) {
  * released figure) and the call-off's need date. Never the PO's open quantity
  * (UCX-F9).
  *
+ * BL-462a — with a `deliveryId` the values are THAT delivery's quantity and
+ * date (`d1`, `d2`, … as `approvedDeliveries` orders them).
+ *
  * ⚠️ **AN OVERDUE CALL-OFF CANNOT DEFAULT TO ITS OWN PAST NEED DATE** — the
  * dispatch policy (`CALLOFF_DISPATCH_VALID`) refuses an arrival before the
  * shipped date, so on the sample data the first markable call-offs were
@@ -70,12 +73,19 @@ export function nextFreeSequence(asns) {
  * other [Proposed] default.
  * @param {CallOff} callOff
  * @param {string} [notBefore]  The shipped date the arrival cannot precede.
+ * @param {string} [deliveryId]  BL-462a — the delivery this mark is for.
  * @returns {{ quantity: number; expectedArrival: string }}
  */
-export function callOffShipment(callOff, notBefore = '') {
-  const needDate = callOff.needDate;
+export function callOffShipment(callOff, notBefore = '', deliveryId) {
+  const deliveries = approvedDeliveries(callOff);
+  const seq = deliveryId ? Number(deliveryId.replace(/^d/, '')) - 1 : -1;
+  const delivery = seq >= 0 ? deliveries[seq] : undefined;
+  const needDate = delivery ? delivery.date : callOff.needDate;
+  const quantity = delivery
+    ? deliveryQuantity(delivery)
+    : deliveries.reduce((sum, d) => sum + deliveryQuantity(d), 0);
   return {
-    quantity: approvedDeliveries(callOff).reduce((sum, d) => sum + d.quantity, 0),
+    quantity,
     expectedArrival: notBefore !== '' && needDate < notBefore ? notBefore : needDate
   };
 }
@@ -86,8 +96,12 @@ export function callOffShipment(callOff, notBefore = '') {
  * no sequence (BL-474 — the hub assigns it at submit); the details the draft
  * still misses (tracking, Surat Jalan, batch) are the wizard's step 2, as the
  * mockup draws them.
+ *
+ * BL-462a — a mark for one delivery names it (`deliveryId`) and carries that
+ * delivery's lines, so each delivery has its own ASN.
  * @param {{
  *   callOff: CallOff;
+ *   deliveryId?: string;
  *   shippedDate?: string;
  *   expectedArrival: string;
  *   quantity: number;
@@ -95,19 +109,31 @@ export function callOffShipment(callOff, notBefore = '') {
  * @returns {{
  *   poReference: string;
  *   callOffId: string;
+ *   deliveryId?: string;
  *   shipDate?: string;
  *   eta: string;
  *   lines: { materialCode: string; shippedQty: number }[];
  * }}
  */
-export function markShippedDraft({ callOff, shippedDate, expectedArrival, quantity }) {
+export function markShippedDraft({ callOff, deliveryId, shippedDate, expectedArrival, quantity }) {
   const line = callOffLines(callOff)[0];
+  const deliveries = approvedDeliveries(callOff);
+  const seq = deliveryId ? Number(deliveryId.replace(/^d/, '')) - 1 : -1;
+  const delivery = seq >= 0 ? deliveries[seq] : undefined;
+  const lines = delivery
+    ? deliveryLinesOf(callOff, delivery).map((l, i) => ({
+        materialCode: l.materialCode,
+        shippedQty:
+          deliveryLinesOf(callOff, delivery).length === 1 && i === 0 ? quantity : l.quantity
+      }))
+    : [{ materialCode: line?.materialCode ?? '', shippedQty: quantity }];
   return {
     poReference: line?.poNumber ?? '',
     callOffId: callOff.id,
+    ...(deliveryId ? { deliveryId } : {}),
     ...(shippedDate ? { shipDate: shippedDate } : {}),
     eta: expectedArrival,
-    lines: [{ materialCode: line?.materialCode ?? '', shippedQty: quantity }]
+    lines
   };
 }
 
@@ -115,10 +141,15 @@ export function markShippedDraft({ callOff, shippedDate, expectedArrival, quanti
  * The open draft ASN for one call-off, or null. While it exists the drawer
  * offers "Complete the delivery details" instead of a second mark — one
  * shipment notice per delivery (UCX-P3).
- * @param {readonly Pick<ASN, 'asnNumber' | 'callOffId' | 'status'>[]} asns
+ * BL-462a — with a `deliveryId`, the draft of THAT delivery (an older draft
+ * that names no delivery reads as the first delivery).
+ * @param {readonly Pick<ASN, 'asnNumber' | 'callOffId' | 'status' | 'deliveryId'>[]} asns
  * @param {string} callOffId
+ * @param {string} [deliveryId]
  * @returns {string | null}
  */
-export function draftForCallOff(asns, callOffId) {
-  return asns.find((a) => a.callOffId === callOffId && a.status === 'Draft')?.asnNumber ?? null;
+export function draftForCallOff(asns, callOffId, deliveryId) {
+  const drafts = asns.filter((a) => a.callOffId === callOffId && a.status === 'Draft');
+  if (deliveryId === undefined) return drafts[0]?.asnNumber ?? null;
+  return drafts.find((a) => asnDeliveryId(a) === deliveryId)?.asnNumber ?? null;
 }

@@ -248,9 +248,11 @@ describe('submit — the hub assigns the sequence while the SJ and line rules st
 
   it('two submits sending the same sequence get two different hub numbers', async () => {
     const first = await create({ externalId: 'SJ-72' });
+    // Both drafts open first: once one ships short, the next ASN waits for the
+    // planner's decision on the rest (BL-462a).
+    const second = await create({ externalId: 'SJ-72B' });
     const firstSubmit = await submit(/** @type {string} */ (first.entityId), { sequence: '72' });
     expect(firstSubmit.status, firstSubmit.reason).toBe('done');
-    const second = await create({ externalId: 'SJ-72B' });
     const secondSubmit = await submit(/** @type {string} */ (second.entityId), { sequence: '72' });
     expect(secondSubmit.status, secondSubmit.reason).toBe('done');
     const s1 = asnStore.get(/** @type {string} */ (first.entityId))?.sequence;

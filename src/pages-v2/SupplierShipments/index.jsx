@@ -25,7 +25,10 @@ import EmptyState from '@components/ui-v2/EmptyState';
 /** @import { AsnStatus } from '@services/data/types' */
 /** @import { StatusFilter, TabKey } from './const' */
 import { OrderNotFound, PoFilterBanner, drilledPoId } from '../orders/PoDrillFilter';
-import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import {
+  approvedDeliveriesWithIds,
+  isConfirmedAndAccepted
+} from '@services/transitions/callOffRules';
 import {
   poRoute,
   singleDeliveryActiveAsn,
@@ -33,8 +36,13 @@ import {
 } from '@services/transitions/poDeliveryRoute';
 import { goToCallOffsHref } from '../orders/poRouteControls';
 import { callOffLines } from '@services/transitions/callOffLines';
-import { CALL_OFF_PARAM, DRAFT_PARAM, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
-import { poSelection, readWizard } from './utils';
+import {
+  CALL_OFF_PARAM,
+  DELIVERY_PARAM,
+  DRAFT_PARAM,
+  useAsnWizardAvailability
+} from '../shipments/asnWizardEntry';
+import { deliveryPatch, firstOpenDeliveryId, poSelection, readWizard } from './utils';
 import { useShipmentsData } from './hooks/useShipmentsData';
 import { useExpandedAsns } from './hooks/useExpandedAsns';
 import { useAsnSubmitDrawer } from './hooks/useAsnSubmitDrawer';
@@ -130,6 +138,7 @@ const SupplierShipments = () => {
   const startedFor = useRef('');
   const startPoId = searchParams.get('tab') === 'create' ? drilledPoId(drill) : null;
   const startCallOffId = searchParams.get(CALL_OFF_PARAM);
+  const startDeliveryId = searchParams.get(DELIVERY_PARAM);
   const startDraftNumber = searchParams.get(DRAFT_PARAM);
   // UCX-P3 (BL-364) — "Complete the delivery details": the wizard opens on the
   // draft the call-off drawer already created, at its details step, and
@@ -156,7 +165,7 @@ const SupplierShipments = () => {
     if (startDraftNumber !== null) return;
     if (posQuery.isPending || asnsQuery.isPending || receiptsQuery.isPending) return;
     if (startCallOffId !== null && callOffsQuery.isPending) return;
-    const key = `${startPoId}|${startCallOffId ?? ''}`;
+    const key = `${startPoId}|${startCallOffId ?? ''}|${startDeliveryId ?? ''}`;
     if (startedFor.current === key) return;
     const po = SHIPPABLE_POS.find((p) => p.id === startPoId);
     if (!po) return;
@@ -167,15 +176,32 @@ const SupplierShipments = () => {
         callOffLines(c).some((l) => l.poId === po.id) &&
         isConfirmedAndAccepted(c)
     );
-    wizard.updateForm({
-      ...poSelection(po, asns, receipts),
-      ...(callOff ? { callOffId: callOff.id } : {})
-    });
+    const base = poSelection(po, asns, receipts);
+    // BL-462a — the address may name one delivery of a call-off with several;
+    // without one the first delivery still open for an ASN is chosen.
+    if (callOff && approvedDeliveriesWithIds(callOff).length > 1) {
+      const did =
+        startDeliveryId && approvedDeliveriesWithIds(callOff).some((d) => d.id === startDeliveryId)
+          ? startDeliveryId
+          : firstOpenDeliveryId(callOff, asns);
+      wizard.updateForm({
+        ...base,
+        callOffId: callOff.id,
+        ...deliveryPatch(callOff, did, base, asns),
+        deliveryId: did
+      });
+    } else {
+      wizard.updateForm({
+        ...base,
+        ...(callOff ? { callOffId: callOff.id } : {})
+      });
+    }
     // `wizard.updateForm` is a fresh closure each render over a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     startPoId,
     startCallOffId,
+    startDeliveryId,
     startDraftNumber,
     SHIPPABLE_POS,
     asns,

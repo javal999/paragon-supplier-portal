@@ -65,14 +65,14 @@ const shelfLifeOn = () =>
     setBy: 'test'
   });
 
-/** @param {string} [expiryDate] */
-const createAsn = (expiryDate) =>
+/** @param {string} [expiryDate] @param {string} [callOffId] */
+const createAsn = (expiryDate, callOffId = 'co-0006') =>
   svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: {
       poReference: PO,
-      callOffId: 'co-0006',
+      callOffId,
       lines: [
         {
           materialCode: MAT,
@@ -203,8 +203,10 @@ describe('the rule at submission (MR-6 BR-05 to BR-07)', () => {
         (await createAsn()).entityId
       );
     expect((await submitAsn(noExpiry)).status).toBe('done');
+    // BL-462a (task 13A) — a delivery has its own ASN and an open shortfall
+    // waits for the planner, so the second ASN is raised on another call-off.
     const short = /** @type {NonNullable<(Awaited<ReturnType<typeof createAsn>>)['entityId']>} */ (
-      (await createAsn(SHORT)).entityId
+      (await createAsn(SHORT, 'co-0002')).entityId
     );
     expect((await submitAsn(short)).status).toBe('done');
   });

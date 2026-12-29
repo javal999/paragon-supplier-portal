@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import { formatDate, formatDateTime } from '@lib/format';
 import { callOffLines } from '@services/transitions/callOffLines';
-import { ConfirmationPill, DeliveryPill, qty } from '../../callOffs/callOffDisplay';
+import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import {
+  ConfirmationPill,
+  DeliveryPill,
+  DeliveryStatePill,
+  qty
+} from '../../callOffs/callOffDisplay';
 
 /**
  * The facts at the top of one call-off's panel: supplier, PO, material, type,
@@ -69,6 +75,29 @@ const CallOffFacts = ({ view }) => {
       </dl>
       {/* BL-461b — several PO lines show their PO numbers and quantities; a
         1-line call-off looks as it does today. */}
+      {(view.deliveries.length > 1 || isConfirmedAndAccepted(c)) && view.deliveries.length > 0 && (
+        <section className="space-y-1" data-testid="calloff-deliveries">
+          <h4 className="text-label text-text-tertiary uppercase">{t('co.deliveries.title')}</h4>
+          <ul className="text-sm space-y-1">
+            {view.deliveries.map((d, i) => (
+              <li
+                key={d.id}
+                data-testid={`calloff-delivery-${d.id}`}
+                className="flex flex-wrap items-center gap-2"
+              >
+                <span className="text-text-tertiary">{t('co.deliveries.line', { n: i + 1 })}</span>
+                <Data>{`${qty(d.quantity)} ${c.uom}`}</Data> · <Data>{formatDate(d.date)}</Data>
+                <DeliveryStatePill state={d.state} />
+                {d.asns
+                  .filter((a) => a.status !== 'Draft')
+                  .map((a) => (
+                    <Data key={a.asnNumber}>{a.asnNumber}</Data>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {multi && (
         <section className="space-y-1" data-testid="calloff-lines">
           <h4 className="text-label text-text-tertiary uppercase">{t('co.lines.title')}</h4>

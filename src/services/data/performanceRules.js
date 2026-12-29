@@ -23,7 +23,13 @@
 /** @import { ASN, CallOff, PurchaseOrder } from './types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '../transitions/callOffRules' */
-import { callOffViews, confirmationDeadline, pendingDelay } from '../transitions/callOffRules';
+import {
+  agreedDeliveryQuantity,
+  callOffViews,
+  confirmationDeadline,
+  pendingDelay,
+  releasedDeliveries
+} from '../transitions/callOffRules';
 import { callOffLines } from '../transitions/callOffLines';
 import { responseDeadline } from './poResponseProjection';
 import { complianceScoreWeight } from '../transitions/inventoryConfig';
@@ -341,7 +347,7 @@ function callOffCfotRow(c, nowIso) {
   if (!isCfotCallOff(c)) return null;
   if (!(c.quantity > 0)) return null;
   const nowMs = Date.parse(nowIso);
-  /** @type {readonly ConfirmedDelivery[]} */
+  /** @type {readonly import('./types').CallOffDelivery[]} */
   let confirmed = [];
   if (c.status !== 'Rejected') {
     if (pendingDelay(c) !== null) {
@@ -359,7 +365,36 @@ function callOffCfotRow(c, nowIso) {
     }
   }
   const requestedDate = c.needDate.slice(0, 10);
-  const result = cfotForRequest(c.quantity, requestedDate, confirmed);
+  // BL-462a (AC-8) — with several released deliveries each delivery is
+  // measured against its OWN released date and quantity: the confirmed
+  // delivery at the same place in date order counts only when it arrives on or
+  // before that date, capped at the delivery's quantity. With 1 delivery the
+  // formula is the one it always was.
+  const released = releasedDeliveries(c);
+  let result;
+  let requestedQty = c.quantity;
+  if (released.length > 1) {
+    const wanted = released.reduce((sum, d) => sum + agreedDeliveryQuantity(d), 0);
+    const rel = [...released].sort((a, b) => a.date.localeCompare(b.date));
+    const conf = [...confirmed].sort((a, b) => a.date.localeCompare(b.date));
+    let counted = 0;
+    rel.forEach((d, i) => {
+      const got = conf[i];
+      if (got && got.date.slice(0, 10) <= d.date.slice(0, 10)) {
+        counted += Math.min(agreedDeliveryQuantity(d), agreedDeliveryQuantity(got));
+      }
+    });
+    result = { confirmedQty: counted, pct: Math.round((counted / wanted) * 100) };
+    requestedQty = wanted;
+  } else {
+    // What "Close the rest" took off was requested and confirmed all the same.
+    requestedQty += released[0].closedQuantity ?? 0;
+    result = cfotForRequest(
+      requestedQty,
+      requestedDate,
+      confirmed.map((d) => ({ ...d, quantity: agreedDeliveryQuantity(d) }))
+    );
+  }
   if (!result) return null;
   const lines = callOffLines(c);
   const line = lines[0];
@@ -375,7 +410,7 @@ function callOffCfotRow(c, nowIso) {
     materialCode: c.materialCode,
     uom: c.uom,
     requestedDate,
-    requestedQty: c.quantity,
+    requestedQty,
     confirmedQty: result.confirmedQty,
     pct: result.pct
   };

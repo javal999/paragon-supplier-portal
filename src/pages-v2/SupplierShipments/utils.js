@@ -8,7 +8,16 @@
 /** @import { AsnLinesRead, LineEntry, OpenLine } from '../shipments/asnLines' */
 /** @import { AsnForm } from './const' */
 import { formatDate } from '@lib/format';
-import { asnCallOffWarnings, isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import {
+  approvedDeliveries,
+  approvedDeliveriesWithIds,
+  asnCallOffWarnings,
+  deliveryAsns,
+  deliveryShippedQty,
+  isConfirmedAndAccepted,
+  shortfallDecisionFor
+} from '@services/transitions/callOffRules';
+import { deliveryMaterialQty, deliveryQuantity } from '@services/transitions/callOffLines';
 import { poRoute } from '@services/transitions/poDeliveryRoute';
 import { carrierFor, defaultCarrier } from '../shipments/CarrierPicker';
 import { openLinesFor, readLines, seedLines } from '../shipments/asnLines';
@@ -139,8 +148,60 @@ export function draftForm(asn, po) {
     lines,
     overShipReason: asn.overShipReason ?? '',
     ...(asn.callOffId ? { callOffId: asn.callOffId } : {}),
+    ...(asn.deliveryId ? { deliveryId: asn.deliveryId } : {}),
     callOffFinal: asn.callOffFinal === true
   };
+}
+
+/**
+ * BL-462a — the first delivery of a call-off that can still take an ASN: one
+ * with no live ASN, else one the planner chose to wait for the rest on.
+ * @param {CallOff} callOff
+ * @param {readonly ASN[]} asns
+ * @returns {string}
+ */
+export function firstOpenDeliveryId(callOff, asns) {
+  const approved = approvedDeliveriesWithIds(callOff);
+  const open = approved.find((d) => {
+    const live = deliveryAsns(callOff.id, d.id, asns);
+    if (live.length === 0) return true;
+    const shipped = deliveryShippedQty(callOff, d.id, asns);
+    return (
+      shipped > 0 &&
+      shipped < deliveryQuantity(d) &&
+      shortfallDecisionFor(callOff, d.id)?.decision === 'wait'
+    );
+  });
+  return open?.id ?? approved[0]?.id ?? '';
+}
+
+/**
+ * BL-462a — the form patch for picking one delivery of a call-off: its date
+ * becomes the arrival and each open line takes what the delivery still has to
+ * ship of its material.
+ * @param {CallOff} callOff
+ * @param {string} deliveryId
+ * @param {{ lines?: Record<string, LineEntry> }} form
+ * @param {readonly ASN[]} asns
+ * @returns {Partial<AsnForm>}
+ */
+export function deliveryPatch(callOff, deliveryId, form, asns) {
+  const seq = Number(String(deliveryId).replace(/^d/, '')) - 1;
+  const delivery = approvedDeliveries(callOff)[seq];
+  if (!delivery) return { deliveryId };
+  /** @type {Record<string, LineEntry>} */
+  const lines = Object.fromEntries(
+    Object.entries(form.lines ?? {}).map(([code, entry]) => {
+      const sent = deliveryAsns(callOff.id, deliveryId, asns)
+        .filter((a) => a.status !== 'Draft')
+        .flatMap((a) => a.lineItems)
+        .filter((l) => l.materialCode === code)
+        .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
+      const q = deliveryMaterialQty(callOff, delivery, code) - sent;
+      return [code, { ...entry, qty: q > 0 ? String(q) : '' }];
+    })
+  );
+  return { deliveryId, eta: delivery.date, lines };
 }
 
 /**
@@ -157,6 +218,7 @@ export const poSelection = (po, asns, receipts = []) => ({
   lines: seedLines(openLinesFor(po, asns, undefined, receipts)),
   overShipReason: '',
   callOffId: '',
+  deliveryId: '',
   callOffFinal: false
 });
 
@@ -244,7 +306,11 @@ export function readWizard({
             asnNumber: '',
             poReference: selectedPO.poNumber,
             ...(form.callOffId
-              ? { callOffId: form.callOffId, callOffFinal: form.callOffFinal }
+              ? {
+                  callOffId: form.callOffId,
+                  callOffFinal: form.callOffFinal,
+                  ...(form.deliveryId ? { deliveryId: form.deliveryId } : {})
+                }
               : {})
           },
           wizardRead,
@@ -270,7 +336,12 @@ export function readWizard({
     selectedPO !== undefined &&
     chosenCallOff.poId === selectedPO.id &&
     isConfirmedAndAccepted(chosenCallOff);
-  const step1Valid = form.poId !== '' && (!callOffRequired || callOffChosen);
+  // BL-462a — a call-off with several deliveries needs the delivery named.
+  const deliveryChosen =
+    chosenCallOff === undefined ||
+    approvedDeliveries(chosenCallOff).length <= 1 ||
+    form.deliveryId !== '';
+  const step1Valid = form.poId !== '' && (!callOffRequired || (callOffChosen && deliveryChosen));
   // BR-04 required fields; `complete` carries each line's refusal, including
   // BR-02's reason when a line ships above open. UCX-P3 — the same one list
   // the message renders decides whether Next may advance, so a blocked Next

@@ -10,7 +10,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { POStatus } from '../types';
-/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType } from '../types' */
+/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType, CallOffLine, CallOffDelivery } from '../types' */
 /** @import { GoodsReceipt, GRStatus, Disposition, InspectionResult, ReceiptDiscrepancyStatus } from '@data/mockGoodsReceipts' */
 import { receiptDiscrepancyStore } from './stores/receiptDiscrepancyStore';
 import { inboundAcknowledgmentStore } from './stores/inboundAcknowledgmentStore';
@@ -21,8 +21,11 @@ import { VENDOR_BEARING_REQUEST_TYPE } from '../../transitions/flows/supplierApp
 import { NO_PERSON } from '@context/noPerson';
 import { nextFreeSequence } from '../../transitions/shipmentNotice';
 import {
+  allocateDeliveryPlan,
   callOffLineOf,
   callOffLines,
+  deliveryLinesOf,
+  deliveryQuantity,
   mergeCallOffLines,
   withCallOffLines
 } from '../../transitions/callOffLines';
@@ -85,6 +88,13 @@ import {
   isAwaitingApproval,
   isCallOffDate,
   isConfirmedAndAccepted,
+  approvedDeliveries,
+  approvedDeliveriesWithIds,
+  deliveryAsnRefusal,
+  deliveryAsns,
+  movedDeliveries,
+  deliveryShippedQty,
+  SHIPPED_ASN_STATES,
   LTP_DROPPED_CODE,
   delayAnswerRefusal,
   delayProposalRefusal,
@@ -990,14 +1000,25 @@ const advanceShipNoticeTarget = {
         ? { overShipReason: nonBlank(payload.overShipReason) }
         : {}),
       ...(callOff ? { callOffId: callOff.id } : {}),
+      ...(callOff && nonBlank(payload.deliveryId)
+        ? { deliveryId: nonBlank(payload.deliveryId) }
+        : {}),
       ...(callOff ? callOffFinalFrom(payload, undefined) : {})
     };
     asnStore.add(asn);
     // BL-476 — the draft "Mark as shipped" opens claims its call-off's newest
     // dispatch notice that names no ASN, so the notice and the ASN count once
     // and a cancellation can stop the notice counting without deleting it.
+    // BL-462a — the notice is the one for the same delivery.
     if (callOff) {
-      const notice = [...callOff.dispatches].reverse().find((d) => !nonBlank(d.asnNumber));
+      const wantedDelivery = nonBlank(payload.deliveryId);
+      const notice = [...callOff.dispatches]
+        .reverse()
+        .find(
+          (d) =>
+            !nonBlank(d.asnNumber) &&
+            (wantedDelivery ? d.deliveryId === wantedDelivery : d.deliveryId === undefined)
+        );
       if (notice) {
         callOffStore.update(callOff.id, (c) => ({
           ...c,
@@ -1046,6 +1067,10 @@ bindPolicyHook(POLICY_HOOKS.ASN_CALLOFF_CONFIRMED, ({ payload }) => {
       })`
     };
   }
+  // BL-462a (CLO-3 BR-02) — each delivery has its own ASN; a delivery shipped
+  // short takes a new one only once the planner chose "Wait for the rest".
+  const refusal = deliveryAsnRefusal(callOff, payload.deliveryId, asnStore.all());
+  if (refusal) return { ok: false, reason: refusal };
   return { ok: true };
 });
 
@@ -2038,6 +2063,95 @@ const editedDraftLines = (existing, payload) => {
   return { lines: callOffLines(existing), error: null };
 };
 
+/**
+ * BL-462a (CLO-3 BR-01) — why a planner's deliveries payload is refused, or
+ * null. Every delivery carries a date (today or later) and a positive amount;
+ * its own `lines` (when sent) name call-off lines and add up to its amount;
+ * and the deliveries add up to the call-off's quantity.
+ * @param {readonly { poId?: unknown; poLineId?: unknown; quantity?: unknown }[]} lines
+ * @param {unknown} deliveries
+ * @param {string} today
+ * @param {number} [expectedTotal]  the call-off quantity; defaults to the sum of `lines`
+ * @returns {string | null}
+ */
+const deliveryPayloadRefusal = (lines, deliveries, today, expectedTotal) => {
+  if (!Array.isArray(deliveries) || deliveries.length === 0) {
+    return 'a call-off needs at least 1 delivery';
+  }
+  const keys = new Set(lines.map((l) => `${l.poId}|${l.poLineId}`));
+  let total = 0;
+  for (const raw of /** @type {Partial<CallOffDelivery>[]} */ (deliveries)) {
+    if (!raw || typeof raw !== 'object')
+      return 'a delivery must be an object with a date and a quantity';
+    if (!isCallOffDate(raw.date)) return 'a delivery date must be a date (YYYY-MM-DD)';
+    if (raw.date < today) return 'a delivery date is in the past';
+    const ownLines = raw.lines;
+    if (ownLines !== undefined) {
+      if (!Array.isArray(ownLines) || ownLines.length === 0) {
+        return 'a delivery lines list must name at least 1 call-off line';
+      }
+      let sum = 0;
+      for (const dl of ownLines) {
+        if (!keys.has(`${dl.poId}|${dl.poLineId}`)) {
+          return `delivery line ${dl.poId}/${dl.poLineId} is not a line of this call-off`;
+        }
+        if (!isPositiveQty(dl.quantity)) return 'delivery line quantity must be greater than zero';
+        sum += dl.quantity;
+      }
+      if (raw.quantity !== undefined && raw.quantity !== sum) {
+        return 'a delivery quantity must equal the sum of its lines';
+      }
+      total += sum;
+    } else {
+      if (!isPositiveQty(raw.quantity)) return 'delivery quantity must be greater than zero';
+      total += Number(raw.quantity);
+    }
+  }
+  const expected =
+    expectedTotal !== undefined
+      ? expectedTotal
+      : lines.reduce((sum, l) => sum + Number(l.quantity ?? 0), 0);
+  if (total !== expected) {
+    return `DELIVERIES_TOTAL: the deliveries add up to ${total}, not the call-off quantity ${expected}`;
+  }
+  return null;
+};
+
+/**
+ * BL-462a — the call-off's deliveries built from a payload: each delivery's
+ * amounts split over the call-off's lines oldest first (explicit lines kept),
+ * sorted by date; a payload that names no deliveries gives the 1 delivery on
+ * the need date that every call-off held before.
+ * @param {readonly CallOffLine[]} lines
+ * @param {unknown} deliveries
+ * @param {string} needDate
+ * @returns {CallOffDelivery[]}
+ */
+const buildCallOffDeliveries = (lines, deliveries, needDate) => {
+  const total = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const inputs = Array.isArray(deliveries)
+    ? [.../** @type {CallOffDelivery[]} */ (deliveries)].sort((a, b) =>
+        a.date.localeCompare(b.date)
+      )
+    : [];
+  if (inputs.length > 0) {
+    const out = allocateDeliveryPlan(lines, inputs);
+    if (out) return out;
+  }
+  return [
+    {
+      quantity: total,
+      date: needDate,
+      lines: lines.map((l) => ({
+        poId: l.poId,
+        poLineId: l.poLineId,
+        materialCode: l.materialCode,
+        quantity: l.quantity
+      }))
+    }
+  ];
+};
+
 /** @type {CommandTarget} */
 const callOffTarget = {
   readState: (id) => callOffStore.get(id)?.status ?? null,
@@ -2071,12 +2185,14 @@ const callOffTarget = {
     /**
      * A new quantity re-allocates over the call-off's own PO lines, oldest PO
      * first (AC-17), so the total and the lines stay equal.
+     * BL-462a — an explicit `deliveries` payload replaces the delivery plan;
+     * a 1-delivery call-off keeps its one delivery on the new lines and date.
      * @param {CallOff} c
      * @returns {CallOff}
      */
     const withQtyDate = (c) => {
       let next = c;
-      if (qty !== undefined) {
+      if (qty !== undefined && qty !== c.quantity) {
         const out = reallocateCallOffLines(c, qty, {
           pos: purchaseOrderStore.all(),
           callOffs: callOffStore.all(),
@@ -2084,14 +2200,128 @@ const callOffTarget = {
         });
         if (out.lines.length > 0) next = withCallOffLines(c, out.lines);
       }
+      const nextLines = callOffLines(next);
+      const dateChanged = isCallOffDate(payload.needDate);
+      const nextDate = dateChanged ? /** @type {string} */ (payload.needDate) : next.needDate;
+      /** @type {readonly CallOffDelivery[] | undefined} */
+      let deliveries = next.deliveries;
+      if (Array.isArray(payload.deliveries) && payload.deliveries.length > 0) {
+        deliveries = buildCallOffDeliveries(nextLines, payload.deliveries, nextDate);
+      } else if (deliveries && deliveries.length === 1 && next !== c) {
+        deliveries = buildCallOffDeliveries(nextLines, undefined, nextDate);
+      } else if (deliveries && dateChanged) {
+        deliveries = movedDeliveries(c, nextDate);
+      }
       return {
         ...next,
-        ...(isCallOffDate(payload.needDate) ? { needDate: payload.needDate } : {}),
+        ...(deliveries ? { deliveries } : {}),
+        ...(deliveries && deliveries.length > 0
+          ? { needDate: deliveries[0].date }
+          : dateChanged
+            ? { needDate: /** @type {string} */ (payload.needDate) }
+            : {}),
         ...(CALL_OFF_TYPES.includes(/** @type {CallOffType} */ (payload.type))
           ? { type: /** @type {CallOffType} */ (payload.type) }
           : {})
       };
     };
+
+    // BL-462a — the planner's answer to a delivery shipped short: wait for the
+    // rest (the remainder stays open for a new ASN) or close it (the open
+    // quantity goes back to the PO line).
+    if (transitionId === 't_calloff_shortfall_decision') {
+      const deliveryId = String(payload.deliveryId);
+      const entry = approvedDeliveriesWithIds(current).find((d) => d.id === deliveryId);
+      if (!entry) return;
+      const shippedTotal = deliveryShippedQty(current, deliveryId, asnStore.all());
+      const openQty = Math.max(0, deliveryQuantity(entry) - shippedTotal);
+      const decisions = [
+        ...(current.shortfallDecisions ?? []),
+        {
+          deliveryId,
+          decision: /** @type {'wait' | 'close'} */ (
+            payload.decision === 'wait' ? 'wait' : 'close'
+          ),
+          quantity: openQty,
+          at: now
+        }
+      ];
+      if (payload.decision === 'wait') {
+        callOffStore.update(id, (c) => ({ ...c, shortfallDecisions: decisions }));
+        return;
+      }
+      // Close the rest: what each call-off line of this delivery has not shipped
+      // goes back to the PO line.
+      /** @type {Map<string, number>} */
+      const shippedByMaterial = new Map();
+      for (const a of deliveryAsns(current.id, deliveryId, asnStore.all())) {
+        if (!SHIPPED_ASN_STATES.includes(a.status)) continue;
+        for (const l of a.lineItems) {
+          if (!Number.isFinite(l.shippedQty)) continue;
+          shippedByMaterial.set(
+            l.materialCode,
+            (shippedByMaterial.get(l.materialCode) ?? 0) + l.shippedQty
+          );
+        }
+      }
+      const dlLines = deliveryLinesOf(current, entry);
+      /** @type {Map<string, number>} */
+      const remainingByLine = new Map();
+      for (const dl of dlLines) {
+        const left = shippedByMaterial.get(dl.materialCode) ?? 0;
+        const take = Math.min(dl.quantity, left);
+        shippedByMaterial.set(dl.materialCode, left - take);
+        const key = `${dl.poId}|${dl.poLineId}`;
+        remainingByLine.set(key, (remainingByLine.get(key) ?? 0) + (dl.quantity - take));
+      }
+      /** @param {{ poId: string; poLineId: string; quantity: number }} l */
+      const kept = (l) =>
+        Math.max(0, l.quantity - (remainingByLine.get(`${l.poId}|${l.poLineId}`) ?? 0));
+      const nextLines = callOffLines(current)
+        .map((l) => ({ ...l, quantity: kept(l) }))
+        .filter((l) => l.quantity > 0);
+      const keptLines = dlLines
+        .map((dl) => ({ ...dl, quantity: kept(dl) }))
+        .filter((dl) => dl.quantity > 0);
+      /** @type {CallOffDelivery} */
+      const nextDelivery = {
+        quantity: keptLines.reduce((sum, dl) => sum + dl.quantity, 0),
+        date: entry.date,
+        lines: keptLines,
+        closedQuantity: (entry.closedQuantity ?? 0) + openQty
+      };
+      const plan = approvedDeliveries(current).map((d, i) => (i === entry.seq ? nextDelivery : d));
+      callOffStore.update(id, (c) => {
+        // The released plan follows when it has the same deliveries; with 1
+        // released delivery the closed part leaves that one. A released plan of
+        // another shape stays as it was sent.
+        const released = c.deliveries;
+        /** @type {readonly CallOffDelivery[] | undefined} */
+        let deliveries = released;
+        if (released && released.length === plan.length) {
+          deliveries = released.map((d, i) =>
+            i === entry.seq ? { ...nextDelivery, date: d.date } : d
+          );
+        } else if (released && released.length === 1) {
+          const [only] = buildCallOffDeliveries(nextLines, undefined, released[0].date);
+          deliveries = [{ ...only, closedQuantity: (released[0].closedQuantity ?? 0) + openQty }];
+        }
+        return withCallOffLines(
+          {
+            ...c,
+            ...(deliveries ? { deliveries } : {}),
+            ...(c.confirmation
+              ? { confirmation: { ...c.confirmation, deliveries: plan } }
+              : c.agreedDeliveries && c.agreedDeliveries.length > 0
+                ? { agreedDeliveries: plan }
+                : {}),
+            shortfallDecisions: decisions
+          },
+          nextLines
+        );
+      });
+      return;
+    }
 
     // BL-461b (CLO-2 BR-07) — combine drafts of one supplier into this one: the
     // lines merge (one per PO line), the need date is the earliest, and the
@@ -2106,6 +2336,7 @@ const callOffTarget = {
       let row = withCallOffLines({ ...current, needDate: earliest ?? current.needDate }, merged);
       row = {
         ...row,
+        deliveries: buildCallOffDeliveries(merged, undefined, earliest ?? current.needDate),
         ...firstLinePoFields(merged),
         notes: [
           ...current.notes,
@@ -2127,11 +2358,23 @@ const callOffTarget = {
       // Draft edit (state-preserving): new quantity / date / type / lines, with the reason.
       callOffStore.update(id, (c) => {
         let next = withQtyDate(c);
+        let nextLines = callOffLines(next);
         if (payload.lines !== undefined || payload.poLineId !== undefined) {
           const { lines } = editedDraftLines(c, payload);
           if (lines.length > 0) {
             next = { ...next, ...firstLinePoFields(lines), ...withCallOffLines(next, lines) };
+            nextLines = lines;
           }
+        }
+        // BL-462a — the delivery plan follows the draft's lines.
+        if (Array.isArray(payload.deliveries) && payload.deliveries.length > 0) {
+          const rebuilt = buildCallOffDeliveries(nextLines, payload.deliveries, next.needDate);
+          next = { ...next, deliveries: rebuilt, needDate: rebuilt[0]?.date ?? next.needDate };
+        } else if (c.deliveries && c.deliveries.length === 1) {
+          next = {
+            ...next,
+            deliveries: buildCallOffDeliveries(nextLines, undefined, next.needDate)
+          };
         }
         return {
           ...next,
@@ -2274,6 +2517,7 @@ const callOffTarget = {
             expectedArrival: String(payload.expectedArrival),
             quantity: Number(payload.quantity),
             ...(nonBlank(payload.asnNumber) ? { asnNumber: nonBlank(payload.asnNumber) } : {}),
+            ...(nonBlank(payload.deliveryId) ? { deliveryId: nonBlank(payload.deliveryId) } : {}),
             recordedAt: now
           }
         ]
@@ -2288,7 +2532,12 @@ const callOffTarget = {
     // on its old date. The answer is recorded on the delay (who and when).
     const delay = pendingDelay(current);
     const approved = delay !== null && payload.delayAnswer === 'approve';
-    const answered = delay && approved ? { ...current, needDate: delay.toNeedDate } : current;
+    // BL-462a — the released deliveries move with the need date.
+    const moved = delay && approved ? movedDeliveries(current, delay.toNeedDate) : undefined;
+    const answered =
+      delay && approved
+        ? { ...current, needDate: delay.toNeedDate, ...(moved ? { deliveries: moved } : {}) }
+        : current;
     const proposal = proposedDeliveries(answered, kind, payload);
     if (!('deliveries' in proposal)) return;
     const within = checkTolerance(answered, proposal.deliveries).within;
@@ -2297,6 +2546,7 @@ const callOffTarget = {
       ...(delay
         ? {
             needDate: answered.needDate,
+            ...(moved ? { deliveries: moved } : {}),
             delays: (c.delays ?? []).map((d) =>
               d.answer === null
                 ? {
@@ -2347,6 +2597,7 @@ const callOffTarget = {
     });
     const first = resolved[0];
     const lines = resolved.map(({ po, line, quantity }) => callOffLineOf(po, line, quantity));
+    const deliveries = buildCallOffDeliveries(lines, payload.deliveries, String(payload.needDate));
     const identity = callOffStore.nextIdentity();
     /** @type {CallOff} */
     const row = withCallOffLines(
@@ -2358,7 +2609,8 @@ const callOffTarget = {
         uom: first.line.uom,
         unitPrice: first.line.unitPrice,
         currency: first.po.currency,
-        needDate: String(payload.needDate),
+        needDate: deliveries[0]?.date ?? String(payload.needDate),
+        deliveries,
         type: /** @type {CallOffType} */ (payload.type),
         status: /** @type {CallOffStatus} */ (toState),
         ...(toState === 'Awaiting Confirmation' ? { releasedAt: sdcClock.now() } : {}),
@@ -2429,6 +2681,28 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_LINE_VALID, ({ entityId, payload }) => {
     if (payload.lines === undefined && payload.poLineId === undefined) return { ok: true };
     const { lines, error } = editedDraftLines(existing, payload);
     if (error) return { ok: false, reason: error };
+    // BL-462a — a draft with several deliveries keeps its lines unless the new
+    // deliveries come with the line change; a 1-delivery draft follows its new
+    // lines; a deliveries payload must add up.
+    if ((existing.deliveries ?? []).length > 1 && payload.deliveries === undefined) {
+      return {
+        ok: false,
+        reason:
+          'DELIVERIES_REQUIRED: this call-off has several deliveries; send the new deliveries with the new PO lines'
+      };
+    }
+    if (payload.deliveries !== undefined) {
+      const expected = isPositiveQty(payload.quantity)
+        ? payload.quantity
+        : lines.reduce((sum, l) => sum + l.quantity, 0);
+      const refusal = deliveryPayloadRefusal(
+        lines,
+        payload.deliveries,
+        sdcClock.now().slice(0, 10),
+        expected
+      );
+      if (refusal) return { ok: false, reason: refusal };
+    }
     const seen = new Set();
     for (const line of lines) {
       const { po, line: poLine } = findPayloadPoLine(line.poId, line.poLineId);
@@ -2488,6 +2762,10 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_LINE_VALID, ({ entityId, payload }) => {
       ok: false,
       reason: `a call-off belongs to 1 supplier, not ${suppliers.length} (${suppliers.join(', ')})`
     };
+  }
+  if (payload.deliveries !== undefined) {
+    const refusal = deliveryPayloadRefusal(named, payload.deliveries, sdcClock.now().slice(0, 10));
+    if (refusal) return { ok: false, reason: refusal };
   }
   if (!isCallOffDate(payload.needDate))
     return { ok: false, reason: 'need date must be a date (YYYY-MM-DD)' };
@@ -2663,6 +2941,31 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_EDIT_VALID, ({ entityId, payload }) => {
   if (existingCallOff) {
     const once = deliveredOnceCallOffReason(purchaseOrderStore.get(existingCallOff.poId));
     if (once) return { ok: false, reason: once };
+    // BL-462a — a new need date moves every delivery by the same days. A new
+    // quantity does not say which delivery it changes, so it needs the new
+    // deliveries; a deliveries payload must add up.
+    if (
+      (existingCallOff.deliveries ?? []).length > 1 &&
+      payload.deliveries === undefined &&
+      payload.quantity !== undefined &&
+      payload.quantity !== existingCallOff.quantity
+    ) {
+      return {
+        ok: false,
+        reason:
+          'DELIVERIES_REQUIRED: this call-off has several deliveries; a new quantity needs the new quantity of each delivery. A new need date moves all deliveries.'
+      };
+    }
+    if (payload.deliveries !== undefined) {
+      const total = isPositiveQty(payload.quantity) ? payload.quantity : existingCallOff.quantity;
+      const refusal = deliveryPayloadRefusal(
+        callOffLines(existingCallOff),
+        payload.deliveries,
+        sdcClock.now().slice(0, 10),
+        total
+      );
+      if (refusal) return { ok: false, reason: refusal };
+    }
   }
   if (!nonBlank(payload.reason)) return { ok: false, reason: 'a reason is required' };
   if (payload.quantity !== undefined && !isPositiveQty(payload.quantity)) {
@@ -2776,6 +3079,12 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_DISPATCH_VALID, ({ entityId, payload }) => {
   if (!isConfirmedAndAccepted(c)) {
     return { ok: false, reason: `CALL_OFF_NOT_CONFIRMED: ${c.callOffNumber} is awaiting approval` };
   }
+  // BL-462a — "Mark as shipped" names the delivery it is for, and answers as
+  // Create ASN does. A notice for an ASN that already exists adds no shipment.
+  if (!nonBlank(payload.asnNumber)) {
+    const refusal = deliveryAsnRefusal(c, payload.deliveryId, asnStore.all());
+    if (refusal) return { ok: false, reason: refusal };
+  }
   if (!isCallOffDate(payload.shippedDate))
     return { ok: false, reason: 'shipped date must be a date (YYYY-MM-DD)' };
   if (!isCallOffDate(payload.expectedArrival))
@@ -2794,6 +3103,37 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_DISPATCH_VALID, ({ entityId, payload }) => {
         reason: `ASN ${String(payload.asnNumber)} is not on ${poNumber}`
       };
     }
+  }
+  return { ok: true };
+});
+
+// BL-462a (CLO-3, task 13A) — a delivery the supplier shipped short: the
+// planner chooses "Wait for the rest" or "Close the rest" on a delivery that
+// has an open remainder after a shipped ASN.
+bindPolicyHook(POLICY_HOOKS.CALLOFF_SHORTFALL_VALID, ({ entityId, payload }) => {
+  const c = entityId ? callOffStore.get(entityId) : undefined;
+  if (!c) return { ok: false, reason: 'call-off not found' };
+  if (!isConfirmedAndAccepted(c)) {
+    return { ok: false, reason: `CALL_OFF_NOT_CONFIRMED: ${c.callOffNumber} is not confirmed` };
+  }
+  if (payload.decision !== 'wait' && payload.decision !== 'close') {
+    return { ok: false, reason: 'decision must be wait or close' };
+  }
+  const deliveryId = nonBlank(payload.deliveryId) ?? '';
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === deliveryId);
+  if (!entry) {
+    return {
+      ok: false,
+      reason: `DELIVERY_NOT_FOUND: ${c.callOffNumber} has no delivery ${deliveryId}`
+    };
+  }
+  const shipped = deliveryShippedQty(c, deliveryId, asnStore.all());
+  const open = Math.max(0, deliveryQuantity(entry) - shipped);
+  if (shipped <= 0 || open <= 0) {
+    return {
+      ok: false,
+      reason: `NO_SHORTFALL: ${c.callOffNumber} delivery ${deliveryId} has no short shipment to decide`
+    };
   }
   return { ok: true };
 });

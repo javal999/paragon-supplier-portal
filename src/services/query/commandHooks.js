@@ -477,6 +477,7 @@ export function usePurchaseOrderSwitchDeliveryRoute() {
  * @property {string} [packingListFile]
  * @property {string} [overShipReason] -  BR-02 — required when a line ships more than its open quantity.
  * @property {string} [callOffId] -  REQ-E09-03 BR-06 — the confirmed call-off this ASN ships, if any.
+ * @property {string} [deliveryId] -  BL-462a — the delivery of that call-off this ASN is for (`d1`, `d2`, …).
  * @property {boolean} [callOffFinal] -  MR-6 BR-10 — the last ASN for its call-off (a shortfall then warns).
  */
 
@@ -2990,12 +2991,17 @@ export function useApplicationReject() {
  * the lines win over the single fields.
  * @typedef {{ readonly poId: string; readonly poLineId: string; readonly quantity: number }} CallOffCommandLine
  *
+ * BL-462a (CLO-3 BR-01) — a caller's delivery: a date and either the whole
+ * quantity (split oldest PO line first) or its own lines.
+ * @typedef {{ readonly date: string; readonly quantity?: number; readonly lines?: readonly import('../data/types').CallOffDeliveryLine[] }} CallOffCommandDelivery
+ *
  * @typedef {| {
  *       verb: 'release';
  *       poId?: string;
  *       poLineId?: string;
  *       quantity?: number;
  *       lines?: readonly CallOffCommandLine[];
+ *       deliveries?: readonly CallOffCommandDelivery[];
  *       needDate: string;
  *       type: CallOffType;
  *     }
@@ -3005,6 +3011,7 @@ export function useApplicationReject() {
  *       poLineId?: string;
  *       quantity?: number;
  *       lines?: readonly CallOffCommandLine[];
+ *       deliveries?: readonly CallOffCommandDelivery[];
  *       needDate: string;
  *       type: CallOffType;
  *       origin?: CallOffOrigin;
@@ -3017,6 +3024,7 @@ export function useApplicationReject() {
  *       needDate?: string;
  *       type?: CallOffType;
  *       lines?: readonly CallOffCommandLine[];
+ *       deliveries?: readonly CallOffCommandDelivery[];
  *       poLineId?: string;
  *       poId?: string;
  *     }
@@ -3030,6 +3038,7 @@ export function useApplicationReject() {
  *       reasonCode?: string;
  *       quantity?: number;
  *       needDate?: string;
+ *       deliveries?: readonly CallOffCommandDelivery[];
  *       origin?: CallOffOrigin;
  *     }
  *   | { verb: 'confirm'; id: string; comment?: string; delayAnswer?: DelayAnswer }
@@ -3046,7 +3055,10 @@ export function useApplicationReject() {
  *       expectedArrival: string;
  *       quantity: number;
  *       asnNumber?: string;
- *     }} CallOffCommandVars
+ *       deliveryId?: string;
+ *     }
+ *   | { verb: 'shortfallWait'; id: string; deliveryId: string }
+ *   | { verb: 'shortfallClose'; id: string; deliveryId: string }} CallOffCommandVars
  */
 
 /** @type {Record<CallOffCommandVars['verb'], string>} */
@@ -3065,7 +3077,9 @@ const CALL_OFF_TRANSITION = {
   reject: 't_calloff_reject',
   approve: 't_calloff_approve',
   rejectConfirmation: 't_calloff_reject_confirmation',
-  dispatch: 't_calloff_dispatch'
+  dispatch: 't_calloff_dispatch',
+  shortfallWait: 't_calloff_shortfall_decision',
+  shortfallClose: 't_calloff_shortfall_decision'
 };
 
 /** Every call-off act, one verb per transition in `CALL_OFF_TRANSITION`. */
@@ -3079,11 +3093,17 @@ export function useCallOffCommand() {
       const { verb, ...rest } = vars;
       const creation = verb === 'release' || verb === 'draft';
       const { id, ...payload } = /** @type {{ id?: string } & Record<string, unknown>} */ (rest);
+      const decision =
+        verb === 'shortfallWait'
+          ? { decision: 'wait' }
+          : verb === 'shortfallClose'
+            ? { decision: 'close' }
+            : {};
       return svc.commands.dispatch(scope, {
         transitionId: CALL_OFF_TRANSITION[verb],
         entity: 'callOff',
         ...(creation ? {} : { entityId: id }),
-        payload: creation ? { ...rest } : payload
+        payload: creation ? { ...rest } : { ...payload, ...decision }
       });
     },
     onSuccess: (result) => {

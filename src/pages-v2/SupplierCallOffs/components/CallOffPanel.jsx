@@ -22,7 +22,6 @@ import RespondSection from './RespondSection';
  * @property {ReturnType<typeof useVerbAvailability>} confirmAvailability  Whether this user holds `calloff:confirm`.
  * @property {ReturnType<typeof useVerbAvailability>} dispatchAvailability  Whether this user holds `calloff:dispatch`.
  * @property {ReturnType<typeof useAsnWizardAvailability>} asnWizard  Whether the Create-ASN wizard is open to this user.
- * @property {string | null} draftAsn  UCX-P3 — the open draft ASN this call-off's mark step created, if any.
  * @property {(v: CallOffView, form: typeof EMPTY) => Promise<void>} markShipped  UCX-P3 — send the notice and open the draft.
  * @property {ReturnType<typeof useCallOffResponse>['run']} run  Sends one command and toasts its outcome.
  * @property {ReturnType<typeof useCallOffResponse>['proposal']} proposal  What the chosen answer proposes.
@@ -45,7 +44,6 @@ const CallOffPanel = ({
   confirmAvailability,
   dispatchAvailability,
   asnWizard,
-  draftAsn,
   markShipped,
   run,
   proposal,
@@ -95,7 +93,6 @@ const CallOffPanel = ({
               busy={busy}
               dispatchAvailability={dispatchAvailability}
               asnWizard={asnWizard}
-              draftAsn={draftAsn}
               markShipped={markShipped}
             />
           )}

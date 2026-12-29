@@ -32,6 +32,9 @@ export function useAsnWizardAvailability() {
 /** The parameter naming the confirmed call-off the ASN ships (REQ-E09-03 BR-06). */
 export const CALL_OFF_PARAM = 'callOff';
 
+/** BL-462a — the parameter naming the delivery of that call-off the ASN is for. */
+export const DELIVERY_PARAM = 'delivery';
+
 /**
  * UCX-P3 (BL-364) — the parameter naming the DRAFT ASN "Mark as shipped"
  * opened. The wizard starts on its details step for that draft and completes
@@ -41,18 +44,19 @@ export const DRAFT_PARAM = 'draft';
 
 /**
  * The address that opens the Create-ASN wizard started for one PO, and
- * optionally for one confirmed call-off on it. `po` is the PO's id, as on
- * every other order address; `from=po` offers the way back to the PO; `draft`
- * opens the wizard on the draft's delivery details (the mark-as-shipped step
- * of UCX-P3).
- * @param {{ poId: string; callOffId?: string; draft?: string; fromPo?: boolean }} target
+ * optionally for one confirmed call-off on it (BL-462a: and one delivery of
+ * it). `po` is the PO's id, as on every other order address; `from=po`
+ * offers the way back to the PO; `draft` opens the wizard on the draft's
+ * delivery details (the mark-as-shipped step of UCX-P3).
+ * @param {{ poId: string; callOffId?: string; deliveryId?: string; draft?: string; fromPo?: boolean }} target
  * @returns {string}
  */
-export function createAsnHref({ poId, callOffId, draft, fromPo = false }) {
+export function createAsnHref({ poId, callOffId, deliveryId, draft, fromPo = false }) {
   const q = new URLSearchParams();
   q.set('tab', 'create');
   q.set(PO_PARAM, poId);
   if (callOffId) q.set(CALL_OFF_PARAM, callOffId);
+  if (deliveryId) q.set(DELIVERY_PARAM, deliveryId);
   if (draft) q.set(DRAFT_PARAM, draft);
   if (fromPo) q.set(FROM_PARAM, FROM_PO);
   return `/supplier/shipments?${q.toString()}`;

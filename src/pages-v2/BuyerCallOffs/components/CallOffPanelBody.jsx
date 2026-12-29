@@ -5,6 +5,9 @@
 /** @import { CallOffForm, FormRefusals, LinkedAsn } from '../utils' */
 /** @import { CallOffLine } from '@services/data/types' */
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import Button from '@components/ui-v2/Button';
+import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import {
   LTP_DROPPED_CODE,
   delayProposalRefusal,
@@ -12,7 +15,7 @@ import {
 } from '@services/transitions/callOffRules';
 import { callOffLines } from '@services/transitions/callOffLines';
 import { useActiveReasonCodes, useReasonLabel } from '../../admin/reasonCodeDisplay';
-import { quantityRefusal } from '../../callOffs/callOffDisplay';
+import { quantityRefusal, qty } from '../../callOffs/callOffDisplay';
 import { RopFisikFigures } from '../../callOffs/ropFisikTrigger';
 import { releaseWithheld } from '../utils';
 import CallOffFacts from './CallOffFacts';
@@ -75,6 +78,7 @@ const CallOffPanelBody = ({
   // a later need date a delay the supplier must approve.
   const changeCodes = useActiveReasonCodes('callOffChange');
   const reasonLabel = useReasonLabel();
+  const { t } = useTranslation();
   const [reasonCode, setReasonCode] = useState('');
   const c = view.callOff;
   const isDraft = c.status === 'Draft';
@@ -132,6 +136,61 @@ const CallOffPanelBody = ({
       {/* BL-199 (DRC-13) — the figures behind a draft the hub made at ROP Fisik. */}
       <RopFisikFigures callOff={c} />
       <CallOffFacts view={view} />
+
+      {/* BL-462a (AC-5) — a delivery shipped short: the planner sees the open
+          quantity and chooses Wait for the rest or Close the rest. After Wait,
+          the planner can still close it when the rest does not come. */}
+      {isConfirmedAndAccepted(c) &&
+        view.deliveries
+          .filter((d) => d.state === 'shortfall' || d.state === 'waitingRest')
+          .map((d) => (
+            <section key={d.id} className="space-y-2" data-testid="calloff-shortfall">
+              <h3 className="text-label text-text-tertiary uppercase">{t('co.shortfall.title')}</h3>
+              <p className="text-sm text-text-secondary" data-testid={`calloff-shortfall-${d.id}`}>
+                {t('co.shortfall.open', {
+                  quantity: qty(d.remainingQty),
+                  uom: c.uom,
+                  n: d.seq + 1
+                })}
+              </p>
+              {planHeld ? (
+                <div className="flex gap-2 justify-end">
+                  <Button
+                    variant="secondary"
+                    data-testid={`calloff-shortfall-close-${d.id}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        { verb: 'shortfallClose', id: c.id, deliveryId: d.id },
+                        t('co.toast.shortfallClose'),
+                        false
+                      )
+                    }
+                  >
+                    {t('co.shortfall.close')}
+                  </Button>
+                  {d.state === 'shortfall' && (
+                    <Button
+                      variant="outline"
+                      data-testid={`calloff-shortfall-wait-${d.id}`}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          { verb: 'shortfallWait', id: c.id, deliveryId: d.id },
+                          t('co.toast.shortfallWait'),
+                          false
+                        )
+                      }
+                    >
+                      {t('co.shortfall.wait')}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <HandoffNotice availability={planAvailability} testId="handoff-calloff-shortfall" />
+              )}
+            </section>
+          ))}
 
       <CallOffHistory view={view} linkedAsns={linkedAsns} cancelledAsns={cancelledAsns} />
 

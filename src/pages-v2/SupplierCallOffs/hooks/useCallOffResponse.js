@@ -55,10 +55,10 @@ export function useCallOffResponse(form, setForm) {
       confirmedDate:
         form.answer === 'changes' ? (form.date === '' ? undefined : form.date) : form.date,
       confirmedQty: numberOf(form.quantity),
-      deliveries: [
-        { quantity: numberOf(form.qty1), date: form.date1 },
-        { quantity: numberOf(form.qty2), date: form.date2 }
-      ]
+      deliveries: (form.deliveries ?? []).map((d) => ({
+        quantity: numberOf(d.qty),
+        date: d.date
+      }))
     };
     const p = proposedDeliveries(v.callOff, form.answer, input);
     return 'deliveries' in p ? { deliveries: p.deliveries, input } : null;
