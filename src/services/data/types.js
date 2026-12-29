@@ -878,6 +878,7 @@ export class DataError extends Error {
 /**
  * `week`:  Monday of the week (`YYYY-MM-DD`).
  * `upsideConfirmed`:  CAP-3 BR-03 (CAP-D1) — the supplier confirmed the additional capacity this week needs (LTP above allocated, within BE). Present only when true; read only while the week is amber.
+ * `carriedFrom`:  BL-486 — present only on a derived plan entry: the Monday of the last week of the latest submission, when this horizon week comes after it and carries its `allocated` and `upside`. Never stored on a submission.
  *
  * @typedef {{
  *   readonly week: string;
@@ -886,6 +887,7 @@ export class DataError extends Error {
  *   readonly upsideConfirmed?: true;
  *   readonly reason?: CapacityReason;
  *   readonly note?: string;
+ *   readonly carriedFrom?: string;
  * }} CapacityWeekEntry
  */
 
