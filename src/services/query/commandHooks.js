@@ -2910,6 +2910,8 @@ export function useCallOffCommand() {
             q.queryKey[1] === 'reschedule' ||
             // CAP-9 — a release changes what remains, so the run-out moves.
             q.queryKey[1] === 'blanketPoRunOuts' ||
+            // BL-487 — a call-off on a line closes its "no need date" message.
+            q.queryKey[1] === 'ropFisikPrRecommendations' ||
             // CAP-12 — and open supply, the gap and its proposal.
             q.queryKey[1] === 'demandAnticipation' ||
             // BL-482a — the waiting quantity and free to call off move on a release or answer.

@@ -71,15 +71,16 @@ const closePo = (poNumber) =>
 /**
  * A later line of the material on sup-003's PO-2026-00128.
  * @param {number} quantity
+ * @param {string} [id]
  */
-const addLaterLine = (quantity) =>
+const addLaterLine = (quantity, id = LINE) =>
   purchaseOrderStore.update(poOf('PO-2026-00128').id, (p) => ({
     ...p,
     lineItems: [
       ...p.lineItems,
       {
         ...poOf('PO-2025-00116').lineItems[0],
-        id: LINE,
+        id,
         quantity,
         confirmedQty: quantity
       }
@@ -336,6 +337,18 @@ describe('rule 7 — a further update with the same result', () => {
     setSoh(1010);
     setSoh(1000);
     expect((await messages()).map((m) => m.quantity)).toEqual([400]);
+  });
+
+  it('a line the later check no longer needs loses its message', async () => {
+    onlyUndatedLine(300);
+    addLaterLine(20_000, 'li-bl487b');
+    setSoh(1010);
+    expect((await messages()).map((m) => [m.lineId, m.quantity])).toEqual([
+      [LINE, 300],
+      ['li-bl487b', 90]
+    ]);
+    setSoh(1100);
+    expect((await messages()).map((m) => [m.lineId, m.quantity])).toEqual([[LINE, 300]]);
   });
 });
 

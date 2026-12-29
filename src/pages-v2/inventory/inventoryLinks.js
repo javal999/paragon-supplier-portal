@@ -16,10 +16,14 @@ export const stockSimulationHref = (supplierId, materialCode) =>
 /**
  * @param {string} supplierId
  * @param {string} materialCode
+ * @param {string} [lineId] BL-487 — the PO line to open the form on; omitted,
+ *   the page takes the pair's line with the most left to release.
  * @returns {string} "Create call-off" pre-filled with this pair.
  */
-export const callOffHref = (supplierId, materialCode) =>
-  `/buyer/call-offs?newFor=${encodeURIComponent(supplierId)}&material=${encodeURIComponent(materialCode)}`;
+export const callOffHref = (supplierId, materialCode, lineId) => {
+  const base = `/buyer/call-offs?newFor=${encodeURIComponent(supplierId)}&material=${encodeURIComponent(materialCode)}`;
+  return lineId ? `${base}&line=${encodeURIComponent(lineId)}` : base;
+};
 
 /**
  * @param {string} supplierId

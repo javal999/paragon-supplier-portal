@@ -26,7 +26,9 @@
 // [Owner F2], and a PR recommendation is a recommendation.
 // ────────────────────────────────────────────────────────────────────────────
 
-/** @import { CallOffType } from '../types' */
+/** @import { CallOff, CallOffType } from '../types' */
+/** @import { NeedDateGap } from '../../transitions/callOffNeedDate' */
+/** @import { NoNeedDateView, UndraftedLine } from '../../transitions/callOffTriggerRules' */
 /** @import { CallOffTriggerRules, PrRecommendationView, SupplierRop, TriggerCallOff, TriggerFigures, TriggerLine, TriggerRow } from '../../transitions/callOffTriggerRules' */
 /** @import { Stamped } from '../../transitions/osipRules' */
 /** @import { TriggerLastCheck } from '../../transitions/callOffTriggerRules' */
@@ -40,6 +42,7 @@ import { deliveryResults, isLineOpen, receiptEvents } from '../../transitions/ca
 import {
   defaultCallOffNeedDate,
   incomingCallOffDeliveries,
+  needDateGap,
   supplierRopInputs
 } from '../../transitions/callOffNeedDate';
 import { blanketBalances } from '../../transitions/supplyBelowDemandRules';
@@ -47,6 +50,7 @@ import {
   CALL_OFF_TRIGGER_RULES,
   allocateCallOffs,
   materialRop,
+  openNoNeedDateLines,
   openPrRecommendations,
   releasedNotReceived,
   sohCheck,
@@ -207,6 +211,49 @@ const lineOf = (c) => ({
 });
 
 /**
+ * BL-487 — the call-offs left without a draft, each with its reason and the
+ * call-offs already on its PO line.
+ * @param {readonly { readonly c: TriggerCallOff; readonly gap: NeedDateGap | null }[]} dated
+ * @param {readonly CallOff[]} callOffs
+ * @returns {UndraftedLine[]}
+ */
+const withoutNeedDate = (dated, callOffs) =>
+  dated.flatMap(({ c, gap }) =>
+    gap === null
+      ? []
+      : [
+          {
+            poId: c.poId,
+            poNumber: c.poNumber,
+            lineId: c.lineId,
+            supplierId: c.supplierId,
+            quantity: c.qty,
+            reason: gap,
+            callOffIdsAtCheck: callOffs.filter((o) => o.poLineId === c.lineId).map((o) => o.id)
+          }
+        ]
+  );
+
+/**
+ * BL-487 — the check found what the open messages already say, so a further
+ * update adds no history row for them.
+ * @param {string} materialCode
+ * @param {readonly UndraftedLine[]} found
+ * @returns {boolean}
+ */
+const sameMessages = (materialCode, found) => {
+  const open = openNoNeedDateLines(callOffTriggerStore.all(), callOffStore.all()).filter(
+    (m) => m.materialCode === materialCode
+  );
+  return (
+    open.length === found.length &&
+    found.every((l) =>
+      open.some((m) => m.lineId === l.lineId && m.quantity === l.quantity && m.reason === l.reason)
+    )
+  );
+};
+
+/**
  * DRC-13 BR-04 — run the trigger for every material whose PTI SOH record
  * changed since the last check. A draft is created through `createDraft` (the
  * call-off target's creation, status Draft); a row is appended to the trigger
@@ -266,6 +313,23 @@ export function observeCallOffTriggers(
       },
       rules
     );
+    const demands = rops.map((r) => r.demandPerDay).filter((d) => d !== null);
+    const demandPerDay = demands.length > 0 ? demands.reduce((n, d) => n + d, 0) : null;
+    // CLO-1 (BL-460) — the shared default need date from ROP Fisik. What to
+    // order also compares it with its row's week (BR-02); this draft does not.
+    // BL-487 — found before the state is decided: a line without one gets no
+    // draft, and the ledger says so.
+    const dated = allocation.callOffs.map((c) => {
+      const info = defaultCallOffNeedDate({
+        today,
+        soh: check.soh,
+        ropFisik: rop?.ropFisik ?? null,
+        demandPerDay,
+        fDays: c.f,
+        incoming
+      });
+      return { c, needDate: info.needDate, gap: needDateGap(info) };
+    });
     const prev = callOffTriggerStore.lastFor(code);
     const step = triggerStep(
       prev,
@@ -275,12 +339,11 @@ export function observeCallOffTriggers(
         pendingDraft: callOffStore
           .all()
           .some((c) => c.materialCode === code && c.status === 'Draft'),
-        allocation
+        allocation,
+        datedCallOffs: dated.filter((d) => d.needDate).length
       },
       rules
     );
-    const demands = rops.map((r) => r.demandPerDay).filter((d) => d !== null);
-    const demandPerDay = demands.length > 0 ? demands.reduce((n, d) => n + d, 0) : null;
     /** @type {TriggerFigures} */
     const figures = {
       soh: check.soh,
@@ -289,7 +352,7 @@ export function observeCallOffTriggers(
       max: rop?.max ?? null,
       openSupply,
       room: allocation.room,
-      quantity: step.draft ? allocation.callOffs.reduce((n, c) => n + c.qty, 0) : 0,
+      quantity: step.draft ? dated.reduce((n, d) => n + (d.needDate ? d.c.qty : 0), 0) : 0,
       prQty: step.prQty,
       demandPerDay,
       leadTimeDays: rops.length > 0 ? Math.max(...rops.map((r) => r.leadTimeDays)) : null,
@@ -316,18 +379,7 @@ export function observeCallOffTriggers(
     /** @type {string[]} */
     const callOffIds = [];
     if (step.draft) {
-      for (const c of allocation.callOffs) {
-        // CLO-1 (BL-460) — the shared default need date from ROP Fisik. What to
-        // order also compares it with its row's week (BR-02); this draft does
-        // not. A missing figure leaves the draft unmade.
-        const needDate = defaultCallOffNeedDate({
-          today,
-          soh: check.soh,
-          ropFisik: rop?.ropFisik ?? null,
-          demandPerDay,
-          fDays: c.f,
-          incoming
-        }).needDate;
+      for (const { c, needDate } of dated) {
         if (!needDate) continue;
         callOffIds.push(
           createDraft({
@@ -342,12 +394,15 @@ export function observeCallOffTriggers(
         );
       }
     }
+    const undrafted =
+      step.draft || step.state === 'noNeedDate' ? withoutNeedDate(dated, callOffStore.all()) : [];
     const changedOutcome =
       prev === undefined ||
       prev.state !== step.state ||
       prev.armed !== step.armed ||
       step.draft ||
-      step.prQty > 0;
+      step.prQty > 0 ||
+      (step.state === 'noNeedDate' && !sameMessages(code, undrafted));
     if (changedOutcome)
       rows.push({
         materialCode: code,
@@ -357,7 +412,8 @@ export function observeCallOffTriggers(
         armed: step.armed,
         callOffIds,
         prQty: step.prQty,
-        figures: stamp(figures, inputs, RULES_VERSION)
+        figures: stamp(figures, inputs, RULES_VERSION),
+        undrafted
       });
   }
   if (rows.length > 0) callOffTriggerStore.append(rows);
@@ -390,4 +446,17 @@ export function ropFisikPrRecommendations() {
     const m = MATERIAL_MASTER[r.materialCode];
     return { ...r, materialLabel: m?.label ?? r.materialCode, uom: m?.canonicalUom ?? '' };
   });
+}
+
+/**
+ * BL-487 — the open messages: PO lines with no draft at ROP Fisik because no
+ * need date could be calculated.
+ * @returns {NoNeedDateView[]}
+ */
+export function ropFisikNoNeedDate() {
+  return openNoNeedDateLines(callOffTriggerStore.all(), callOffStore.all()).map((l) => ({
+    ...l,
+    supplierName: mockSuppliers.find((s) => s.id === l.supplierId)?.name ?? l.supplierId,
+    uom: MATERIAL_MASTER[l.materialCode]?.canonicalUom ?? ''
+  }));
 }

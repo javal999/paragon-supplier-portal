@@ -254,6 +254,18 @@ export const callOffsEn = {
   'co.trigger.notYet':
     'No call-off drafted at ROP Fisik yet. The trigger runs on PTI stock updates; the eWM feed is not connected.',
   'co.trigger.lastChecked': 'Last checked {{date}}.',
+  // BL-487 — a PO line left without a draft because no need date could be calculated.
+  'co.trigger.noDraft.missingSoh':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. PTI stock is missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.missingRopFisik':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. ROP Fisik is missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.missingF':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. The replenishment cycle is missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.missingBoth':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. ROP Fisik and the replenishment cycle are missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.noDemand':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. Stock is above the reorder point and daily demand is zero. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.action': 'Create call-off',
   // BL-199 (DRC-13 BR-02) — What to order: no umbrella PO balance left.
   'co.trigger.pr.title': 'Create a PR in SAP: no umbrella PO balance at ROP Fisik',
   'co.trigger.pr.intro':
@@ -688,6 +700,18 @@ export const callOffsId = {
   'co.trigger.notYet':
     'Belum ada call-off yang didraf pada ROP Fisik. Trigger berjalan setiap stok PTI diperbarui; data eWM belum terhubung.',
   'co.trigger.lastChecked': 'Terakhir diperiksa {{date}}.',
+  // BL-487 — baris PO tanpa draf karena tanggal kebutuhan tidak dapat dihitung.
+  'co.trigger.noDraft.missingSoh':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Stok PTI belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.missingRopFisik':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. ROP Fisik belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.missingF':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Siklus pengisian belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.missingBoth':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. ROP Fisik dan siklus pengisian belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.noDemand':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Stok di atas titik pesan ulang dan permintaan harian nol. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.action': 'Buat call-off',
   'co.trigger.pr.title': 'Buat PR di SAP: saldo PO induk habis pada ROP Fisik',
   'co.trigger.pr.intro':
     'Stok PTI mencapai ROP Fisik dan tidak ada baris PO induk yang masih bersaldo untuk kebutuhannya. Hub merekomendasikan PR; Anda membuatnya di SAP. Hub tidak mengirim apa pun ke SAP.',
