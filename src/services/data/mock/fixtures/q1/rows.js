@@ -11,6 +11,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { ASN, CallOff, InboundAcknowledgment, Invoice, PlanningGroupEvent, PurchaseOrder } from '../../../types' */
+/** @import { CallOffLineSource } from '../../../../transitions/callOffLines' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { Shipment } from '@data/mockShipments' */
 /** @import { Q1CallOff, Q1Part, Q1Po, Q1Track } from './timeline' */
@@ -137,7 +138,7 @@ function callOffRow(track, c, asOf) {
   const released = q1Monday(c.releaseWeek);
   const answer =
     c.exception === 'newDate' || c.exception === 'partial' ? ANSWER[c.exception] : null;
-  /** @type {Omit<CallOff, 'poId' | 'poNumber' | 'poLineId' | 'materialCode' | 'quantity'>} */
+  /** @type {Omit<CallOff, keyof CallOffLineSource>} */
   const fields = {
     id: `co-q1-${c.number}`,
     callOffNumber: `CO-2027-${String(c.number).padStart(4, '0')}`,
