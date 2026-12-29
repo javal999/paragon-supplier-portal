@@ -51,7 +51,7 @@
 - BR-07. SAP marks a closed line "delivery completed", so SAP expects no goods receipt. IT builds the message to SAP. [Meeting 2026-12-23]
 - BR-08. While a rejection waits for Procurement, the line cannot be called off or shipped. [Proposed]
 - BR-09. When PTI sends the supplier's counter-offer back, the supplier answers every line again, and the earlier line rejection is no longer in force. [Proposed]
-- BR-10. A rejected line stops counting as supply as soon as the supplier rejects it, not when Procurement approves the rejection. When Procurement refuses the rejection, the line counts again. This holds for the open PO in demand anticipation and the PR quantity (CLO-7 BR-03), and for PO On Hold (CLO-7 BR-04). It also holds for blanket POs that run out (CAP-9) and for Feedstock reconcile (DRC-15a). [Owner, 2026-12-29]
+- BR-10. A rejected line stops counting as supply as soon as the supplier rejects it, not when Procurement approves the rejection. When Procurement refuses the rejection, the line counts again. This holds for the open PO in demand anticipation and for the PR quantity (CLO-7 BR-03). [Owner, 2026-12-29] It also holds for PO On Hold (CLO-7 BR-04), blanket POs that run out (CAP-9) and Feedstock reconcile (DRC-15a). [Proposed]
 - AC-01. A supplier confirms line 1 and rejects line 2: the PO is confirmed, line 1 can be called off or shipped, and line 2 waits for Procurement. [BR-01, BR-08]
 - AC-02. A rejected line without a reason is refused. [BR-01]
 - AC-03. After approval, a call-off, an ASN and a receipt on the line are refused, and the line still shows with its flag. [BR-06]

@@ -218,7 +218,7 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 
 ### CAP-9 Blanket PO run-out
 
-> **Amended 2026-12-29 (owner).** The call-off page and the alert only say when a blanket PO runs out. The "new PO needed by" week no longer shows, because ROP Order decides every new PR (CLO-7 BR-03). This changes BR-01a, BR-03, BR-04, BR-05 and AC-01. The alert counts its days to the run-out week. The list is sorted by the run-out week [Proposed]. The alert keeps its timing and its level: both still follow the run-out week minus the PO lead time [Proposed]. A PO line that the supplier rejected is left out (OAG-2 BR-10) [Owner, 2026-12-29].
+> **Amended 2026-12-29 (owner).** The call-off page and the alert only say when a blanket PO runs out. The "new PO needed by" week no longer shows, because ROP Order decides every new PR (CLO-7 BR-03). This changes BR-01a, BR-03, BR-04, BR-05 and AC-01. The alert counts its days to the run-out week. The list is sorted by the run-out week [Proposed]. The alert keeps its timing and its level: both still follow the run-out week minus the PO lead time [Proposed]. A PO line that the supplier rejected is left out (OAG-2 BR-10) [Proposed].
 
 **Built.** A blanket (umbrella) PO shows ordered, released and remaining quantity or value [Code: `lib/i18n/callOffs.js:16-23`]. Nothing projects when it runs out.
 

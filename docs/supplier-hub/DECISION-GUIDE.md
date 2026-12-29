@@ -1884,7 +1884,7 @@ Two kinds of points went to the owner, each with a recommendation: open points o
 | CLO-8 BR-04 | During which events is PTI's part of the event stock added to ROP Fisik? | Chinese New Year, Typhoon and the Ramadan festive period. This is a first version, which the owner may adjust after use | CLO-8 BR-04; DRC-10; build BL-482. The hub weeks, and the rule for events that overlap, are [Proposed] |
 | PEX-13 | Does ROP Order still hold the protection buffer when the planner switches it off for a material? | No. The switch takes the buffer out of ROP Order too | PEX-13 BR-05; CLO-8 BR-06; PSC-4 BR-06; build BL-484 |
 | CLO-1 BR-02 | Which default need date does a call-off from What to order get? | The later of 2 dates: the date from ROP Fisik, or the Monday of the recommended week. The other 4 ways keep the date from ROP Fisik | CLO-1 BR-02; build BL-460. The text on the form is [Proposed] |
-| OAG-2 | When does a PO line that the supplier rejected stop counting as supply? | At the rejection, not at the approval by Procurement. When Procurement refuses the rejection, the line counts again | OAG-2 BR-10; CLO-7 BR-03 and BR-04; CAP-9; DRC-15a; build BL-479 |
+| OAG-2 | When does the plan stop counting a rejected PO line as supply? | At the rejection, not at the approval by Procurement. When Procurement refuses the rejection, the line counts again | OAG-2 BR-10; CLO-7 BR-03; build BL-479. The same rule for PO On Hold, blanket POs and Feedstock reconcile is [Proposed] |
 
 ## Sources
 

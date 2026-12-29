@@ -177,7 +177,7 @@ DRC-16 (daily FS reconcile) is merged into DRC-15a.
 
 **DRC-15a Feedstock reconcile**
 - *Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).* BR-01 below reads "shown daily" as the as-of read of today's figures. The reconcile itself is a weekly cycle with a weekly mark and count (owner, 2026-12-03). The grace start moved to the end of liability (PSC-6 note).
-- BR-01. Per supplier × material: PO ordered, DA, call-offs requested, ASNs requested, the 2 remainders, In grace and PO On Hold, shown daily; Total OSPO = min(OSPO, DA not yet called off) + PO On Hold (PSC-6) [Owner, 2026-11-18]. **Amended 2026-12-29:** PO ordered leaves out a PO line that the supplier rejected. It counts again when Procurement refuses the rejection [Owner, 2026-12-29; OAG-2 BR-10].
+- BR-01. Per supplier × material: PO ordered, DA, call-offs requested, ASNs requested, the 2 remainders, In grace and PO On Hold, shown daily; Total OSPO = min(OSPO, DA not yet called off) + PO On Hold (PSC-6) [Owner, 2026-11-18]. **Amended 2026-12-29:** PO ordered leaves out a PO line that the supplier rejected. It counts again when Procurement refuses the rejection [Proposed; OAG-2 BR-10].
 - BR-02. The remainder is shown only. What happens to it is DRC-15b, which is on hold.
 - Replaces the "Fixed stock reconcile" page and its outcomes (REQ-E06-04, ENG-D21) [DRC-D14].
 
