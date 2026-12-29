@@ -28,6 +28,7 @@ import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
 import { openQtyForLine, compareReceipt } from '../../transitions/fulfilmentRules';
 import { batchesBackFrom } from '../../transitions/callOffBatches';
 import { NO_PERSON } from '@context/noPerson';
+import { receivableSourcesFromAsn } from '@components/v2-features/GRInspectionWizard/utils';
 
 const svc = new MockCommandService();
 const reads = new MockProcurementService();
@@ -244,6 +245,14 @@ const openQty = (poId, lineId, excludeAsn) => {
     goodsReceiptStore.all()
   );
 };
+
+/** Another PO of sup-007, not on the call-off. */
+const otherOwnPo = () =>
+  /** @type {PurchaseOrder} */ (
+    purchaseOrderStore
+      .all()
+      .find((p) => p.supplierId === 'sup-007' && p.id !== PO_ID_A && p.id !== PO_ID_B)
+  );
 
 describe('BL-462c AC-1 — one ASN for a call-off with 1,200 on PO A and 800 on PO B', () => {
   it('AC-1: create, submit: 1 ASN with 2 different sequence numbers and 1 Surat Jalan number', async () => {
@@ -503,12 +512,6 @@ describe('BL-462c AC-5 — an ASN with 1 PO looks and works as before', () => {
 describe('BL-462c AC-6 — a line of a PO not on the call-off is refused in the command layer', () => {
   const otherSupplierPo = () =>
     /** @type {PurchaseOrder} */ (purchaseOrderStore.all().find((p) => p.supplierId === 'sup-002'));
-  const otherOwnPo = () =>
-    /** @type {PurchaseOrder} */ (
-      purchaseOrderStore
-        .all()
-        .find((p) => p.supplierId === 'sup-007' && p.id !== PO_ID_A && p.id !== PO_ID_B)
-    );
 
   it('AC-6: a line of a PO that is not on the call-off is refused at create and at submit', async () => {
     const id = await releaseMulti();
@@ -676,5 +679,130 @@ describe('BL-462c — the same material and batch number on both POs', () => {
     expect(refused.status).toBe('failed');
     expect(refused.reason).toMatch(/BATCH_CHANGE_REASON_REQUIRED/);
     expect(refused.reason).toMatch(/LOT-B/);
+  });
+});
+
+describe('BL-462c — an ASN keeps each line on the PO it names', () => {
+  it('lines on PO B only: the ASN is an ASN of PO B, and PO A stays open', async () => {
+    const id = await releaseMulti();
+    await saveBatch(id);
+    const beforeA = openQty(PO_ID_A, LINE_A);
+    const beforeB = openQty(PO_ID_B, LINE_B);
+    // The form started on PO A; the supplier ships only the goods of PO B.
+    const created = await createAsn(id, [lineOf(PO_B, 'LOT-B', 800)], { poReference: PO_A });
+    expect(created.status, created.reason).toBe('done');
+    const asnNumber = /** @type {string} */ (created.entityId);
+    const submitted = await submitAsn(asnNumber, [lineOf(PO_B, 'LOT-B', 800)]);
+    expect(submitted.status, submitted.reason).toBe('done');
+    const asn = storedAsn(asnNumber);
+    expect(asn.poReference).toBe(PO_B);
+    expect(asn.lineItems).toHaveLength(1);
+    expect(asn.lineItems[0].poReference).toBeUndefined();
+    expect(asn.sequences).toBeUndefined();
+    expect(asn.sequence).not.toBe('');
+    expect(openQty(PO_ID_A, LINE_A)).toBe(beforeA);
+    expect(openQty(PO_ID_B, LINE_B)).toBe(beforeB - 800);
+    const callOff = /** @type {CallOff} */ (callOffStore.get(id));
+    expect(
+      (callOff.batches ?? []).filter((b) => b.asnNumber === asnNumber).map((b) => b.poId)
+    ).toEqual([PO_ID_B]);
+  });
+
+  it('AC-6: a single line with an unknown PO, or a PO not on the call-off, is refused', async () => {
+    const id = await releaseMulti();
+    await saveBatch(id);
+    const unknown = await createAsn(id, [lineOf('PO-NOPE-999', 'LOT-A', 1200)]);
+    expect(unknown.status).toBe('failed');
+    expect(unknown.reason).toContain('UNKNOWN_PO');
+    const other = await createAsn(id, [lineOf(otherOwnPo().poNumber, 'LOT-A', 10)]);
+    expect(other.status).toBe('failed');
+    expect(other.reason).toContain(otherOwnPo().poNumber);
+  });
+
+  it('a PO that is not approved and open is refused, also when it is not the header PO', async () => {
+    const id = await releaseMulti();
+    await saveBatch(id);
+    purchaseOrderStore.update(PO_ID_B, (p) => ({ ...p, status: 'Sent' }));
+    const res = await createAsn(id, [lineOf(PO_A, 'LOT-A', 1200), lineOf(PO_B, 'LOT-B', 800)]);
+    expect(res.status).toBe('failed');
+    expect(res.reason).toContain(`PO ${PO_B} is not approved and open`);
+  });
+});
+
+describe('BL-462c — receipts of a several-PO ASN', () => {
+  const sentMulti = async () => {
+    const id = await releaseMulti();
+    await saveBatch(id);
+    const lines = [lineOf(PO_A, 'LOT-A', 1200), lineOf(PO_B, 'LOT-B', 800)];
+    const created = await createAsn(id, lines);
+    const asnNumber = /** @type {string} */ (created.entityId);
+    const sent = await submitAsn(asnNumber, lines);
+    expect(sent.status, sent.reason).toBe('done');
+    return asnNumber;
+  };
+
+  it('a receipt that does not name its PO is refused', async () => {
+    const asnNumber = await sentMulti();
+    const res = await createReceipt(asnNumber, '', MAT, 2000);
+    expect(res.status).toBe('failed');
+    expect(res.reason).toContain('PO_REQUIRED');
+  });
+
+  it('a rejected receipt of PO A does not stop the receipt of PO B', async () => {
+    const asnNumber = await sentMulti();
+    /** @param {string} po @param {number} n */
+    const rejected = (po, n) =>
+      svc.dispatch(buyer, {
+        transitionId: 't_gr_create',
+        entity: 'goodsReceipt',
+        payload: {
+          asnReference: asnNumber,
+          poReference: po,
+          receivedDate: '2026-09-05',
+          receivedBy: 'QC Inspector',
+          inspectionResults: [
+            {
+              materialCode: MAT,
+              description: 'PET bottle',
+              qtyExpected: n,
+              qtyReceived: n,
+              qtyAccepted: 0,
+              qtyRejected: n,
+              visualCheck: 'Fail',
+              packagingCheck: 'Pass'
+            }
+          ]
+        }
+      });
+    /** @param {string | undefined} grId */
+    const reject = async (grId) => {
+      const start = await svc.dispatch(buyer, {
+        transitionId: 't_gr_start_inspection',
+        entity: 'goodsReceipt',
+        entityId: String(grId),
+        payload: {}
+      });
+      expect(start.status, start.reason).toBe('done');
+      return svc.dispatch(buyer, {
+        transitionId: 't_gr_reject',
+        entity: 'goodsReceipt',
+        entityId: String(grId),
+        payload: { dispositionReason: 'damaged' }
+      });
+    };
+    const grA = await rejected(PO_A, 1200);
+    expect(grA.status, grA.reason).toBe('done');
+    const rejA = await reject(grA.entityId);
+    expect(rejA.status, rejA.reason).toBe('done');
+    expect(storedAsn(asnNumber).status).toBe('Discrepancy');
+    expect(
+      receivableSourcesFromAsn(storedAsn(asnNumber), goodsReceiptStore.all()).map((s) => s.poNumber)
+    ).toEqual([PO_B]);
+    const grB = await rejected(PO_B, 800);
+    expect(grB.status, grB.reason).toBe('done');
+    const rejB = await reject(grB.entityId);
+    expect(rejB.status, rejB.reason).toBe('done');
+    expect(storedAsn(asnNumber).status).toBe('Discrepancy');
+    expect(receivableSourcesFromAsn(storedAsn(asnNumber), goodsReceiptStore.all())).toEqual([]);
   });
 });

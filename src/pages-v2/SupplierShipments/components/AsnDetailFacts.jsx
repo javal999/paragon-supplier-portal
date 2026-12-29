@@ -119,7 +119,9 @@ const AsnDetailFacts = ({ asn }) => {
                   key={`${c.poReference ?? ''}|${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
                 >
                   {t('fc.asn.batchChanges.entry', {
-                    material: c.materialCode,
+                    material: c.poReference
+                      ? `${c.materialCode} (${c.poReference})`
+                      : c.materialCode,
                     old: c.oldBatch ? batchLabelText(t, c.oldBatch) : t('fc.asn.batch.noStored'),
                     next: batchLabelText(t, c.newBatch),
                     reason: c.reason

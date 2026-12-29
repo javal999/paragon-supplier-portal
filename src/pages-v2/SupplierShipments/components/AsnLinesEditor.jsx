@@ -189,7 +189,7 @@ const AsnLinesEditor = ({
                         )}
                         <div className="text-text-primary">{l.description}</div>
                         {notOpen && (
-                          <div className="mt-1" data-testid={`asn-line-state-${l.materialCode}`}>
+                          <div className="mt-1" data-testid={`asn-line-state-${lineKey}`}>
                             <StatusPill variant={l.state === 'closed' ? 'neutral' : 'warning'}>
                               {t(
                                 l.state === 'closed'
@@ -201,13 +201,10 @@ const AsnLinesEditor = ({
                             </StatusPill>
                           </div>
                         )}
-                        <MaterialMatchReason
-                          match={match}
-                          testId={`asn-line-match-${l.materialCode}`}
-                        />
+                        <MaterialMatchReason match={match} testId={`asn-line-match-${lineKey}`} />
                         {seqError && (
                           <div
-                            id={`asn-sequence-${l.materialCode}-invalid`}
+                            id={`asn-sequence-${lineKey}-invalid`}
                             role="alert"
                             className="mt-1 text-[length:var(--fs-label-3)] text-danger"
                           >

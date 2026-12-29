@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-/** @import { Shipment, ASN } from '@services/data/types' */
+/** @import { Shipment, ASN, GoodsReceipt } from '@services/data/types' */
 /** @import { InspectionResult } from '@data/mockGoodsReceipts' */
 /** @import { GrLineQtyOutcome } from '../../grLineQuantities' */
 import { readGrLineQuantities } from '../../grLineQuantities';
@@ -22,6 +22,7 @@ import useGrSource from './useGrSource';
  * @property {string} [initialAsnId]
  * @property {Shipment[]} shipments
  * @property {ASN[]} asns
+ * @property {readonly GoodsReceipt[]} [goodsReceipts] -  BL-462c — the receipts on record.
  * @property {readonly EnforcementSetting[]} enforcementSettings -  The enforcement ledger; the mode in force is derived HERE from one captured instant.
  * @property {readonly ComplianceRegistryEntry[]} complianceRegistry -  The rows the certificate notice may read — an argument, never an import.
  */
@@ -52,6 +53,7 @@ const useInspectionDraft = ({
   initialAsnId,
   shipments,
   asns,
+  goodsReceipts,
   enforcementSettings,
   complianceRegistry
 }) => {
@@ -101,14 +103,16 @@ const useInspectionDraft = ({
   /** @param {LineDraft[]} next */
   const setLines = (next) => setValue('lines', next);
 
-  const { sources, manualAsnMatch, manualNotFound, activeSource, sourceValid } = useGrSource({
-    sourceMode,
-    selectedSourceId,
-    manualASN,
-    shipments,
-    asns,
-    setLines
-  });
+  const { sources, manualAsnMatch, manualSources, manualNotFound, activeSource, sourceValid } =
+    useGrSource({
+      sourceMode,
+      selectedSourceId,
+      manualASN,
+      shipments,
+      asns,
+      goodsReceipts,
+      setLines
+    });
 
   // Finalized inspection lines + the header disposition ROLLED UP from them. The
   // header is DERIVED, never a free-choice assertion (law 0.6) — the same rollup
@@ -413,6 +417,7 @@ const useInspectionDraft = ({
     methods,
     sources,
     manualAsnMatch,
+    manualSources,
     manualNotFound,
     activeSource,
     manualASN,

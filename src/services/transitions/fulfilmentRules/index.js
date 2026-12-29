@@ -59,6 +59,7 @@ export {
   asnCoversPo,
   asnPoSequences,
   asnSequenceForPo,
+  asnHeaderPo,
   asnLinesWithPos
 } from './asnPo';
 export {

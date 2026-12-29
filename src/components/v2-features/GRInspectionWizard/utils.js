@@ -4,7 +4,7 @@
 // into a receivable GR source.
 // ────────────────────────────────────────────────────────────────────────────
 
-/** @import { Shipment, ASN } from '@services/data/types' */
+/** @import { Shipment, ASN, GoodsReceipt } from '@services/data/types' */
 /** @import { UseFormReturn } from 'react-hook-form' */
 import { seedQty } from '../grLineQuantities';
 import { bpomOf } from '@services/sdc/bpom';
@@ -12,6 +12,7 @@ import { bpomOf } from '@services/sdc/bpom';
 import { halalOf } from '@services/sdc/halal';
 import { asnLinesForPo, asnPoNumbers } from '@services/transitions/fulfilmentRules';
 /** @import { HalalOutcome } from '@services/sdc/halal' */
+import { RECEIVABLE_ASN_STATUSES } from './const';
 
 /** @typedef {'shipment' | 'manual'} SourceMode */
 
@@ -301,4 +302,29 @@ export const sourceFromAsn = (a, poNumber) => {
 export const sourcesFromAsn = (a) => {
   const pos = asnPoNumbers(a);
   return (pos.length > 0 ? pos : [a.poReference]).map((po) => sourceFromAsn(a, po));
+};
+
+/**
+ * BL-462c — the sources of a live ASN that can be received now. A one-PO ASN
+ * follows its status, as before. A several-PO ASN offers each PO whose receipt
+ * is not inspected yet, also after another PO's receipt put the ASN in
+ * Discrepancy: the difference on PO A does not stop the receipt of PO B.
+ * @param {ASN} a
+ * @param {readonly Pick<GoodsReceipt, 'asnNumber' | 'poNumber' | 'status'>[]} [receipts]
+ * @returns {GrSource[]}
+ */
+export const receivableSourcesFromAsn = (a, receipts = []) => {
+  const byStatus = RECEIVABLE_ASN_STATUSES.includes(a.status);
+  const sources = sourcesFromAsn(a);
+  if (sources.length <= 1) return byStatus ? sources : [];
+  if (!byStatus && a.status !== 'Discrepancy') return [];
+  return sources.filter(
+    (s) =>
+      !receipts.some(
+        (g) =>
+          g.asnNumber === a.asnNumber &&
+          g.poNumber === s.poNumber &&
+          g.status !== 'Pending Inspection'
+      )
+  );
 };

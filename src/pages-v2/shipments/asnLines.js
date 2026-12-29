@@ -247,7 +247,7 @@ export const readLines = (entries, open, ctx) => {
       poReference
     );
   for (const l of open) {
-    const list = entries[l.key ?? l.materialCode] ?? entries[l.materialCode] ?? [];
+    const list = entries[l.key ?? l.materialCode] ?? [];
     const poReference = l.poReference ?? po.poNumber;
     // Several batches ship together against the line's open quantity, per PO.
     const materialQty = materialQtyOf(poReference, l.materialCode);

@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
-/** @import { Shipment, ASN } from '@services/data/types' */
+/** @import { Shipment, ASN, GoodsReceipt } from '@services/data/types' */
 /** @import { GrSource, LineDraft, SourceMode } from '../utils' */
-import { sourceFromAsn, sourcesFromAsn, sourceFromShipment } from '../utils';
-import { ELIGIBLE_STATUSES, RECEIVABLE_ASN_STATUSES } from '../const';
+import { receivableSourcesFromAsn, sourceFromShipment } from '../utils';
+import { ELIGIBLE_STATUSES } from '../const';
 
 /**
  * @typedef {object} UseGrSourceArgs
@@ -11,6 +11,7 @@ import { ELIGIBLE_STATUSES, RECEIVABLE_ASN_STATUSES } from '../const';
  * @property {string} manualASN -  The draft's typed ASN number.
  * @property {Shipment[]} shipments
  * @property {ASN[]} asns
+ * @property {readonly GoodsReceipt[]} [goodsReceipts] -  BL-462c — the receipts, so a received PO of a several-PO ASN is not offered again.
  * @property {(lines: LineDraft[]) => void} setLines
  */
 
@@ -22,7 +23,15 @@ import { ELIGIBLE_STATUSES, RECEIVABLE_ASN_STATUSES } from '../const';
  * `useForm`); this hook only derives from them.
  * @param {UseGrSourceArgs} args
  */
-const useGrSource = ({ sourceMode, selectedSourceId, manualASN, shipments, asns, setLines }) => {
+const useGrSource = ({
+  sourceMode,
+  selectedSourceId,
+  manualASN,
+  shipments,
+  asns,
+  goodsReceipts,
+  setLines
+}) => {
   // Receivable GR sources = shipments at dock ∪ live receivable ASNs (deduped by
   // ASN number; the shipment wins when both exist since it carries dock data).
   const sources = useMemo(() => {
@@ -31,28 +40,35 @@ const useGrSource = ({ sourceMode, selectedSourceId, manualASN, shipments, asns,
       .map(sourceFromShipment);
     const seen = new Set(shipmentSources.map((s) => s.asnNumber));
     const asnSources = asns
-      .filter((a) => RECEIVABLE_ASN_STATUSES.includes(a.status) && !seen.has(a.asnNumber))
-      .flatMap(sourcesFromAsn);
+      .filter((a) => !seen.has(a.asnNumber))
+      .flatMap((a) => receivableSourcesFromAsn(a, goodsReceipts));
     return [...shipmentSources, ...asnSources];
-  }, [shipments, asns]);
+  }, [shipments, asns, goodsReceipts]);
 
   // Manual entry resolves against the live ASNs (the service seam), not a
   // fixture list: an unknown / non-receivable ASN is honestly reported.
   const manualAsnMatch = useMemo(
     () =>
       asns.find(
-        (a) => a.asnNumber === manualASN.trim() && RECEIVABLE_ASN_STATUSES.includes(a.status)
+        (a) =>
+          a.asnNumber === manualASN.trim() && receivableSourcesFromAsn(a, goodsReceipts).length > 0
       ),
-    [asns, manualASN]
+    [asns, manualASN, goodsReceipts]
+  );
+  // BL-462c — a typed several-PO ASN gives one source per PO still to receive;
+  // with more than one, the receiver picks the PO (a receipt is for 1 PO).
+  const manualSources = useMemo(
+    () => (manualAsnMatch ? receivableSourcesFromAsn(manualAsnMatch, goodsReceipts) : []),
+    [manualAsnMatch, goodsReceipts]
   );
   const manualNotFound = manualASN.trim().length > 0 && !manualAsnMatch;
 
   /** @type {GrSource | undefined} */
   const activeSource =
     sourceMode === 'manual'
-      ? manualAsnMatch
-        ? sourceFromAsn(manualAsnMatch)
-        : undefined
+      ? manualSources.length === 1
+        ? manualSources[0]
+        : manualSources.find((s) => s.id === selectedSourceId)
       : // BL-139 — `initialAsnId` carries a receipt's `asnId`, which is a
         // SHIPMENT id for a dock-sourced GR and the ASN NUMBER when the receipt
         // names an ASN the store holds (the store has no separate id). Matching
@@ -77,6 +93,7 @@ const useGrSource = ({ sourceMode, selectedSourceId, manualASN, shipments, asns,
   return {
     sources,
     manualAsnMatch,
+    manualSources,
     manualNotFound,
     activeSource,
     sourceValid

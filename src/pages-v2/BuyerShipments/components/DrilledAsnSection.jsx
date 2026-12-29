@@ -95,7 +95,7 @@ const DrilledAsnLines = ({ a, t, poNumber }) => (
     <ul className="w-full mt-2 space-y-1">
       {(poNumber ? asnLinesForPo(a, poNumber) : a.lineItems).map((li, i) => (
         <li
-          key={`${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
+          key={`${li.poReference ?? ''}|${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
           className="text-text-secondary"
         >
           <Data>{li.materialCode}</Data> — {li.description} · <Data>{li.shippedQty}</Data>{' '}
@@ -143,11 +143,11 @@ const DrilledAsnLines = ({ a, t, poNumber }) => (
         <div className="text-text-tertiary uppercase">{t('fc.asn.batchChanges.title')}</div>
         {a.batchChanges.map((c) => (
           <div
-            key={`${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
+            key={`${c.poReference ?? ''}|${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
             className="text-text-primary"
           >
             {t('fc.asn.batchChanges.entry', {
-              material: c.materialCode,
+              material: c.poReference ? `${c.materialCode} (${c.poReference})` : c.materialCode,
               old: c.oldBatch ? batchLabelText(t, c.oldBatch) : t('fc.asn.batch.noStored'),
               next: batchLabelText(t, c.newBatch),
               reason: c.reason

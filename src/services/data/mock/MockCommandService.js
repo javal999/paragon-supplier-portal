@@ -71,6 +71,7 @@ import {
   asnCoversPo,
   asnPoNumbers,
   asnPoSequences,
+  asnHeaderPo,
   asnLinesWithPos,
   asnCancelRefusal,
   asnSequenceRead,
@@ -729,7 +730,9 @@ const mergeAsnLines = (stored, entered, pos, headerPo = '') => {
   const poOf = (/** @type {string} */ poNumber) =>
     pos.find((p) => p.poNumber === poNumber) ?? (pos.length === 1 ? pos[0] : undefined);
   const allPos = new Set([...entered.map((e) => poOfLine(e)), ...stored.map((l) => poOfLine(l))]);
-  const multi = allPos.size > 1;
+  // A single PO that is not the header is kept on its lines too: without it the
+  // goods of PO B would be read as the header PO's.
+  const multi = [...allPos].some((poNumber) => poNumber !== (nonBlank(headerPo) ?? ''));
   /** @param {{ readonly poReference?: string; readonly materialCode: string }} l */
   const mentionKey = (l) => (multi ? `${poOfLine(l)}\u0000${l.materialCode}` : l.materialCode);
   const mentioned = new Set(entered.map(mentionKey));
@@ -1048,27 +1051,30 @@ const advanceShipNoticeTarget = {
     const posForMerge = current
       ? asnPos(current.poReference, [...current.lineItems, ...(entered ?? [])], linkedCallOff)
       : [];
-    const mergedLines = current
-      ? asnLinesWithPos(
-          current.poReference,
-          withBatchDataDates(
-            mergeAsnLines(current.lineItems, entered ?? [], posForMerge, current.poReference),
-            storedBatches,
-            linkedCallOff
-          )
+    const rawMerged = current
+      ? withBatchDataDates(
+          mergeAsnLines(current.lineItems, entered ?? [], posForMerge, current.poReference),
+          storedBatches,
+          linkedCallOff
         )
       : [];
+    const headerPo = asnHeaderPo(current?.poReference ?? '', rawMerged);
+    const mergedLines = asnLinesWithPos(headerPo, rawMerged);
     // BL-474 / BL-462c — the hub assigns one sequence per PO of the ASN; the
     // record keeps the header `sequence` and, with several POs, `sequences`.
-    const assignedSequences = hubAssignedSequences(transitionId, current, mergedLines);
+    const assignedSequences = hubAssignedSequences(
+      transitionId,
+      current ? { ...current, poReference: headerPo } : undefined,
+      mergedLines
+    );
     if (current) {
       for (const s of assignedSequences ?? []) {
         if (nonBlank(s.sequence)) asnStore.noteSequence(current.supplierId, s.sequence);
       }
     }
     if (toState === 'Submitted' && current) {
-      const posOfAsn = asnPoNumbers({ poReference: current.poReference, lineItems: mergedLines });
-      for (const poNumber of posOfAsn.length > 0 ? posOfAsn : [current.poReference]) {
+      const posOfAsn = asnPoNumbers({ poReference: headerPo, lineItems: mergedLines });
+      for (const poNumber of posOfAsn) {
         recordShipmentStarted(current.asnNumber, poNumber, shipDate);
       }
     }
@@ -1107,6 +1113,7 @@ const advanceShipNoticeTarget = {
         ...a
       }) => ({
         ...a,
+        poReference: headerPo || a.poReference,
         ...(threePlId ? { threePlId } : {}),
         ...(assignedSequences && assignedSequences.length > 0
           ? { sequence: assignedSequences[0].sequence }
@@ -1197,12 +1204,12 @@ const advanceShipNoticeTarget = {
     // quantity (committed minus what other live ASNs already carry, plus the
     // missing quantity of any kept-open receipt — GR-1 / BL-71), never the
     // full ordered quantity: a second, partial ASN must not double-count.
-    const headerPo = String(payload.poReference);
+    const enteredHeader = String(payload.poReference);
     /** @type {AsnLineItem[]} */
     const rawLineItems = !po
       ? []
       : entered
-        ? mergeAsnLines([], entered, asnPos(headerPo, entered, callOff), headerPo)
+        ? mergeAsnLines([], entered, asnPos(enteredHeader, entered, callOff), enteredHeader)
         : po.lineItems
             .filter((li) => !callOff || callOffLines(callOff).some((l) => l.poLineId === li.id))
             .map((li) => ({
@@ -1224,16 +1231,15 @@ const advanceShipNoticeTarget = {
     // a line that leaves them blank, and a batch changed against it is recorded
     // with the reason the entered line gave.
     const storedBatches = callOff ? deliveryOpenBatches(callOff, nonBlank(payload.deliveryId)) : [];
-    const lineItems = asnLinesWithPos(
-      headerPo,
-      withBatchDataDates(rawLineItems, storedBatches, callOff)
-    );
+    const datedLines = withBatchDataDates(rawLineItems, storedBatches, callOff);
+    const headerPo = asnHeaderPo(enteredHeader, datedLines);
+    const lineItems = asnLinesWithPos(headerPo, datedLines);
     const batchChanges = batchChangesOf(lineItems, storedBatches, entered ?? [], [], callOff);
     /** @type {ASN} */
     const asn = {
       asnNumber,
       supplierId: po?.supplierId ?? '',
-      poReference: String(payload.poReference),
+      poReference: headerPo,
       status: /** @type {AsnStatus} */ (toState),
       carrier: typeof payload.carrier === 'string' ? payload.carrier : '',
       ...(nonBlank(payload.threePlId) ? { threePlId: nonBlank(payload.threePlId) } : {}),
@@ -1297,6 +1303,23 @@ bindPolicyHook(POLICY_HOOKS.ASN_CREATE_PO_APPROVED, ({ payload }) => {
   if (!po) return { ok: false, reason: 'parent PO not found' };
   if (!ASN_PO_STATES.includes(po.status)) {
     return { ok: false, reason: `PO ${po.poNumber} is not approved and open (${po.status})` };
+  }
+  // BL-462c — the same rule for every other PO of the call-off a line names (a
+  // PO that is not on it is refused by name in ASN_LINES_WITHIN_OPEN).
+  const callOff = nonBlank(payload.callOffId)
+    ? callOffStore.get(String(payload.callOffId))
+    : undefined;
+  const callOffPos = callOff ? callOffLines(callOff).map((l) => l.poNumber) : [];
+  for (const l of payloadAsnLines(payload) ?? []) {
+    const linePoNumber = nonBlank(l.poReference);
+    if (!linePoNumber || !callOffPos.includes(linePoNumber)) continue;
+    const linePo = findPoByNumber(linePoNumber);
+    if (linePo && !ASN_PO_STATES.includes(linePo.status)) {
+      return {
+        ok: false,
+        reason: `PO ${linePo.poNumber} is not approved and open (${linePo.status})`
+      };
+    }
   }
   return { ok: true };
 });
@@ -1606,14 +1629,13 @@ const asnSubmissionRead = (asn, payload, waive) => {
   const storedBatches = deliveryOpenBatches(callOff, asnDeliveryId(asn));
   const enteredLines = payloadAsnLines(payload) ?? [];
   const posForRead = asnPos(asn.poReference, [...asn.lineItems, ...enteredLines], callOff);
-  const lines = asnLinesWithPos(
-    asn.poReference,
-    withBatchDataDates(
-      mergeAsnLines(asn.lineItems, enteredLines, posForRead, asn.poReference),
-      storedBatches,
-      callOff
-    )
+  const merged = withBatchDataDates(
+    mergeAsnLines(asn.lineItems, enteredLines, posForRead, asn.poReference),
+    storedBatches,
+    callOff
   );
+  const headerPo = asnHeaderPo(asn.poReference, merged);
+  const lines = asnLinesWithPos(headerPo, merged);
   const eta = nonBlank(payload.eta) ?? asn.eta;
   const incomplete = asnSubmitRefusal({
     lineCount: lines.length,
@@ -1624,7 +1646,7 @@ const asnSubmissionRead = (asn, payload, waive) => {
   const refusals = lines.map((l) => {
     // BL-462c — each line is checked against its own PO and its own PO's
     // shipped total of the material.
-    const linePoNumber = l.poReference ?? asn.poReference;
+    const linePoNumber = l.poReference ?? headerPo;
     const po = findPoByNumber(linePoNumber) ?? { poNumber: linePoNumber, lineItems: [] };
     const materialQty = asnMaterialQty(lines, l.materialCode, linePoNumber);
     const check = asnLineCheckOf(l, eta);
@@ -1639,7 +1661,7 @@ const asnSubmissionRead = (asn, payload, waive) => {
       materialQty
     });
   });
-  return { lines, eta, incomplete, refusals };
+  return { lines, headerPo, eta, incomplete, refusals };
 };
 
 // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules, checked on the
@@ -1653,7 +1675,7 @@ bindPolicyHook(POLICY_HOOKS.ASN_SEQUENCE_RULES, ({ entityId, payload }) => {
   if (!asn) return { ok: false, reason: 'entity missing' };
   const read = asnSubmissionRead(asn, payload, false);
   const base = nextAsnSequence(asn.supplierId);
-  const source = { poReference: asn.poReference, lineItems: read.lines };
+  const source = { poReference: read.headerPo, lineItems: read.lines };
   // BL-462c — one sequence per PO of the ASN (CLO-3 BR-05); a one-PO ASN keeps
   // the single `sequence` shape.
   const multiPo = asnPoNumbers(source).length > 1;
@@ -1677,7 +1699,7 @@ bindPolicyHook(POLICY_HOOKS.ASN_SEQUENCE_RULES, ({ entityId, payload }) => {
   const seqRead = asnSequenceRead({
     ...(multiPo ? { sequences } : { sequence: base }),
     externalId,
-    poReference: asn.poReference,
+    poReference: read.headerPo,
     deliveryDate: nonBlank(payload.eta) ?? asn.eta,
     lines: read.lines.map((l) => ({
       materialCode: l.materialCode,
@@ -1970,6 +1992,13 @@ bindPolicyHook(POLICY_HOOKS.GR_INSPECTION_MATERIALS_DECLARED, ({ payload }) => {
     return {
       ok: false,
       reason: `UNDECLARED_PO: PO ${poNumber} is not on ASN ${asnReference}`
+    };
+  }
+  // BL-462c — a goods receipt is for 1 PO: on a several-PO ASN it must say which.
+  if (asn && !poNumber && asnPoNumbers(asn).length > 1) {
+    return {
+      ok: false,
+      reason: `PO_REQUIRED: ASN ${asnReference} covers ${asnPoNumbers(asn).join(', ')} — name the PO this receipt is for`
     };
   }
   if (results.length === 0) return { ok: true };

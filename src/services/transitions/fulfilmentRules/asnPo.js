@@ -126,8 +126,23 @@ export const asnSequenceForPo = (asn, poNumber) =>
   asnPoSequences(asn).find((s) => s.poNumber === text(poNumber))?.sequence;
 
 /**
+ * BL-462c — the header PO an ASN keeps for its lines: the given one while a
+ * line is on it, else the first PO of the lines. So an ASN whose only lines are
+ * on PO B is an ASN of PO B, never one of the PO its form started from.
+ * @param {string} headerPo
+ * @param {readonly { readonly poReference?: string }[]} lines
+ * @returns {string}
+ */
+export function asnHeaderPo(headerPo, lines) {
+  const header = text(headerPo);
+  const pos = asnPoNumbers({ poReference: header, lineItems: lines });
+  return pos.length === 0 || pos.includes(header) ? header : pos[0];
+}
+
+/**
  * BL-462c — the line PO fields to store: a one-PO ASN stores none (exactly as
- * before, AC-5); a several-PO ASN stores `poReference` on every line.
+ * before, AC-5); a several-PO ASN stores `poReference` on every line. A line on
+ * another PO than the header always keeps its PO.
  * @template {{ readonly poReference?: string }} L
  * @param {string} headerPo
  * @param {readonly L[]} lines
@@ -135,7 +150,7 @@ export const asnSequenceForPo = (asn, poNumber) =>
  */
 export function asnLinesWithPos(headerPo, lines) {
   const pos = new Set(lines.map((l) => text(l.poReference) || text(headerPo)).filter(Boolean));
-  if (pos.size <= 1) {
+  if (pos.size === 0 || (pos.size === 1 && pos.has(text(headerPo)))) {
     return lines.map((l) => {
       if (l.poReference === undefined) return l;
       const { poReference: _drop, ...rest } = l;

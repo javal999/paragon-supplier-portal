@@ -155,6 +155,8 @@ export const goodsReceiptEn = {
   'goodsReceipt.wizard.source.notFound':
     'ASN not found among receivable shipments. Enter a submitted ASN (status Submitted, In Transit, or Delivered).',
   'goodsReceipt.wizard.source.readyToReceive': 'Ready to receive.',
+  'goodsReceipt.wizard.source.choosePo':
+    'This ASN covers several POs. Choose the PO this receipt is for.',
   // — Wizard: receipt details (step 2) —
   'goodsReceipt.wizard.section.receiptInfo': 'Receipt Info',
   'goodsReceipt.wizard.field.receivedDate': 'Received Date',
@@ -450,6 +452,8 @@ export const goodsReceiptId = {
   'goodsReceipt.wizard.source.notFound':
     'ASN tidak ditemukan di antara pengiriman yang dapat diterima. Masukkan ASN yang diajukan (status Diajukan, Dalam Perjalanan, atau Terkirim).',
   'goodsReceipt.wizard.source.readyToReceive': 'Siap diterima.',
+  'goodsReceipt.wizard.source.choosePo':
+    'ASN ini mencakup beberapa PO. Pilih PO untuk penerimaan ini.',
   // — Wizard: receipt details (step 2) —
   'goodsReceipt.wizard.section.receiptInfo': 'Info Penerimaan',
   'goodsReceipt.wizard.field.receivedDate': 'Tanggal Penerimaan',

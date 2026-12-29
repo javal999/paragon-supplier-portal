@@ -333,6 +333,7 @@ const GoodsReceiptWorkspace = ({
           initialAsnId={wizardAsnId}
           shipments={shipments}
           asns={asns}
+          goodsReceipts={goodsReceipts}
           enforcementSettings={enforcementSettings}
           complianceRegistry={complianceRegistry}
         />
