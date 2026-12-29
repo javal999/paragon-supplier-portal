@@ -289,10 +289,11 @@ describe('AC-5 · a short shipment leaves the rest open for the planner to decid
     const { id } = await releasedAndShippedShort();
     const before = viewOf(id);
     expect(before?.deliveries[0]).toMatchObject({
-      state: 'shortfall',
+      state: 'waitingRest',
       quantity: 10000,
       shippedQty: 9000,
-      remainingQty: 1000
+      remainingQty: 1000,
+      shortfallHeadsUp: true
     });
     const poBefore = remainingOnLine();
 
@@ -510,6 +511,8 @@ describe('BL-462a review · what the deliveries must keep', () => {
   it('"Mark as shipped" is refused, with no notice kept, when the delivery takes no ASN', async () => {
     const id = await confirmed([{ quantity: 10000, date: '2027-01-12' }]);
     await ship(id, 'd1', 9000, '2027-01-12');
+    // BL-492 — no decision of PTI is waited for: the rest still needs its own
+    // batch data before a mark or an ASN.
     const again = await act(
       't_calloff_dispatch',
       id,
@@ -517,7 +520,7 @@ describe('BL-462a review · what the deliveries must keep', () => {
       sup007
     );
     expect(again.status).toBe('failed');
-    expect(again.reason).toMatch(/SHORTFALL_DECISION_PENDING/);
+    expect(again.reason).toMatch(/BATCH_DATA_REQUIRED/);
     expect(stored(id).dispatches).toHaveLength(0);
   });
 });

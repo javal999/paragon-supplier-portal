@@ -437,7 +437,7 @@ describe('BL-463b — batch data before the ASN', () => {
 });
 
 describe('BL-463b — the rest after a short shipment, and a cancelled ASN', () => {
-  it('the rest needs its own batch data before the next ASN; batches that left do not count', async () => {
+  it('the rest takes its own batch data without a decision of PTI; batches that left do not count', async () => {
     const id = await release();
     await confirm(id);
     expect(
@@ -460,28 +460,12 @@ describe('BL-463b — the rest after a short shipment, and a cancelled ASN', () 
       { materialCode: MAT, shippedQty: 700, batchNumber: 'B-B' }
     ]);
     expect(submitted.status, submitted.reason).toBe('done');
+    // BL-492 — the rest waits for batch data, not for a decision of PTI.
     expect(viewOf(id)?.deliveries[0]).toMatchObject({
-      state: 'shortfall',
+      state: 'waitingRest',
       shippedQty: 1900,
       remainingQty: 100
     });
-
-    // While PTI has not chosen, the rest takes no batch data.
-    const pending = await act(id, {
-      deliveryId: 'd1',
-      batches: [batch({ batchNumber: 'B-C', quantity: 100, manufacturingDate: '2026-08-25' })]
-    });
-    expect(pending.status).toBe('failed');
-    expect(pending.reason).toMatch(/SHORTFALL_DECISION_PENDING/);
-
-    const waiting = await svc.dispatch(buyer, {
-      transitionId: 't_calloff_shortfall_decision',
-      entity: 'callOff',
-      entityId: id,
-      payload: { deliveryId: 'd1', decision: 'wait' }
-    });
-    expect(waiting.status, waiting.reason).toBe('done');
-    expect(viewOf(id)?.deliveries[0].state).toBe('waitingRest');
 
     const noBatch = await createAsn(id, 'd1', 100);
     expect(noBatch.status).toBe('failed');
