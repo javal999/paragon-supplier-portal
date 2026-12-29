@@ -1466,7 +1466,7 @@ bindPolicyHook(POLICY_HOOKS.INVOICE_NUMBER_UNIQUE, ({ entityId, payload }) => {
 //   derived discrepancy on its own receipt; PTI's planner resolves a dispute.
 //   Keyed by the receipt id: one answer per receipt. ——————————————————————————
 /** @param {GoodsReceipt} gr */
-const asnForReceipt = (gr) => asnStore.get(gr.asnNumber) ?? null;
+const asnForReceipt = (gr) => (gr.asnNumber ? (asnStore.get(gr.asnNumber) ?? null) : null);
 
 /** @type {CommandTarget} */
 const receiptDiscrepancyTarget = {
@@ -6786,9 +6786,11 @@ const resolveCascades = (ctx) => {
       return cmds;
     }
     // GR mismatch disposition (reject / partial approve) → ASN discrepancy (batch ii).
+    const asnNumber = gr.asnNumber;
+    if (!asnNumber) return [];
     return cascadesFor(ctx.transitionId).map((link) => ({
       entity: link.targetEntity,
-      entityId: gr.asnNumber,
+      entityId: asnNumber,
       transitionId: link.targetTransitionId
     }));
   }
