@@ -28,7 +28,7 @@ const change = (key, value) => {
 describe('BL-32 · Tolerances and rule values', () => {
   it('BL32-PAGE-01 · lists every value with its value in force and default, and names the placeholders', () => {
     renderWithProviders(<AdminTolerances />, { identity: BUYER });
-    expect(screen.getByTestId('admin-set-value-callOff.overPct').textContent).toBe('5%');
+    expect(screen.getByTestId('admin-set-value-invoice.standardPct').textContent).toBe('2%');
     expect(screen.getByTestId('admin-set-value-invoice.standardCapIdr').textContent).toBe(
       'Rp 500.000'
     );
@@ -39,8 +39,9 @@ describe('BL-32 · Tolerances and rule values', () => {
     expect(screen.queryByTestId('admin-set-placeholder-invoice.standardCapIdr')).toBeNull();
     expect(screen.queryByTestId('admin-set-placeholder-gate.minOtifPct')).toBeNull();
     expect(screen.queryByTestId('admin-set-placeholder-gate.noHistoryPasses')).toBeNull();
-    expect(screen.queryByTestId('admin-set-placeholder-callOff.overPct')).toBeNull();
-    expect(screen.queryByTestId('admin-set-placeholder-callOff.earlyAllowanceDays')).toBeNull();
+    // BL-463a — the two call-off tolerance settings are retired with their rows.
+    expect(screen.queryByTestId('admin-set-row-callOff.overPct')).toBeNull();
+    expect(screen.queryByTestId('admin-set-row-callOff.earlyAllowanceDays')).toBeNull();
     // The alert thresholds are on their own page, not here.
     expect(screen.queryByTestId('admin-set-row-bands.criticalBelowDays')).toBeNull();
     expect(screen.getByTestId('admin-set-attribution').textContent).toMatch(/cannot name yet/);
@@ -49,37 +50,37 @@ describe('BL-32 · Tolerances and rule values', () => {
   it('BL32-PAGE-02 · a seat holding setting:set gets the one form; a planner reads and gets the wait', () => {
     const { unmount } = renderWithProviders(<AdminTolerances />, { identity: BUYER });
     expect(screen.getByTestId('admin-set-form')).toBeTruthy();
-    expect(screen.getByTestId('admin-set-change-callOff.overPct')).toBeTruthy();
+    expect(screen.getByTestId('admin-set-change-invoice.standardPct')).toBeTruthy();
     unmount();
     renderWithProviders(<AdminTolerances />, { identity: PLANNER });
     expect(screen.queryByTestId('admin-set-form')).toBeNull();
-    expect(screen.queryByTestId('admin-set-change-callOff.overPct')).toBeNull();
+    expect(screen.queryByTestId('admin-set-change-invoice.standardPct')).toBeNull();
     expect(screen.getByTestId('handoff-setting-set').textContent).toMatch(/Awaiting Compliance/);
-    expect(screen.getByTestId('admin-set-value-callOff.overPct').textContent).toBe('5%');
+    expect(screen.getByTestId('admin-set-value-invoice.standardPct').textContent).toBe('2%');
   });
 
   it('BL32-PAGE-03 · a change goes through the verb, shows old → new in the history, and reset writes the default back', async () => {
     renderWithProviders(<AdminTolerances />, { identity: BUYER });
     expect(screen.getByTestId('admin-set-history-empty')).toBeTruthy();
-    change('callOff.overPct', '10');
+    change('invoice.standardPct', '10');
     await waitFor(() =>
-      expect(screen.getByTestId('admin-set-value-callOff.overPct').textContent).toBe('10%')
+      expect(screen.getByTestId('admin-set-value-invoice.standardPct').textContent).toBe('10%')
     );
-    expect(settingValue('callOff.overPct')).toBe(10);
-    const row = screen.getAllByTestId('admin-set-change-row-callOff.overPct')[0];
-    expect(row.textContent).toMatch(/5% → 10%/);
+    expect(settingValue('invoice.standardPct')).toBe(10);
+    const row = screen.getAllByTestId('admin-set-change-row-invoice.standardPct')[0];
+    expect(row.textContent).toMatch(/2% → 10%/);
     expect(within(row).getByText('Not attributed (no user directory)')).toBeTruthy();
 
     // Reset only PRE-FILLS the default; the form records it.
-    fireEvent.click(screen.getByTestId('admin-set-reset-callOff.overPct'));
-    expect(/** @type {HTMLInputElement} */ (screen.getByTestId('admin-set-value')).value).toBe('5');
-    expect(settingValue('callOff.overPct')).toBe(10);
+    fireEvent.click(screen.getByTestId('admin-set-reset-invoice.standardPct'));
+    expect(/** @type {HTMLInputElement} */ (screen.getByTestId('admin-set-value')).value).toBe('2');
+    expect(settingValue('invoice.standardPct')).toBe(10);
     fireEvent.click(screen.getByTestId('admin-set-submit'));
-    await waitFor(() => expect(settingValue('callOff.overPct')).toBe(5));
-    expect(screen.getAllByTestId('admin-set-change-row-callOff.overPct')[0].textContent).toMatch(
-      /10% → 5%/
-    );
-    expect(screen.queryByTestId('admin-set-reset-callOff.overPct')).toBeNull();
+    await waitFor(() => expect(settingValue('invoice.standardPct')).toBe(2));
+    expect(
+      screen.getAllByTestId('admin-set-change-row-invoice.standardPct')[0].textContent
+    ).toMatch(/10% → 2%/);
+    expect(screen.queryByTestId('admin-set-reset-invoice.standardPct')).toBeNull();
   });
 
   it('BL32-PAGE-04 · nonsense is refused and nothing changes', async () => {

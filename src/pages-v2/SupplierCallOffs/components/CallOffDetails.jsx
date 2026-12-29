@@ -74,13 +74,14 @@ const CallOffDetails = ({ selected }) => {
           <p className="mt-1 text-xs text-text-tertiary">
             {t(`co.approval.${selected.callOff.confirmation.approval}`)}
           </p>
-          {/* CR-05 — which rule applied to this answer, and why. */}
+          {/* CLO-4 BR-05 — which rule applied to this answer, and why. */}
           {selected.tolerance && (
             <div className="mt-2">
               <ToleranceFindings
                 check={selected.tolerance}
                 uom={selected.callOff.uom}
                 needDate={selected.callOff.needDate}
+                approval={selected.callOff.confirmation.approval}
                 testId="supplier-calloff-tolerance-applied"
               />
             </div>

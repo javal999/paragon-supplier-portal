@@ -56,13 +56,14 @@ const CallOffHistory = ({ view, linkedAsns }) => {
           <p className="mt-1 text-xs text-text-tertiary">
             {t(`co.approval.${c.confirmation.approval}`)}
           </p>
-          {/* CR-05 — the rule that put this confirmation where it is, and why. */}
+          {/* CLO-4 BR-05 — the rule that put this confirmation where it is, and why. */}
           {view.tolerance && (
             <div className="mt-2">
               <ToleranceFindings
                 check={view.tolerance}
                 uom={c.uom}
                 needDate={c.needDate}
+                approval={c.confirmation.approval}
                 testId="calloff-tolerance-applied"
               />
             </div>

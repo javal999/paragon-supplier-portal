@@ -77,19 +77,18 @@ export const DeliveryPill = ({ status }) => {
   return <StatusPill variant={DELIVERY_TONE[status]}>{t(`co.delivery.${status}`)}</StatusPill>;
 };
 
-// ── CR-05 · the applied tolerance rule, said out loud (BL-47) ───────────────
+// ── CLO-4 BR-05 · the confirmation rule applied, said out loud (BL-463a) ─────
 //
 // The planner and the supplier read the SAME findings the verb decided on, so a
 // screen can never explain a rule the dispatcher did not apply. Each finding is
 // one sentence: which rule applied, on what figures, and what follows from it.
 
 /**
- * The i18n key per finding — an early date inside the allowance reads differently.
+ * The i18n key per finding.
  * @param {ToleranceFinding} f
  * @returns {string}
  */
-const findingKey = (f) =>
-  f.kind === 'early' && !f.needsApproval ? 'co.tol.earlyWithin' : `co.tol.${f.kind}`;
+const findingKey = (f) => `co.tol.${f.kind}`;
 
 /**
  * @param {ToleranceFinding} f
@@ -99,18 +98,19 @@ const findingKey = (f) =>
 const findingParams = (f, uom, needDate) => ({
   qty: f.qty === undefined ? '' : `${qty(f.qty)} ${uom}`,
   pct: f.pct ?? 0,
-  limit: f.limit ?? 0,
   days: f.days ?? 0,
   date: f.date ? formatDate(f.date) : '',
   needDate: formatDate(needDate)
 });
 
 /**
- * The rules applied to one confirmation, with their reasons.
- * @type {React.FC<{ check: ToleranceCheck; uom: string; needDate: string; testId?: string; }>}
+ * The rules applied to one confirmation, with their reasons. With `approval`,
+ * a note says so when the recorded verdict disagrees with the rule now.
+ * @type {React.FC<{ check: ToleranceCheck; uom: string; needDate: string; approval?: CallOffConfirmation['approval']; testId?: string; }>}
  */
-export const ToleranceFindings = ({ check, uom, needDate, testId }) => {
+export const ToleranceFindings = ({ check, uom, needDate, approval, testId }) => {
   const { t } = useTranslation();
+  const drift = approval ? toleranceDrift(check, approval) : null;
   return (
     <div data-testid={testId} className="space-y-1">
       <h4 className="text-label text-text-tertiary uppercase">{t('co.tol.title')}</h4>
@@ -125,6 +125,14 @@ export const ToleranceFindings = ({ check, uom, needDate, testId }) => {
           </li>
         ))}
       </ul>
+      {drift && (
+        <p
+          className="text-xs text-text-tertiary"
+          data-testid={testId ? `${testId}-changed` : undefined}
+        >
+          {t(`co.tol.changedSince.${drift}`)}
+        </p>
+      )}
     </div>
   );
 };
@@ -140,10 +148,10 @@ export const ToleranceTags = ({ check, uom, approval, testId }) => {
   const { t } = useTranslation();
   const tags = check.findings.filter((f) => f.kind !== 'asRequested');
   if (tags.length === 0) return null;
-  // BL-32 — the verdict is the one RECORDED when the supplier sent the answer.
-  // The findings are re-read under the values in force, so after an
-  // administrator changes CR-05 they can disagree with the record; the record
-  // wins on the tag and a note says what today's values would decide.
+  // BL-32 / BL-463a — the verdict is the one RECORDED when the supplier sent
+  // the answer. The findings are re-read under the rule now, so an answer
+  // accepted under the retired tolerance can disagree with it; the record wins
+  // on the tag and a note says what today's rule would decide.
   const drift = toleranceDrift(check, approval);
   /** @param {ToleranceFinding} f */
   const verdictOf = (f) => {
@@ -183,7 +191,7 @@ export const ToleranceTags = ({ check, uom, approval, testId }) => {
 };
 
 /**
- * BL-32 — whether today's CR-05 values would decide this answer differently
+ * BL-32 / BL-463a — whether today's rule would decide this answer differently
  * from what was recorded when it was sent. `null` when they agree.
  * @param {ToleranceCheck} check
  * @param {CallOffConfirmation['approval']} approval

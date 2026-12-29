@@ -16,12 +16,11 @@ const late = (days) => ({
 });
 /**
  * @param {number} days
- * @param {number} limit
  * @returns {CallOffWarning}
  */
-const early = (days, limit) => ({
+const early = (days) => ({
   kind: 'early',
-  detail: { callOffNumber: 'CO-1', eta: '2026-09-28', agreedDate: '2026-10-01', days, limit }
+  detail: { callOffNumber: 'CO-1', eta: '2026-09-28', agreedDate: '2026-10-01', days }
 });
 
 describe('BL-159 — call-off warning plurals', () => {
@@ -31,15 +30,15 @@ describe('BL-159 — call-off warning plurals', () => {
     expect(callOffWarningText(en, late(3))).toMatch(/late by 3 days$/);
   });
 
-  it('English: early by 1 day with an allowance of 2 days; early by 4 days with an allowance of 1 day', () => {
+  it('English: early by 1 day and early by 4 days, with no allowance (CLO-4 BR-06, BL-463a)', () => {
     const en = i18n.getFixedT('en');
-    expect(callOffWarningText(en, early(1, 2))).toMatch(/early by 1 day, allowance 2 days$/);
-    expect(callOffWarningText(en, early(4, 1))).toMatch(/early by 4 days, allowance 1 day$/);
+    expect(callOffWarningText(en, early(1))).toMatch(/early by 1 day$/);
+    expect(callOffWarningText(en, early(4))).toMatch(/early by 4 days$/);
   });
 
   it('Indonesian: one form for every count', () => {
     const id = i18n.getFixedT('id');
     expect(callOffWarningText(id, late(1))).toMatch(/terlambat 1 hari$/);
-    expect(callOffWarningText(id, early(4, 1))).toMatch(/lebih awal 4 hari, toleransi 1 hari$/);
+    expect(callOffWarningText(id, early(4))).toMatch(/lebih awal 4 hari$/);
   });
 });

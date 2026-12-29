@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest';
 /** @import { AsnForCallOffCheck } from './callOffRules' */
 import { asnCallOffWarnings, callOffWarnings, unlinkedCallOffWarning } from './callOffRules';
 
-const TOL = { overPct: 5, earlyDays: 0 };
-
 /** @type {CallOff} */
 const CALL_OFF = {
   id: 'co-t1',
@@ -85,19 +83,24 @@ const shipped = (asnNumber, qty, shipDate, status = 'Submitted') => ({
 /** @param {readonly { kind: string }[]} ws */
 const kinds = (ws) => ws.map((w) => w.kind);
 
-describe('BR-10 quantity (AC-05) — over by more than callOff.overPct warns, with the figures', () => {
-  it('fires: 1,100 against 1,000 is +10% over a 5% allowance', () => {
-    const ws = callOffWarnings(CALL_OFF, [], asnOf(1100), TOL);
+describe('BR-10 quantity (AC-05) — any quantity above the agreed one warns, with the figures (CLO-4 BR-06, BL-463a)', () => {
+  it('fires: 1,100 against 1,000 is +10% over, with no allowance', () => {
+    const ws = callOffWarnings(CALL_OFF, [], asnOf(1100));
     expect(ws).toEqual([
       {
         kind: 'qtyOver',
-        detail: { callOffNumber: 'CO-T-0001', shipped: 1100, agreed: 1000, pct: 10, limit: 5 }
+        detail: { callOffNumber: 'CO-T-0001', shipped: 1100, agreed: 1000, pct: 10 }
       }
     ]);
   });
 
-  it('passes: exactly +5% (1,050) is within the allowance', () => {
-    expect(callOffWarnings(CALL_OFF, [], asnOf(1050), TOL)).toEqual([]);
+  it('fires: 1,050 against 1,000 is +5% over — one unit is enough', () => {
+    expect(callOffWarnings(CALL_OFF, [], asnOf(1050))).toEqual([
+      {
+        kind: 'qtyOver',
+        detail: { callOffNumber: 'CO-T-0001', shipped: 1050, agreed: 1000, pct: 5 }
+      }
+    ]);
   });
 
   it('earlier shipped ASNs of the call-off count; a cancelled or draft one does not', () => {
@@ -106,22 +109,22 @@ describe('BR-10 quantity (AC-05) — over by more than callOff.overPct warns, wi
       shipped('ASN-2', 900, '2026-10-01', 'Cancelled'),
       shipped('ASN-3', 900, '2026-10-01', 'Draft')
     ];
-    const ws = callOffWarnings(CALL_OFF, earlier, asnOf(500), TOL);
+    const ws = callOffWarnings(CALL_OFF, earlier, asnOf(500));
     expect(ws.find((w) => w.kind === 'qtyOver')?.detail).toMatchObject({
       shipped: 1100,
       agreed: 1000,
       pct: 10
     });
     // Known-good: the same 500 after 400 shipped makes 900, under the 1,000 agreed.
-    expect(
-      callOffWarnings(CALL_OFF, [shipped('ASN-1', 400, '2026-10-01')], asnOf(500), TOL)
-    ).toEqual([]);
+    expect(callOffWarnings(CALL_OFF, [shipped('ASN-1', 400, '2026-10-01')], asnOf(500))).toEqual(
+      []
+    );
   });
 });
 
 describe('BR-10 quantity under — only once the ASN is marked final', () => {
   it('fires on the last ASN: 800 of 1,000', () => {
-    const ws = callOffWarnings(CALL_OFF, [], asnOf(800, '2026-10-10', { callOffFinal: true }), TOL);
+    const ws = callOffWarnings(CALL_OFF, [], asnOf(800, '2026-10-10', { callOffFinal: true }));
     expect(ws).toEqual([
       {
         kind: 'qtyUnder',
@@ -131,13 +134,13 @@ describe('BR-10 quantity under — only once the ASN is marked final', () => {
   });
 
   it('passes when the ASN is not final: a part delivery is not a mismatch', () => {
-    expect(callOffWarnings(CALL_OFF, [], asnOf(800), TOL)).toEqual([]);
+    expect(callOffWarnings(CALL_OFF, [], asnOf(800))).toEqual([]);
   });
 });
 
-describe('BR-10 date — later than the agreed date, or earlier than it minus callOff.earlyAllowanceDays', () => {
+describe('BR-10 date — any date that differs from the agreed date warns (CLO-4 BR-06, BL-463a)', () => {
   it('fires: an ETA 3 days after the agreed date is late', () => {
-    const ws = callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-13'), TOL);
+    const ws = callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-13'));
     expect(ws).toEqual([
       {
         kind: 'late',
@@ -147,14 +150,18 @@ describe('BR-10 date — later than the agreed date, or earlier than it minus ca
   });
 
   it('passes: an ETA on the agreed date', () => {
-    expect(callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-10'), TOL)).toEqual([]);
+    expect(callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-10'))).toEqual([]);
   });
 
-  it('early fires beyond the allowance and passes inside it', () => {
-    expect(kinds(callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-08'), TOL))).toEqual(['early']);
-    expect(
-      callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-08'), { overPct: 5, earlyDays: 2 })
-    ).toEqual([]);
+  it('early fires on any earlier date, with no allowance', () => {
+    const ws = callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-08'));
+    expect(ws).toEqual([
+      {
+        kind: 'early',
+        detail: { callOffNumber: 'CO-T-0001', eta: '2026-10-08', agreedDate: '2026-10-10', days: 2 }
+      }
+    ]);
+    expect(kinds(callOffWarnings(CALL_OFF, [], asnOf(1000, '2026-10-09')))).toEqual(['early']);
   });
 
   it('a second delivery is compared with the date of the delivery it fills', () => {
@@ -174,7 +181,7 @@ describe('BR-10 date — later than the agreed date, or earlier than it minus ca
     };
     const first = [shipped('ASN-1', 500, '2026-10-08')];
     // ETA 2026-10-15 fills the second delivery (20th): early by 5, not late by 5.
-    const ws = callOffWarnings(split, first, asnOf(500, '2026-10-15'), TOL);
+    const ws = callOffWarnings(split, first, asnOf(500, '2026-10-15'));
     expect(ws).toEqual([
       {
         kind: 'early',
@@ -182,8 +189,7 @@ describe('BR-10 date — later than the agreed date, or earlier than it minus ca
           callOffNumber: 'CO-T-0001',
           eta: '2026-10-15',
           agreedDate: '2026-10-20',
-          days: 5,
-          limit: 0
+          days: 5
         }
       }
     ]);
@@ -204,8 +210,8 @@ describe('edge case 5 — the agreed deliveries decide, not the original release
       }
     };
     // 1,200 against the original 1,000 would be +20%; against the agreed 1,200 it is exact.
-    expect(callOffWarnings(changed, [], asnOf(1200), TOL)).toEqual([]);
-    expect(callOffWarnings(changed, [], asnOf(1300), TOL)[0].detail).toMatchObject({
+    expect(callOffWarnings(changed, [], asnOf(1200))).toEqual([]);
+    expect(callOffWarnings(changed, [], asnOf(1300))[0].detail).toMatchObject({
       shipped: 1300,
       agreed: 1200
     });
@@ -221,8 +227,8 @@ describe('edge case 5 — the agreed deliveries decide, not the original release
       needDate: '2026-10-30',
       agreedDeliveries: [{ quantity: 1000, date: '2026-10-10' }]
     };
-    expect(callOffWarnings(reagreed, [], asnOf(1000, '2026-10-10'), TOL)).toEqual([]);
-    expect(kinds(callOffWarnings(reagreed, [], asnOf(1000, '2026-10-12'), TOL))).toEqual(['late']);
+    expect(callOffWarnings(reagreed, [], asnOf(1000, '2026-10-10'))).toEqual([]);
+    expect(kinds(callOffWarnings(reagreed, [], asnOf(1000, '2026-10-12')))).toEqual(['late']);
   });
 });
 
@@ -236,8 +242,7 @@ describe('BR-10 material — an ASN line that is not the call-off material', () 
           { materialCode: 'MAT-A', shippedQty: 1000 },
           { materialCode: 'MAT-B', shippedQty: 5 }
         ]
-      }),
-      TOL
+      })
     );
     expect(ws).toEqual([
       {
@@ -245,7 +250,7 @@ describe('BR-10 material — an ASN line that is not the call-off material', () 
         detail: { callOffNumber: 'CO-T-0001', materialCode: 'MAT-B', expectedMaterial: 'MAT-A' }
       }
     ]);
-    expect(callOffWarnings(CALL_OFF, [], asnOf(1000), TOL)).toEqual([]);
+    expect(callOffWarnings(CALL_OFF, [], asnOf(1000))).toEqual([]);
   });
 });
 
@@ -269,16 +274,16 @@ describe('BR-11 (AC-06) — an ASN naming no call-off on a PO line with an open 
 
   it('asnCallOffWarnings reads "open" from the projection: a delivered call-off is not offered', () => {
     expect(
-      kinds(asnCallOffWarnings(unlinked, [{ callOff: CALL_OFF, delivery: 'notDue' }], [], TOL))
+      kinds(asnCallOffWarnings(unlinked, [{ callOff: CALL_OFF, delivery: 'notDue' }], []))
     ).toEqual(['unlinked']);
     expect(
-      asnCallOffWarnings(unlinked, [{ callOff: CALL_OFF, delivery: 'deliveredOnTime' }], [], TOL)
+      asnCallOffWarnings(unlinked, [{ callOff: CALL_OFF, delivery: 'deliveredOnTime' }], [])
     ).toEqual([]);
   });
 
   it('a linked ASN is checked against its call-off, never for the unlinked warning', () => {
     expect(
-      kinds(asnCallOffWarnings(asnOf(1100), [{ callOff: CALL_OFF, delivery: 'notDue' }], [], TOL))
+      kinds(asnCallOffWarnings(asnOf(1100), [{ callOff: CALL_OFF, delivery: 'notDue' }], []))
     ).toEqual(['qtyOver']);
   });
 });

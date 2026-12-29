@@ -327,7 +327,7 @@ async function realIds() {
     // entity, so the entity is probeable through approve / reject.
     materialName: materialNameStore.all()[0]?.id ?? null,
     // BL-32 — `entityId` IS the setting key; every registry key exists from the start.
-    hubSetting: 'callOff.overPct',
+    hubSetting: 'invoice.standardPct',
     // BL-32 — `entityId` IS `<list>:<code>`; every starter code exists from the start.
     reasonCode: 'poAdjust:capacity',
     // REQ-E06-04 — `entityId` IS `<supplier>|<material>`; any assigned pair exists.
@@ -519,7 +519,7 @@ async function walk(entity, t) {
   if (entity === 'workingCalendar') return at('2026-09-09', 'Maintained');
   if (entity === 'eventCalendar') return at('CNY|2027-02-01', 'Maintained');
   if (entity === 'threePl') return at('tpl-sample-express', 'Maintained');
-  if (entity === 'hubSetting') return at('callOff.overPct', 'Maintained');
+  if (entity === 'hubSetting') return at('invoice.standardPct', 'Maintained');
   if (entity === 'reasonCode') return at('poAdjust:capacity', 'Maintained');
   if (entity === 'maxStock') return at('sup-007|PK-PETB-8801', 'Maintained');
   if (entity === 'warehouseDecision') return at('packaging|2026-10-12', 'Maintained');
@@ -982,11 +982,11 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
     const setRes = await svc.dispatch(buyerSeat('compliance'), {
       transitionId: 't_setting_set',
       entity: 'hubSetting',
-      entityId: 'callOff.overPct',
+      entityId: 'invoice.standardPct',
       payload: { value: 7, setBy: NO_PERSON }
     });
     expect(setRes.status, setRes.reason).toBe('done');
-    expect(settingValue('callOff.overPct')).toBe(7);
+    expect(settingValue('invoice.standardPct')).toBe(7);
     // BL-32 — the Hub administrator's lane (compliance) can still add a reason code.
     const rsnRes = await svc.dispatch(buyerSeat('compliance'), {
       transitionId: 't_reasoncode_set',

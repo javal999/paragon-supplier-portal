@@ -7,7 +7,7 @@
 //
 //   · A DEGENERATE SINGLE-STATE MACHINE. A rule value has no lifecycle — it has
 //     a LEDGER of changes. `Maintained` is the one state and nothing leaves it.
-//   · THE ENTITY IS THE KEY. `entityId` IS the setting key (`callOff.overPct`,
+//   · THE ENTITY IS THE KEY. `entityId` IS the setting key (`receipt.overPct`,
 //     `stale.override:sup-007|PK-PETB-8801`, …), so the value commanded and the
 //     value recorded cannot disagree and every audit event names it.
 //     `readState` answers `Maintained` for a key in the registry
