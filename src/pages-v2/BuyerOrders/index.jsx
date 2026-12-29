@@ -36,6 +36,7 @@ import { useRefusalText } from '@hooks/useRefusalText';
 import { ordersNow } from '../orders/PoCollaboration';
 import { formatDate } from '@lib/format';
 import { useOrdersWorklist } from './hooks/useOrdersWorklist';
+import { useMaterialMatcher } from '@components/ui-v2/MaterialSearch';
 import OrdersKpis from './components/OrdersKpis';
 import OrdersFilters from './components/OrdersFilters';
 import OrdersTable from './components/OrdersTable';
@@ -70,6 +71,8 @@ const BuyerOrdersList = () => {
 
   const ordersQuery = usePurchaseOrders();
   const suppliersQuery = useSuppliers();
+  // BL-473 — the search also reads each line's supplier-approved trade name.
+  const matchOf = useMaterialMatcher();
   const orders = ordersQuery.data?.items ?? [];
   // DRF-12 (BL-395) — the supplier filter, kept in the address like the tabs.
   const supplierFilter = searchParams.get('supplier') ?? '';
@@ -132,7 +135,8 @@ const BuyerOrdersList = () => {
     group,
     range,
     search,
-    supplier: supplierFilter
+    supplier: supplierFilter,
+    matchOf
   });
 
   // Primary gate is the PO read; the suppliers join is cosmetic and not gated.

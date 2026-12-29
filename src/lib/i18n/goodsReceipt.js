@@ -48,7 +48,7 @@ export const goodsReceiptEn = {
   'goodsReceipt.tab.rejected': 'Rejected',
   'goodsReceipt.tab.posted': 'Posted',
   // — Search / filters —
-  'goodsReceipt.search.placeholder': 'Search by GR, ASN, PO, or supplier...',
+  'goodsReceipt.search.placeholder': 'Search by GR, ASN, PO, supplier, material or trade name...',
   'goodsReceipt.filter.today': 'Today',
   'goodsReceipt.filter.week': 'This week',
   'goodsReceipt.filter.month': 'This month',
@@ -344,7 +344,8 @@ export const goodsReceiptId = {
   'goodsReceipt.tab.rejected': 'Ditolak',
   'goodsReceipt.tab.posted': 'Terkirim',
   // — Search / filters —
-  'goodsReceipt.search.placeholder': 'Cari berdasarkan GR, ASN, PO, atau pemasok...',
+  'goodsReceipt.search.placeholder':
+    'Cari berdasarkan GR, ASN, PO, pemasok, material, atau nama dagang...',
   'goodsReceipt.filter.today': 'Hari ini',
   'goodsReceipt.filter.week': 'Minggu ini',
   'goodsReceipt.filter.month': 'Bulan ini',
