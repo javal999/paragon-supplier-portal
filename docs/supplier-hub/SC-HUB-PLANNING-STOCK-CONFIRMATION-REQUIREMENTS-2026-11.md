@@ -35,7 +35,7 @@
 
 **Business rules.**
 - BR-01. Both Zone Liability and DA are published on Friday; Zone Liability is derived from the DA, so the 2 read the same publication. [MoM 11 Nov; Owner, 2026-11-18, Q-2]
-- BR-02. The confirmation is due by 23:59 WIB on the Wednesday after the Friday publication, on the hub working calendar. [Owner, 2026-11-18, Q-3, Q-4] **Amended 2026-12-29:** when PTI publishes twice in a week, the first publication sets the deadline. A second publication on Monday does not move it [Owner, 2026-12-29]. A later publication before the running deadline does not move it, and the first publication after that deadline starts a new round [Proposed].
+- BR-02. The confirmation is due by 23:59 WIB on the Wednesday after the Friday publication, on the hub working calendar. [Owner, 2026-11-18, Q-3, Q-4] **Amended 2026-12-29:** when PTI publishes twice in a week, the first publication sets the deadline. A second publication on Monday does not move it [Owner, 2026-12-29]. A later publication before the running deadline does not move it [Owner, 2026-12-29]. The first publication after that deadline starts a new round [Proposed].
 - BR-03. New stock data uses the Thursday 23:59 cutoff (REQ-E08-02 BR-14, BR-18); the DA page shows both deadlines. [Owner, 2026-11-18, Q-3] **Amended 2026-12-28:** the stock cutoff is Tuesday 23:59 WIB [Owner, 2026-12-28; CLO-6 BR-02].
 - BR-04. The DA page is the one-time confirmation surface. The first cycle is confirmed explicitly; later weeks carry the last confirmation forward; the supplier submits only a change. A week with no submit counts as unchanged and is recorded as "carried forward". [Owner, 2026-11-18, Q-5; amends REQ-E06-02 BR-09, BR-13 and REQ-E08-04 BR-11]
 - BR-05. The capacity (REQ-E08-04), PO response (REQ-E07-02) and Foresight (REQ-E06-02) records and their verbs stay underneath. A changed week writes the record; a carried-forward week writes no new record and keeps the last confirmed values in force. An approved, unchanged PO needs no new response; a changed PO reopens it (REQ-E07-02 BR-01). [Owner, 2026-11-18, Q-5] The shipping notice is included read-only from the first ASN. [Owner, 2026-11-18, BL-356]
@@ -68,7 +68,7 @@
 - AC-06. A raw material with a monthly Foresight cadence shows the Foresight item only in its publication week. [REQ-E06-01 BR-02; Q-3]
 - AC-07. The page lists the materials with a published DA, the due POs, the capacity groups and the feedstock rows. [BR-10]
 - AC-08. One tap on a page of 3 unconfirmed materials writes all 3 and then the week; one invalid row among them saves nothing for that row and names its cause. A material with feedstock left blank counts as confirmed. A draft sends no command. [Owner, 2026-12-18, approved as built].
-- AC-09. PTI publishes on Friday 8 January 2027 and again on Monday 11 January. The deadline stays Wednesday 13 January, 23:59 WIB, for the plan and for capacity. [BR-02; CLO-6 BR-01]
+- AC-09. PTI publishes on Friday 8 January 2027 and again on Monday 11 January. The deadline stays Wednesday 13 January, 23:59 WIB, for the plan. [BR-02] **Amended 2026-12-29:** capacity has no weekly deadline [Owner, 2026-12-29; CLO-6 BR-01].
 
 **Data and integration.** Weekly confirmation per supplier × week: publication date, deadlines, the carried-forward values, the changed fields and who changed them, links to the stock, capacity, PO response and Foresight records.
 

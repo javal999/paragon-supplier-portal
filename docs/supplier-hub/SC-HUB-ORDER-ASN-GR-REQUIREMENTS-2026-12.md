@@ -2,12 +2,12 @@
 
 | | |
 |---|---|
-| Version | 1.4, 2026-12-29 (OAG-2 BR-10 and OAG-3 BR-04: a rejected line stops counting as supply at the rejection). Previous: 1.3, 2026-12-29 (OAG-1 BR-06 and BR-08: a PO with one delivery closes after its receipt). Previous: 1.2, 2026-12-29 (OAG-1 BR-07: no call-off on a PO with one delivery). Previous: 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
-| Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
-| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Versions 1.1 to 1.4: the owner's answers of 2026-12-29 |
+| Version | 1.5, 2026-12-29 (OAG-6 BR-09 to BR-11: CFOT in 3 cases, and a note at BR-07). Previous: 1.4, 2026-12-29 (OAG-2 BR-10 and OAG-3 BR-04: a rejected line stops counting as supply at the rejection). Previous: 1.3, 2026-12-29 (OAG-1 BR-06 and BR-08: a PO with one delivery closes after its receipt). Previous: 1.2, 2026-12-29 (OAG-1 BR-07: no call-off on a PO with one delivery). Previous: 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
+| Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. The backlog holds the build status (BL-472 to BL-480 and BL-485) |
+| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Versions 1.1 to 1.5: the owner's answers of 2026-12-29 |
 | Covers | OAG-1 to OAG-7. Amends REQ-E07-01, REQ-E07-02, REQ-E07-04, REQ-E07-06, REQ-E10-01, CR-10 and AIB-1 |
 | Not covered | The call-off notes of the same meeting. They are in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6) |
-| Build | The portal follows as separate work, BACKLOG BL-472 to BL-480 |
+| Build | The portal follows as separate work, BACKLOG BL-472 to BL-480 and BL-485 |
 
 ## 1. The meeting's notes
 
@@ -94,8 +94,11 @@
 - BR-04. A quantity confirmed for an earlier date counts. A quantity above the request does not raise CFOT above 100%. A call-off still inside its confirmation deadline is left out. [Proposed]
 - BR-05. A PO with one delivery uses the same formula on the PO: confirmed for the requested date ÷ ordered. [Proposed]
 - BR-06. A supplier's CFOT is weighted by quantity over the call-offs and POs whose requested date falls in the period. [Proposed]
-- BR-07. The supplier's latest answer counts, also while it waits for PTI. An answer that PTI sent back does not count. When PTI accepts a later date, the request does not change, so that quantity counts 0. When PTI itself changes the request, the new date is the requested date. [Proposed]
+- BR-07. The supplier's latest answer counts, also while it waits for PTI. An answer that PTI sent back does not count. When PTI accepts a later date, the request does not change, so that quantity counts 0. When PTI itself changes the request, the new date is the requested date. [Proposed] **Amended 2026-12-29:** BR-09 and BR-10 are the exceptions. [Owner, 2026-12-29]
 - BR-08. A rejected or closed PO line stays in the calculation: its ordered quantity is requested, and 0 is confirmed. [Proposed]
+- BR-09. PTI asks for a delay because the LTP dropped (DRC-5). Until the supplier answers, the earlier confirmation counts against the old need date. This holds also after the answer deadline. [Owner, 2026-12-29]
+- BR-10. PTI returns a counter-offer on a PO. The PO is left out until the new answer deadline. After that deadline it counts 0, until the supplier answers. [Owner, 2026-12-29]
+- BR-11. The hub confirms a PO On Hold call-off itself. That confirmation is left out. When PTI changes the call-off later, it counts like any other call-off. [Owner, 2026-12-29] While a delay of BR-09 waits on such a call-off, the call-off is left out [Proposed].
 - AC-01. Requested 10,000 on 12 January. Confirmed 8,000 for 12 January and 2,000 for 19 January: 80%. Confirmed 10,000 for 19 January: 0%. [BR-01]
 - AC-02. Confirmed in full and delivered late: CFOT 100%, and OTIF counts 0. [BR-01, BR-03]
 
