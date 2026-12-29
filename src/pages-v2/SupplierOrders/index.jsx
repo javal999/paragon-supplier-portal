@@ -30,7 +30,7 @@ import { ordersNow } from '../orders/PoCollaboration';
 import { useActiveReasonCodes, useReasonLabel } from '../admin/reasonCodeDisplay';
 import { seedConfirmQty } from '../orders/poConfirmModel';
 import { createAsnHref, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
-/** @import { AdjustDraft, PanelMode, TabKey } from './const' */
+/** @import { AdjustDraft, PanelMode, RejectDraft, TabKey } from './const' */
 import { ACTION_STATUSES, COMPLETED_STATUSES, PROGRESS_STATUSES } from './const';
 import { filterByTab, fmtDate, readPanelDrafts } from './utils';
 import { usePoCommands } from './hooks/usePoCommands';
@@ -128,6 +128,7 @@ const SupplierOrdersList = () => {
   const [notes, setNotes] = useState('');
   const [confirmedAt, setConfirmedAt] = useState(/** @type {string} */ (''));
   const [adjustDrafts, setAdjustDrafts] = useState(/** @type {Record<string, AdjustDraft>} */ ({}));
+  const [rejectDrafts, setRejectDrafts] = useState(/** @type {Record<string, RejectDraft>} */ ({}));
   const [rejectCauses, setRejectCauses] = useState(/** @type {PoRejectionCause[]} */ ([]));
   const [responseComment, setResponseComment] = useState('');
   const [completionDate, setCompletionDate] = useState('');
@@ -136,16 +137,17 @@ const SupplierOrdersList = () => {
   // above the early returns because the commands hook needs them.
   const {
     lineReads,
-    qtysRead,
     lineBounds,
-    allBoundsOk,
     allQtysOk,
+    confirmQuantities,
+    rejectedLines,
+    rejectAll,
     adjustLines,
     adjustReady,
     totalConfirmedQty,
     hasQtyChange,
     hasDateChange
-  } = readPanelDrafts(selected, confirmedQtyRaws, adjustDrafts, deliveryDate);
+  } = readPanelDrafts(selected, confirmedQtyRaws, adjustDrafts, deliveryDate, rejectDrafts);
   const {
     confirmMutation,
     acknowledgeMutation,
@@ -159,8 +161,9 @@ const SupplierOrdersList = () => {
     acknowledgeOrder
   } = usePoCommands({
     selected,
-    qtysRead,
-    allBoundsOk,
+    confirmQuantities,
+    allQtysOk,
+    rejectedLines,
     deliveryDate,
     notes,
     setConfirmedAt,
@@ -364,6 +367,9 @@ const SupplierOrdersList = () => {
         ])
       )
     );
+    setRejectDrafts(
+      Object.fromEntries(po.lineItems.map((li) => [li.id, { on: false, reasonCode: '', note: '' }]))
+    );
     setRejectCauses([]);
     setResponseComment('');
     setCompletionDate(po.shippingNotice?.expectedCompletionDate ?? '');
@@ -381,8 +387,29 @@ const SupplierOrdersList = () => {
    * @param {string} lineId
    * @param {Partial<AdjustDraft>} patch
    */
-  const updateDraft = (lineId, patch) =>
+  const updateDraft = (lineId, patch) => {
     setAdjustDrafts((prev) => ({ ...prev, [lineId]: { ...prev[lineId], ...patch } }));
+    // BL-478 — a line answers one way: adjusting it clears Cannot supply.
+    if (patch.on === true) {
+      setRejectDrafts((prev) =>
+        prev[lineId] ? { ...prev, [lineId]: { ...prev[lineId], on: false } } : prev
+      );
+    }
+  };
+
+  /**
+   * @param {string} lineId
+   * @param {Partial<RejectDraft>} patch
+   */
+  const updateRejectDraft = (lineId, patch) => {
+    setRejectDrafts((prev) => ({ ...prev, [lineId]: { ...prev[lineId], ...patch } }));
+    // A line answers one way: Cannot supply clears its counter-offer draft.
+    if (patch.on === true) {
+      setAdjustDrafts((prev) =>
+        prev[lineId] ? { ...prev, [lineId]: { ...prev[lineId], on: false } } : prev
+      );
+    }
+  };
 
   /**
    * IA-S01 — open the Create-ASN wizard on Shipments & ASN, started for this
@@ -633,12 +660,18 @@ const SupplierOrdersList = () => {
             />
 
             <LineItemsSection
-              selected={selected}
+              selected={selectedLive ?? selected}
               effectivePanelMode={effectivePanelMode}
               confirmedQtyRaws={confirmedQtyRaws}
               setConfirmedQtyRaws={setConfirmedQtyRaws}
               lineReads={lineReads}
               lineBounds={lineBounds}
+              rejectDrafts={rejectDrafts}
+              updateRejectDraft={updateRejectDraft}
+              rejectedLines={rejectedLines}
+              rejectAll={rejectAll}
+              adjustReasons={adjustReasons}
+              reasonLabel={reasonLabel}
               t={t}
             />
 
@@ -656,10 +689,14 @@ const SupplierOrdersList = () => {
 
             {effectivePanelMode === 'adjusting' && (
               <AdjustForm
-                selected={selected}
+                selected={selectedLive ?? selected}
                 adjustDrafts={adjustDrafts}
                 adjustLines={adjustLines}
                 updateDraft={updateDraft}
+                rejectDrafts={rejectDrafts}
+                updateRejectDraft={updateRejectDraft}
+                rejectedLines={rejectedLines}
+                rejectAll={rejectAll}
                 adjustReasons={adjustReasons}
                 reasonLabel={reasonLabel}
                 responseComment={responseComment}

@@ -10,7 +10,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { POStatus } from '../types';
-/** @import { PurchaseOrder, PoLineResponse, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType } from '../types' */
+/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType } from '../types' */
 /** @import { GoodsReceipt, GRStatus, Disposition, InspectionResult, ReceiptDiscrepancyStatus } from '@data/mockGoodsReceipts' */
 import { receiptDiscrepancyStore } from './stores/receiptDiscrepancyStore';
 import { inboundAcknowledgmentStore } from './stores/inboundAcknowledgmentStore';
@@ -19,6 +19,7 @@ import { supplierDocumentStore } from './stores/supplierDocumentStore';
 import { supplierApplicationStore } from './stores/supplierApplicationStore';
 import { VENDOR_BEARING_REQUEST_TYPE } from '../../transitions/flows/supplierApplication.flow';
 import { NO_PERSON } from '@context/noPerson';
+import { nextFreeSequence } from '../../transitions/shipmentNotice';
 /** @import { RFQ, RFQStatus, RFQCategory } from '@data/mockRfqs' */
 /** @import { Quotation, QuotationStatus } from '@data/mockQuotations' */
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
@@ -377,19 +378,44 @@ const purchaseOrderTarget = {
      * @returns {string | undefined}
      */
     const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    /** @type {Map<string, PoLineRejection>} */
+    const rejections = new Map();
+    if (Array.isArray(payload.rejectedLines)) {
+      for (const raw of payload.rejectedLines) {
+        if (!raw || typeof raw !== 'object') continue;
+        const entry = /** @type {Record<string, unknown>} */ (raw);
+        const lineId = typeof entry.lineId === 'string' ? entry.lineId : null;
+        const reasonCode = typeof entry.reasonCode === 'string' ? entry.reasonCode : null;
+        if (!lineId || !reasonCode) continue;
+        const note = text(entry.note);
+        rejections.set(lineId, {
+          reasonCode,
+          ...(note ? { note } : {}),
+          rejectedAt: now
+        });
+      }
+    }
     purchaseOrderStore.update(id, (po) => {
       const from = po.status;
       /** @type {PurchaseOrder} */
       const next = { ...po, status: /** @type {POStatus} */ (toState) };
 
       // Approve (t_po_confirm): confirmed quantities + the confirmed date.
+      // BL-478 — a rejected line keeps qty 0 and stores its rejection; every
+      // earlier rejection is replaced by this answer.
       const qtys = payload.confirmedQuantities;
       if (Array.isArray(qtys)) {
-        next.lineItems = po.lineItems.map((li, i) =>
-          typeof qtys[i] === 'number'
-            ? { ...li, confirmedQty: /** @type {number} */ (qtys[i]) }
-            : li
-        );
+        next.lineItems = po.lineItems.map((li, i) => {
+          const { rejection: _old, ...clean } = li;
+          const rejection = rejections.get(li.id);
+          if (rejection) return { ...clean, confirmedQty: 0, rejection };
+          return {
+            ...clean,
+            ...(typeof qtys[i] === 'number'
+              ? { confirmedQty: /** @type {number} */ (qtys[i]) }
+              : {})
+          };
+        });
         const date = text(payload.confirmedDeliveryDate);
         if (date) next.confirmedDeliveryDate = date;
         next.response = {
@@ -401,7 +427,14 @@ const purchaseOrderTarget = {
       }
 
       // Adjust (t_po_adjust): the per-line counter-offer record.
+      // BL-478 — a rejected line is stored on the line, separately from the
+      // counter-offer lines; earlier rejections are replaced.
       if (Array.isArray(payload.lineResponses)) {
+        next.lineItems = po.lineItems.map((li) => {
+          const { rejection: _old, ...clean } = li;
+          const rejection = rejections.get(li.id);
+          return rejection ? { ...clean, confirmedQty: 0, rejection } : clean;
+        });
         next.response = {
           option: 'adjust',
           respondedAt: now,
@@ -430,8 +463,11 @@ const purchaseOrderTarget = {
       if (from === POStatus.ADJUSTED && po.response) {
         if (toState === POStatus.CONFIRMED) {
           // t_po_accept_counter — the PO stands at the counter-offer.
+          // BL-478 — a rejected line is not filled with the ordered quantity:
+          // it keeps confirmedQty 0 and the waiting rejection.
           const byLine = new Map((po.response.lines ?? []).map((l) => [l.lineId, l]));
           next.lineItems = po.lineItems.map((li) => {
+            if (li.rejection) return { ...li };
             const counter = byLine.get(li.id);
             return { ...li, confirmedQty: counter ? counter.counterQty : li.quantity };
           });
@@ -440,6 +476,9 @@ const purchaseOrderTarget = {
           next.response = { ...po.response, review: { decision: 'accepted', reviewedAt: now } };
         } else if (toState === POStatus.SENT) {
           // t_po_reject_counter — reopened; the deadline counts again from now.
+          // BL-478 — the earlier line rejection is no longer in force: every
+          // line is answered again.
+          next.lineItems = po.lineItems.map(({ rejection: _dropped, ...li }) => li);
           next.response = {
             ...po.response,
             review: { decision: 'rejected', comment: text(payload.reviewComment), reviewedAt: now }
@@ -629,6 +668,43 @@ const shelfLifeEventFor = (transitionId, current, lines, eta, payload, scope) =>
 const threePlFromPayload = (payload, stored) =>
   Object.prototype.hasOwnProperty.call(payload, 'threePlId') ? nonBlank(payload.threePlId) : stored;
 
+/**
+ * BL-474 — the next ZWME021 sequence for a supplier: the highest its ASNs have
+ * ever used (Cancelled counts), plus one. A caller-supplied sequence is never
+ * read; the hub assigns it itself.
+ * @param {string} supplierId
+ * @returns {string}
+ */
+const nextAsnSequence = (supplierId) => {
+  const fromRecords =
+    Number(nextFreeSequence(asnStore.all().filter((a) => a.supplierId === supplierId))) - 1;
+  const highest = Math.max(fromRecords, asnStore.sequenceHighWater(supplierId));
+  return String(highest + 1);
+};
+
+/**
+ * BL-474 — the sequence the ASN carries after this transition, or undefined
+ * when the record must carry none. Assigned when the ASN is submitted (or a
+ * shelf-life exception is requested); kept when it moves from Awaiting exception
+ * to Submitted (and on cancel / ETA change); cleared when it returns to Draft.
+ * @param {string | undefined} transitionId
+ * @param {ASN | undefined} current
+ * @returns {string | undefined}
+ */
+const hubAssignedSequence = (transitionId, current) => {
+  if (!current) return undefined;
+  if (transitionId === 't_asn_submit' || transitionId === 't_asn_request_exception') {
+    return nextAsnSequence(current.supplierId);
+  }
+  if (transitionId === 't_asn_approve_exception') {
+    return nonBlank(current.sequence) ?? nextAsnSequence(current.supplierId);
+  }
+  if (transitionId === 't_asn_reject_exception') {
+    return undefined;
+  }
+  return current.sequence;
+};
+
 /** @type {CommandTarget} */
 const advanceShipNoticeTarget = {
   readState: (id) => asnStore.get(id)?.status ?? null,
@@ -651,6 +727,10 @@ const advanceShipNoticeTarget = {
       return;
     }
     const current = asnStore.get(id);
+    const assignedSequence = hubAssignedSequence(transitionId, current);
+    if (current && assignedSequence !== undefined) {
+      asnStore.noteSequence(current.supplierId, assignedSequence);
+    }
     const shipDate = nonBlank(payload.shipDate) ?? current?.shipDate;
     if (toState === 'Submitted' && current) {
       recordShipmentStarted(current.asnNumber, current.poReference, shipDate);
@@ -673,33 +753,38 @@ const advanceShipNoticeTarget = {
     // empty value (the carrier typed by name instead) clears it; one that says
     // nothing keeps the draft's.
     const threePlId = threePlFromPayload(payload, current?.threePlId);
-    asnStore.update(id, ({ threePlId: _stored, callOffFinal: storedFinal, ...a }) => ({
-      ...a,
-      ...(threePlId ? { threePlId } : {}),
-      status: /** @type {AsnStatus} */ (toState),
-      carrier: typeof payload.carrier === 'string' && payload.carrier ? payload.carrier : a.carrier,
-      trackingNumber:
-        typeof payload.trackingNumber === 'string' && payload.trackingNumber
-          ? payload.trackingNumber
-          : a.trackingNumber,
-      eta: typeof payload.eta === 'string' && payload.eta ? payload.eta : a.eta,
-      // AIB-1 BR-03 / BR-04 — the sequence and the Surat Jalan (External ID)
-      // the submission carried; a payload that says nothing keeps the draft's.
-      ...(nonBlank(payload.sequence) ? { sequence: nonBlank(payload.sequence) } : {}),
-      ...(nonBlank(payload.externalId) ? { externalId: nonBlank(payload.externalId) } : {}),
-      ...(shipDate ? { shipDate } : {}),
-      ...(nonBlank(payload.packingListFile)
-        ? { packingListFile: nonBlank(payload.packingListFile) }
-        : {}),
-      ...(nonBlank(payload.overShipReason)
-        ? { overShipReason: nonBlank(payload.overShipReason) }
-        : {}),
-      ...callOffFinalFrom(payload, storedFinal),
-      lineItems: entered
-        ? mergeAsnLines(a.lineItems, entered, findPoByNumber(a.poReference))
-        : a.lineItems,
-      ...(event ? { shelfLifeException: [...(a.shelfLifeException ?? []), event] } : {})
-    }));
+    asnStore.update(
+      id,
+      ({ threePlId: _stored, callOffFinal: storedFinal, sequence: _storedSeq, ...a }) => ({
+        ...a,
+        ...(threePlId ? { threePlId } : {}),
+        ...(assignedSequence !== undefined ? { sequence: assignedSequence } : {}),
+        status: /** @type {AsnStatus} */ (toState),
+        carrier:
+          typeof payload.carrier === 'string' && payload.carrier ? payload.carrier : a.carrier,
+        trackingNumber:
+          typeof payload.trackingNumber === 'string' && payload.trackingNumber
+            ? payload.trackingNumber
+            : a.trackingNumber,
+        eta: typeof payload.eta === 'string' && payload.eta ? payload.eta : a.eta,
+        // AIB-1 BR-04 — the Surat Jalan (External ID) the submission carried; a
+        // payload that says nothing keeps the draft's. (BL-474: the sequence is
+        // assigned by the hub above and ignores any caller-sent value.)
+        ...(nonBlank(payload.externalId) ? { externalId: nonBlank(payload.externalId) } : {}),
+        ...(shipDate ? { shipDate } : {}),
+        ...(nonBlank(payload.packingListFile)
+          ? { packingListFile: nonBlank(payload.packingListFile) }
+          : {}),
+        ...(nonBlank(payload.overShipReason)
+          ? { overShipReason: nonBlank(payload.overShipReason) }
+          : {}),
+        ...callOffFinalFrom(payload, storedFinal),
+        lineItems: entered
+          ? mergeAsnLines(a.lineItems, entered, findPoByNumber(a.poReference))
+          : a.lineItems,
+        ...(event ? { shelfLifeException: [...(a.shelfLifeException ?? []), event] } : {})
+      })
+    );
     // MR-6 BR-12 — the call-off warnings the supplier was shown, kept on the
     // submitted ASN for the record. Computed here from the merged record by the
     // same rule the form shows (so a payload cannot choose them); never a block.
@@ -763,9 +848,9 @@ const advanceShipNoticeTarget = {
       ...(nonBlank(payload.threePlId) ? { threePlId: nonBlank(payload.threePlId) } : {}),
       trackingNumber: typeof payload.trackingNumber === 'string' ? payload.trackingNumber : '',
       eta: typeof payload.eta === 'string' ? payload.eta : '',
-      // AIB-1 BR-03 / BR-04 — the supplier enters the sequence and the SJ; a
-      // draft may still be missing them (the quick "Create ASN" action).
-      ...(nonBlank(payload.sequence) ? { sequence: nonBlank(payload.sequence) } : {}),
+      // AIB-1 BR-04 — the SJ stays typed by the supplier; the sequence is
+      // assigned by the hub at submit (BL-474), so a draft carries none and a
+      // caller-sent sequence is ignored.
       ...(nonBlank(payload.externalId) ? { externalId: nonBlank(payload.externalId) } : {}),
       details: {
         originCity: po?.supplierName ?? '',
@@ -872,6 +957,13 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       // BL-140 — a value-limit line is bounded by this call-off (CR-04).
       callOff
     });
+    if (refusal === 'lineRejected') {
+      const item = po.lineItems.find((li) => li.materialCode === line.materialCode);
+      return {
+        ok: false,
+        reason: `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier and is waiting for Procurement`
+      };
+    }
     if (refusal === 'overOpen') {
       return {
         ok: false,
@@ -949,14 +1041,16 @@ const asnSubmissionRead = (asn, payload, waive) => {
 };
 
 // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules, checked on the
-// draft merged with what the submission adds. One sequence = one ASN (AIB-D1),
-// so the supplier's OTHER non-cancelled ASNs are the peers a sequence may not
-// already belong to.
+// draft merged with what the submission adds. BL-474 — the hub assigns the
+// sequence at submit, so the policy judges the number the hub will assign, not
+// a missing one (and ignores any value a caller sent). One sequence = one ASN
+// (AIB-D1), so the supplier's OTHER non-cancelled ASNs are the peers a sequence
+// may not already belong to.
 bindPolicyHook(POLICY_HOOKS.ASN_SEQUENCE_RULES, ({ entityId, payload }) => {
   const asn = asnStore.get(entityId);
   if (!asn) return { ok: false, reason: 'entity missing' };
   const read = asnSubmissionRead(asn, payload, false);
-  const sequence = nonBlank(payload.sequence) ?? asn.sequence;
+  const sequence = nextAsnSequence(asn.supplierId);
   const externalId = nonBlank(payload.externalId) ?? asn.externalId;
   const seqRead = asnSequenceRead({
     sequence,
@@ -1823,6 +1917,15 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_LINE_VALID, ({ payload }) => {
       reason: `PO ${/** @type {PurchaseOrder} */ (po).poNumber} is not approved and open (${/** @type {PurchaseOrder} */ (po).status})`
     };
   if (refusal === 'lineNotFound') return { ok: false, reason: 'PO line not found' };
+  if (refusal === 'lineRejected') {
+    const line = /** @type {PurchaseOrder} */ (po).lineItems.find(
+      (li) => li.id === payload.poLineId
+    );
+    return {
+      ok: false,
+      reason: `PO line ${String(payload.poLineId)} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`
+    };
+  }
   if (!isPositiveQty(payload.quantity))
     return { ok: false, reason: 'quantity must be greater than zero' };
   if (!isCallOffDate(payload.needDate))

@@ -11,9 +11,16 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @typedef {import('./purchaseOrder').CounterOfferRefusal} CounterOfferRefusal */
+/** @typedef {import('./purchaseOrder').LineRejectionRefusal} LineRejectionRefusal */
 
 export { bindPolicyHook, resolvePolicyHook } from './bindings';
-export { confirmedQtyWithinBounds, isIsoDate, counterOfferRefusal } from './purchaseOrder';
+export {
+  confirmedQtyWithinBounds,
+  isIsoDate,
+  counterOfferRefusal,
+  lineRejectionRefusal,
+  rejectedLinesRefusal
+} from './purchaseOrder';
 import './rollups';
 import './sourcing';
 import './governance';

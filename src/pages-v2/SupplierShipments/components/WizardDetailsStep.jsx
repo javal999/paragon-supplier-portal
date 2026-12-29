@@ -14,9 +14,9 @@ import AsnLinesEditor from './AsnLinesEditor';
 /**
  * Wizard step 2 — logistics (carrier, tracking, ship date, ETA), the shipped
  * lines through the shared line editor, packaging, and documents and notes.
- * `sequencesInUse`:  UCX-P3 — the sequences the supplier's live ASNs hold, named
- * in the visible hint under **Sequence**.
- * @type {React.FC<{ form: AsnForm; updateForm: (patch: Partial<AsnForm>) => void; onLineChange: (materialCode: string, patch: Partial<LineEntry>) => void; wizardOpenLines: readonly OpenLine[]; wizardRead: AsnLinesRead; declaredBatches: Readonly<Record<string, readonly AvailableBatch[]>>; callOff?: Pick<CallOff, 'materialCode' | 'quantity'>; sequencesInUse?: readonly string[] }>}
+ * BL-474 — the hub assigns the sequence at submit, so the form shows only
+ * "Assigned when you submit", never a sequence input or a list of numbers in use.
+ * @type {React.FC<{ form: AsnForm; updateForm: (patch: Partial<AsnForm>) => void; onLineChange: (materialCode: string, patch: Partial<LineEntry>) => void; wizardOpenLines: readonly OpenLine[]; wizardRead: AsnLinesRead; declaredBatches: Readonly<Record<string, readonly AvailableBatch[]>>; callOff?: Pick<CallOff, 'materialCode' | 'quantity'> }>}
  */
 const WizardDetailsStep = ({
   form,
@@ -25,13 +25,13 @@ const WizardDetailsStep = ({
   wizardOpenLines,
   wizardRead,
   declaredBatches,
-  callOff,
-  sequencesInUse = []
+  callOff
 }) => {
   const { t } = useTranslation();
   // UCX-P3 (BL-364) / UCX-F8, UCX-F32 — ONE list and ONE message: logistics,
-  // the inbound identity and each line's batch, so a blocked Next names every
-  // gap at once (the two messages this replaces named one group each).
+  // the Surat Jalan and each line's batch, so a blocked Next names every gap at
+  // once (the two messages this replaces named one group each). BL-474 — the
+  // sequence is assigned by the hub at submit, so it is not asked here.
   const missing = missingDeliveryFields(form, wizardRead);
   const etaBeforeShip = missing.includes('etaBeforeShip');
   /** A field's own label, without the required marker. @type {Record<string, () => string>} */
@@ -40,7 +40,6 @@ const WizardDetailsStep = ({
     tracking: () => t('fc.asn.trackingOrVehicle'),
     shipDate: () => t('supplierShipments.wizard.details.field.shipDate').replace(/\s*\*$/, ''),
     eta: () => t('supplierShipments.wizard.details.field.eta').replace(/\s*\*$/, ''),
-    sequence: () => t('fc.asn.sequence'),
     externalId: () => t('fc.asn.externalId')
   };
   /**
@@ -108,32 +107,15 @@ const WizardDetailsStep = ({
               />
             </label>
           </div>
-          {/* AIB-1 BR-03 / BR-04 (BL-348) — the ZWME021 sequence and the Surat
-              Jalan (the External ID). Both are required before submit; the
-              sequence rules are checked over the entered lines below.
-              UCX-P3 — the prefilled next free number is explained by a VISIBLE
-              hint, never an (i) tip on a form field (UCX-D30; TL-D4). */}
+          {/* AIB-1 BR-04 (BL-348) — the Surat Jalan (the External ID) stays
+              required. BL-474 — the hub assigns the ZWME021 sequence at submit;
+              the supplier sees only the notice, never an input or a list of
+              numbers in use. */}
           <div>
-            <label className={`${labelClass} after:content-['_*']`} htmlFor="asn-wizard-sequence">
-              {t('fc.asn.sequence')}
-            </label>
-            <input
-              id="asn-wizard-sequence"
-              aria-required="true"
-              type="text"
-              inputMode="numeric"
-              value={form.sequence}
-              onChange={(e) => updateForm({ sequence: e.target.value })}
-              className={inputClass}
-            />
-            <p className="mt-1 text-xs text-text-tertiary" data-testid="asn-wizard-sequence-hint">
-              {t('fc.asn.sequence.hint')}
+            <div className={labelClass}>{t('fc.asn.sequence')}</div>
+            <p className="text-sm text-text-primary" data-testid="asn-wizard-sequence-assigned">
+              {t('fc.asn.sequence.assigned')}
             </p>
-            {sequencesInUse.length > 0 ? (
-              <p className="text-xs text-text-tertiary" data-testid="asn-wizard-sequence-in-use">
-                {t('fc.asn.sequence.inUse', { sequences: sequencesInUse.join(', ') })}
-              </p>
-            ) : null}
           </div>
           <div>
             <label
@@ -167,15 +149,6 @@ const WizardDetailsStep = ({
               : ''}
             {named.length > 0 && etaBeforeShip ? ' ' : ''}
             {etaBeforeShip ? t('supplierShipments.wizard.details.etaBeforeShip') : ''}
-          </p>
-        ) : null}
-        {/* A sequence another ASN already holds (AIB-D1: one sequence = one ASN). */}
-        {wizardRead.sequenceRead?.alreadyUsedBy ? (
-          <p className="text-xs text-danger" role="alert" data-testid="asn-wizard-sequence-used">
-            {t('fc.asn.sequence.used', {
-              sequence: String(form.sequence ?? '').trim(),
-              asnNumber: wizardRead.sequenceRead?.alreadyUsedBy
-            })}
           </p>
         ) : null}
       </FormSection>

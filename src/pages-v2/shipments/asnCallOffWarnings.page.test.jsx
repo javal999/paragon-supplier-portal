@@ -58,8 +58,8 @@ describe('supplier — the call-off warnings before submit (MR-6 BR-10, BR-12)',
     fireEvent.change(screen.getByLabelText('Estimated arrival *'), {
       target: { value: needDate() }
     });
-    // AIB-1 BR-03 / BR-04 (BL-348) — required before step 2 can advance.
-    fireEvent.change(screen.getByLabelText('Sequence'), { target: { value: '34' } });
+    // AIB-1 BR-04 (BL-348) — required before step 2 can advance. BL-474 — the
+    // hub assigns the sequence at submit; the supplier types the Surat Jalan.
     fireEvent.change(screen.getByLabelText('Surat Jalan (External ID)'), {
       target: { value: 'SJ-TEST-34' }
     });
@@ -104,8 +104,8 @@ describe('supplier — the call-off warnings before submit (MR-6 BR-10, BR-12)',
     fireEvent.change(screen.getByLabelText('Estimated arrival *'), {
       target: { value: needDate() }
     });
-    // AIB-1 BR-03 / BR-04 (BL-348) — required before step 2 can advance.
-    fireEvent.change(screen.getByLabelText('Sequence'), { target: { value: '34' } });
+    // AIB-1 BR-04 (BL-348) — required before step 2 can advance. BL-474 — the
+    // hub assigns the sequence at submit; the supplier types the Surat Jalan.
     fireEvent.change(screen.getByLabelText('Surat Jalan (External ID)'), {
       target: { value: 'SJ-TEST-34' }
     });
@@ -175,8 +175,8 @@ describe('planner — "Mismatch" with the current figures, and "not in declared 
         carrier: 'Sample Courier',
         trackingNumber: 'B 1 XY',
         eta: needDate(),
-        // AIB-1 BR-03 / BR-04 (BL-348).
-        sequence: '34',
+        // AIB-1 BR-04 (BL-348) — the Surat Jalan; BL-474 — the hub assigns the
+        // sequence at submit.
         externalId: 'SJ-TEST-34'
       }
     });

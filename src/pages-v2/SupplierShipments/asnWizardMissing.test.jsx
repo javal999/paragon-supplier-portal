@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { screen, fireEvent, within } from '@testing-library/react';
+import { describe, it, expect } from 'vitest';
+import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '@test/test-utils';
 import '@lib/i18n';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
@@ -13,8 +13,9 @@ import WizardDetailsStep from './components/WizardDetailsStep';
 // form did not mark; and the ship date opened on 2026-04-07.
 //
 // UCX-P3 (BL-364) — the details step names EVERY missing field in ONE message
-// (UCX-F8, UCX-F32), marks the batch column required, and explains Sequence and
-// Surat Jalan with visible hints (UCX-D30: no (i) tip on a form field).
+// (UCX-F8, UCX-F32), marks the batch column required, and explains Surat Jalan
+// with a visible hint (UCX-D30: no (i) tip on a form field).
+// BL-474 — the hub assigns the sequence at submit; the form shows the notice.
 
 const MATERIAL = 'PK-PETB-8801';
 
@@ -55,7 +56,7 @@ const readOf = (sequenceRead = null) => ({
 /**
  * @param {import('./const').AsnForm} f
  * @param {any} [read]
- * @param {{ sequencesInUse?: readonly string[]; updateForm?: (p: Partial<import('./const').AsnForm>) => void; withLine?: boolean }} [opts]
+ * @param {{ updateForm?: (p: Partial<import('./const').AsnForm>) => void; withLine?: boolean }} [opts]
  */
 const renderStep = (f, read = readOf(), opts = {}) =>
   renderWithProviders(
@@ -66,7 +67,6 @@ const renderStep = (f, read = readOf(), opts = {}) =>
       wizardOpenLines={opts.withLine === false ? [] : open}
       wizardRead={read}
       declaredBatches={{}}
-      sequencesInUse={opts.sequencesInUse ?? []}
     />
   );
 
@@ -85,7 +85,6 @@ describe('ASN wizard step 2 says what blocks Next (BL-303)', () => {
       carrier: 'Sample Express',
       eta: '2026-09-28',
       shipDate: '2026-09-25',
-      sequence: '4',
       externalId: 'SJ-1'
     });
     expect(missingLogistics(f)).toEqual(['tracking']);
@@ -109,7 +108,6 @@ describe('ASN wizard step 2 says what blocks Next (BL-303)', () => {
       trackingNumber: 'TRK-1',
       shipDate: '2026-09-25',
       eta: '2026-09-20',
-      sequence: '4',
       externalId: 'SJ-1'
     });
     expect(missingLogistics(f)).toEqual(['etaBeforeShip']);
@@ -125,7 +123,6 @@ describe('ASN wizard step 2 says what blocks Next (BL-303)', () => {
       trackingNumber: 'TRK-1',
       shipDate: '2026-09-25',
       eta: '2026-09-28',
-      sequence: '4',
       externalId: 'SJ-1'
     });
     renderStep(f, { ...readOf(), lines: [] }, { withLine: false });
@@ -134,18 +131,17 @@ describe('ASN wizard step 2 says what blocks Next (BL-303)', () => {
 });
 
 describe('UCX-P3 — one message names every missing field (UCX-F8, UCX-F32)', () => {
-  it('names logistics, Sequence, Surat Jalan and the line without a batch in one sentence', () => {
-    const f = form({ carrier: 'Sample Express' }); // no tracking, ETA, sequence, SJ
+  it('names logistics, Surat Jalan and the line without a batch in one sentence', () => {
+    const f = form({ carrier: 'Sample Express' }); // no tracking, ETA, SJ
     expect(missingDeliveryFields(f, readOf())).toEqual([
       'tracking',
       'eta',
-      'sequence',
       'externalId',
       `batch:${MATERIAL}`
     ]);
     renderStep(f);
     expect(screen.getByTestId('asn-wizard-missing')).toHaveTextContent(
-      'To continue, fill in: Tracking or vehicle number, Estimated arrival, Sequence, Surat Jalan (External ID), Batch number for PK-PETB-8801.'
+      'To continue, fill in: Tracking or vehicle number, Estimated arrival, Surat Jalan (External ID), Batch number for PK-PETB-8801.'
     );
     // ONE message: the second paragraph the two used to be does not exist.
     expect(screen.queryByTestId('asn-wizard-missing-inbound')).toBeNull();
@@ -158,34 +154,26 @@ describe('UCX-P3 — one message names every missing field (UCX-F8, UCX-F32)', (
   });
 });
 
-describe('UCX-P3 — Sequence and Surat Jalan are explained by visible hints (UCX-D30)', () => {
-  it('the sequence field is prefilled, editable, and carries a visible hint — not an (i) tip', () => {
-    const updateForm = vi.fn();
+describe('BL-474 — the sequence is assigned by the hub, not typed on the form', () => {
+  it('shows "Assigned when you submit" with no sequence input and no numbers in use', () => {
     renderStep(
       form({
         carrier: 'Sample Express',
         trackingNumber: 'TRK-1',
         eta: '2026-09-28',
-        sequence: '4',
         externalId: 'SJ-1'
       }),
-      readOf(),
-      { updateForm, sequencesInUse: ['1', '2', '3'] }
+      readOf()
     );
-    const input = screen.getByLabelText('Sequence');
-    expect(input).toHaveValue('4');
-    expect(input).not.toBeDisabled();
-    expect(input).not.toHaveAttribute('readonly');
-    fireEvent.change(input, { target: { value: '7' } });
-    expect(updateForm).toHaveBeenCalledWith({ sequence: '7' });
-    // The hint is a plain sentence in the DOM, and the field holds no tip button.
-    expect(screen.getByTestId('asn-wizard-sequence-hint')).toHaveTextContent(
-      'The next free number is filled in; you can change it.'
-    );
-    expect(screen.getByTestId('asn-wizard-sequence-in-use')).toHaveTextContent('In use: 1, 2, 3.');
-    const field = input.closest('div');
-    expect(field).not.toBeNull();
-    expect(within(/** @type {HTMLElement} */ (field)).queryByRole('button')).toBeNull();
+    expect(screen.queryByLabelText('Sequence')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /sequence/i })).toBeNull();
+    expect(screen.getByText('Assigned when you submit')).toBeInTheDocument();
+    expect(screen.queryByTestId('asn-wizard-sequence-in-use')).toBeNull();
+    expect(screen.queryByText(/in use:/i)).toBeNull();
+    // The notice is plain text, holding no input and no (i) tip button.
+    const notice = screen.getByTestId('asn-wizard-sequence-assigned').closest('div');
+    expect(notice).not.toBeNull();
+    expect(within(/** @type {HTMLElement} */ (notice)).queryByRole('button')).toBeNull();
   });
 
   it('the Surat Jalan carries its visible hint too', () => {
@@ -197,35 +185,34 @@ describe('UCX-P3 — Sequence and Surat Jalan are explained by visible hints (UC
 });
 
 describe('UCX-P3 — the SAP sequence rules still run (UCX-D13)', () => {
-  it('an in-use sequence is refused with a message that names the ASN holding it', () => {
+  it('with the hub assigning the number, the form has no sequence clash warning to show', () => {
     renderStep(
       form({
         carrier: 'Sample Express',
         trackingNumber: 'TRK-1',
         eta: '2026-09-28',
-        sequence: '4',
         externalId: 'SJ-1'
       }),
       readOf({
-        ok: false,
+        ok: true,
         sequenceMissing: false,
         externalIdMissing: false,
-        alreadyUsedBy: 'ASN-2025-00211',
+        alreadyUsedBy: null,
         lines: []
       })
     );
-    expect(screen.getByTestId('asn-wizard-sequence-used')).toHaveTextContent(
-      'Sequence 4 already belongs to ASN-2025-00211.'
-    );
+    expect(screen.queryByTestId('asn-wizard-sequence-used')).toBeNull();
+    expect(screen.queryByLabelText('Sequence')).toBeNull();
+    expect(screen.getByText('Assigned when you submit')).toBeInTheDocument();
   });
 
-  it('a sequence that names another PO is refused with a message that names both POs', () => {
+  it('a line that names another PO is still refused with a message that names both POs', () => {
     renderStep(
       form({
         carrier: 'Sample Express',
         trackingNumber: 'TRK-1',
         eta: '2026-09-28',
-        sequence: '1'
+        externalId: 'SJ-1'
       }),
       readOf({
         ok: false,

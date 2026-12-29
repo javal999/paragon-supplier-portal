@@ -1,14 +1,17 @@
 /** @import React from 'react' */
 /** @import { TFunction } from 'i18next' */
-/** @import { PurchaseOrder } from '@services/data/types' */
+/** @import { PoLineRejectionInput, PurchaseOrder } from '@services/data/types' */
 /** @import { QtyRefusalReason } from '@lib/localeNumber' */
-/** @import { PanelMode } from '../const' */
+/** @import { PanelMode, RejectDraft } from '../const' */
 /** @import { readConfirmedQty } from '../../orders/poConfirmModel' */
+/** @import { useReasonLabel } from '../../admin/reasonCodeDisplay' */
+/** @import { LineRejectionRefusal } from '@services/transitions/policies' */
 import Data from '@components/ui-v2/Data';
 // GL-1 - the glossary destination for this surface's refusals.
 import GlossaryTermChip from '@components/ui-v2/GlossaryTermChip';
+import StatusPill from '@components/ui-v2/StatusPill';
 import { poLineQuantityText } from '../../orders/poLineQuantity';
-import { inputClass } from '../const';
+import { inputClass, labelClass } from '../const';
 import TermLabel from '@components/ui-v2/TermLabel';
 
 // CP-0 · W1 · 2f-c — each refusal names what to type instead (the arc-wide
@@ -21,6 +24,14 @@ const PO_QTY_REFUSAL_KEY = {
   AMBIGUOUS_QTY: 'supplierOrders.confirm.qty.refused.ambiguous'
 };
 
+/** BL-478 — the line-rejection courtesy mirror, same keys as the adjust refusal. */
+/** @type {Record<LineRejectionRefusal, string>} */
+const LINE_REJECTION_REFUSAL_KEY = {
+  unknownLine: 'oc.adjust.refusal.unknownLine',
+  reason: 'oc.adjust.refusal.reason',
+  note: 'oc.adjust.refusal.note'
+};
+
 /**
  * @typedef {object} LineItemsSectionProps
  * @property {PurchaseOrder} selected  The PO open in the panel.
@@ -29,14 +40,22 @@ const PO_QTY_REFUSAL_KEY = {
  * @property {React.Dispatch<React.SetStateAction<string[]>>} setConfirmedQtyRaws
  * @property {ReturnType<typeof readConfirmedQty>[]} lineReads  Each cell's parse.
  * @property {boolean[]} lineBounds  Each read cell is within its line's bound.
+ * @property {Record<string, RejectDraft>} rejectDrafts  BL-478 — each line's Cannot supply draft.
+ * @property {(lineId: string, patch: Partial<RejectDraft>) => void} updateRejectDraft
+ * @property {readonly { lineId: string; read: PoLineRejectionInput; refusal: LineRejectionRefusal | null }[]} rejectedLines
+ * @property {boolean} rejectAll
+ * @property {string[]} adjustReasons  The active `poAdjust` reason codes.
+ * @property {ReturnType<typeof useReasonLabel>} reasonLabel
  * @property {TFunction} t
  */
 
 /**
  * The order panel's line-items table. In `editing` mode each line gets a
  * Confirmed cell (text input) with its parse refusal and glossary chip, or the
- * out-of-bounds mirror. Moved out of `SupplierOrders.jsx` by the Phase 5 page
- * split (no behaviour change).
+ * out-of-bounds mirror. BL-478: on a multi-line PO each line may be marked
+ * Cannot supply with a `poAdjust` reason (Other needs a note); a rejected line
+ * shows its waiting status and reason in every mode. Moved out of
+ * `SupplierOrders.jsx` by the Phase 5 page split.
  * @type {React.FC<LineItemsSectionProps>}
  */
 const LineItemsSection = ({
@@ -46,129 +65,239 @@ const LineItemsSection = ({
   setConfirmedQtyRaws,
   lineReads,
   lineBounds,
+  rejectDrafts,
+  updateRejectDraft,
+  rejectedLines,
+  rejectAll,
+  adjustReasons,
+  reasonLabel,
   t
-}) => (
-  <section>
-    <h3 className="text-label text-text-tertiary uppercase mb-3">
-      {effectivePanelMode === 'editing'
-        ? t('supplierOrders.panel.lineItemsConfirm')
-        : t('supplierOrders.panel.lineItems')}
-    </h3>
-    <div className="relative min-w-0 border border-border-subtle rounded-md overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead className="bg-bg-hover text-text-tertiary uppercase tracking-wider">
-          <tr>
-            <th className="text-left px-3 py-2 font-semibold">
-              {t('supplierOrders.panel.col.material')}
-            </th>
-            <th className="text-right px-3 py-2 font-semibold">
-              <TermLabel term="orderedQty" />
-            </th>
-            {effectivePanelMode === 'editing' && (
-              <th className="text-right px-3 py-2 font-semibold">
-                <TermLabel term="supConfirmed" />
+}) => {
+  const editing = effectivePanelMode === 'editing';
+  // BL-478 AC-3 — a 1-line PO does not offer Cannot supply (Reject order is
+  // the whole-order answer); the control is absent, not disabled.
+  const canRejectLine = editing && selected.lineItems.length > 1;
+  return (
+    <section>
+      <h3 className="text-label text-text-tertiary uppercase mb-3">
+        {editing ? t('supplierOrders.panel.lineItemsConfirm') : t('supplierOrders.panel.lineItems')}
+      </h3>
+      <div className="relative min-w-0 border border-border-subtle rounded-md overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead className="bg-bg-hover text-text-tertiary uppercase tracking-wider">
+            <tr>
+              <th className="text-left px-3 py-2 font-semibold">
+                {t('supplierOrders.panel.col.material')}
               </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {selected.lineItems.map((li, idx) => (
-            <tr key={li.id} className="border-t border-border-subtle">
-              <td className="px-3 py-2">
-                <Data as="div" className="text-xs text-text-tertiary">
-                  {li.materialCode}
-                </Data>
-                <div className="text-text-primary mt-0.5">
-                  {/* i18n-defer: mock/sample data (fixture line-item description) */}
-                  {li.description}
-                </div>
-              </td>
-              <td className="px-3 py-2 text-right text-text-secondary whitespace-nowrap">
-                <Data>{poLineQuantityText(t, li)}</Data>
-              </td>
-              {effectivePanelMode === 'editing' && (
-                <td className="px-3 py-2 text-right">
-                  {/* Ruling 6.2: text + inputMode, never type="number" —
-                      the browser must not adjudicate the separators
-                      this cell's parser exists to adjudicate. min/max
-                      were number-input affordances that never bound
-                      anything; the bound is enforced by the policy and
-                      mirrored below. */}
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={confirmedQtyRaws[idx] ?? ''}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setConfirmedQtyRaws((prev) => {
-                        const next = [...prev];
-                        next[idx] = v;
-                        return next;
-                      });
-                    }}
-                    aria-label={`${t('supplierOrders.panel.col.confirmed')} ${li.materialCode}`}
-                    aria-invalid={!(lineReads[idx]?.ok ?? true) || !lineBounds[idx]}
-                    // BL-84 — one cell, two refusals; the association follows
-                    // the one on screen.
-                    aria-describedby={
-                      lineReads[idx] && !lineReads[idx].ok
-                        ? `po-confirm-refusal-${idx}`
-                        : lineReads[idx]?.ok && !lineBounds[idx]
-                          ? `po-confirm-bounds-${idx}`
-                          : undefined
-                    }
-                    className={`${inputClass} text-right`}
-                    style={{ width: 100, display: 'inline-block' }}
-                  />
-                  {/* Seeded cells: every blank is operator-cleared, so
-                      a refusal shows whenever the cell does not read
-                      (the GR-wizard display rule, not the 2e-a
-                      untouched-blank rule). */}
-                  {lineReads[idx] && !lineReads[idx].ok && (
-                    <div
-                      id={`po-confirm-refusal-${idx}`}
-                      role="alert"
-                      data-testid={`po-confirm-refusal-${idx}`}
-                      className="mt-1 text-[length:var(--fs-label-3)] text-danger text-right"
-                    >
-                      {t(
-                        PO_QTY_REFUSAL_KEY[
-                          /** @type {{ reason: QtyRefusalReason }} */ (lineReads[idx]).reason
-                        ]
-                      )}{' '}
-                      <GlossaryTermChip
-                        refTo={{
-                          sourceType: 'QtyRefusalReason',
-                          term: /** @type {{ reason: QtyRefusalReason }} */ (lineReads[idx]).reason
-                        }}
-                      />
-                    </div>
-                  )}
-                  {/* The bounds mirror — courtesy, not law (see the
-                      derivation block). Renders only for a READ number
-                      the policy would refuse, in the operator's
-                      language with the line's own bound. */}
-                  {lineReads[idx]?.ok && !lineBounds[idx] && (
-                    <div
-                      id={`po-confirm-bounds-${idx}`}
-                      role="alert"
-                      data-testid={`po-confirm-bounds-${idx}`}
-                      className="mt-1 text-[length:var(--fs-label-3)] text-danger text-right"
-                    >
-                      {t('supplierOrders.confirm.qty.outOfBounds', {
-                        ordered: li.quantity,
-                        uom: li.uom
-                      })}
-                    </div>
-                  )}
-                </td>
+              <th className="text-right px-3 py-2 font-semibold">
+                <TermLabel term="orderedQty" />
+              </th>
+              {editing && (
+                <th className="text-right px-3 py-2 font-semibold">
+                  <TermLabel term="supConfirmed" />
+                </th>
+              )}
+              {canRejectLine && (
+                <th className="text-left px-3 py-2 font-semibold">{t('oc.lineReject.toggle')}</th>
               )}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  </section>
-);
+          </thead>
+          <tbody>
+            {selected.lineItems.map((li, idx) => {
+              const rejectDraft = rejectDrafts[li.id] ?? {
+                on: false,
+                reasonCode: /** @type {''} */ (''),
+                note: ''
+              };
+              const rejectOn = rejectDraft.on;
+              const rejectRefusal = rejectedLines.find((l) => l.lineId === li.id)?.refusal ?? null;
+              return (
+                <tr key={li.id} className="border-t border-border-subtle align-top">
+                  <td className="px-3 py-2">
+                    <Data as="div" className="text-xs text-text-tertiary">
+                      {li.materialCode}
+                    </Data>
+                    <div className="text-text-primary mt-0.5">
+                      {/* i18n-defer: mock/sample data (fixture line-item description) */}
+                      {li.description}
+                    </div>
+                    {li.rejection && (
+                      <div
+                        className="mt-2 space-y-1"
+                        data-testid={`supplier-po-line-rejection-${li.id}`}
+                      >
+                        <StatusPill variant="warning">{t('oc.lineReject.waiting')}</StatusPill>
+                        <div className="text-xs text-text-secondary">
+                          {reasonLabel('poAdjust', li.rejection.reasonCode)}
+                          {li.rejection.note ? ` — ${li.rejection.note}` : ''}
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-right text-text-secondary whitespace-nowrap">
+                    <Data>{poLineQuantityText(t, li)}</Data>
+                  </td>
+                  {editing && (
+                    <td className="px-3 py-2 text-right">
+                      {/* Ruling 6.2: text + inputMode, never type="number" —
+                          the browser must not adjudicate the separators
+                          this cell's parser exists to adjudicate. min/max
+                          were number-input affordances that never bound
+                          anything; the bound is enforced by the policy and
+                          mirrored below. */}
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={rejectOn ? '0' : (confirmedQtyRaws[idx] ?? '')}
+                        disabled={rejectOn}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setConfirmedQtyRaws((prev) => {
+                            const next = [...prev];
+                            next[idx] = v;
+                            return next;
+                          });
+                        }}
+                        aria-label={`${t('supplierOrders.panel.col.confirmed')} ${li.materialCode}`}
+                        aria-invalid={
+                          rejectOn ? undefined : !(lineReads[idx]?.ok ?? true) || !lineBounds[idx]
+                        }
+                        // BL-84 — one cell, two refusals; the association follows
+                        // the one on screen.
+                        aria-describedby={
+                          rejectOn
+                            ? undefined
+                            : lineReads[idx] && !lineReads[idx].ok
+                              ? `po-confirm-refusal-${idx}`
+                              : lineReads[idx]?.ok && !lineBounds[idx]
+                                ? `po-confirm-bounds-${idx}`
+                                : undefined
+                        }
+                        className={`${inputClass} text-right`}
+                        style={{ width: 100, display: 'inline-block' }}
+                      />
+                      {/* Seeded cells: every blank is operator-cleared, so
+                          a refusal shows whenever the cell does not read
+                          (the GR-wizard display rule, not the 2e-a
+                          untouched-blank rule). */}
+                      {!rejectOn && lineReads[idx] && !lineReads[idx].ok && (
+                        <div
+                          id={`po-confirm-refusal-${idx}`}
+                          role="alert"
+                          data-testid={`po-confirm-refusal-${idx}`}
+                          className="mt-1 text-[length:var(--fs-label-3)] text-danger text-right"
+                        >
+                          {t(
+                            PO_QTY_REFUSAL_KEY[
+                              /** @type {{ reason: QtyRefusalReason }} */ (lineReads[idx]).reason
+                            ]
+                          )}{' '}
+                          <GlossaryTermChip
+                            refTo={{
+                              sourceType: 'QtyRefusalReason',
+                              term: /** @type {{ reason: QtyRefusalReason }} */ (lineReads[idx])
+                                .reason
+                            }}
+                          />
+                        </div>
+                      )}
+                      {/* The bounds mirror — courtesy, not law (see the
+                          derivation block). Renders only for a READ number
+                          the policy would refuse, in the operator's
+                          language with the line's own bound. */}
+                      {!rejectOn && lineReads[idx]?.ok && !lineBounds[idx] && (
+                        <div
+                          id={`po-confirm-bounds-${idx}`}
+                          role="alert"
+                          data-testid={`po-confirm-bounds-${idx}`}
+                          className="mt-1 text-[length:var(--fs-label-3)] text-danger text-right"
+                        >
+                          {t('supplierOrders.confirm.qty.outOfBounds', {
+                            ordered: li.quantity,
+                            uom: li.uom
+                          })}
+                        </div>
+                      )}
+                    </td>
+                  )}
+                  {canRejectLine && (
+                    <td className="px-3 py-2 text-left min-w-[170px]">
+                      <label className="flex items-center gap-2 text-xs text-text-primary">
+                        <input
+                          type="checkbox"
+                          checked={rejectOn}
+                          aria-label={t('oc.lineReject.toggle')}
+                          onChange={(e) => updateRejectDraft(li.id, { on: e.target.checked })}
+                        />
+                        <span>{t('oc.lineReject.toggle')}</span>
+                      </label>
+                      {rejectOn && (
+                        <div className="mt-2 space-y-2">
+                          <div>
+                            <label className={labelClass} htmlFor={`rej-reason-${li.id}`}>
+                              {t('oc.adjust.reason')}
+                            </label>
+                            <select
+                              id={`rej-reason-${li.id}`}
+                              className={inputClass}
+                              value={rejectDraft.reasonCode}
+                              onChange={(e) =>
+                                updateRejectDraft(li.id, {
+                                  reasonCode:
+                                    /** @type {import('@services/data/types').PoReasonCode | ''} */ (
+                                      e.target.value
+                                    )
+                                })
+                              }
+                            >
+                              <option value="">{t('oc.adjust.reasonPlaceholder')}</option>
+                              {adjustReasons.map((code) => (
+                                <option key={code} value={code}>
+                                  {reasonLabel('poAdjust', code)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          {rejectDraft.reasonCode === 'other' && (
+                            <div>
+                              <label className={labelClass} htmlFor={`rej-note-${li.id}`}>
+                                {t('oc.adjust.note')}
+                              </label>
+                              <input
+                                id={`rej-note-${li.id}`}
+                                type="text"
+                                className={inputClass}
+                                value={rejectDraft.note}
+                                onChange={(e) => updateRejectDraft(li.id, { note: e.target.value })}
+                              />
+                            </div>
+                          )}
+                          {rejectRefusal && (
+                            <div
+                              role="alert"
+                              data-testid={`po-line-reject-refusal-${li.id}`}
+                              className="text-[length:var(--fs-label-3)] text-danger"
+                            >
+                              {t(LINE_REJECTION_REFUSAL_KEY[rejectRefusal])}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {rejectAll && (
+        <p role="alert" data-testid="po-reject-all-lines" className="mt-2 text-xs text-danger">
+          {t('oc.lineReject.allLines')}
+        </p>
+      )}
+    </section>
+  );
+};
 
 export default LineItemsSection;

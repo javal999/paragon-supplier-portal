@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | **[Proposed].** Drafted 2026-11-27 from the team's working workbook. Nothing here is ruled. The only built behaviour cited is DRF-11, which the existing build already carries |
+| Status | **[Proposed].** Drafted 2026-11-27 from the team's working workbook. Nothing here is ruled. The only built behaviour cited is DRF-11, which the existing build already carries. **Amended 2026-12-28:** DRF-D11 is ruled (CLO-8 BR-06). **Amended 2026-12-29:** the line on festive stock in section 2 is decided (CLO-8 BR-04) |
 | Date | 2026-11-27 |
 | Source | `Coret-coret demand ROP.xlsx`, SharePoint site FSE Laboratory, file id `9759FB48-7672-4E65-82BC-555C6364B5E4`; 27 sheets, 16 visible; downloaded 2026-11-27. Cited `[Sheet, row]` |
 | Sheet author | Comments in the workbook carry Widara Novianti's name on six of eight cells, one threaded note reads "LT 4 pekan", and one comment is by Achmad Fahlevi |
@@ -57,7 +57,7 @@ These passages match built behaviour. No backlog row is raised for them. Where a
 | "DA = PO" [Simulasi DA row 40] | DA is the planning signal; physical deliveries go through call-offs | [BG] REQ-E06; DRC-2, built |
 | "Feedstock reconcile … jika ya → ubah DA W37, jika tidak → masukkan ke DA W36" [Simulasi PCEB rows 59–61] | PO On Hold carries the end-of-period choice, and the feedstock grace is 14 calendar days | [BL-271], [BL-347] |
 | "Tidak ada end force … diganti istilahnya menjadi PO on hold dengan 3 decision dari supplier diakhir period" [Simulasi SSTP row 98] | PO On Hold with planner suggestion and supplier choice at end of grace | [BL-271], built MR !100/!117 |
-| "Max stock include festive" [Simulasi SSTP row 95] | Strategic buffer (CNY, festive) is part of ROP Order under model A | [BL-339], built MR !170 |
+| "Max stock include festive" [Simulasi SSTP row 95] | Strategic buffer (CNY, festive) is part of ROP Order under model A. **Decided 2026-12-29 (owner):** season or event stock does not change PTI's max stock (CLO-8 BR-04) | [BL-339], built MR !170 |
 | "Liability serap dalam bentuk feedstock boleh" [Simulasi SSTP row 96] | Feedstock liability rule and the max-stock cap | DRC-15a/15b |
 | Expiry date mandatory for RM [Q SCHUB item 6] | Raw material with stock on hand above 0 requires batches, each with an expiry date; packaging optional | [BL-289], built MR !113 |
 | "Download template" exists beside upload [Q SCHUB item 7 context] | Download template and Upload template sit in the Stock header | [BL-290], built MR !113 |
@@ -111,6 +111,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Current state.** The supplier stock entry carries ROP as a field the supplier updates [BG] REQ-E08-02, X-34.
 **Done when.** The supplier sees ROP read-only with its last update, sourced from the engine's plan; the field leaves the stock form and the upload template. A supplier can still flag a wrong ROP as a question.
 **Backlog.** BL-385. Blocked by DRF-D3, DRF-D9 and DRF-D10, and by the no-ROP fallback (DRF-D12). Ship the read-only display beside the field first, and remove the typed field only after the fallback is ruled.
+**Amended 2026-12-03 (MFU-2, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The no-ROP fallback is ruled: "N/A" with the reason. The supplier's feedback path ("Flag as wrong") and the calculation explanation are BL-436.
 
 **DRF-3 — A "Download request" control beside Upload template.**
 **Source.** [Q SCHUB, item 7]: "Tombol download request di dekat upload template".
@@ -218,6 +219,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Current state.** PO On Hold links to feedstock reconcile [BL-271]; the reconcile page has In grace and PO On Hold columns [BL-347]. No running reconciled total is recorded.
 **Done when.** Each feedstock line shows quantity reconciled to date and quantity left, and the sum cannot exceed the liability it belongs to.
 **Backlog.** BL-402. Write state is session-only.
+**Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The reconcile is weekly. The "Reconciled" mark, the weekly count and the reconcile action are BL-437, on top of this row.
 
 **DRF-20 — "Closures" is explained on the capacity page.**
 **Source.** [Q SCHUB, item 15]: "Closures maksudnya apa ya?"
@@ -312,6 +314,7 @@ Each requirement names its source, the current state, what makes it done, and it
 **Current state.** The app defines model A on the Capacity page: "Protection buffer = CEILING(uplift, production MPQ), uplift = LTP − average LTP of the 3 months before; never below 0. Levels 5, 6 and 7 only." The workbook writes a different formula. These are different definitions, not two bracket readings. Verified on the running build 2026-11-27.
 **Done when.** The owner picks one definition, and the app and the workbook agree.
 **Backlog.** BL-416, blocked by DRF-D11 (BL-423).
+**Amended 2026-12-28 (CLO-8 BR-06, `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`).** The owner picked the LTP B − LTP A formula, times the cover weeks and never below 0, for every page. BL-423 is closed.
 
 **DRF-34 — PIPO is recommended by the engine.**
 **Source.** [SAP, row 145, MoM 17/11/26 point 1]: "PIPO → 20-ZB-03 masuk ke continuous review dulu sebagai trigger PIPO, baru 20-ND-03 masuk ke level 2 → keluar rekomendasi qty order PIPO by engine OSIP." Point 2: it depends on tagging changes from PIV and RND.
@@ -361,8 +364,8 @@ Each decision blocks the rows named beside it. None is answered in the workbook.
 | DRF-D8 | **What are the alert criteria?** The sheet asks for defined criteria before the alert text is enriched | Material Planner | DRF-25 (BL-408) | [Q SCHUB, item 26] |
 | DRF-D9 | **Which process orders enter ROP Order, and which are covered by stock on hand, per level?** The SAP sheet's Eksis-versus-To-be table gives one treatment per level, with a revision point | Material Planner | DRF-2 (BL-385); DRF-30 (BL-413); DRF-32 (BL-415) | [SAP, rows 26–31] |
 | DRF-D10 | **How does the engine throttle ("ngeremnya gimana"), and why can the stock condition not be held at one time?** | Material Planner, Supply Lead | DRF-2 (BL-385); DRF-30 (BL-413) | [SAP, row 44] |
-| DRF-D11 | **Which protection buffer definition is right?** Model A, built: CEILING(uplift, production MPQ), uplift = LTP − the prior 3 months' average LTP, levels 5 to 7. The workbook: (Avg LTP B over LT − Avg LTP A over LT) × 4 weeks | Material Planner | DRF-33 (BL-416) | [LTP & Buffer, row 20]; verified on the app 2026-11-27 |
-| DRF-D12 | **What ROP does the supplier see when the engine has none?** The fallback beside DRF-2 | Material Planner | DRF-2 (BL-385) | [Q SCHUB, item 6] |
+| DRF-D11 | **Which protection buffer definition is right?** **Ruled 2026-12-28 (owner): (average LTP B − average LTP A) × cover weeks, on every page (CLO-8 BR-06).** Model A, built: CEILING(uplift, production MPQ), uplift = LTP − the prior 3 months' average LTP, levels 5 to 7. The workbook: (Avg LTP B over LT − Avg LTP A over LT) × 4 weeks | Material Planner | DRF-33 (BL-416) | [LTP & Buffer, row 20]; verified on the app 2026-11-27 |
+| DRF-D12 | **What ROP does the supplier see when the engine has none?** **Ruled 2026-12-03 (owner): "N/A" with the reason (SMD-D5, MFU-D3).** The fallback beside DRF-2 | Material Planner | DRF-2 (BL-385) | [Q SCHUB, item 6] |
 
 ---
 
@@ -438,8 +441,8 @@ Each call is mine, taken where no source settles the meaning. The owner can over
 | BL-419 | DRF-36 overstock rule and actions | Build | PTI | Transformation register |
 | BL-421 | DRF-38 CV refresh cadence and transition tagging | Build | Engine | Transformation register |
 | BL-422 | DRF-39 Make Warehouse Room scenario impact | Build | PTI | Later — D7 |
-| BL-423 | DRF-D11 protection buffer definition (model A vs workbook) | Decision | Team | Decision — with engine block |
-| BL-424 | DRF-D12 no-ROP fallback for the supplier | Decision | Team | Decision — with engine block |
+| BL-423 | DRF-D11 protection buffer definition (model A vs workbook) (closed 2026-12-28, BACKLOG section 6) | Decision | Team | Decision — with engine block |
+| BL-424 | DRF-D12 no-ROP fallback for the supplier (closed 2026-12-03, BACKLOG section 6) | Decision | Team | Decision — with engine block |
 
 ---
 

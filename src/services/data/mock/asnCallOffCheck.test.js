@@ -74,9 +74,7 @@ const submitAsn = (asnNumber, payload = {}) =>
       carrier: 'Sample Courier',
       trackingNumber: 'B 1 XY',
       eta: needDate(),
-      // AIB-1 BR-03 / BR-04 (BL-348) — derived from the ASN so two ASNs in one
-      // test never share a sequence (one sequence = one ASN, AIB-D1).
-      sequence: asnNumber.replace(/\D/g, '').slice(-4),
+      // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the sequence.
       externalId: `SJ-${asnNumber}`,
       ...payload
     }

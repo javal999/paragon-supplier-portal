@@ -140,6 +140,30 @@ export const FreeCell = ({ value, uom, testId }) => {
 };
 
 /**
+ * BL-482a (CLO-8) — the released call-offs still waiting for the supplier's
+ * answer, shown beside Free to call off. Information only: it is never
+ * subtracted from free. With nothing waiting, nothing renders.
+ * @type {React.FC<{ waiting: number; free: number | null; uom: string; testId: string }>}
+ */
+export const WaitingForAnswer = ({ waiting, free, uom, testId }) => {
+  const { t } = useTranslation();
+  if (!(waiting > 0)) return null;
+  const larger = free !== null && free < waiting;
+  return (
+    <div className="text-[11px] leading-tight text-text-secondary" data-testid={testId}>
+      <div data-testid={`${testId}-qty`}>
+        {t('sim.waitingForAnswer', { qty: qty(waiting), uom })}
+      </div>
+      {larger ? (
+        <div className="text-text-tertiary" data-testid={`${testId}-larger`}>
+          {t('sim.waitingForAnswerLarger')}
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+/**
  * "Planner input · <who> · <when>" (MR-7 AC-03).
  * @type {React.FC<{ input: PlannerInputRef; testId?: string }>}
  */
@@ -519,6 +543,12 @@ export const SimulationDetail = ({ row, open, setOpen }) => {
             <h3 className="text-label text-text-tertiary uppercase mb-1">
               {t('sim.detail.weeks')}
             </h3>
+            <WaitingForAnswer
+              waiting={sim.waitingForAnswer}
+              free={sim.freeToCallOff}
+              uom={row.uom}
+              testId={`${testId}-waiting`}
+            />
             <WeeklyTable sim={sim} uom={row.uom} testId={`${testId}-weeks`} />
           </section>
         </div>

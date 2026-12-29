@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0, 2026-10-23 |
+| Version | 1.1, 2026-12-03 (section 12.1 added: the engineering impact of the 2026-12-03 requirements; nothing else changed). Previous: 1.0, 2026-10-23 |
 | For | The engineering team that builds the production Inventory & Capacity module (epic E08) of the PTI Supplier Hub |
 | What this is | The final requirement for E08: what the prototype does, the decisions behind it, the rules, the states, the refusals, the screens, and what production must add. It replaces reading the inventory history document by document |
 | Built on | GitLab `main` at `e31cba92`, which holds the material build (PRs #84 to #110), CAP-1 to CAP-5 (PRs #191 onward), Inventory UX wave 1 (MR !28, `f1c2b76d`) and wave 2 (MR !30, `71aaa3d6`) |
@@ -364,6 +364,22 @@ Built as recommended; the owner may change any of them.
 | Shortfall note | Header comment of `pages-v2/SupplierCapacity.jsx`: "Other" needs a note | Force Majeure, Discontinued and Other need a note (`reasonCodes.js:167`, CAP-D8) |
 
 ---
+
+### 12.1 Changes asked for on 2026-12-03 (Proposed, not built)
+
+The requirements are `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` and `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`. This table lists where the prototype code changes, read on the local ref `gitlab/main` at `fa2e95f7`. It is an impact list, not a technical design. The ASN and Inbound rows belong to epic E07, which has no handover of its own, so they sit here until one exists.
+
+| Change | Where it lands today [Code] | Note |
+|---|---|---|
+| Weekly page: "Upload data" and "Confirm all" (MFU-1) | `pages-v2/SupplierWeekly.jsx`; the upload parsing in `pages-v2/inventory/StockUploadPanel.jsx`; `STOCK_TEMPLATE_FIELDS` and `parseCsv` in `services/transitions/inventoryRules.js` | Reuse the stock validator and verbs. Add no second implementation |
+| Supplier ROP read-only, flag, explanation, "N/A" (MFU-2, SMD-4) | `pages-v2/inventory/StockEntryPanel.jsx` and the template field `supplierRop`; `pages-v2/inventory/MaterialDrawer.jsx`; `services/transitions/osipRopRules.js` (`OSIP_ROP_READ`) | The typed field leaves after the display ships |
+| Reconcile weekly mark, count and dashboard; grace from the end of liability (MFU-3) | `pages-v2/FixedStockReconcile.jsx`; `services/transitions/feedstockReconcile.js`, `poOnHold.js`, `poOnHoldExecution.js`; the consumption record in `pages-v2/BuyerDemandAnticipation/components/ConsumptionPanel.jsx` | A new append-only mark ledger. The stored grace start per line changes |
+| COA on the ASN (MFU-4) | `pages-v2/SupplierShipments/components/WizardDetailsStep.jsx` (packing-list control, name only); `BatchCell.jsx`; `services/transitions/fulfilmentRules/asnBatch.js` and `asn.js` | Files are names only until the backend has a file store |
+| Inbound MRP Controller filter (MFU-5) | `pages-v2/BuyerInbound.jsx`; `services/transitions/inboundRules.js`; `pages-v2/materials/picDisplay.jsx`; `services/transitions/mrpControllerStore.js` | The shared PIC component is reused |
+| Parameter register, import, history (SMD-1 to SMD-3) | `services/transitions/masterDataCatalogue.js`; `osipParams.js`; `pages-v2/admin/AdminMasterDataFields.jsx` | The register reads the existing ledgers and does not copy them |
+| Supplier closure (SMD-5, MFU-6) | `services/transitions/capacityRules.js` (a quantity of zero is valid); `lib/workingCalendar.js` (no supplier scope) | A separate per-supplier calendar |
+
+**What production must add for these changes [Proposed].** The SAP feed for the parameters (interface I15; it waits on BL-11 and BL-152). A file store for the COA and for imported files. Durable ledgers for the reconciled marks and the parameter history. Scheduled jobs for the weekly cutoff. The design of a direct Google Sheet read, and the production data model for the register, are not decided here. They need their own technical design, written under the technical documentation standard with the engineering owner.
 
 ## Annex A. Verbs, hooks and refusals with their source
 

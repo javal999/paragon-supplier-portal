@@ -248,45 +248,58 @@ describe('REQ-E10-01 BR-06 · OTIF aggregated over the call-offs due in the peri
   });
 });
 
-describe('REQ-E10-01 BR-05 · CFOT per purchase order', () => {
-  it('everything confirmed and received by the confirmed date is 100%', () => {
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [receipt('2026-09-10', 1000)])
-      ).pct
-    ).toBe(100);
+describe('REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477)', () => {
+  /** @param {Partial<import('./types').POLineItem>} [line] */
+  const withLine = (line) =>
+    po({
+      lineItems: [
+        {
+          id: 'li-t',
+          materialCode: 'PK-PETB-8801',
+          description: 'PET bottle',
+          quantity: 1000,
+          uom: 'PCS',
+          unitPrice: 1600,
+          confirmedQty: 1000,
+          ...line
+        }
+      ]
+    });
+
+  it('everything confirmed for the requested date is 100% — receipts play no part', () => {
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
   });
 
-  it('a PARTIAL delivery scores the share that arrived', () => {
+  it('a PARTIAL confirmation scores the share confirmed for the requested date', () => {
     const r = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(po(), [receipt('2026-09-10', 400)])
+      poCfot(withLine({ confirmedQty: 400 }))
     );
-    expect(r.deliveredOnTimeQty).toBe(400);
+    expect(r.confirmedQty).toBe(400);
     expect(r.pct).toBe(40);
   });
 
-  it('a LATE delivery scores nothing — it did not arrive BY the confirmed date', () => {
+  it('a LATER confirmed date scores nothing — it is not confirmed for the requested date', () => {
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [receipt('2026-09-11', 1000)])
+        poCfot(po({ confirmedDeliveryDate: '2026-09-11' }))
       ).pct
     ).toBe(0);
   });
 
-  it('an over-delivery cannot score above what was confirmed', () => {
+  it('an over-confirmation cannot score above what was requested', () => {
     const r = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(po(), [receipt('2026-09-10', 5000)])
+      poCfot(withLine({ confirmedQty: 5000 }))
     );
-    expect(r.deliveredOnTimeQty).toBe(1000);
+    expect(r.confirmedQty).toBe(1000);
     expect(r.pct).toBe(100);
   });
 
-  it('another material on the same order does not fill this line', () => {
+  it('receipts are not read by CFOT any more', () => {
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [receipt('2026-09-10', 1000, {}, 'RM-OTHER')])
+        poCfot(po({ id: 'po-r', poNumber: 'PO-R' }))
       ).pct
-    ).toBe(0);
+    ).toBe(100);
   });
 
   it('a REJECTED order confirms nothing, so its CFOT is 0', () => {
@@ -298,48 +311,49 @@ describe('REQ-E10-01 BR-05 · CFOT per purchase order', () => {
         rejectionCauses: ['date']
       }
     });
-    const r = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(rejected, [receipt('2026-09-10', 1000)])
-    );
+    const r = /** @type {import('./performanceRules').PoCfot} */ (poCfot(rejected));
     expect(r.confirmedQty).toBe(0);
     expect(r.pct).toBe(0);
   });
 
-  it('an ACCEPTED counter-offer moves both the date and the quantity CFOT is measured against', () => {
-    const adjusted = po({
-      status: POStatus.CONFIRMED,
-      response: {
-        option: 'adjust',
-        respondedAt: '2026-09-02T02:00:00.000Z',
-        lines: [
-          { lineId: 'li-t', reasonCode: 'capacity', counterQty: 600, counterDate: '2026-09-14' }
-        ],
-        review: { decision: 'accepted', reviewedAt: '2026-09-03T02:00:00.000Z' }
-      }
-    });
-    const r = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(adjusted, [receipt('2026-09-14', 600)])
+  it('a counter-offer waiting for PTI counts on the requested date; accepting a later date still counts 0', () => {
+    /** @param {'accepted' | undefined} decision @param {string} date */
+    const counter = (decision, date) =>
+      po({
+        status: POStatus.ADJUSTED,
+        response: {
+          option: 'adjust',
+          respondedAt: '2026-09-02T02:00:00.000Z',
+          lines: [{ lineId: 'li-t', reasonCode: 'capacity', counterQty: 600, counterDate: date }],
+          ...(decision ? { review: { decision, reviewedAt: '2026-09-03T02:00:00.000Z' } } : {})
+        }
+      });
+    const waiting = /** @type {import('./performanceRules').PoCfot} */ (
+      poCfot(counter(undefined, '2026-09-10'))
     );
-    expect(r.confirmedQty).toBe(600);
-    expect(r.deliveredOnTimeQty).toBe(600);
-    expect(r.pct).toBe(60); // 600 of the 1000 ORDERED (BR-05 divides by PO quantity)
+    expect(waiting.confirmedQty).toBe(600);
+    expect(waiting.pct).toBe(60);
+    expect(
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('accepted', '2026-09-14')))
+        .pct
+    ).toBe(0);
   });
 
   it('an order with no quantity is not measurable at all', () => {
-    expect(poCfot(po({ lineItems: [] }), [])).toBeNull();
+    expect(poCfot(po({ lineItems: [] }))).toBeNull();
   });
 
-  it('aggregated: only orders due in the period, and NO orders means null rather than 0%', () => {
+  it('aggregated: only orders whose requested date is in the period, and no orders means null rather than 0%', () => {
     const inWindow = po();
     const outOfWindow = po({
       id: 'po-old',
       poNumber: 'PO-OLD',
-      confirmedDeliveryDate: '2026-02-10'
+      requestedDeliveryDate: '2026-02-10'
     });
-    expect(cfotAggregate([inWindow], [receipt('2026-09-10', 1000)], '90d', NOW).measured).toBe(1);
-    expect(cfotAggregate([outOfWindow], [], '90d', NOW).measured).toBe(0);
-    expect(cfotAggregate([outOfWindow], [], '90d', NOW).pct).toBeNull();
-    expect(cfotAggregate([outOfWindow], [], 'ytd', NOW).measured).toBe(1);
+    expect(cfotAggregate([], [inWindow], '90d', NOW).measured).toBe(1);
+    expect(cfotAggregate([], [outOfWindow], '90d', NOW).measured).toBe(0);
+    expect(cfotAggregate([], [outOfWindow], '90d', NOW).pct).toBeNull();
+    expect(cfotAggregate([], [outOfWindow], 'ytd', NOW).measured).toBe(1);
   });
 });
 
@@ -461,8 +475,11 @@ describe('the assessment score and the supplier measure', () => {
       NOW
     );
     expect(withRejections.rejections.callOffs).toBe(1);
-    expect(withRejections.score).toBe(100 - REJECTION_PENALTY_POINTS);
-    expect(withRejections.grade).toBe('A'); // 95 is still inside the A band
+    // BL-477: the rejected call-off is a second CFOT row (0%), so CFOT is 50%;
+    // OTIF is 100% and the mean is 75, less the stated penalty = 70 (grade C).
+    expect(withRejections.cfot.pct).toBe(50);
+    expect(withRejections.score).toBe(70);
+    expect(withRejections.grade).toBe('C');
   });
 
   it('another supplier’s deliveries never reach this supplier’s measure', () => {
