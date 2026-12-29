@@ -215,7 +215,7 @@ describe('CAP-12 — "Below demand anticipation" on What to order', () => {
     const section = await screen.findByTestId('op-below-demand', {}, WAIT);
     await within(section).findAllByTestId(/^op-gap-sup-/, {}, WAIT);
     expect(within(section).getByText('Di bawah demand anticipation (DA)')).toBeInTheDocument();
-    expect(within(section).getAllByText(/^Perlu PO baru: /).length).toBeGreaterThan(0);
+    expect(within(section).getAllByText(/^Tidak tertutup PO terbuka: /).length).toBeGreaterThan(0);
     expectNoBareDa();
   });
 });

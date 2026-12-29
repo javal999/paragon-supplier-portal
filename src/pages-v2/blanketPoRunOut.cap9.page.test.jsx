@@ -212,7 +212,11 @@ describe('CAP-9 BR-04 — "Blanket POs running out", per group, sorted by "new P
     expect(within(pet).getByTestId('calloff-runout-row-li-007a')).toHaveTextContent(
       'Next in line: PO-2026-00124'
     );
-    expect(within(pet).getByTestId('calloff-runout-due-li-po-s1-8801')).toBeInTheDocument();
+    // BL-481b — no "Raise the next PO" marker; the run-out week and "Next in line" stay.
+    expect(within(pet).queryByTestId('calloff-runout-due-li-po-s1-8801')).toBeNull();
+    expect(within(pet).getByTestId('calloff-runout-row-li-po-s1-8801')).toHaveTextContent(
+      `W40 · ${formatDate('2026-09-28')}`
+    );
     expect(within(pet).queryByTestId('calloff-runout-due-li-007a')).toBeNull();
     expect(within(list).queryByTestId('calloff-runout-row-li-191a')).toBeNull();
   });
@@ -246,9 +250,8 @@ describe('CAP-9 BR-04 — "Blanket POs running out", per group, sorted by "new P
     expect(await screen.findByTestId('calloff-runout-week-li-po-s1-8801')).toHaveTextContent(
       `W41 · ${formatDate('2026-10-05')}`
     );
-    expect(screen.getByTestId('calloff-newpo-week-li-po-s1-8801')).toHaveTextContent(
-      `W39 · ${formatDate('2026-09-21')}`
-    );
+    // BL-481b — no new-PO week on the page; the run-out week is its own.
+    expect(screen.queryByTestId('calloff-newpo-week-li-po-s1-8801')).toBeNull();
   });
 });
 
@@ -269,9 +272,9 @@ describe('CAP-9 BR-05 — the planner is alerted when "new PO needed by" is with
     ]);
     renderWithProviders(<BuyerAlerts />, { identity: PLANNER, route: '/buyer/alerts' });
     const alert = await screen.findByTestId('alert-blanketPoRunOut|po-s1-8801|sup-007');
-    expect(alert).toHaveTextContent(
-      'A blanket PO runs out soon: raise the next PO by its "new PO needed by" week'
-    );
+    expect(alert).toHaveTextContent('A blanket PO runs out soon');
+    expect(alert).toHaveTextContent('The blanket PO runs out in W40.');
+    expect(alert).not.toHaveTextContent(/raise the next PO|new PO needed/i);
     expect(alert).toHaveTextContent('PO-2026-01930 · PK-PETB-8801');
     // Needed by week 3: Medium (High is this week or passed).
     expect(alert).toHaveTextContent('Medium');
