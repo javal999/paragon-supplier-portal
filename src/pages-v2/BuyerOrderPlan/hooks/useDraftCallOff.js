@@ -8,18 +8,20 @@ import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 /** @import { FieldNeedDate } from './useNeedDates' */
 import { keyOf } from '../utils';
-import { useNeedDates } from './useNeedDates';
+import { laterOfRopAndWeek, useNeedDates } from './useNeedDates';
 
 /**
  * BR-05 — the planner's act on a recommendation: draft a call-off on the
  * supplier's open umbrella line with the EXISTING `draft` verb
  * (with the engine as its origin) and the need date in the row's field (the
- * shared default, or the date the planner typed; BL-460), then toast the outcome. Holds which recommendations
- * this page has drafted, by `keyOf` key, with the id of the call-off each one
- * created (IA-B13: the row links to that draft on Call-offs).
+ * later of the date from ROP Fisik and the Monday of the recommended week, or
+ * the date the planner typed; CLO-1 BR-02, BL-460), then toast the outcome.
+ * Holds which recommendations this page has drafted, by `keyOf` key, with the
+ * id of the call-off each one created (IA-B13: the row links to that draft on
+ * Call-offs).
  *
  * @param {boolean} releaseWithheld X-03: the success toast says release will refuse the draft.
- * @param {NeedDateFor} needDateFor The shared default need date for a supplier × material.
+ * @param {NeedDateFor} needDateFor The default need date from ROP Fisik for a supplier × material.
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
@@ -37,7 +39,11 @@ export const useDraftCallOff = (releaseWithheld, needDateFor) => {
   const { dateFor, setDate } = useNeedDates();
 
   /** @param {Recommendation} r */
-  const needDateOf = (r) => dateFor(keyOf(r), needDateFor(r.supplierId ?? '', r.materialCode));
+  const needDateOf = (r) =>
+    dateFor(
+      keyOf(r),
+      laterOfRopAndWeek(needDateFor(r.supplierId ?? '', r.materialCode), r.weekStart)
+    );
 
   /**
    * @param {Recommendation} r

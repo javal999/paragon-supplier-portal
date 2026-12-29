@@ -181,6 +181,8 @@ export const callOffsEn = {
   // BL-460 — how the default need date was found (CLO-1).
   'co.needDate.reaches': 'Stock reaches the reorder point on {{date}}, plus {{days}} days.',
   'co.needDate.atOrBelow': 'Stock is already at or below the reorder point, plus {{days}} days.',
+  'co.needDate.weekMonday':
+    'Monday of the recommended week, {{monday}}. Stock needs it from {{date}}.',
   'co.needDate.fieldAria': 'Need date for {{material}}, {{week}}, {{po}}',
   'co.needDate.missingSoh': 'No default need date: PTI stock is missing. Enter a date.',
   'co.needDate.missingRopFisik': 'No default need date: ROP Fisik is missing. Enter a date.',
@@ -613,6 +615,8 @@ export const callOffsId = {
   'co.needDate.reaches': 'Stok mencapai titik pesan ulang pada {{date}}, ditambah {{days}} hari.',
   'co.needDate.atOrBelow':
     'Stok sudah berada pada atau di bawah titik pesan ulang, ditambah {{days}} hari.',
+  'co.needDate.weekMonday':
+    'Senin pada minggu yang direkomendasikan, {{monday}}. Stok membutuhkannya mulai {{date}}.',
   'co.needDate.fieldAria': 'Tanggal kebutuhan untuk {{material}}, {{week}}, {{po}}',
   'co.needDate.missingSoh':
     'Tidak ada tanggal kebutuhan bawaan: stok PTI belum tersedia. Isi tanggal.',
