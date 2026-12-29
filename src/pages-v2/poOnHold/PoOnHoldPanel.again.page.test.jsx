@@ -16,8 +16,9 @@ import { NO_PERSON } from '@context/noPerson';
 // PO On Hold "Suggest again" [Proposed] on the planner's panel: a line an
 // execution left a remainder on shows the picker again, with the hub's fresh
 // suggestion, and sending it starts round 2.
-const K = 'sup-003|FR-EMIN-4420';
-const LINE = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420' };
+// BL-481c — one row per PO line: PO-2025-00103 (li-003b), sup-003 FR-EMIN-4420.
+const K = 'sup-003|FR-EMIN-4420|li-003b';
+const LINE = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420', poLineId: 'li-003b' };
 /** @type {import('@services/data/types').QueryScope} */
 const planner = {
   personaType: 'buyer',
@@ -59,16 +60,17 @@ const executeRoundOne = async () => {
     entityId: LINE.materialCode,
     payload: { quantity: 120 - base, startDate: '2026-08-31', reason: 'FG cap test' }
   });
-  await svc.dispatch(planner, {
-    transitionId: 't_poonhold_suggest',
-    entity: 'poOnHoldDecision',
-    payload: { ...LINE, option: 'fg' }
-  });
+  // BL-481c — grace 0 BEFORE the suggestion: the suggestion applies at once.
   await svc.dispatch(planner, {
     transitionId: 't_osipparam_set',
     entity: 'osipParam',
     entityId: `grace|${LINE.supplierId}|${LINE.materialCode}`,
     payload: { osipParamValue: 0 }
+  });
+  await svc.dispatch(planner, {
+    transitionId: 't_poonhold_suggest',
+    entity: 'poOnHoldDecision',
+    payload: { ...LINE, option: 'fg' }
   });
   return find();
 };

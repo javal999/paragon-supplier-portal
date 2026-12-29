@@ -12,7 +12,8 @@ import { BuyerFixedStockReconcile, SupplierFixedStockReconcile } from '../FixedS
 import { poOnHoldStore } from '@services/data/mock/stores/poOnHoldStore';
 import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
 
-const K = 'sup-007|PK-PETB-8801';
+// BL-481c — one row per PO line: PO-2025-00107 (li-007a).
+const K = 'sup-007|PK-PETB-8801|li-007a';
 
 beforeEach(() => {
   poOnHoldStore.reset();
@@ -50,7 +51,7 @@ describe('UCX-P6 — the suggestions go out together', () => {
         )
       );
     // Every line still gets its own suggestion before the grace ends (UCX-PG13).
-    expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent(/14 days left/);
+    expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent(/5 days left/);
   });
 
   it('each line stays editable: the planner’s pick is what goes, not the preselect', async () => {

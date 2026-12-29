@@ -2015,9 +2015,9 @@ const callOffTarget = {
         const ran = poOnHoldStore
           .executions()
           .find((e) => e.callOffIds.includes(/** @type {string} */ (id)));
-        if (ran)
+        if (ran?.poLineId)
           poOnHoldStore.restoreFirstDay(
-            `${current.supplierId}|${current.materialCode}`,
+            `${ran.supplierId}|${ran.materialCode}|${ran.poLineId}`,
             ran.firstDay
           );
       }

@@ -77,7 +77,7 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
     });
   });
 
-  it('PSC-6 BR-03/BR-04: every row carries its pair’s DA picture, the hold split and Total OSPO', async () => {
+  it('BL-481c: every row carries its pair’s DA picture, the 3 hold columns and Total open PO', async () => {
     const rows = (await reads.getFixedStockReconcile(buyer)).items;
     const figures = new Map(allPoOnHoldFigures().map((f) => [f.key, f]));
     // The join is complete: every row is a pair the PO On Hold read model knows.
@@ -88,24 +88,29 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
     }
     const row = rows.find((r) => r.key === 'sup-007|PK-PETB-8801');
     const fig = figures.get('sup-007|PK-PETB-8801');
+    // Hub day 2026-08-31: PO-2025-00107 (li-007a) ended 2026-08-21 and is In
+    // grace until 2026-09-04 (day 14); PO-2026-00124 and PO-2026-00127 end in
+    // September and are Expected leftover (83,400).
     expect(row).toMatchObject({
       da: fig?.demand,
       daNotCalledOff: fig?.daNotCalledOff,
-      // Hub day 2026-08-31: the quantity first appears today, so it is in grace
-      // (PSC-6 BR-02) until day 15 — 14 CALENDAR days later (PSC-6 BR-06).
-      inGraceQty: 155_700,
-      inGraceUntil: '2026-09-14',
+      planUsedQty: 61_600,
+      expectedQty: 83_400,
+      expectedFrom: '2026-09-16',
+      inGraceQty: 15_000,
+      inGraceUntil: '2026-09-04',
       onHoldQty: 0,
       onHoldSince: null
     });
-    expect(row?.totalOspo).toBe(Math.min(fig?.ospo ?? 0, fig?.daNotCalledOff ?? 0) + 155_700);
+    expect(row?.totalOspo).toBe(fig?.ospo);
+    expect(row?.totalOspo).toBe(160_000);
   });
 
-  it('PSC-6 BR-02: when the grace ends the quantity leaves In grace for PO On Hold', async () => {
+  it('BL-481c: with the grace setting 0 an ended line leaves In grace for PO On Hold; a future end date stays Expected leftover', async () => {
     const key = 'sup-007|PK-PETB-8801';
     const first = (await reads.getFixedStockReconcile(buyer)).items.find((r) => r.key === key);
-    expect(first).toMatchObject({ inGraceQty: 155_700, onHoldQty: 0, onHoldSince: null });
-    // Grace 0 on the pair: the episode is over on its own first day.
+    expect(first).toMatchObject({ inGraceQty: 15_000, onHoldQty: 0, onHoldSince: null });
+    // Grace 0 on the pair: a line past its end date is PO On Hold at once.
     osipParamStore.append({
       key: `grace|${key}`,
       param: 'grace',
@@ -118,17 +123,17 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
     const fig = allPoOnHoldFigures().find((f) => f.key === key);
     const later = (await reads.getFixedStockReconcile(buyer)).items.find((r) => r.key === key);
     expect(later).toMatchObject({
+      expectedQty: 83_400,
+      expectedFrom: '2026-09-16',
       inGraceQty: 0,
       inGraceUntil: null,
-      onHoldQty: fig?.qty,
-      onHoldSince: '2026-08-31'
+      onHoldQty: 15_000,
+      onHoldSince: '2026-08-22'
     });
-    expect(later?.onHoldQty).toBe(155_700);
+    expect(fig?.onHoldQty).toBe(15_000);
   });
 
-  it('AC-04 (PSC-6): a pair with no PO On Hold quantity still reads its DA and Total OSPO', async () => {
-    // A reconcile row whose pair has nothing on hold keeps its DA columns and
-    // Total OSPO = min(OSPO, DA not yet called off) (PSC-6 BR-04, AC-04).
+  it('BL-481c: a pair with no PO On Hold quantity still reads its DA and Total open PO = its open PO', async () => {
     const rows = (await reads.getFixedStockReconcile(buyer)).items;
     const figures = new Map(allPoOnHoldFigures().map((f) => [f.key, f]));
     const key = rows.map((r) => r.key).find((k) => figures.get(k)?.qty === 0);
@@ -137,9 +142,10 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
     expect(rows.find((r) => r.key === key)).toMatchObject({
       da: fig?.demand,
       daNotCalledOff: fig?.daNotCalledOff,
+      expectedQty: 0,
       inGraceQty: 0,
       onHoldQty: 0,
-      totalOspo: Math.min(fig?.ospo ?? 0, fig?.daNotCalledOff ?? 0)
+      totalOspo: fig?.ospo
     });
   });
 

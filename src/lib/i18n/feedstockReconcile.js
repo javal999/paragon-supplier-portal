@@ -19,6 +19,7 @@ export const feedstockReconcileEn = {
   'fsr.col.material': 'Material',
   // PSC-6 BR-03 (BL-347) — the new columns' notes and the empty figure.
   'fsr.none': '—',
+  'fsr.expected.date': 'end {{date}}',
   'fsr.inGrace.until': 'until {{date}}',
   'fsr.onHold.since': 'since {{date}}',
 
@@ -65,7 +66,7 @@ export const feedstockReconcileEn = {
   'fsr.rules.remainders':
     'Not yet called off = PO ordered − called off. It never goes below zero; an excess shows as a note. What happens to a remainder is decided on its PO On Hold line, linked from the figure. Procurement maintains the max stock.',
   'fsr.rules.hold':
-    'In grace and PO On Hold are one quantity at two moments: it is in grace for 14 calendar days from the day it first appears, then PO On Hold until the decision takes effect. Total OSPO = min(OSPO, DA not yet called off) + PO On Hold.'
+    'The PO lines of a supplier and material add up in three columns: Expected leftover (the end date is today or later), In grace (days 1 to 14 after the end date) and PO On Hold (from day 15). Every column shows the earliest date among its lines. Total open PO = the plan the open PO lines will still use + Expected leftover + In grace + PO On Hold, which equals the open PO quantity.'
 };
 
 /** @type {Record<string, string>} */
@@ -83,6 +84,7 @@ export const feedstockReconcileId = {
   'fsr.col.material': 'Material',
   // PSC-6 BR-03 (BL-347) — the new columns' notes and the empty figure.
   'fsr.none': '—',
+  'fsr.expected.date': 'akhir {{date}}',
   'fsr.inGrace.until': 'sampai {{date}}',
   'fsr.onHold.since': 'sejak {{date}}',
 
@@ -126,5 +128,5 @@ export const feedstockReconcileId = {
   'fsr.rules.remainders':
     'Belum di-call-off = dipesan di PO − di-call-off. Nilainya tidak pernah di bawah nol; kelebihan ditampilkan sebagai catatan. Apa yang terjadi pada sisa diputuskan pada baris PO On Hold-nya, yang ditautkan dari angka itu. Procurement mengelola stok maksimum.',
   'fsr.rules.hold':
-    'Dalam masa tenggang dan PO On Hold adalah satu kuantitas pada dua saat: dalam masa tenggang selama 14 hari kalender sejak pertama muncul, lalu PO On Hold sampai keputusannya berlaku. Total OSPO = min(OSPO, DA yang belum di-call-off) + PO On Hold.'
+    'Baris-baris PO dari satu pemasok dan material dijumlahkan dalam tiga kolom: Sisa yang diperkirakan (tanggal akhir hari ini atau setelahnya), Dalam masa tenggang (hari 1 sampai 14 setelah tanggal akhir) dan PO On Hold (mulai hari 15). Setiap kolom menampilkan tanggal paling awal di antara barisnya. Total PO terbuka = rencana yang masih akan dipakai baris PO terbuka + Sisa yang diperkirakan + Dalam masa tenggang + PO On Hold, yang sama dengan kuantitas PO terbuka.'
 };
