@@ -223,7 +223,7 @@ export const hubEn = {
   // AIB-3 (BL-351) — PTI is chasing this supplier for an ASN.
   'hub.home.task.sup.callOffsMissingAsn': 'Call-offs PTI has sent: the ASN is still missing',
   'hub.home.task.sup.staleStock': 'Stock figures to update',
-  'hub.home.task.sup.capacityDue': 'Capacity confirmations due',
+  'hub.home.task.sup.capacityDue': 'Capacity updates needed',
   'hub.home.task.sup.newForecast': 'New forecast version to review',
   'hub.home.task.sup.commitmentsDueSoon': 'Forecast commitments due soon',
   'hub.home.task.sup.commitmentsOverdue': 'Forecast commitments overdue',
@@ -449,7 +449,7 @@ export const hubId = {
     'Call-off yang jatuh tempo dalam 7 hari tanpa ASN atau pemberitahuan pengiriman',
   'hub.home.task.sup.callOffsMissingAsn': 'Call-off dari PTI: ASN-nya belum ada',
   'hub.home.task.sup.staleStock': 'Angka stok yang perlu diperbarui',
-  'hub.home.task.sup.capacityDue': 'Konfirmasi kapasitas yang jatuh tempo',
+  'hub.home.task.sup.capacityDue': 'Pembaruan kapasitas diperlukan',
   'hub.home.task.sup.newForecast': 'Versi prakiraan baru untuk ditinjau',
   'hub.home.task.sup.commitmentsDueSoon': 'Komitmen prakiraan yang segera jatuh tempo',
   'hub.home.task.sup.commitmentsOverdue': 'Komitmen prakiraan yang lewat tenggat',

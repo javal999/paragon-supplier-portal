@@ -60,7 +60,7 @@ export const weeklyConfirmationEn = {
   'wk.capacity.open': 'Open capacity',
   'wk.capacity.notYet': 'not yet',
   'wk.capacity.note':
-    'Capacity stays on its own page because it holds 13 weeks per group. This page shows its status and the date of its last change, and opens it in one click. It is never carried forward.',
+    'Capacity stays on its own page because it holds 13 weeks per group. This page shows its status and the date of its last change, and opens it in one click. A new week takes your last figure until you change it.',
   'wk.carry.title': 'Carried forward when you confirm the week',
   'wk.carry.hint':
     'Nothing to type for these. PTI sees them as carried forward, with who confirmed the week and when.',
@@ -191,7 +191,7 @@ export const weeklyConfirmationId = {
   'wk.capacity.open': 'Buka kapasitas',
   'wk.capacity.notYet': 'belum',
   'wk.capacity.note':
-    'Kapasitas tetap di halamannya sendiri karena memuat 13 minggu per grup. Halaman ini menampilkan status dan tanggal perubahan terakhirnya, dan membukanya dalam satu klik. Kapasitas tidak pernah dibawa otomatis.',
+    'Kapasitas tetap di halamannya sendiri karena memuat 13 minggu per grup. Halaman ini menampilkan status dan tanggal perubahan terakhirnya, dan membukanya dalam satu klik. Minggu baru memakai angka terakhir Anda sampai Anda mengubahnya.',
   'wk.carry.title': 'Dibawa saat Anda mengonfirmasi minggu',
   'wk.carry.hint':
     'Tidak ada yang perlu diketik untuk ini. PTI melihatnya sebagai dibawa, beserta siapa yang mengonfirmasi minggu dan kapan.',
