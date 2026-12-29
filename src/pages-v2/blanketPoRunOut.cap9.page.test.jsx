@@ -93,7 +93,7 @@ describe('CAP-9 — sup-007 × PK-PETB-8801: four blanket POs, drawn down oldest
     ]);
   });
 
-  it('panels: the older POs show their run-out and the next in line; the last shows "new PO needed by"', async () => {
+  it('BL-481b — panels show the run-out week and the next in line; nothing asks for a new PO', async () => {
     renderWithProviders(<BuyerCallOffs />, { identity: PLANNER });
     await openTab('All call-offs');
     const p007 = await screen.findByTestId('calloff-runout-li-007a');
@@ -124,14 +124,9 @@ describe('CAP-9 — sup-007 × PK-PETB-8801: four blanket POs, drawn down oldest
     expect(within(pS1).getByTestId('calloff-runout-week-li-po-s1-8801')).toHaveTextContent(
       `W40 · ${formatDate('2026-09-28')}`
     );
-    expect(within(pS1).getByTestId('calloff-newpo-week-li-po-s1-8801')).toHaveTextContent(
-      `W38 · ${formatDate('2026-09-14')}`
-    );
-    expect(pS1).toHaveTextContent('(in 2 wk)');
+    expect(within(pS1).queryByTestId('calloff-newpo-week-li-po-s1-8801')).toBeNull();
     expect(pS1).toHaveTextContent('PO lead time 2 wk');
-    expect(within(pS1).getByTestId('calloff-newpo-due-li-po-s1-8801')).toHaveTextContent(
-      'Raise the next PO'
-    );
+    expect(pS1).not.toHaveTextContent(/new PO needed|raise the next PO/i);
     expect(screen.queryByTestId('calloff-next-in-line-li-po-s1-8801')).toBeNull();
   });
 });
@@ -147,10 +142,8 @@ describe('CAP-9 BR-04 — a single-line group is unchanged', () => {
     expect(within(facts).getByTestId('calloff-runout-week-li-002a')).toHaveTextContent(
       `W41 · ${formatDate('2026-10-05')}`
     );
-    expect(within(facts).getByTestId('calloff-newpo-week-li-002a')).toHaveTextContent(
-      `W36 · ${formatDate('2026-08-31')}`
-    );
-    expect(facts).toHaveTextContent('(this week)');
+    expect(within(facts).queryByTestId('calloff-newpo-week-li-002a')).toBeNull();
+    expect(facts).not.toHaveTextContent(/new PO needed|raise the next PO/i);
     expect(facts).toHaveTextContent('PO lead time 5 wk');
   });
 
