@@ -292,6 +292,8 @@ export class DataError extends Error {
  * @property {string} orderDate
  * @property {string} requestedDeliveryDate
  * @property {string} confirmedDeliveryDate
+ * @property {string} [validityEndDate] BL-481c — the last day PTI can still call off a `callOffs` PO (the PO On
+ *   Hold end date). IT still has to confirm the SAP field that carries it.
  * @property {number} daysOverdue
  * @property {number} acknowledgmentTimeHours
  * @property {POLineItem[]} lineItems
@@ -487,12 +489,15 @@ export class DataError extends Error {
  * One confirmed delivery: a quantity on a date (`YYYY-MM-DD`).
  * `lines` (BL-462a, CLO-3 BR-01): the quantity per call-off line; absent on an
  * older record, where the delivery's quantity is read over the call-off's lines.
+ * `closedQuantity` (BL-462a): what the planner closed after a short shipment; it
+ * left `quantity`, and OTIF and CFOT still count it as agreed.
  */
 /**
  * @typedef {{
  *   readonly quantity: number;
  *   readonly date: string;
  *   readonly lines?: readonly CallOffDeliveryLine[];
+ *   readonly closedQuantity?: number;
  * }} CallOffDelivery
  */
 

@@ -27,7 +27,7 @@ import { formatDate } from '@lib/format';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
-import { callOffShipment } from '@services/transitions/shipmentNotice';
+import { isMarkable, markDefaults } from './utils';
 import { useAdvanceShipNoticeCreate } from '@services/query/commandHooks';
 import { useCallOffViews } from '../callOffs/callOffDisplay';
 import { useCallOffChase } from '@services/query/hooks';
@@ -91,23 +91,17 @@ const SupplierCallOffs = () => {
    * starts from the call-off's own values (UCX-F9): the shipped date is the
    * hub's today, the arrival its need date, and the quantity its agreed
    * figure. All three stay editable.
-   * BL-462a — with several deliveries the mark is for one delivery (`selected`
-   * picks the delivery; the first one still waiting for an ASN by default).
+   * BL-462a — with several deliveries the mark is for one delivery: the first
+   * one that still takes an ASN.
    * @param {CallOffView} v
-   * @param {string} [deliveryId]
    */
-  const formFor = (v, deliveryId) => {
+  const formFor = (v) => {
     const multi = v.deliveries.length > 1;
-    const open = v.deliveries.find((d) => d.state === 'awaitingAsn' || d.state === 'waitingRest');
-    const chosen = deliveryId ?? (multi ? (open?.id ?? v.deliveries[0]?.id ?? 'd1') : '');
-    const { quantity, expectedArrival } = callOffShipment(
-      v.callOff,
-      DECLARED_PRESENT,
-      chosen || undefined
-    );
+    const open = v.deliveries.find(isMarkable) ?? v.deliveries[0];
+    const { quantity, expectedArrival } = markDefaults(v.callOff, open);
     return {
       ...EMPTY,
-      deliveryId: chosen,
+      deliveryId: multi ? open.id : '',
       shippedDate: DECLARED_PRESENT,
       expectedArrival,
       dispatchQty: String(quantity)

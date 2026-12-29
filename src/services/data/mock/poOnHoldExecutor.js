@@ -91,6 +91,8 @@ export function executePoOnHold(decisionId) {
       decisionId,
       supplierId: row.supplierId,
       materialCode: row.materialCode,
+      poId: row.poId,
+      poLineId: row.lineId,
       firstDay: row.grace.firstDay,
       option: row.effective,
       standing,

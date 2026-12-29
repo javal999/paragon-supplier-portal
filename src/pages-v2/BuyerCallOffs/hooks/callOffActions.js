@@ -1,8 +1,8 @@
 /** @import { CallOffCommandVars, useCallOffCommand } from '@services/query/commandHooks' */
 /** @import { useToast } from '@hooks/useToast' */
 /** @import { useRefusalText } from '@hooks/useRefusalText' */
-/** @import { CallOffView } from '@services/transitions/callOffRules' */
-/** @import { CallOffForm, Panel, SeriesForm, SeriesRow, UmbrellaLine } from '../utils' */
+/** @import { CallOffView, CallOffSeriesAllocation } from '@services/transitions/callOffRules' */
+/** @import { CallOffForm, Panel, SeriesForm, SeriesResult, SeriesResultItem, SeriesRow, UmbrellaLine } from '../utils' */
 /** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 import { refusedByPolicy } from '@services/transitions/refusalMessage';
 import { callOffLines } from '@services/transitions/callOffLines';
@@ -28,6 +28,11 @@ import { formTotalQty } from '../utils';
  *   The shared default need date for the panel's supplier × material (BL-460).
  * @property {(quantity: number) => { lines: readonly import('@services/data/types').CallOffLine[]; covered: number; missing: number }} allocate
  *   BL-461b — the open PO lines the quantity goes to, oldest PO first.
+ * @property {CallOffSeriesAllocation} seriesAllocation BL-464 — the previewed
+ *   series allocated over the open PO lines in date order, aligned with `seriesRows`.
+ * @property {SeriesResult | null} seriesResult BL-464 — the outcome of a save that stopped, or null.
+ * @property {(r: SeriesResult | null) => void} setSeriesResult BL-464 — which
+ *   call-offs of the series were saved and which were not.
  */
 
 /**
@@ -53,7 +58,10 @@ export function callOffActions({
   setSeriesRows,
   setPanel,
   needDateForLine,
-  allocate
+  allocate,
+  seriesAllocation,
+  seriesResult,
+  setSeriesResult
 }) {
   /** @param {Panel} next */
   const resetForms = (next) => {
@@ -74,6 +82,7 @@ export function callOffActions({
       firstDate: next?.kind === 'series' ? (info?.needDate ?? '') : ''
     });
     setSeriesRows([]);
+    setSeriesResult(null);
   };
   /** @param {Panel} next */
   const open = (next) => {
@@ -153,18 +162,32 @@ export function callOffActions({
 
   const createSeries = async () => {
     if (!panelLine) return;
-    let created = 0;
-    for (const row of seriesRows) {
-      const allocation = allocate(numberOf(row.quantity));
+    // BL-464 — the call-offs the preview created: the allocated rows only, each
+    // with the lines the preview gave it. A row no open PO covers is not sent.
+    const callOffs = seriesRows.flatMap((row, index) => {
+      const plan = seriesAllocation.rows[index];
+      return plan && plan.created ? [{ row, index, plan }] : [];
+    });
+    if (callOffs.length === 0) return;
+    // A second try goes on where the first one stopped.
+    /** @type {SeriesResultItem[]} */
+    const saved = [...(seriesResult?.saved ?? [])];
+    const before = saved.length;
+    /** @type {SeriesResultItem[]} */
+    const notSaved = [];
+    /** @type {Set<number>} */
+    const savedIndexes = new Set();
+    for (let k = 0; k < callOffs.length; k += 1) {
+      const { row, index, plan } = callOffs[k];
       const ok = await run(
         {
           verb: 'draft',
-          lines: allocation.lines.map((l) => ({
+          lines: plan.lines.map((l) => ({
             poId: l.poId,
             poLineId: l.poLineId,
             quantity: l.quantity
           })),
-          quantity: allocation.covered,
+          quantity: plan.quantity,
           needDate: row.date,
           type: form.type
         },
@@ -173,16 +196,28 @@ export function callOffActions({
       );
       if (!ok) {
         // BL-459 — the drafts already made leave the list, so pressing Create
-        // again makes only the rows that are left.
-        setSeriesRows(seriesRows.slice(created));
-        break;
+        // again makes only the call-offs that are left. BL-464 — the page says
+        // which call-offs were saved and which were not.
+        for (let j = k; j < callOffs.length; j += 1) {
+          const it = callOffs[j];
+          notSaved.push({
+            n: before + j + 1,
+            date: it.row.date,
+            quantity: it.plan.quantity,
+            lines: it.plan.lines
+          });
+        }
+        setSeriesResult({ saved, notSaved });
+        if (savedIndexes.size > 0) {
+          setSeriesRows(seriesRows.filter((_, i) => !savedIndexes.has(i)));
+        }
+        return;
       }
-      created += 1;
+      saved.push({ n: before + k + 1, date: row.date, quantity: plan.quantity, lines: plan.lines });
+      savedIndexes.add(index);
     }
-    if (created === seriesRows.length) {
-      toast({ variant: 'success', title: t('co.toast.seriesCreated', { count: created }) });
-      setPanel(null);
-    }
+    toast({ variant: 'success', title: t('co.toast.seriesCreated', { count: saved.length }) });
+    setPanel(null);
   };
 
   return { open, run, createOne, createSeries };

@@ -21,7 +21,12 @@ import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { reasonCodeStore } from '../../transitions/reasonCodes';
 /** @import { ASN, CallOff, PurchaseOrder, QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
-import { callOffViews, callOffWarnings, umbrellaRemaining } from '../../transitions/callOffRules';
+import {
+  callOffCoverSubjects,
+  callOffViews,
+  callOffWarnings,
+  umbrellaRemaining
+} from '../../transitions/callOffRules';
 import { markShippedDraft } from '../../transitions/shipmentNotice';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -326,5 +331,157 @@ describe('AC-7 · a call-off with 1 delivery works with the same steps as before
     );
     expect(submitted.status, submitted.reason).toBe('done');
     expect(asnStore.all().filter((a) => a.callOffId === id)).toHaveLength(1);
+  });
+});
+
+// ── Review of 30 December 2026 ─────────────────────────────────────────────
+describe('BL-462a review · what the deliveries must keep', () => {
+  /**
+   * @param {string} transitionId
+   * @param {string} id
+   * @param {Record<string, unknown>} payload
+   * @param {QueryScope} [scope]
+   */
+  const act = (transitionId, id, payload, scope = buyer) =>
+    svc.dispatch(scope, {
+      transitionId: /** @type {any} */ (transitionId),
+      entity: 'callOff',
+      entityId: id,
+      payload
+    });
+
+  /** @param {{ quantity: number; date: string }[]} deliveries */
+  const confirmed = async (deliveries) => {
+    const total = deliveries.reduce((s, d) => s + d.quantity, 0);
+    const id = await release({
+      lines: [{ poId: PO_ID, poLineId: LINE_ID, quantity: total }],
+      needDate: deliveries[0].date,
+      deliveries
+    });
+    expect((await confirmAsRequested(id)).status).toBe('done');
+    return id;
+  };
+
+  /** @param {string} id @param {string} deliveryId @param {number} qty @param {string} eta */
+  const ship = async (id, deliveryId, qty, eta) => {
+    const a = await createAsn(id, deliveryId, qty);
+    expect(a.status, a.reason).toBe('done');
+    const n = /** @type {string} */ (a.entityId);
+    const s = await submitAsn(n, eta, qty, `SJ-${n}`);
+    expect(s.status, s.reason).toBe('done');
+    return n;
+  };
+
+  const TWO = [
+    { quantity: 1000, date: '2027-01-12' },
+    { quantity: 1000, date: '2027-01-14' }
+  ];
+
+  it('a delay the supplier approves moves every delivery by the same days', async () => {
+    const id = await confirmed(TWO);
+    const asked = await act('t_calloff_change', id, {
+      needDate: '2027-01-19',
+      quantity: 2000,
+      reason: 'The LTP dropped',
+      reasonCode: 'ltp-dropped'
+    });
+    expect(asked.status, asked.reason).toBe('done');
+    expect(stored(id).deliveries?.map((d) => d.date)).toEqual(['2027-01-12', '2027-01-14']);
+    const yes = await act('t_calloff_confirm', id, { delayAnswer: 'approve' }, sup007);
+    expect(yes.status, yes.reason).toBe('done');
+    expect(stored(id).needDate).toBe('2027-01-19');
+    expect(stored(id).confirmation?.approval).toBe('auto');
+    expect(viewOf(id)?.deliveries.map((d) => d.date)).toEqual(['2027-01-19', '2027-01-21']);
+  });
+
+  it('a delay of a call-off with 1 delivery confirms the new date, not the old one', async () => {
+    const id = await confirmed([{ quantity: 2000, date: '2027-01-12' }]);
+    await act('t_calloff_change', id, {
+      needDate: '2027-01-19',
+      reason: 'The LTP dropped',
+      reasonCode: 'ltp-dropped'
+    });
+    const yes = await act('t_calloff_confirm', id, { delayAnswer: 'approve' }, sup007);
+    expect(yes.status, yes.reason).toBe('done');
+    expect(viewOf(id)?.dueDate).toBe('2027-01-19');
+  });
+
+  it('a new quantity needs the new deliveries', async () => {
+    const id = await confirmed(TWO);
+    const res = await act('t_calloff_change', id, { quantity: 1500, reason: 'Less demand' });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/DELIVERIES_REQUIRED/);
+  });
+
+  it('"Close the rest" on a split answer lowers only that delivery, and it stays short in OTIF', async () => {
+    const id = await release({
+      lines: [{ poId: PO_ID, poLineId: LINE_ID, quantity: 10000 }],
+      needDate: '2027-01-12'
+    });
+    const split = await act(
+      't_calloff_confirm_partial',
+      id,
+      {
+        deliveries: [
+          { quantity: 6000, date: '2027-01-12' },
+          { quantity: 4000, date: '2027-01-14' }
+        ]
+      },
+      sup007
+    );
+    expect(split.status, split.reason).toBe('done');
+    expect((await act('t_calloff_approve', id, {})).status).toBe('done');
+    await ship(id, 'd1', 5000, '2027-01-12');
+    const closed = await act('t_calloff_shortfall_decision', id, {
+      deliveryId: 'd1',
+      decision: 'close'
+    });
+    expect(closed.status, closed.reason).toBe('done');
+    const c = stored(id);
+    expect(c.quantity).toBe(9000);
+    expect(c.confirmation?.deliveries.map((d) => d.quantity)).toEqual([5000, 4000]);
+    expect(c.deliveries?.map((d) => d.quantity)).toEqual([9000]);
+    const view = viewOf(id);
+    expect(view?.deliveries.map((d) => d.state)).toEqual(['closed', 'awaitingAsn']);
+    expect(view?.results.find((r) => r.seq === 0)).toMatchObject({
+      approvedQty: 6000,
+      inFull: false
+    });
+  });
+
+  it('the planner can close the rest after waiting for it', async () => {
+    const id = await confirmed([{ quantity: 10000, date: '2027-01-12' }]);
+    await ship(id, 'd1', 9000, '2027-01-12');
+    await act('t_calloff_shortfall_decision', id, { deliveryId: 'd1', decision: 'wait' });
+    const closed = await act('t_calloff_shortfall_decision', id, {
+      deliveryId: 'd1',
+      decision: 'close'
+    });
+    expect(closed.status, closed.reason).toBe('done');
+    expect(viewOf(id)?.deliveries[0].state).toBe('closed');
+  });
+
+  it('delivery 2 shipped before delivery 1 is not At Risk, and delivery 1 still asks for stock', async () => {
+    const id = await confirmed(TWO);
+    await ship(id, 'd2', 1000, '2027-01-14');
+    expect(viewOf(id)?.delivery).not.toBe('atRisk');
+    const subject = callOffCoverSubjects([
+      /** @type {NonNullable<ReturnType<typeof viewOf>>} */ (viewOf(id))
+    ]);
+    expect(subject[0].deliveries).toEqual([{ quantity: 1000, date: '2027-01-12' }]);
+  });
+
+  it('"Mark as shipped" is refused, with no notice kept, when the delivery takes no ASN', async () => {
+    const id = await confirmed([{ quantity: 10000, date: '2027-01-12' }]);
+    await ship(id, 'd1', 9000, '2027-01-12');
+    const again = await act(
+      't_calloff_dispatch',
+      id,
+      { shippedDate: '2027-01-08', expectedArrival: '2027-01-12', quantity: 1000 },
+      sup007
+    );
+    expect(again.status).toBe('failed');
+    expect(again.reason).toMatch(/SHORTFALL_DECISION_PENDING/);
+    expect(stored(id).dispatches).toHaveLength(0);
   });
 });

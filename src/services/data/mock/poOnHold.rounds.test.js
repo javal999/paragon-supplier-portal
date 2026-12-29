@@ -7,7 +7,11 @@
 // rounds". Before it, FS + spread re-spread the same "DA not yet called off"
 // every round: sup-007 PK-PETB-8801, week of 31 Aug 2026, DA 39,300, regular
 // call-offs 35,000 and three rounds of 4,300 made 47,900, which is 8,600 above
-// DA. The pure file promised "a week's call-offs never exceed its DA".
+// DA.
+//
+// BL-481c: one row per PO line. D1's row is PO-2025-00107 line li-007a (15,000
+// open, end date 2026-08-21 — In grace on the hub day, grace 0 makes it PO On
+// Hold at once). FG runs on PO-2025-00103 line li-003b (300 open).
 //
 // [Proposed] (the build brief's readings, not Levi's words; listed for him in
 // the MR): the same reading for FG, where what an earlier round absorbed counts
@@ -19,10 +23,11 @@
 // leaves hold. Only the ROOM the spread uses counts them.
 // ────────────────────────────────────────────────────────────────────────────
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService, commandAuditSink } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { allDemandAnticipation } from './demandAnticipationReadModel';
+import { allPoOnHoldFigures } from './poOnHoldReadModel';
 import { poOnHoldStore } from './stores/poOnHoldStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { callOffStore } from './stores/callOffStore';
@@ -49,18 +54,27 @@ const planner = {
   actor: NO_PERSON
 };
 
-/** The line D1 was found on: OSPO 122,000, week of 31 Aug 2026 holds DA 39,300. */
-const D1 = { supplierId: 'sup-007', materialCode: 'PK-PETB-8801' };
+// BL-481c — the line D1 was found on: PO-2025-00107 (po-007) line li-007a,
+// 15,000 open; the week of 31 Aug 2026 holds DA 39,300.
+const D1 = {
+  supplierId: 'sup-007',
+  materialCode: 'PK-PETB-8801',
+  poLineId: 'li-007a',
+  key: 'sup-007|PK-PETB-8801|li-007a'
+};
 const W36 = '2026-08-31';
-/** 300 on hold; the FG fixtures of `poOnHold.resuggest.test.js`. */
-const SMALL = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420' };
+// 300 open; the FG fixtures of `poOnHold.resuggest.test.js`: PO-2025-00103 line li-003b.
+const SMALL = {
+  supplierId: 'sup-003',
+  materialCode: 'FR-EMIN-4420',
+  poLineId: 'li-003b',
+  key: 'sup-003|FR-EMIN-4420|li-003b'
+};
 
-/** @param {{supplierId: string; materialCode: string}} p */
+/** @param {{ key: string }} p */
 const live = async (p) =>
-  (await reads.getPoOnHold(planner)).items.find(
-    (r) => !r.closed && r.supplierId === p.supplierId && r.materialCode === p.materialCode
-  );
-/** @param {{supplierId: string; materialCode: string}} p @param {string} option */
+  (await reads.getPoOnHold(planner)).items.find((r) => r.key === p.key && !r.closed);
+/** @param {{ supplierId: string; materialCode: string; poLineId: string }} p @param {string} option */
 const suggest = (p, option) =>
   svc.dispatch(planner, {
     transitionId: 't_poonhold_suggest',
@@ -114,23 +128,24 @@ const absorbedOn = (p) =>
     .filter((e) => e.supplierId === p.supplierId && e.materialCode === p.materialCode)
     .reduce((n, e) => n + e.plan.absorbed.reduce((m, a) => m + a.qty, 0), 0);
 
-/** D1 round 1: FS + spread suggested, then the grace period set to 0 so the next command runs it. */
+/** D1 round 1: grace 0 so the FS + spread suggestion runs at once; it takes the week's 4,300. */
 async function d1RoundOne() {
-  expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
   await setParam('grace', D1, 0);
+  expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
   const r = await live(D1);
   expect(r?.execution.status).toBe('executed');
   return r;
 }
 
 /**
- * FG round 1: the cap is `cap` of the 300 on hold, executed at once (grace 0).
- * Returns the base the cap formula adds Max PTI to.
+ * FG round 1: the cap is `cap` of the 300 on hold, applied at once (grace 0
+ * before the suggestion). Returns the base the cap formula adds Max PTI to.
  * @param {number} cap
  */
 async function fgRoundOne(cap) {
   maxStockStore.append({
-    ...SMALL,
+    supplierId: SMALL.supplierId,
+    materialCode: SMALL.materialCode,
     quantity: 100,
     previous: null,
     setBy: NO_PERSON,
@@ -139,8 +154,8 @@ async function fgRoundOne(cap) {
   const probe = await live(SMALL);
   const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
   await setPtiMax(SMALL, cap - base);
-  expect((await suggest(SMALL, 'fg')).status).not.toBe('failed');
   await setParam('grace', SMALL, 0);
+  expect((await suggest(SMALL, 'fg')).status).not.toBe('failed');
   const r = await live(SMALL);
   expect(r?.execution.status).toBe('executed');
   return base;
@@ -160,6 +175,18 @@ beforeEach(() => {
   ptiMaxStockStore.reset();
   commandAuditSink.clear();
   sdcClock.reset();
+});
+
+afterEach(() => {
+  sdcClock.reset();
+  poOnHoldStore.reset();
+  callOffStore.reset();
+  osipParamStore.reset();
+  purchaseOrderStore.reset();
+  consumptionStore.reset();
+  maxStockStore.reset();
+  ptiMaxStockStore.reset();
+  commandAuditSink.clear();
 });
 
 const L1 = { poId: 'po1', poNumber: 'PO-1', lineId: 'l1', balance: 1000 };
@@ -228,27 +255,34 @@ describe('planHasNoRoom (pure)', () => {
 describe('D1 replayed through the real services: sup-007 PK-PETB-8801, week of 31 Aug 2026', () => {
   it('round 1 places 4,300, rounds 2 and 3 place 0, and the week never goes above its DA', async () => {
     const start = await live(D1);
-    expect(start).toMatchObject({ ospo: 160000, daNotCalledOff: 4300, qty: 155700 });
-    // The numbers of the verify report, pinned by name: DA 39,300 = 35,000 called off + 4,300 not yet.
+    expect(start).toMatchObject({ ospo: 15000, planUsed: 0, qty: 15000 });
+    // The figures of the verify report, pinned by name: DA 39,300 = 35,000 called off + 4,300 not yet.
     expect(weekOf(D1, W36)).toEqual({ da: 39300, regular: 35000, all: 35000 });
+    expect(allPoOnHoldFigures().find((f) => f.key === 'sup-007|PK-PETB-8801')?.daNotCalledOff).toBe(
+      4300
+    );
 
     const r1 = await d1RoundOne();
-    expect(r1?.execution.plan).toMatchObject({ placedQty: 4300, stayOnHoldQty: 151400 });
+    expect(r1?.execution.plan).toMatchObject({ placedQty: 4300, stayOnHoldQty: 10700 });
     expect(made().map((c) => c.quantity)).toEqual([4300]);
-    // KEPT, !117 decision 4: OSPO fell by what the execution took; "DA not yet called off" did not move.
-    expect(r1).toMatchObject({ ospo: 155700, daNotCalledOff: 4300, qty: 151400 });
+    // KEPT, !117 decision 4: OSPO fell by what the execution took; the pair's
+    // "DA not yet called off" did not move.
+    expect(r1).toMatchObject({ ospo: 10700, planUsed: 0, qty: 10700 });
+    expect(allPoOnHoldFigures().find((f) => f.key === 'sup-007|PK-PETB-8801')?.daNotCalledOff).toBe(
+      4300
+    );
     expect(weekOf(D1, W36)).toEqual({ da: 39300, regular: 35000, all: 39300 });
 
     for (const round of [2, 3]) {
       // No round cap and no refusal: the planner can suggest again, the round places 0.
       expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
       const r = await live(D1);
-      expect(r).toMatchObject({ round, ospo: 155700, daNotCalledOff: 4300, qty: 151400 });
+      expect(r).toMatchObject({ round, ospo: 10700, qty: 10700 });
       expect(r?.execution.status).toBe('executed');
       expect(r?.execution.plan).toMatchObject({
         callOffs: [],
         placedQty: 0,
-        stayOnHoldQty: 151400
+        stayOnHoldQty: 10700
       });
       expect(weekOf(D1, W36).all).toBeLessThanOrEqual(39300);
     }
@@ -283,7 +317,7 @@ describe('D1 replayed through the real services: sup-007 PK-PETB-8801, week of 3
     expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
     const r = await live(D1);
     expect(r?.execution.status).toBe('scheduled');
-    expect(r?.execution.plan).toMatchObject({ callOffs: [], placedQty: 0, stayOnHoldQty: 151400 });
+    expect(r?.execution.plan).toMatchObject({ callOffs: [], placedQty: 0, stayOnHoldQty: 10700 });
     expect(r?.execution.plan && planHasNoRoom(r.execution.plan)).toBe(true);
     expect(made()).toHaveLength(1);
   });

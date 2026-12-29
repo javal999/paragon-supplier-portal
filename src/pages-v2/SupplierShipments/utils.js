@@ -177,21 +177,27 @@ export function firstOpenDeliveryId(callOff, asns) {
 
 /**
  * BL-462a — the form patch for picking one delivery of a call-off: its date
- * becomes the arrival and each open line takes the delivery's quantity for its
- * material.
+ * becomes the arrival and each open line takes what the delivery still has to
+ * ship of its material.
  * @param {CallOff} callOff
  * @param {string} deliveryId
  * @param {{ lines?: Record<string, LineEntry> }} form
+ * @param {readonly ASN[]} asns
  * @returns {Partial<AsnForm>}
  */
-export function deliveryPatch(callOff, deliveryId, form) {
+export function deliveryPatch(callOff, deliveryId, form, asns) {
   const seq = Number(String(deliveryId).replace(/^d/, '')) - 1;
   const delivery = approvedDeliveries(callOff)[seq];
   if (!delivery) return { deliveryId };
   /** @type {Record<string, LineEntry>} */
   const lines = Object.fromEntries(
     Object.entries(form.lines ?? {}).map(([code, entry]) => {
-      const q = deliveryMaterialQty(callOff, delivery, code);
+      const sent = deliveryAsns(callOff.id, deliveryId, asns)
+        .filter((a) => a.status !== 'Draft')
+        .flatMap((a) => a.lineItems)
+        .filter((l) => l.materialCode === code)
+        .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
+      const q = deliveryMaterialQty(callOff, delivery, code) - sent;
       return [code, { ...entry, qty: q > 0 ? String(q) : '' }];
     })
   );

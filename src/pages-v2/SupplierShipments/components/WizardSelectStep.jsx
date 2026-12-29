@@ -49,7 +49,7 @@ const WizardSelectStep = ({
       updateForm({
         callOffId: id,
         callOffFinal: false,
-        ...deliveryPatch(c, deliveryId, form),
+        ...deliveryPatch(c, deliveryId, form, asns),
         deliveryId
       });
     } else {
@@ -118,7 +118,7 @@ const WizardSelectStep = ({
                 onChange={(e) => {
                   const deliveryId = e.target.value;
                   updateForm({
-                    ...deliveryPatch(selectedCallOff, deliveryId, form),
+                    ...deliveryPatch(selectedCallOff, deliveryId, form, asns),
                     deliveryId
                   });
                 }}

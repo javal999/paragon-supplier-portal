@@ -88,10 +88,12 @@ import {
   isAwaitingApproval,
   isCallOffDate,
   isConfirmedAndAccepted,
+  approvedDeliveries,
   approvedDeliveriesWithIds,
+  deliveryAsnRefusal,
   deliveryAsns,
+  movedDeliveries,
   deliveryShippedQty,
-  shortfallDecisionFor,
   SHIPPED_ASN_STATES,
   LTP_DROPPED_CODE,
   delayAnswerRefusal,
@@ -1065,40 +1067,10 @@ bindPolicyHook(POLICY_HOOKS.ASN_CALLOFF_CONFIRMED, ({ payload }) => {
       })`
     };
   }
-  // BL-462a (CLO-3 BR-02) — each delivery has its own ASN. A call-off with
-  // several deliveries needs the delivery named; a delivery already covered by
-  // a shipped or drafted ASN takes no second one; a delivery shipped short
-  // takes a new ASN only once the planner chose "Wait for the rest".
-  const approved = approvedDeliveriesWithIds(callOff);
-  const namedId = nonBlank(payload.deliveryId);
-  if (approved.length > 1 && !namedId) {
-    return {
-      ok: false,
-      reason: `DELIVERY_REQUIRED: ${callOff.callOffNumber} has ${approved.length} deliveries; name the delivery this ASN is for`
-    };
-  }
-  const entry = namedId ? approved.find((d) => d.id === namedId) : approved[0];
-  if (!entry) {
-    return {
-      ok: false,
-      reason: `DELIVERY_NOT_FOUND: ${callOff.callOffNumber} has no delivery ${String(payload.deliveryId)}`
-    };
-  }
-  const shipped = deliveryShippedQty(callOff, entry.id, asnStore.all());
-  const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
-  const live = deliveryAsns(callOff.id, entry.id, asnStore.all());
-  if (remaining <= 0 && live.length > 0) {
-    return {
-      ok: false,
-      reason: `DELIVERY_ALREADY_SHIPPED: delivery ${entry.id} of ${callOff.callOffNumber} is already shipped (${live[0].asnNumber})`
-    };
-  }
-  if (shipped > 0 && shortfallDecisionFor(callOff, entry.id)?.decision !== 'wait') {
-    return {
-      ok: false,
-      reason: `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.id} of ${callOff.callOffNumber}; PTI must choose Wait for the rest or Close the rest`
-    };
-  }
+  // BL-462a (CLO-3 BR-02) — each delivery has its own ASN; a delivery shipped
+  // short takes a new one only once the planner chose "Wait for the rest".
+  const refusal = deliveryAsnRefusal(callOff, payload.deliveryId, asnStore.all());
+  if (refusal) return { ok: false, reason: refusal };
   return { ok: true };
 });
 
@@ -2220,7 +2192,7 @@ const callOffTarget = {
      */
     const withQtyDate = (c) => {
       let next = c;
-      if (qty !== undefined) {
+      if (qty !== undefined && qty !== c.quantity) {
         const out = reallocateCallOffLines(c, qty, {
           pos: purchaseOrderStore.all(),
           callOffs: callOffStore.all(),
@@ -2235,8 +2207,10 @@ const callOffTarget = {
       let deliveries = next.deliveries;
       if (Array.isArray(payload.deliveries) && payload.deliveries.length > 0) {
         deliveries = buildCallOffDeliveries(nextLines, payload.deliveries, nextDate);
-      } else if (deliveries && deliveries.length === 1 && (qty !== undefined || dateChanged)) {
+      } else if (deliveries && deliveries.length === 1 && next !== c) {
         deliveries = buildCallOffDeliveries(nextLines, undefined, nextDate);
+      } else if (deliveries && dateChanged) {
+        deliveries = movedDeliveries(c, nextDate);
       }
       return {
         ...next,
@@ -2300,49 +2274,47 @@ const callOffTarget = {
         const key = `${dl.poId}|${dl.poLineId}`;
         remainingByLine.set(key, (remainingByLine.get(key) ?? 0) + (dl.quantity - take));
       }
-      const nextLines = callOffLines(current).map((l) => ({
-        ...l,
-        quantity: Math.max(0, l.quantity - (remainingByLine.get(`${l.poId}|${l.poLineId}`) ?? 0))
-      }));
-      const nextDelivery = /** @type {CallOffDelivery} */ ({
-        quantity: dlLines.reduce(
-          (sum, dl) =>
-            sum +
-            Math.max(0, dl.quantity - (remainingByLine.get(`${dl.poId}|${dl.poLineId}`) ?? 0)),
-          0
-        ),
+      /** @param {{ poId: string; poLineId: string; quantity: number }} l */
+      const kept = (l) =>
+        Math.max(0, l.quantity - (remainingByLine.get(`${l.poId}|${l.poLineId}`) ?? 0));
+      const nextLines = callOffLines(current)
+        .map((l) => ({ ...l, quantity: kept(l) }))
+        .filter((l) => l.quantity > 0);
+      const keptLines = dlLines
+        .map((dl) => ({ ...dl, quantity: kept(dl) }))
+        .filter((dl) => dl.quantity > 0);
+      /** @type {CallOffDelivery} */
+      const nextDelivery = {
+        quantity: keptLines.reduce((sum, dl) => sum + dl.quantity, 0),
         date: entry.date,
-        lines: dlLines
-          .map((dl) => ({
-            ...dl,
-            quantity: Math.max(
-              0,
-              dl.quantity - (remainingByLine.get(`${dl.poId}|${dl.poLineId}`) ?? 0)
-            )
-          }))
-          .filter((dl) => dl.quantity > 0)
-      });
-      const replaceAt = (
-        /** @type {readonly CallOffDelivery[]} */ list,
-        /** @type {number} */ at
-      ) => list.map((d, i) => (i === at ? nextDelivery : d));
-      const seq = entry.seq;
+        lines: keptLines,
+        closedQuantity: (entry.closedQuantity ?? 0) + openQty
+      };
+      const plan = approvedDeliveries(current).map((d, i) => (i === entry.seq ? nextDelivery : d));
       callOffStore.update(id, (c) => {
-        const confirmation = c.confirmation
-          ? { ...c.confirmation, deliveries: replaceAt(c.confirmation.deliveries, seq) }
-          : undefined;
-        const deliveries =
-          c.deliveries && c.deliveries.length > seq ? replaceAt(c.deliveries, seq) : c.deliveries;
-        const agreedDeliveries =
-          c.agreedDeliveries && c.agreedDeliveries.length > seq
-            ? replaceAt(c.agreedDeliveries, seq)
-            : c.agreedDeliveries;
+        // The released plan follows when it has the same deliveries; with 1
+        // released delivery the closed part leaves that one. A released plan of
+        // another shape stays as it was sent.
+        const released = c.deliveries;
+        /** @type {readonly CallOffDelivery[] | undefined} */
+        let deliveries = released;
+        if (released && released.length === plan.length) {
+          deliveries = released.map((d, i) =>
+            i === entry.seq ? { ...nextDelivery, date: d.date } : d
+          );
+        } else if (released && released.length === 1) {
+          const [only] = buildCallOffDeliveries(nextLines, undefined, released[0].date);
+          deliveries = [{ ...only, closedQuantity: (released[0].closedQuantity ?? 0) + openQty }];
+        }
         return withCallOffLines(
           {
             ...c,
-            ...(confirmation ? { confirmation } : {}),
             ...(deliveries ? { deliveries } : {}),
-            ...(agreedDeliveries ? { agreedDeliveries } : {}),
+            ...(c.confirmation
+              ? { confirmation: { ...c.confirmation, deliveries: plan } }
+              : c.agreedDeliveries && c.agreedDeliveries.length > 0
+                ? { agreedDeliveries: plan }
+                : {}),
             shortfallDecisions: decisions
           },
           nextLines
@@ -2507,9 +2479,9 @@ const callOffTarget = {
         const ran = poOnHoldStore
           .executions()
           .find((e) => e.callOffIds.includes(/** @type {string} */ (id)));
-        if (ran)
+        if (ran?.poLineId)
           poOnHoldStore.restoreFirstDay(
-            `${current.supplierId}|${current.materialCode}`,
+            `${ran.supplierId}|${ran.materialCode}|${ran.poLineId}`,
             ran.firstDay
           );
       }
@@ -2560,7 +2532,12 @@ const callOffTarget = {
     // on its old date. The answer is recorded on the delay (who and when).
     const delay = pendingDelay(current);
     const approved = delay !== null && payload.delayAnswer === 'approve';
-    const answered = delay && approved ? { ...current, needDate: delay.toNeedDate } : current;
+    // BL-462a — the released deliveries move with the need date.
+    const moved = delay && approved ? movedDeliveries(current, delay.toNeedDate) : undefined;
+    const answered =
+      delay && approved
+        ? { ...current, needDate: delay.toNeedDate, ...(moved ? { deliveries: moved } : {}) }
+        : current;
     const proposal = proposedDeliveries(answered, kind, payload);
     if (!('deliveries' in proposal)) return;
     const within = checkTolerance(answered, proposal.deliveries).within;
@@ -2569,6 +2546,7 @@ const callOffTarget = {
       ...(delay
         ? {
             needDate: answered.needDate,
+            ...(moved ? { deliveries: moved } : {}),
             delays: (c.delays ?? []).map((d) =>
               d.answer === null
                 ? {
@@ -2963,20 +2941,19 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_EDIT_VALID, ({ entityId, payload }) => {
   if (existingCallOff) {
     const once = deliveredOnceCallOffReason(purchaseOrderStore.get(existingCallOff.poId));
     if (once) return { ok: false, reason: once };
-    // BL-462a — a call-off with several deliveries moves its plan only when the
-    // new deliveries come with the change; a deliveries payload must add up.
-    const changesPlan =
-      (payload.quantity !== undefined && payload.quantity !== existingCallOff.quantity) ||
-      (payload.needDate !== undefined && payload.needDate !== existingCallOff.needDate);
+    // BL-462a — a new need date moves every delivery by the same days. A new
+    // quantity does not say which delivery it changes, so it needs the new
+    // deliveries; a deliveries payload must add up.
     if (
       (existingCallOff.deliveries ?? []).length > 1 &&
       payload.deliveries === undefined &&
-      changesPlan
+      payload.quantity !== undefined &&
+      payload.quantity !== existingCallOff.quantity
     ) {
       return {
         ok: false,
         reason:
-          'DELIVERIES_REQUIRED: this call-off has several deliveries; send the new deliveries with the change'
+          'DELIVERIES_REQUIRED: this call-off has several deliveries; a new quantity needs the new quantity of each delivery. A new need date moves all deliveries.'
       };
     }
     if (payload.deliveries !== undefined) {
@@ -3102,20 +3079,11 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_DISPATCH_VALID, ({ entityId, payload }) => {
   if (!isConfirmedAndAccepted(c)) {
     return { ok: false, reason: `CALL_OFF_NOT_CONFIRMED: ${c.callOffNumber} is awaiting approval` };
   }
-  // BL-462a — "Mark as shipped" names the delivery it is for.
-  const approved = approvedDeliveriesWithIds(c);
-  if (payload.deliveryId !== undefined && nonBlank(payload.deliveryId)) {
-    if (!approved.some((d) => d.id === String(payload.deliveryId))) {
-      return {
-        ok: false,
-        reason: `DELIVERY_NOT_FOUND: ${c.callOffNumber} has no delivery ${String(payload.deliveryId)}`
-      };
-    }
-  } else if (approved.length > 1) {
-    return {
-      ok: false,
-      reason: `DELIVERY_REQUIRED: ${c.callOffNumber} has ${approved.length} deliveries; name the delivery this notice is for`
-    };
+  // BL-462a — "Mark as shipped" names the delivery it is for, and answers as
+  // Create ASN does. A notice for an ASN that already exists adds no shipment.
+  if (!nonBlank(payload.asnNumber)) {
+    const refusal = deliveryAsnRefusal(c, payload.deliveryId, asnStore.all());
+    if (refusal) return { ok: false, reason: refusal };
   }
   if (!isCallOffDate(payload.shippedDate))
     return { ok: false, reason: 'shipped date must be a date (YYYY-MM-DD)' };

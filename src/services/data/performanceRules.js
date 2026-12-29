@@ -24,6 +24,7 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '../transitions/callOffRules' */
 import {
+  agreedDeliveryQuantity,
   callOffViews,
   confirmationDeadline,
   pendingDelay,
@@ -346,7 +347,7 @@ function callOffCfotRow(c, nowIso) {
   if (!isCfotCallOff(c)) return null;
   if (!(c.quantity > 0)) return null;
   const nowMs = Date.parse(nowIso);
-  /** @type {readonly ConfirmedDelivery[]} */
+  /** @type {readonly import('./types').CallOffDelivery[]} */
   let confirmed = [];
   if (c.status !== 'Rejected') {
     if (pendingDelay(c) !== null) {
@@ -371,20 +372,28 @@ function callOffCfotRow(c, nowIso) {
   // formula is the one it always was.
   const released = releasedDeliveries(c);
   let result;
+  let requestedQty = c.quantity;
   if (released.length > 1) {
+    const wanted = released.reduce((sum, d) => sum + agreedDeliveryQuantity(d), 0);
     const rel = [...released].sort((a, b) => a.date.localeCompare(b.date));
     const conf = [...confirmed].sort((a, b) => a.date.localeCompare(b.date));
     let counted = 0;
     rel.forEach((d, i) => {
       const got = conf[i];
       if (got && got.date.slice(0, 10) <= d.date.slice(0, 10)) {
-        counted += Math.min(Math.max(0, d.quantity), Math.max(0, got.quantity || 0));
+        counted += Math.min(agreedDeliveryQuantity(d), agreedDeliveryQuantity(got));
       }
     });
-    const confirmedQty = Math.min(c.quantity, counted);
-    result = { confirmedQty, pct: Math.round((confirmedQty / c.quantity) * 100) };
+    result = { confirmedQty: counted, pct: Math.round((counted / wanted) * 100) };
+    requestedQty = wanted;
   } else {
-    result = cfotForRequest(c.quantity, requestedDate, confirmed);
+    // What "Close the rest" took off was requested and confirmed all the same.
+    requestedQty += released[0].closedQuantity ?? 0;
+    result = cfotForRequest(
+      requestedQty,
+      requestedDate,
+      confirmed.map((d) => ({ ...d, quantity: agreedDeliveryQuantity(d) }))
+    );
   }
   if (!result) return null;
   const lines = callOffLines(c);
@@ -401,7 +410,7 @@ function callOffCfotRow(c, nowIso) {
     materialCode: c.materialCode,
     uom: c.uom,
     requestedDate,
-    requestedQty: c.quantity,
+    requestedQty,
     confirmedQty: result.confirmedQty,
     pct: result.pct
   };

@@ -138,10 +138,11 @@ const CallOffPanelBody = ({
       <CallOffFacts view={view} />
 
       {/* BL-462a (AC-5) — a delivery shipped short: the planner sees the open
-          quantity and chooses Wait for the rest or Close the rest. */}
+          quantity and chooses Wait for the rest or Close the rest. After Wait,
+          the planner can still close it when the rest does not come. */}
       {isConfirmedAndAccepted(c) &&
         view.deliveries
-          .filter((d) => d.state === 'shortfall')
+          .filter((d) => d.state === 'shortfall' || d.state === 'waitingRest')
           .map((d) => (
             <section key={d.id} className="space-y-2" data-testid="calloff-shortfall">
               <h3 className="text-label text-text-tertiary uppercase">{t('co.shortfall.title')}</h3>
@@ -168,20 +169,22 @@ const CallOffPanelBody = ({
                   >
                     {t('co.shortfall.close')}
                   </Button>
-                  <Button
-                    variant="outline"
-                    data-testid={`calloff-shortfall-wait-${d.id}`}
-                    disabled={busy}
-                    onClick={() =>
-                      void run(
-                        { verb: 'shortfallWait', id: c.id, deliveryId: d.id },
-                        t('co.toast.shortfallWait'),
-                        false
-                      )
-                    }
-                  >
-                    {t('co.shortfall.wait')}
-                  </Button>
+                  {d.state === 'shortfall' && (
+                    <Button
+                      variant="outline"
+                      data-testid={`calloff-shortfall-wait-${d.id}`}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          { verb: 'shortfallWait', id: c.id, deliveryId: d.id },
+                          t('co.toast.shortfallWait'),
+                          false
+                        )
+                      }
+                    >
+                      {t('co.shortfall.wait')}
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <HandoffNotice availability={planAvailability} testId="handoff-calloff-shortfall" />

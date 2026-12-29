@@ -4765,6 +4765,7 @@ export function useRfxCommand() {
  * @typedef {{
  *   readonly supplierId: string;
  *   readonly materialCode: string;
+ *   readonly poLineId: string;
  *   readonly option: import('@services/transitions/poOnHold').PoOnHoldOption;
  * }} PoOnHoldSuggestVars
  */
@@ -4784,6 +4785,7 @@ export function usePoOnHoldSuggestCommand() {
           payload: {
             supplierId: vars.supplierId,
             materialCode: vars.materialCode,
+            poLineId: vars.poLineId,
             option: vars.option
           }
         }),

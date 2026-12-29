@@ -19,7 +19,8 @@ import { sdcClock } from '@services/sdc';
 import { NO_PERSON } from '@context/noPerson';
 import i18n from '@lib/i18n';
 
-const K = 'sup-007|PK-PETB-8801';
+// BL-481c — one row per PO line: PO-2025-00107 (li-007a).
+const K = 'sup-007|PK-PETB-8801|li-007a';
 
 const resetAll = () => {
   poOnHoldStore.reset();

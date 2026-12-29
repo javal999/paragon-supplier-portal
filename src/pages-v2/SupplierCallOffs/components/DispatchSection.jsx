@@ -10,7 +10,6 @@ import Data from '@components/ui-v2/Data';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { formatDate } from '@lib/format';
 import { callOffLines } from '@services/transitions/callOffLines';
-import { callOffShipment } from '@services/transitions/shipmentNotice';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import {
   FieldRefusal,
@@ -24,6 +23,7 @@ import {
 import { createAsnHref } from '../../shipments/asnWizardEntry';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
 /** @import { EMPTY } from '../const' */
+import { isMarkable, markDefaults } from '../utils';
 
 /**
  * @typedef {object} DispatchSectionProps
@@ -120,14 +120,10 @@ const DispatchSection = ({
   // BL-462a — the deliveries of the call-off and where each one stands.
   const deliveries = selected.deliveries;
   const multi = deliveries.length > 1;
-  /** @param {CallOffView['deliveries'][number]} d */
-  const draftOf = (d) => d.asns.find((a) => a.status === 'Draft');
-  const openDeliveries = deliveries.filter(
-    (d) => d.state === 'awaitingAsn' || d.state === 'waitingRest'
-  );
+  const openDeliveries = deliveries.filter(isMarkable);
   const formChosen = deliveries.find((d) => d.id === form.deliveryId);
   const chosen =
-    formChosen && (formChosen.state === 'awaitingAsn' || formChosen.state === 'waitingRest')
+    formChosen && isMarkable(formChosen)
       ? formChosen
       : (openDeliveries[0] ?? formChosen ?? deliveries[0]);
   // BL-462a — after one delivery is shipped the form moves on to the next
@@ -135,12 +131,8 @@ const DispatchSection = ({
   // The effect runs only when the chosen delivery moves, not on every keystroke.
   useEffect(() => {
     if (!multi || !chosen || chosen.id === form.deliveryId) return;
-    if (chosen.state !== 'awaitingAsn' && chosen.state !== 'waitingRest') return;
-    const { quantity, expectedArrival } = callOffShipment(
-      selected.callOff,
-      DECLARED_PRESENT,
-      chosen.id
-    );
+    if (!isMarkable(chosen)) return;
+    const { quantity, expectedArrival } = markDefaults(selected.callOff, chosen);
     setForm({
       ...form,
       deliveryId: chosen.id,
@@ -154,7 +146,7 @@ const DispatchSection = ({
   const pickDelivery = (id) => {
     const d = deliveries.find((x) => x.id === id);
     if (!d) return;
-    const { quantity, expectedArrival } = callOffShipment(selected.callOff, DECLARED_PRESENT, d.id);
+    const { quantity, expectedArrival } = markDefaults(selected.callOff, d);
     setForm({
       ...form,
       deliveryId: d.id,
@@ -163,10 +155,11 @@ const DispatchSection = ({
       dispatchQty: String(quantity)
     });
   };
-  const firstDraft = draftOf(deliveries[0]);
-  const showForm = multi
-    ? chosen !== undefined && (chosen.state === 'awaitingAsn' || chosen.state === 'waitingRest')
-    : firstDraft === undefined;
+  const firstDraft = deliveries[0]?.asns.find((a) => a.status === 'Draft');
+  const showForm = chosen !== undefined && isMarkable(chosen);
+  const waitsForPti = deliveries.some((d) => d.state === 'shortfall');
+  // The date the mark is compared with: the chosen delivery's own date.
+  const agreedDate = multi && chosen ? chosen.date : selected.dueDate;
   return (
     <section className="space-y-3" data-testid="supplier-calloff-dispatch">
       <h3 className="text-label text-text-tertiary uppercase">{t('co.markShipped.title')}</h3>
@@ -202,33 +195,44 @@ const DispatchSection = ({
         <DraftBlock selected={selected} d={deliveries[0]} n={1} multi={false} />
       ) : held ? (
         <>
-          <p className="text-xs text-text-tertiary">{t('co.markShipped.intro')}</p>
+          {showForm && <p className="text-xs text-text-tertiary">{t('co.markShipped.intro')}</p>}
+          {waitsForPti && (
+            <p className="text-sm text-text-secondary" data-testid="calloff-mark-waits-pti">
+              {t('co.markShipped.waitsForPti')}
+            </p>
+          )}
+          {!showForm && !waitsForPti && !deliveries.some((d) => d.state === 'draft') && (
+            <p className="text-sm text-text-secondary" data-testid="calloff-mark-done">
+              {t('co.markShipped.allShipped')}
+            </p>
+          )}
           {multi && (
             <>
-              <div>
-                <label htmlFor="co-mark-delivery" className={labelClass}>
-                  {t('co.markShipped.delivery')}
-                </label>
-                <select
-                  id="co-mark-delivery"
-                  data-testid="calloff-mark-delivery"
-                  className={inputClass}
-                  value={chosen?.id ?? ''}
-                  onChange={(e) => pickDelivery(e.target.value)}
-                  disabled={openDeliveries.length === 0}
-                >
-                  {(openDeliveries.length > 0 ? openDeliveries : deliveries).map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {t('co.markShipped.deliveryOption', {
-                        n: deliveries.indexOf(d) + 1,
-                        quantity: qty(d.quantity),
-                        uom: selected.callOff.uom,
-                        date: formatDate(d.date)
-                      })}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {showForm && (
+                <div>
+                  <label htmlFor="co-mark-delivery" className={labelClass}>
+                    {t('co.markShipped.delivery')}
+                  </label>
+                  <select
+                    id="co-mark-delivery"
+                    data-testid="calloff-mark-delivery"
+                    className={inputClass}
+                    value={chosen?.id ?? ''}
+                    onChange={(e) => pickDelivery(e.target.value)}
+                  >
+                    {openDeliveries.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {t('co.markShipped.deliveryOption', {
+                          n: deliveries.indexOf(d) + 1,
+                          quantity: qty(d.remainingQty),
+                          uom: selected.callOff.uom,
+                          date: formatDate(d.date)
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               {deliveries.map((d, i) => (
                 <DraftBlock key={d.id} selected={selected} d={d} n={i + 1} multi={multi} />
               ))}
@@ -290,7 +294,7 @@ const DispatchSection = ({
                   </p>
                 </div>
               </div>
-              {form.expectedArrival !== '' && form.expectedArrival > selected.dueDate && (
+              {form.expectedArrival !== '' && form.expectedArrival > agreedDate && (
                 <p role="alert" className="text-xs text-warning-hover">
                   {t('co.markShipped.lateWarning')}
                 </p>

@@ -187,7 +187,7 @@ const SupplierShipments = () => {
       wizard.updateForm({
         ...base,
         callOffId: callOff.id,
-        ...deliveryPatch(callOff, did, base),
+        ...deliveryPatch(callOff, did, base, asns),
         deliveryId: did
       });
     } else {

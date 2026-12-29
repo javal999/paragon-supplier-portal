@@ -14,7 +14,7 @@
 // sup-003 FR-EMIN-4420, 300 on hold, the cap set to 120.
 // ────────────────────────────────────────────────────────────────────────────
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService, commandAuditSink } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { poOnHoldStore } from './stores/poOnHoldStore';
@@ -38,15 +38,19 @@ const planner = {
   actor: NO_PERSON
 };
 
-/** The line D1 was found on: OSPO 122,000, the week of 31 Aug 2026 holds DA 39,300. */
-const D1 = { supplierId: 'sup-007', materialCode: 'PK-PETB-8801' };
-/** 300 on hold; the FG fixtures of `poOnHold.resuggest.test.js`. */
-const SMALL = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420' };
+/** The line D1 was found on: PO-2025-00107 (li-007a) of sup-007 PK-PETB-8801, 15,000 open. */
+const D1 = { supplierId: 'sup-007', materialCode: 'PK-PETB-8801', poLineId: 'li-007a' };
+/** 300 on hold; the FG fixtures of `poOnHold.resuggest.test.js`. PO-2025-00103 (li-003b). */
+const SMALL = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420', poLineId: 'li-003b' };
 
-/** @param {{supplierId: string; materialCode: string}} p */
+/** @param {{supplierId: string; materialCode: string; poLineId: string}} p */
 const live = async (p) =>
   (await reads.getPoOnHold(planner)).items.find(
-    (r) => !r.closed && r.supplierId === p.supplierId && r.materialCode === p.materialCode
+    (r) =>
+      !r.closed &&
+      r.supplierId === p.supplierId &&
+      r.materialCode === p.materialCode &&
+      r.lineId === p.poLineId
   );
 /** @param {{supplierId: string; materialCode: string}} p @param {string} option */
 const suggest = (p, option) =>
@@ -74,10 +78,10 @@ const setParam = (param, p, value) =>
     payload: { osipParamValue: value }
   });
 
-/** D1 round 1: FS + spread suggested, grace 0 so it runs at once; it takes the week's 4,300. */
+/** D1 round 1: grace 0 so the suggestion runs at once; FS + spread takes the week's 4,300. */
 async function d1RoundOne() {
-  expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
   await setParam('grace', D1, 0);
+  expect((await suggest(D1, 'fsSpread')).status).not.toBe('failed');
   const r = await live(D1);
   expect(r?.execution.status).toBe('executed');
   expect(r?.execution.plan).toMatchObject({ placedQty: 4300 });
@@ -97,6 +101,10 @@ beforeEach(() => {
   maxStockStore.reset();
   ptiMaxStockStore.reset();
   commandAuditSink.clear();
+  sdcClock.reset();
+});
+
+afterEach(() => {
   sdcClock.reset();
 });
 
@@ -133,17 +141,19 @@ describe('the room per option before the send (BL-323)', () => {
     expect(planHasNoRoom(plan)).toBe(true);
     expect(preview?.noRoomByOption.fsSpread).toBe(true);
 
-    await setParam('grace', D1, 0);
+    // The apply day is the day after the last day to choose (2026-09-05).
+    sdcClock.set('2026-09-05T12:00:00.000Z');
     const executed = await live(D1);
     expect(executed?.execution.status).toBe('executed');
-    expect(executed?.execution.plan).toMatchObject({ placedQty: 0, stayOnHoldQty: 151400 });
+    expect(executed?.execution.plan).toMatchObject({ placedQty: 0, stayOnHoldQty: 10700 });
     // And the next round is told the same thing.
     expect(executed?.noRoomByOption.fsSpread).toBe(true);
   });
 
   it('known bad FG: with the cap used up by an earlier round, fg has no room before the send', async () => {
     maxStockStore.append({
-      ...SMALL,
+      supplierId: SMALL.supplierId,
+      materialCode: SMALL.materialCode,
       quantity: 100,
       previous: null,
       setBy: NO_PERSON,
@@ -156,8 +166,9 @@ describe('the room per option before the send (BL-323)', () => {
     expect(before?.cap).toBe(120);
     expect(before?.noRoomByOption.fg).toBe(false);
 
-    expect((await suggest(SMALL, 'fg')).status).not.toBe('failed');
+    // Grace 0 before the suggestion: it applies at once (BL-481c point 22).
     await setParam('grace', SMALL, 0);
+    expect((await suggest(SMALL, 'fg')).status).not.toBe('failed');
     const after = await live(SMALL);
     expect(after?.execution.status).toBe('executed');
     expect(after?.cap).toBe(0);

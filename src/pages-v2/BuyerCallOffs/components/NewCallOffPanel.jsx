@@ -1,7 +1,8 @@
 /** @import React from 'react' */
 /* eslint-disable react/no-array-index-key -- BL-462a delivery rows carry no id; two blank rows may exist before typing */
 /** @import { CallOffLine, CallOffType } from '@services/data/types' */
-/** @import { CallOffForm, Panel, SeriesForm, SeriesRow, UmbrellaLine } from '../utils' */
+/** @import { CallOffForm, Panel, SeriesForm, SeriesResult, SeriesRow, UmbrellaLine } from '../utils' */
+/** @import { CallOffSeriesAllocation } from '@services/transitions/callOffRules' */
 /** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 /** @import { RollingDaFigure } from '@services/transitions/demandAnticipationRules' */
 import { useTranslation } from 'react-i18next';
@@ -45,6 +46,8 @@ import { formTotalQty } from '../utils';
  * @property {{ lines: readonly CallOffLine[]; covered: number; missing: number }} allocation BL-461b — where the typed quantity goes over the open PO lines, oldest first.
  * @property {RollingDaFigure | null} daPlan BL-461b — the Demand anticipation figure in force for the supplier and material, or null.
  * @property {CallOffNeedDateDefault | null} needDateInfo The default need-date explanation (BL-460).
+ * @property {CallOffSeriesAllocation} [seriesAllocation] BL-464 — the previewed series allocated over the open PO lines in date order.
+ * @property {SeriesResult | null} [seriesResult] BL-464 — which call-offs of the series were saved and which were not.
  */
 
 /**
@@ -72,7 +75,9 @@ const NewCallOffPanel = ({
   createOne,
   allocation,
   daPlan,
-  needDateInfo
+  needDateInfo,
+  seriesAllocation = { rows: [], missing: 0 },
+  seriesResult = null
 }) => {
   const { t } = useTranslation();
   // BL-457 — a typed quantity that cannot be used is said on the field, and a
@@ -122,6 +127,13 @@ const NewCallOffPanel = ({
       setForm({ ...form, deliveries: next });
     }
   };
+  // BL-464 — how many call-offs the preview creates: a row no open PO covers
+  // is not created. A row whose typed quantity cannot be read stays listed
+  // while the planner fixes it, and still counts in the button's label.
+  const seriesCreated = seriesRows.filter((row, i) => {
+    const plan = seriesAllocation.rows[i];
+    return (plan ? plan.created : false) || quantityRefusal(row.quantity) !== null;
+  }).length;
   return (
     <SidePanel
       open={panelLine !== null}
@@ -138,10 +150,10 @@ const NewCallOffPanel = ({
           panel?.kind === 'series' ? (
             <Button
               variant="outline"
-              disabled={busy || seriesRows.length === 0 || rowRefused}
+              disabled={busy || seriesCreated === 0 || rowRefused}
               onClick={() => void createSeries()}
             >
-              {t('co.series.create', { count: seriesRows.length })}
+              {t('co.series.create', { count: seriesCreated })}
             </Button>
           ) : (
             <>
@@ -347,6 +359,12 @@ const NewCallOffPanel = ({
               today={today}
               previewSeries={previewSeries}
               needDateInfo={needDateInfo}
+              seriesAllocation={seriesAllocation}
+              seriesResult={seriesResult}
+              supplierId={panelLine.po.supplierId}
+              materialCode={panelLine.line.materialCode}
+              uom={panelLine.line.uom}
+              daPlan={daPlan}
             />
           )}
         </div>

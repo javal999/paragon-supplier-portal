@@ -101,4 +101,61 @@ describe('the call-off shows the state of each delivery, and Mark as shipped nam
     expect(draft.lineItems[0].shippedQty).toBe(1000);
     expect(draft.eta).toBe('2027-01-12');
   });
+
+  /** @param {CallOff} callOff @param {string} deliveryId @param {number} shippedQty */
+  const addShipped = (callOff, deliveryId, shippedQty) => {
+    const like = asnStore.all()[0];
+    asnStore.add({
+      ...like,
+      asnNumber: `ASN-2026-${deliveryId}462`,
+      supplierId: callOff.supplierId,
+      poReference: callOff.poNumber,
+      status: 'Submitted',
+      eta: '2027-01-12',
+      shipDate: '2027-01-08',
+      callOffId: callOff.id,
+      deliveryId,
+      lineItems: [{ ...like.lineItems[0], materialCode: callOff.materialCode, shippedQty }]
+    });
+  };
+  /** @param {CallOff} callOff */
+  const openPanel = async (callOff) => {
+    renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER });
+    const row = await screen.findByTestId(`supplier-calloff-row-${callOff.id}`);
+    fireEvent.click(within(row).getByRole('button', { name: new RegExp(callOff.callOffNumber) }));
+    await panel().findByTestId('supplier-calloff-dispatch');
+  };
+
+  it('a short delivery 1 waits for PTI, and the mark step offers delivery 2', async () => {
+    const callOff = seedTwoDeliveries();
+    addShipped(callOff, 'd1', 900);
+    await openPanel(callOff);
+    expect(panel().getByTestId('calloff-mark-waits-pti')).toBeInTheDocument();
+    expect(panel().getByTestId('calloff-mark-delivery')).toHaveValue('d2');
+  });
+
+  it('after "Wait for the rest" the mark step opens with the rest, not the whole delivery', async () => {
+    const callOff = seedTwoDeliveries();
+    addShipped(callOff, 'd1', 900);
+    callOffStore.update(callOff.id, (c) => ({
+      ...c,
+      shortfallDecisions: [
+        { deliveryId: 'd1', decision: 'wait', quantity: 100, at: '2026-08-30T00:00:00.000Z' }
+      ]
+    }));
+    await openPanel(callOff);
+    expect(panel().getByTestId('calloff-mark-delivery')).toHaveValue('d1');
+    expect(
+      panel().getByLabelText(i18n.t('co.markShipped.quantity', { uom: callOff.uom }))
+    ).toHaveValue('100');
+  });
+
+  it('when every delivery is shipped the step says so and offers no second mark', async () => {
+    const callOff = seedTwoDeliveries();
+    addShipped(callOff, 'd1', 1000);
+    addShipped(callOff, 'd2', 1000);
+    await openPanel(callOff);
+    expect(panel().getByTestId('calloff-mark-done')).toBeInTheDocument();
+    expect(panel().queryByTestId('calloff-mark-shipped')).toBeNull();
+  });
 });
