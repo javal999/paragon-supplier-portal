@@ -334,6 +334,13 @@ describe('BL-491 point 12 · Procurement decides on a new line answer', () => {
       }
     });
     expect(asn.status).not.toBe('failed');
+    // The ASN line reads the approved quantity, so a full 6,000 is not marked short.
+    const sent = asnStore
+      .all()
+      .filter((x) => x.poReference === PO_NUMBER)
+      .flatMap((x) => x.lineItems)
+      .find((l) => l.materialCode === MATERIAL_2 && l.shippedQty === 6000);
+    expect(sent?.orderedQty).toBe(6000);
 
     const row = daRow();
     expect(row?.today.totalDa).toBe(83_900);

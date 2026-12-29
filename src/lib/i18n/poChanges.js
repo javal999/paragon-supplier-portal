@@ -10,7 +10,7 @@
 export const poChangesEn = {
   'poChanges.title': 'PO changes',
   'poChanges.subtitle':
-    'Rejected PO lines that Procurement closed. For each line, record one follow-up for the missing material.',
+    'Rejected PO lines that Procurement closed, or opened again with another quantity or date. For each line, record one follow-up for the missing material.',
   'poChanges.disclaimer':
     'This does not create a PO or move demand. Do that in SAP or in the plan.',
   'poChanges.tab.toDecide': 'To decide',
@@ -24,8 +24,8 @@ export const poChangesEn = {
   'poChanges.col.quantity': 'Quantity',
   'poChanges.col.needDate': 'Need date',
   'poChanges.col.reason': 'Reason',
-  'poChanges.col.closedBy': 'Closed by',
-  'poChanges.col.closedAt': 'Closed at',
+  'poChanges.col.closedBy': 'Decided by',
+  'poChanges.col.closedAt': 'Decided at',
   'poChanges.col.followUp': 'Follow-up',
   'poChanges.none': '—',
   'poChanges.closedComment': 'Procurement: {{comment}}',
@@ -60,7 +60,7 @@ export const poChangesEn = {
 export const poChangesId = {
   'poChanges.title': 'Perubahan PO',
   'poChanges.subtitle':
-    'Baris PO yang ditolak dan ditutup oleh Pengadaan. Untuk setiap baris, catat satu tindak lanjut untuk material yang kurang.',
+    'Baris PO yang ditolak, lalu ditutup oleh Pengadaan atau dibuka lagi dengan jumlah atau tanggal lain. Untuk setiap baris, catat satu tindak lanjut untuk material yang kurang.',
   'poChanges.disclaimer':
     'Halaman ini tidak membuat PO atau memindahkan demand. Lakukan itu di SAP atau di rencana.',
   'poChanges.tab.toDecide': 'Perlu diputuskan',
@@ -74,8 +74,8 @@ export const poChangesId = {
   'poChanges.col.quantity': 'Jumlah',
   'poChanges.col.needDate': 'Tanggal kebutuhan',
   'poChanges.col.reason': 'Alasan',
-  'poChanges.col.closedBy': 'Ditutup oleh',
-  'poChanges.col.closedAt': 'Ditutup pada',
+  'poChanges.col.closedBy': 'Diputuskan oleh',
+  'poChanges.col.closedAt': 'Diputuskan pada',
   'poChanges.col.followUp': 'Tindak lanjut',
   'poChanges.none': '—',
   'poChanges.closedComment': 'Pengadaan: {{comment}}',

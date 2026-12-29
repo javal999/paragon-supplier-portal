@@ -88,7 +88,7 @@ const PoLineRejectionDecision = ({
             )
           }
         >
-          {t('oc.lineDecision.approve')}
+          {t(answerWaiting ? 'oc.lineAnswer.approve' : 'oc.lineDecision.approve')}
         </Button>
         <Button
           variant="secondary"
@@ -105,7 +105,7 @@ const PoLineRejectionDecision = ({
             )
           }
         >
-          {t('oc.lineDecision.refuse')}
+          {t(answerWaiting ? 'oc.lineAnswer.refuse' : 'oc.lineDecision.refuse')}
         </Button>
       </div>
     </div>

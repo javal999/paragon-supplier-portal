@@ -127,6 +127,7 @@ import {
   isPositiveQty,
   proposedDeliveries,
   umbrellaRefusal,
+  effectiveLineQuantity,
   isLineClosed,
   isLineOpen,
   lineRejectionState,
@@ -849,7 +850,7 @@ const mergeAsnLines = (stored, entered, pos, headerPo = '') => {
       cleanBase = {
         materialCode: e.materialCode,
         description: poLine?.description ?? e.materialCode,
-        orderedQty: poLine?.quantity ?? 0,
+        orderedQty: poLine ? effectiveLineQuantity(poLine) : 0,
         shippedQty: 0,
         lotNumber: '',
         ...(poLine?.uom ? { uom: poLine.uom } : {})
@@ -1279,7 +1280,8 @@ const advanceShipNoticeTarget = {
             .map((li) => ({
               materialCode: li.materialCode,
               description: li.description,
-              orderedQty: li.quantity,
+              // BL-491 — the approved new supplier answer is the quantity the line stands at.
+              orderedQty: effectiveLineQuantity(li),
               shippedQty: openQtyForLine(
                 po,
                 li,

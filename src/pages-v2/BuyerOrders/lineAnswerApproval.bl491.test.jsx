@@ -115,11 +115,14 @@ describe('BL-491 point 12 · PTI order panel — a new answer waiting for Procur
     expect(note).toHaveTextContent(formatNumber(6000));
     expect(note).toHaveTextContent(formatDate(ASKED_DATE));
     expect(
-      panel().getByRole('button', { name: i18n.t('oc.lineDecision.approve') })
+      panel().getByRole('button', { name: i18n.t('oc.lineAnswer.approve') })
     ).toBeInTheDocument();
     expect(
-      panel().getByRole('button', { name: i18n.t('oc.lineDecision.refuse') })
+      panel().getByRole('button', { name: i18n.t('oc.lineAnswer.refuse') })
     ).toBeInTheDocument();
+    // "Approve rejection" would say the opposite of what the button does here.
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.approve') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.refuse') })).toBeNull();
   }, 30000);
 
   it('AC-42 · a planner-only seat sees the waiting state and the notice of who decides, not the controls', async () => {
@@ -127,8 +130,8 @@ describe('BL-491 point 12 · PTI order panel — a new answer waiting for Procur
     await openBuyerPo(PLANNER_ONLY);
     const block = panel().getByTestId(`po-line-rejection-${LINE_2}`);
     expect(block).toHaveTextContent(i18n.t('oc.lineAnswer.waiting'));
-    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.approve') })).toBeNull();
-    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.refuse') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineAnswer.approve') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineAnswer.refuse') })).toBeNull();
     expect(panel().queryByLabelText(i18n.t('oc.lineDecision.field'))).toBeNull();
     expect(panel().getByTestId(`handoff-po-line-rejection-${LINE_2}`)).toHaveAttribute(
       'data-handoff',
@@ -141,8 +144,8 @@ describe('BL-491 point 12 · PTI order panel — a new answer waiting for Procur
     await openBuyerPo(SUPPLIER);
     const block = panel().getByTestId(`po-line-rejection-${LINE_2}`);
     expect(block).toHaveTextContent(i18n.t('oc.lineAnswer.waiting'));
-    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.approve') })).toBeNull();
-    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.refuse') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineAnswer.approve') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineAnswer.refuse') })).toBeNull();
     expect(panel().getByTestId(`handoff-po-line-rejection-${LINE_2}`)).toHaveAttribute(
       'data-handoff',
       'withheld'

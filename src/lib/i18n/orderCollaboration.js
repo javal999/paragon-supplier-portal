@@ -93,6 +93,8 @@ export const orderCollaborationEn = {
   'oc.lineAnswer.answered': 'Answered: {{qty}} {{uom}} on {{date}}',
   // BL-491 — an answer with another quantity or date waits for Procurement.
   'oc.lineAnswer.waiting': 'New answer, waiting for Procurement',
+  'oc.lineAnswer.approve': 'Approve new answer',
+  'oc.lineAnswer.refuse': 'Refuse new answer',
   'oc.lineAnswer.rejectAgain': 'Cannot supply again',
   'oc.lineAnswer.sendRejection': 'Send rejection',
 
@@ -365,6 +367,8 @@ export const orderCollaborationId = {
   'oc.lineAnswer.answered': 'Ditanggapi: {{qty}} {{uom}} pada {{date}}',
   // BL-491 — jawaban dengan jumlah atau tanggal lain menunggu Pengadaan.
   'oc.lineAnswer.waiting': 'Jawaban baru, menunggu Pengadaan',
+  'oc.lineAnswer.approve': 'Setujui jawaban baru',
+  'oc.lineAnswer.refuse': 'Tolak jawaban baru',
   'oc.lineAnswer.rejectAgain': 'Tidak dapat memasok lagi',
   'oc.lineAnswer.sendRejection': 'Kirim penolakan',
 

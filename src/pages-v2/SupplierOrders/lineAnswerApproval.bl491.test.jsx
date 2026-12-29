@@ -117,8 +117,8 @@ describe('BL-491 point 12 · supplier order panel — a new answer waiting for P
     // The answer form is gone while the answer waits.
     expect(panel().queryByTestId(`po-line-answer-${LINE_2}`)).toBeNull();
     // No decision controls for the supplier.
-    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.approve') })).toBeNull();
-    expect(panel().queryByRole('button', { name: i18n.t('oc.lineDecision.refuse') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineAnswer.approve') })).toBeNull();
+    expect(panel().queryByRole('button', { name: i18n.t('oc.lineAnswer.refuse') })).toBeNull();
   }, 30000);
 
   it('AC-41 · after Procurement refuses the 6,000 the supplier sees the comment and can answer again; the history shows the 6,000 and both comments', async () => {
