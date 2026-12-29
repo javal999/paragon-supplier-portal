@@ -12,9 +12,8 @@ import i18n from '@lib/i18n';
 import { BASELINE_MONTHS, KPI_DEFINITIONS, KPI_QUESTIONS } from './kpiDefinitions';
 /** @import { ReceiptEvent } from '../transitions/callOffRules' */
 import { callOffOtif, deliveryResults } from '../transitions/callOffRules';
-import { poCfot } from './performanceRules';
+import { cfotAggregate, poCfot } from './performanceRules';
 /** @import { CallOff, CallOffConfirmation, PurchaseOrder } from './types' */
-/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 
 const otif = /** @type {import('./kpiDefinitions').KpiDefinition} */ (
   KPI_DEFINITIONS.find((d) => d.id === 'otif')
@@ -259,7 +258,8 @@ describe('BL-53 · OTIF — when a date changes', () => {
   });
 });
 
-describe('BL-53 · CFOT — window, early, grain, date change', () => {
+describe('BL-53 · CFOT — requested date, supplier answer, grain and what counts', () => {
+  const NOW = nowAfter(10);
   /**
    * @param {Partial<PurchaseOrder>} [over]
    * @returns {PurchaseOrder}
@@ -269,6 +269,7 @@ describe('BL-53 · CFOT — window, early, grain, date change', () => {
       id: 'po-cfot',
       poNumber: 'PO-CFOT',
       supplierId: 'sup-kpi',
+      requestedDeliveryDate: NEED,
       confirmedDeliveryDate: NEED,
       lineItems: [
         {
@@ -284,96 +285,156 @@ describe('BL-53 · CFOT — window, early, grain, date change', () => {
       ...over
     });
   /**
-   * @param {string} date
-   * @param {number} qty
-   * @returns {GoodsReceipt}
+   * @param {Partial<CallOff>} [over]
+   * @returns {CallOff}
    */
-  const gr = (date, qty) =>
-    /** @type {GoodsReceipt} */ (
-      /** @type {unknown} */ ({
-        poNumber: 'PO-CFOT',
-        receivedDate: date,
-        inspectionResults: [{ materialCode: 'MAT-KPI', qtyReceived: qty }]
-      })
-    );
+  const co = (over = {}) =>
+    callOff({
+      id: 'co-cfot',
+      callOffNumber: 'CO-CFOT',
+      releasedAt: `${shift(NEED, -20)}T02:00:00.000Z`,
+      ...over
+    });
+  /**
+   * @param {CallOff[]} callOffs
+   * @param {PurchaseOrder[]} [pos]
+   */
+  const cfot = (callOffs, pos = []) => cfotAggregate(callOffs, pos, '30d', NOW);
 
-  // BL-82 retired the pinned "however early" (BL-66 (4)): CFOT reads OTIF's early window.
-  const EARLY = /** @type {Readonly<Record<string, number>>} */ (
-    /** @type {import('./kpiDefinitions').KpiDefinition} */ (
-      KPI_DEFINITIONS.find((d) => d.id === 'cfot')
-    ).answers.early.values
-  ).early;
-  it(`received on or before the confirmed date counts up to ${EARLY} days early; earlier, or a day late, does not`, () => {
+  it('window: confirmed for the requested date or earlier ÷ requested, never above 100%; a PO line against its requested delivery date', () => {
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [gr(shift(NEED, -EARLY), 100)])
+        poCfot(
+          po({
+            lineItems: [
+              {
+                id: 'li-1',
+                materialCode: 'MAT-KPI',
+                description: 'x',
+                quantity: 100,
+                uom: 'PCS',
+                unitPrice: 1,
+                confirmedQty: 120
+              }
+            ]
+          })
+        )
       ).pct
+    ).toBe(100);
+    expect(cfot([], [po({ requestedDeliveryDate: shift(NEED, 40) })]).pct).toBeNull();
+  });
+
+  it('early: only the supplier answer counts; an earlier date counts in full, a later date 0, and receipts play no part', () => {
+    /** @param {string} date */
+    const approve = (date) =>
+      po({
+        response: {
+          option: 'approve',
+          respondedAt: `${shift(NEED, -30)}T03:00:00.000Z`,
+          confirmedDeliveryDate: date
+        }
+      });
+    expect(
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(approve(shift(NEED, -3)))).pct
+    ).toBe(100);
+    expect(
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(approve(shift(NEED, 5)))).pct
+    ).toBe(0);
+    // No receipt is needed: goods receipts no longer enter CFOT.
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
+  });
+
+  it('grain: per call-off or PO line, period by requested date, quantity-weighted, plain average across units', () => {
+    const pcs = co({ id: 'co-pcs', uom: 'PCS', quantity: 100 });
+    const kg = co({
+      id: 'co-kg',
+      callOffNumber: 'CO-CFOT-KG',
+      uom: 'KG',
+      quantity: 100,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity: 0, date: NEED }],
+        confirmedAt: `${shift(NEED, -20)}T03:00:00.000Z`,
+        approval: 'auto'
+      }
+    });
+    expect(cfot([pcs, kg]).pct).toBe(50);
+    expect(cfot([pcs]).measured).toBe(1);
+    expect(cfot([co({ needDate: shift(NEED, 40) })]).pct).toBeNull();
+  });
+
+  it('date change: the latest answer counts also while it waits for PTI; a sent-back answer does not; a sample PO uses confirmedQty and confirmedDeliveryDate', () => {
+    /** @param {'accepted' | 'rejected' | undefined} decision @param {string} date */
+    const counter = (decision, date) =>
+      po(
+        /** @type {Partial<PurchaseOrder>} */ (
+          /** @type {unknown} */ ({
+            response: {
+              option: 'adjust',
+              respondedAt: `${shift(NEED, -30)}T03:00:00.000Z`,
+              lines: [{ lineId: 'li-1', counterQty: 100, counterDate: date }],
+              ...(decision
+                ? { review: { decision, reviewedAt: `${shift(NEED, -29)}T03:00:00.000Z` } }
+                : {})
+            }
+          })
+        )
+      );
+    expect(
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(undefined, NEED))).pct
     ).toBe(100);
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [gr(shift(NEED, -(EARLY + 1)), 100)])
+        poCfot(counter('accepted', shift(NEED, 5)))
       ).pct
     ).toBe(0);
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), [gr(shift(NEED, -60), 100)]))
-        .pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('rejected', NEED))).pct
     ).toBe(0);
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), [gr(shift(NEED, 1), 100)]))
-        .pct
-    ).toBe(0);
-  });
-
-  it('by quantity: receipts on time are added, up to the confirmed quantity, over the quantity ordered', () => {
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [gr(NEED, 60), gr(shift(NEED, -3), 30)])
+        poCfot(
+          po({
+            confirmedDeliveryDate: shift(NEED, 5),
+            lineItems: [
+              {
+                id: 'li-1',
+                materialCode: 'MAT-KPI',
+                description: 'x',
+                quantity: 100,
+                uom: 'PCS',
+                unitPrice: 1,
+                confirmedQty: 100
+              }
+            ]
+          })
+        )
       ).pct
-    ).toBe(90);
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), [gr(NEED, 150)])).pct
-    ).toBe(100);
+    ).toBe(0);
   });
 
-  // BL-82 closed what BL-53 pinned here: the guard was `review && decision !==
-  // 'accepted'`, so a counter-offer with NO review yet already moved the date.
-  // It now binds only once the planner accepted it (BL-66 (1)).
-  /** @param {'accepted' | 'rejected' | undefined} decision */
-  const counter = (decision) =>
-    po(
-      /** @type {Partial<PurchaseOrder>} */ (
-        /** @type {unknown} */ ({
-          response: {
-            option: 'adjust',
-            respondedAt: `${shift(NEED, -30)}T03:00:00.000Z`,
-            lines: [{ lineId: 'li-1', counterQty: 100, counterDate: shift(NEED, 5) }],
-            ...(decision
-              ? { review: { decision, reviewedAt: `${shift(NEED, -29)}T03:00:00.000Z` } }
-              : {})
-          }
+  it('what counts: rejected and unanswered-past-deadline are 0; drafts, dismissed and PO On Hold call-offs are left out', () => {
+    expect(cfot([co({ status: 'Rejected', confirmation: undefined })]).pct).toBe(0);
+    expect(
+      cfot([
+        co({
+          status: 'Awaiting Confirmation',
+          confirmation: undefined,
+          releasedAt: `${shift(NEED, -20)}T02:00:00.000Z`
         })
-      )
-    );
-  const fiveDaysLate = () => [gr(shift(NEED, 5), 100)];
-
-  it('a counter-offer moves the line’s date only once the planner accepts it — not while it waits', () => {
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter(undefined), fiveDaysLate())
-      ).pct
+      ]).pct
     ).toBe(0);
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter('accepted'), fiveDaysLate())
-      ).pct
-    ).toBe(100);
-  });
-
-  it('a REJECTED counter-offer puts the original date back', () => {
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter('rejected'), fiveDaysLate())
-      ).pct
-    ).toBe(0);
+    const leftOut = cfot([
+      co({ status: 'Draft', confirmation: undefined, releasedAt: undefined }),
+      co({
+        id: 'co-hold',
+        callOffNumber: 'CO-CFOT-HOLD',
+        origin: 'poOnHold',
+        confirmation: undefined
+      })
+    ]);
+    expect(leftOut.pct).toBeNull();
+    expect(leftOut.measured).toBe(0);
   });
 });

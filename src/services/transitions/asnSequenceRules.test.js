@@ -8,6 +8,7 @@ import { purchaseOrderStore } from '../data/mock/stores/purchaseOrderStore';
 import { goodsReceiptStore } from '../data/mock/stores/goodsReceiptStore';
 import { PERSONA_SYSTEM_ROLES } from './businessRoles';
 import { asnSequenceRead } from './fulfilmentRules/asnSequence';
+import { nextFreeSequence } from './shipmentNotice';
 import { NO_PERSON } from '@context/noPerson';
 /** @import { QueryScope } from '../data/types' */
 
@@ -163,7 +164,7 @@ describe('one sequence = one ASN (AIB-D1) — the peer check', () => {
 });
 
 // ── The verb — the same rule below the surface (AR-11) ──────────────────────
-describe('submit — a failed sequence validation BLOCKS the submit (AIB-1 BR-05)', () => {
+describe('submit — the hub assigns the sequence while the SJ and line rules still block', () => {
   const confirmPo = () =>
     svc.dispatch(sup, {
       transitionId: 't_po_confirm',
@@ -171,6 +172,9 @@ describe('submit — a failed sequence validation BLOCKS the submit (AIB-1 BR-05
       entityId: 'po-008',
       payload: { confirmedQuantities: [150000] }
     });
+
+  const nextNumber = () =>
+    nextFreeSequence(asnStore.all().filter((a) => a.supplierId === 'sup-007'));
 
   /** @param {Record<string, unknown>} patch */
   const create = async (patch = {}) => {
@@ -206,55 +210,62 @@ describe('submit — a failed sequence validation BLOCKS the submit (AIB-1 BR-05
       }
     });
 
-  it('a submission with no sequence is refused and the ASN stays Draft', async () => {
-    const created = await create();
+  it('a submission with no sequence is accepted and the hub assigns the next number', async () => {
+    const expected = nextNumber();
+    const created = await create({ externalId: 'SJ-HUB-1' });
     expect(created.status).toBe('done');
-    const res = await submit(/** @type {string} */ (created.entityId));
-    expect(res.status).toBe('failed');
-    expect(res.reason).toMatch(/SEQUENCE_RULES/);
-    expect(res.reason).toMatch(/sequence is required/);
-    expect(asnStore.get(/** @type {string} */ (created.entityId))?.status).toBe('Draft');
-  });
-
-  it('a blank SJ is refused by name', async () => {
-    const created = await create({ sequence: '71' });
-    const res = await submit(/** @type {string} */ (created.entityId), {
-      sequence: '71',
-      externalId: '  '
-    });
-    expect(res.status).toBe('failed');
-    expect(res.reason).toMatch(/Surat Jalan/);
-  });
-
-  it('a sequence already used on another PO is refused, naming BOTH PO numbers', async () => {
-    // ASN-2025-00211 is sup-007's seeded In-Transit ASN with sequence 1 on
-    // PO-2025-00107. The new ASN is on PO-2025-00108 — 2 POs in one sequence.
-    const created = await create({ sequence: '1', externalId: 'SJ-71' });
-    const res = await submit(/** @type {string} */ (created.entityId), {
-      sequence: '1',
-      externalId: 'SJ-71'
-    });
-    expect(res.status).toBe('failed');
-    expect(res.reason).toContain(PO);
-    expect(res.reason).toContain('PO-2025-00107');
-  });
-
-  it('the same sequence sent twice with the same values is refused (one sequence = one ASN)', async () => {
-    const first = await create({ sequence: '72', externalId: 'SJ-72' });
-    expect((await submit(/** @type {string} */ (first.entityId))).status).toBe('done');
-    const second = await create({ sequence: '72', externalId: 'SJ-72' });
-    const res = await submit(/** @type {string} */ (second.entityId));
-    expect(res.status).toBe('failed');
-    expect(res.reason).toMatch(/one sequence is one ASN/);
-  });
-
-  it('a complete submission with a unique sequence and the SJ is accepted', async () => {
-    const created = await create({ sequence: '73', externalId: 'SJ-73' });
     const res = await submit(/** @type {string} */ (created.entityId));
     expect(res.status, res.reason).toBe('done');
     const stored = asnStore.get(/** @type {string} */ (created.entityId));
     expect(stored?.status).toBe('Submitted');
-    expect(stored?.sequence).toBe('73');
+    expect(stored?.sequence).toBe(expected);
+  });
+
+  it('a blank SJ is refused by name', async () => {
+    const created = await create();
+    const res = await submit(/** @type {string} */ (created.entityId), { externalId: '  ' });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/Surat Jalan/);
+  });
+
+  it('a caller-sent sequence used on another PO is ignored and the hub number is stored', async () => {
+    // ASN-2025-00211 is sup-007's seeded In-Transit ASN with sequence 1 on
+    // PO-2025-00107; the new ASN is on PO-2025-00108. BL-474 — the caller's
+    // '1' is ignored and the hub's next number is stored instead.
+    const expected = nextNumber();
+    const created = await create({ externalId: 'SJ-71' });
+    const res = await submit(/** @type {string} */ (created.entityId), {
+      sequence: '1',
+      externalId: 'SJ-71'
+    });
+    expect(res.status, res.reason).toBe('done');
+    const stored = asnStore.get(/** @type {string} */ (created.entityId));
+    expect(stored?.sequence).toBe(expected);
+    expect(stored?.sequence).not.toBe('1');
+  });
+
+  it('two submits sending the same sequence get two different hub numbers', async () => {
+    const first = await create({ externalId: 'SJ-72' });
+    const firstSubmit = await submit(/** @type {string} */ (first.entityId), { sequence: '72' });
+    expect(firstSubmit.status, firstSubmit.reason).toBe('done');
+    const second = await create({ externalId: 'SJ-72B' });
+    const secondSubmit = await submit(/** @type {string} */ (second.entityId), { sequence: '72' });
+    expect(secondSubmit.status, secondSubmit.reason).toBe('done');
+    const s1 = asnStore.get(/** @type {string} */ (first.entityId))?.sequence;
+    const s2 = asnStore.get(/** @type {string} */ (second.entityId))?.sequence;
+    expect(s1).not.toBe('72');
+    expect(s2).not.toBe('72');
+    expect(s2).not.toBe(s1);
+  });
+
+  it('a complete submission with the SJ is accepted and stores the hub number', async () => {
+    const expected = nextNumber();
+    const created = await create({ externalId: 'SJ-73' });
+    const res = await submit(/** @type {string} */ (created.entityId));
+    expect(res.status, res.reason).toBe('done');
+    const stored = asnStore.get(/** @type {string} */ (created.entityId));
+    expect(stored?.status).toBe('Submitted');
+    expect(stored?.sequence).toBe(expected);
     expect(stored?.externalId).toBe('SJ-73');
   });
 });
