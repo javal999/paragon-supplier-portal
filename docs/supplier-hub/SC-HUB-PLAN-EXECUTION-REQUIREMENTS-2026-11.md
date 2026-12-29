@@ -202,7 +202,7 @@ Read on GitLab `main` `3da82ae5`. Paths are under `src/`.
   | FS + spread | Demand dropped and is still above 0 | The remainder is spread over the next weeks' call-offs, following DA [Owner, 2026-11-05, Q3] |
   | Absorb as FG | Not PIPO, AND no demand at all, AND no stock movement for the set period (BR-03 of PEX-7) | Absorbed up to the cap; the rest stays on hold |
 
-- BR-03. FG cap = (Max PTI + min(Max Supplier, SOH Supplier)) − SOH PTI, floored at 0 [Table; Owner, 2026-11-05, Q4]. **Amended 2026-12-29:** Max PTI is PTI's max stock, one value per material, kept by MP. It is no longer typed per supplier × material. Until a value is entered, the calculated value is used and marked (CLO-8 BR-03) [Owner, 2026-12-29].
+- BR-03. FG cap = (Max PTI + min(Max Supplier, SOH Supplier)) − SOH PTI, floored at 0 [Table; Owner, 2026-11-05, Q4]. **Amended 2026-12-29:** Max PTI is PTI's max stock, one value per material, kept by MP. It is no longer typed per supplier × material. Until a value is entered, the calculated value is used and marked (CLO-8 BR-03) [Owner, 2026-12-29]. The suppliers of one material share it: the room (Max PTI − SOH PTI) counts once per material, not once per supplier [Owner, 2026-12-29]. When two suppliers choose at the same time, the PO with the earliest end date takes the room first [Proposed].
 - BR-04. A quantity above the cap stays PO On Hold and goes back to the planner.
 - BR-05. The supplier's choice and the planner's suggestion are both recorded, with time and who, on an append-only ledger.
 - BR-06. A supplier who has not chosen by the end of the grace period: the planner's suggestion applies, marked "no supplier response" [Proposed].

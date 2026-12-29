@@ -156,13 +156,13 @@ DRC-16 (daily FS reconcile) is merged into DRC-15a.
 
 **DRC-10 ROPs and Max** [PPT 11; Owner, 2026-10-16, B10]
 - **ROP Order** = LTP A × d + safety order + the Protection Buffer + the Strategic Buffer total (PSC-4 BR-06), where d = lead time PO→ETA. Its output is shown as the input to ZPE007 [Default B9]. The hub does not run ZPE007 [Owner, 2026-11-18].
-- **ROP Fisik** = ceiling(demand × f) × MPQ + safety.
+- **ROP Fisik** = ceiling(demand × f) × MPQ + safety. **Amended 2026-12-29:** during a season or event, PTI's part of the event stock is added [Owner, 2026-12-29; CLO-8 BR-04].
   - Demand for an existing material = min(highest of the last 3 months' consumption, production capacity, LTP).
   - Demand for an NPD material = min(highest LTP over the next 3 months, production capacity) [Default B5].
 - **ROP Supplier** = demand × the supplier's bottleneck production lead time, queueing included: the supplier's total physical maximum stock. The lead time is a value per supplier × material with no default [Team, 2026-10-28, B10; owner ruling 2026-10-28].
 - **ROP FS** is removed: suppliers cover feedstock from the DA and the POs issued [Team, 2026-10-28, B10; owner ruling 2026-10-28].
 - **ROP to principal** follows the XLS "ROP Fisik Non stc" column, as built (unanswered).
-- **Max:** local = ceiling(ROP, koli), import = ceiling(ROP, MOQ). Koli = pcs per pallet for "Non stc" materials and pcs per pack size for "stc" materials, which we read as sticker [Default B8; XLS ROP Fisik Non stc / stc]. **Amended 2026-12-28:** PTI's max stock is separate master data, entered by hand [Owner, 2026-12-28; CLO-8 BR-03]. This formula is used only until a value is entered, and the figure is marked [Owner, 2026-12-29; CLO-8 BR-03].
+- **Max:** local = ceiling(ROP, koli), import = ceiling(ROP, MOQ). Koli = pcs per pallet for "Non stc" materials and pcs per pack size for "stc" materials, which we read as sticker [Default B8; XLS ROP Fisik Non stc / stc]. **Amended 2026-12-28:** PTI's max stock is separate master data, entered by hand [Owner, 2026-12-28; CLO-8 BR-03]. This formula is used only until a value is entered, and the figure is marked [Owner, 2026-12-29; CLO-8 BR-03]. It leaves PTI's part of the event stock out [Proposed; CLO-8 BR-04].
 - **Formula by level** (PPT 11): modal sharing (levels 3–4), fixed order (MDQ), JIT (pallet rounding, at least 1 call-off a day). Level comes from DRC-D11.
 - The supplier ROP column on the stock template becomes display only (DRC-D15).
 
