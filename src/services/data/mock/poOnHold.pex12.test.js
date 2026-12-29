@@ -41,10 +41,11 @@ const isRefused = (p) =>
     () => true
   );
 
+// BL-481c — one row per PO line: PO-2025-00116 (po-016), line li-016b.
 const NO_DEMAND = { supplierId: 'sup-002', materialCode: 'RM-MYRST-7310' };
-const key = `${NO_DEMAND.supplierId}|${NO_DEMAND.materialCode}`;
+const key = `${NO_DEMAND.supplierId}|${NO_DEMAND.materialCode}|li-016b`;
 const line = async (/** @type {import('../types').QueryScope} */ scope = planner) =>
-  (await reads.getPoOnHold(scope)).items.find((r) => r.key === key);
+  (await reads.getPoOnHold(scope)).items.find((r) => r.key === key && !r.closed);
 /** @param {string} id @param {number | null} value */
 const setClass = (id, value) =>
   svc.dispatch(planner, {

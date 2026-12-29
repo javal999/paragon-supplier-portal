@@ -292,6 +292,8 @@ export class DataError extends Error {
  * @property {string} orderDate
  * @property {string} requestedDeliveryDate
  * @property {string} confirmedDeliveryDate
+ * @property {string} [validityEndDate] BL-481c — the last day PTI can still call off a `callOffs` PO (the PO On
+ *   Hold end date). IT still has to confirm the SAP field that carries it.
  * @property {number} daysOverdue
  * @property {number} acknowledgmentTimeHours
  * @property {POLineItem[]} lineItems

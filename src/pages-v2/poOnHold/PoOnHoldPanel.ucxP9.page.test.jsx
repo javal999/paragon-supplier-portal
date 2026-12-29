@@ -12,7 +12,8 @@ import { BuyerFixedStockReconcile, SupplierFixedStockReconcile } from '../FixedS
 import { poOnHoldStore } from '@services/data/mock/stores/poOnHoldStore';
 import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
 
-const K = 'sup-007|PK-PETB-8801';
+// BL-481c — one row per PO line: PO-2025-00107 (li-007a).
+const K = 'sup-007|PK-PETB-8801|li-007a';
 
 beforeEach(() => {
   poOnHoldStore.reset();

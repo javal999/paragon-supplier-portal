@@ -287,7 +287,11 @@ const CALENDAR_DAY_ALLOWLIST = {
   'pages-v2/home/taskSeverity.js#assess':
     'SC-01 Home severity — it computes no deadline. It reads deadlines the lanes already computed (on the hub calendar where they are working-day deadlines) and counts how many calendar days ago they passed, and how many calendar days a stock-out precedes today + the supplier lead time. Cover and lead time are calendar days (CR-01 / CR-24), so the ranking compares like with like.',
   'services/transitions/poOnHold.js#graceState':
-    'PSC-6 BR-01, BR-06 / PEX-D7 (owner, 2026-11-18) — the PO On Hold and feedstock grace is 14 CALENDAR days by design: days 1 to 14 inclusive are in grace and the quantity moves to PO On Hold on day 15. A hub-calendar ruling must not move it; the no-movement period stays working days on the hub calendar (`workingDaysBetween`, same file).'
+    'PSC-6 BR-01, BR-06 / PEX-D7 (owner, 2026-11-18) — the PO On Hold and feedstock grace is 14 CALENDAR days by design: days 1 to 14 inclusive are in grace and the quantity moves to PO On Hold on day 15. A hub-calendar ruling must not move it; the no-movement period stays working days on the hub calendar (`workingDaysBetween`, same file).',
+  'services/transitions/poOnHold.js#reconciliationDay':
+    'BL-481c — the reconciliation date is the PO end date + the grace setting in CALENDAR days (14 by default), the same calendar-day 14 days as `graceState`; a hub-calendar ruling must not move it.',
+  'services/transitions/poOnHold.js#lastChoiceDayFor':
+    'BL-481c — the supplier’s time to choose on a PO On Hold row is the grace setting in CALENDAR days from the suggestion day (day 1), and a suggestion In grace closes on the last calendar day of the grace; calendar days by design, like `graceState`.'
 };
 
 describe('BL-50 · the deadline population reads the hub calendar', () => {

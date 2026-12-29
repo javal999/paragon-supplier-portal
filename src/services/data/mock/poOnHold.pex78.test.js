@@ -1,9 +1,11 @@
 // ────────────────────────────────────────────────────────────────────────────
 // PEX-7 / PEX-8 (BL-270, BL-271, BL-272) — PO On Hold, dispatched through the
 // REAL MockCommandService and read back through the REAL procurement service.
+// BL-481c: one row per PO line, the 14 days start on the PO end date + 1, and
+// a suggestion names its PO line (`poLineId`).
 // ────────────────────────────────────────────────────────────────────────────
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService, commandAuditSink } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { poOnHoldStore } from './stores/poOnHoldStore';
@@ -34,12 +36,14 @@ const supplierSeat = (supplierId) => ({
 const sup2 = supplierSeat('sup-002');
 const sup3 = supplierSeat('sup-003');
 
-// Sample data on the hub's declared day: no DA at all for RM-MYRST-7310 (all of
-// OSPO on hold → FS only), DA above 0 for RM-EMUL-9410 (→ FS + spread).
-const NO_DEMAND = { supplierId: 'sup-002', materialCode: 'RM-MYRST-7310' };
-const SOME_DEMAND = { supplierId: 'sup-002', materialCode: 'RM-EMUL-9410' };
-const keyOf = (/** @type {{supplierId: string; materialCode: string}} */ p) =>
-  `${p.supplierId}|${p.materialCode}`;
+// Sample data on the hub's declared day: no DA at all for RM-MYRST-7310
+// (PO-2025-00116 line li-016b, 10,000 open, end date 2026-08-10, PO On Hold),
+// DA above 0 for RM-EMUL-9410 (PO-2025-00102 line li-002a, 6,000 open,
+// end date 2026-08-20 — In grace on the hub day).
+const NO_DEMAND = { supplierId: 'sup-002', materialCode: 'RM-MYRST-7310', poLineId: 'li-016b' };
+const SOME_DEMAND = { supplierId: 'sup-002', materialCode: 'RM-EMUL-9410', poLineId: 'li-002a' };
+const keyOf = (/** @type {{supplierId: string; materialCode: string; poLineId: string}} */ p) =>
+  `${p.supplierId}|${p.materialCode}|${p.poLineId}`;
 
 /** @param {import('../types').QueryScope} scope */
 const lines = async (scope) => (await reads.getPoOnHold(scope)).items;
@@ -76,24 +80,41 @@ beforeEach(() => {
   commandAuditSink.clear();
 });
 
+afterEach(() => {
+  sdcClock.reset();
+  purchaseOrderStore.reset();
+  poOnHoldStore.reset();
+  callOffStore.reset();
+  osipParamStore.reset();
+  commandAuditSink.clear();
+});
+
 describe('the read (PEX-7)', () => {
-  it('lists the pairs DA does not absorb, with OSPO, DA not yet called off and the quantity', async () => {
+  it('lists the pairs DA does not absorb, one row per PO line, with OSPO, the plan used and the leftover', async () => {
     const rows = await lines(planner);
     const none = rows.find((r) => r.key === keyOf(NO_DEMAND));
-    expect(none).toMatchObject({ ospo: 10000, daNotCalledOff: 0, qty: 10000, demand: 0 });
+    expect(none).toMatchObject({
+      ospo: 10000,
+      planUsed: 0,
+      qty: 10000,
+      demand: 0,
+      leftoverState: 'onHold'
+    });
     const some = rows.find((r) => r.key === keyOf(SOME_DEMAND));
-    expect(some?.qty).toBe((some?.ospo ?? 0) - (some?.daNotCalledOff ?? 0));
+    expect(some?.qty).toBe((some?.ospo ?? 0) - (some?.planUsed ?? 0));
     expect(some?.qty).toBeGreaterThan(0);
   });
 
-  it('BR-02/BR-05: the grace period starts on the first day and is 14 calendar days by default', async () => {
+  it('BL-481c BR-02/BR-05: the 14 days start on the day after the PO end date and are 14 calendar days by default', async () => {
     const r = (await lines(planner)).find((x) => x.key === keyOf(NO_DEMAND));
-    expect(r?.grace.firstDay).toBe(sdcClock.now().slice(0, 10));
+    // PO-2025-00116 ends 2026-08-10: day 1 is 2026-08-11, PO On Hold from 2026-08-25.
+    expect(r?.grace.firstDay).toBe('2026-08-11');
     expect(r?.grace.graceDays).toBe(14);
     expect(r?.graceIsDefault).toBe(true);
     expect(r?.noMoveDays).toBe(14);
-    expect(r?.grace.ended).toBe(false);
-    expect(r?.grace.daysLeft).toBe(14);
+    expect(r?.grace.dueDay).toBe('2026-08-25');
+    expect(r?.grace.ended).toBe(true);
+    expect(r?.grace.daysLeft).toBe(0);
   });
 
   it('the first day stays when read again later (it is stored, not recomputed)', async () => {
@@ -101,9 +122,9 @@ describe('the read (PEX-7)', () => {
     sdcClock.set('2026-09-03T12:00:00.000Z');
     const later = (await lines(planner)).find((x) => x.key === keyOf(NO_DEMAND));
     expect(later?.grace.firstDay).toBe(first?.grace.firstDay);
-    // PSC-6 BR-06 — CALENDAR days: 31 Aug + 14 is 14 Sep, and 3 Sep has 11 days left.
-    expect(later?.grace.dueDay).toBe('2026-09-14');
-    expect(later?.grace.daysLeft).toBe(11);
+    // The 14 days stay frozen once started: the same end of grace (2026-08-25).
+    expect(later?.grace.dueDay).toBe('2026-08-25');
+    expect(later?.grace.ended).toBe(true);
   });
 
   it('BR-03/BR-04: grace and no-movement days are set with t_osipparam_set and read back', async () => {
@@ -162,7 +183,14 @@ describe('the decision (PEX-8)', () => {
       'PO_ON_HOLD_OPTION_INVALID'
     );
     expect(
-      (await suggest({ supplierId: 'sup-002', materialCode: 'NOPE', option: 'fsOnly' })).status
+      (
+        await suggest({
+          supplierId: 'sup-002',
+          materialCode: 'NOPE',
+          poLineId: 'nope',
+          option: 'fsOnly'
+        })
+      ).status
     ).toBe('failed');
   });
 
@@ -174,7 +202,9 @@ describe('the decision (PEX-8)', () => {
     const r = (await lines(planner)).find((x) => x.key === keyOf(NO_DEMAND));
     expect(r).toMatchObject({ status: 'chosen', effective: 'fsSpread' });
     expect(r?.outcome).toMatchObject({ spreadQty: r?.qty, feedstockQty: 0 });
-    expect(r?.decision?.history.map((h) => h.kind)).toEqual(['suggested', 'chosen']);
+    // BL-481c: the row was PO On Hold when suggested, so the choice applied on
+    // the choice day; its history is suggested, chosen and executed.
+    expect(r?.decision?.history.map((h) => h.kind)).toEqual(['suggested', 'chosen', 'executed']);
     // Final: a second choice is not a legal transition.
     expect((await choose(id, 'fsOnly', sup2)).status).toBe('failed');
   });
@@ -193,13 +223,13 @@ describe('the decision (PEX-8)', () => {
     expect((await lines(sup3)).some((r) => r.key === keyOf(NO_DEMAND))).toBe(false);
   });
 
-  it('BR-06 / PEX-D14: silence at the end of the grace period applies the suggestion, marked no supplier response', async () => {
+  it('BR-06 / PEX-D14: silence at the end of the waiting period applies the suggestion, marked no supplier response', async () => {
     await lines(planner);
     await setParam('grace', 0);
     // Grace 0 is over at once, so a suggestion made now is the one that applies.
     await suggest({ ...NO_DEMAND, option: 'fsOnly' });
-    // The end of the grace period has come, so the system has already executed
-    // it (PEX-8 BR-05): the line is kept, marked executed, with the standing.
+    // The end of the waiting period has come, so the system has already
+    // executed it (PEX-8 BR-05): the line is kept, marked executed.
     const r = (await lines(planner)).find(
       (x) => x.supplierId === NO_DEMAND.supplierId && x.materialCode === NO_DEMAND.materialCode
     );
@@ -210,18 +240,16 @@ describe('the decision (PEX-8)', () => {
     expect(r?.outcome).toMatchObject({ feedstockQty: 10000 });
   });
 
-  it('a choice after the grace period ended is refused (the suggestion already applies)', async () => {
+  it('a choice after the last day to choose is refused (the suggestion already applies)', async () => {
     await suggest({ ...NO_DEMAND, option: 'fsOnly' });
     const id = (await lines(planner)).find((x) => x.key === keyOf(NO_DEMAND))?.decision?.id ?? '';
-    await setParam('grace', 0);
-    // The grace-0 command above already ran the execution, so the choice is too late.
+    // The suggestion was made on 2026-08-31: its last day to choose is 2026-09-13.
+    sdcClock.set('2026-09-14T12:00:00.000Z');
     const res = await choose(id, 'fsSpread', sup2);
     expect(res.status).toBe('failed');
   });
 
-  it('the grace period ended with no suggestion: back to the planner', async () => {
-    await lines(planner);
-    await setParam('grace', 0);
+  it('no suggestion on a line whose end date has passed: back to the planner', async () => {
     const r = (await lines(planner)).find((x) => x.key === keyOf(NO_DEMAND));
     expect(r).toMatchObject({ status: 'backToPlanner', effective: null });
   });

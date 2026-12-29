@@ -8,7 +8,8 @@ import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
 
 // PEX-12 [Proposed] — the read-only recommended action and the PO cancellation
 // request on the PO On Hold line (planner and supplier seat sup-007).
-const K = 'sup-007|PK-PETB-8801';
+// BL-481c — one row per PO line: PO-2025-00107 (li-007a).
+const K = 'sup-007|PK-PETB-8801|li-007a';
 
 beforeEach(() => {
   poOnHoldStore.reset();

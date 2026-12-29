@@ -25,7 +25,9 @@ const EXPECTED = {
   'sup-010': { pct: 0, measured: 1, requested: 3000, confirmed: 0 },
   'sup-011': { pct: 0, measured: 1, requested: 1000, confirmed: 0 },
   'sup-012': { pct: 100, measured: 1, requested: 9000, confirmed: 9000 },
-  'sup-016': { pct: 100, measured: 2, requested: 1000, confirmed: 1000 },
+  // BL-481c added PO-2026-00194 (sup-016, 4,000 PCS, confirmed in full, delivery
+  // 2026-07-20): one more measured order, still 100%.
+  'sup-016': { pct: 100, measured: 3, requested: 5000, confirmed: 5000 },
   'sup-019': { pct: 100, measured: 5, requested: 200000, confirmed: 200000 },
   'sup-020': { pct: 100, measured: 14, requested: 360000, confirmed: 360000 }
 };
