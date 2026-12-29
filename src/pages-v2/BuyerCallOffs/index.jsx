@@ -58,7 +58,7 @@ import { useMaterialMatcher } from '@components/ui-v2/MaterialSearch';
 import { searchMaterials } from '@services/transitions/matchMaterial';
 import { CALL_OFF_TABS } from './const';
 /** @import { CallOffTab } from './const' */
-import { impliedCallOffTab } from './utils';
+import { impliedCallOffTab, formTotalQty } from './utils';
 /** @import { Panel, SeriesRow, StatusFilter } from './utils' */
 import CallOffBanner from './components/CallOffBanner';
 import CallOffFilters from './components/CallOffFilters';
@@ -340,7 +340,7 @@ const BuyerCallOffs = () => {
   };
   const formAllocation =
     panel?.kind === 'new'
-      ? allocate(numberOf(form.quantity))
+      ? allocate(formTotalQty(form, numberOf))
       : { lines: [], covered: 0, missing: 0 };
   const daPlan = panelLine
     ? (daQuery.data?.items.find(

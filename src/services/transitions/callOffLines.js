@@ -7,7 +7,7 @@
 // single fields; when a record has `lines`, they win.
 // ────────────────────────────────────────────────────────────────────────────
 
-/** @import { CallOffLine, POLineItem, PurchaseOrder } from '../data/types' */
+/** @import { CallOffDelivery, CallOffDeliveryLine, CallOffLine, POLineItem, PurchaseOrder } from '../data/types' */
 
 /**
  * A call-off record, or the fields an older record carries instead of `lines`.
@@ -110,4 +110,137 @@ export function mergeCallOffLines(callOffs) {
     }
   }
   return [...out.values()];
+}
+
+// ── BL-462a (CLO-3 BR-01) · a delivery's quantity per line ───────────────────
+
+/**
+ * The total quantity of a delivery: the sum of its lines when it carries them,
+ * else its own `quantity` (an older record).
+ * @param {Pick<CallOffDelivery, 'quantity'> & { readonly lines?: readonly CallOffDeliveryLine[] }} d
+ * @returns {number}
+ */
+export function deliveryQuantity(d) {
+  if (d.lines && d.lines.length > 0) return d.lines.reduce((sum, l) => sum + l.quantity, 0);
+  return Number.isFinite(d.quantity) ? d.quantity : 0;
+}
+
+/**
+ * The lines of one delivery: its stored `lines` when it has them; else the
+ * call-off's lines with the delivery quantity split over them (the single-line
+ * call-off gets the whole quantity; several lines take it oldest first).
+ * @param {CallOffLineSource} callOff
+ * @param {Pick<CallOffDelivery, 'quantity'> & { readonly lines?: readonly CallOffDeliveryLine[] }} delivery
+ * @returns {readonly CallOffDeliveryLine[]}
+ */
+export function deliveryLinesOf(callOff, delivery) {
+  if (delivery.lines && delivery.lines.length > 0) return delivery.lines;
+  const lines = callOffLines(callOff);
+  let left = deliveryQuantity(delivery);
+  /** @type {CallOffDeliveryLine[]} */
+  const out = [];
+  for (const l of lines) {
+    if (left <= 0) break;
+    const take = Math.min(left, l.quantity);
+    if (take <= 0) continue;
+    out.push({
+      poId: l.poId,
+      poLineId: l.poLineId,
+      materialCode: l.materialCode,
+      quantity: take
+    });
+    left -= take;
+  }
+  return out;
+}
+
+/**
+ * The quantity of one material in a delivery.
+ * @param {CallOffLineSource} callOff
+ * @param {Pick<CallOffDelivery, 'quantity'> & { readonly lines?: readonly CallOffDeliveryLine[] }} delivery
+ * @param {string} materialCode
+ * @returns {number}
+ */
+export function deliveryMaterialQty(callOff, delivery, materialCode) {
+  if (!delivery.lines || delivery.lines.length === 0) {
+    const materials = new Set(callOffLines(callOff).map((l) => l.materialCode));
+    return materials.size <= 1 && (materials.size === 0 || materials.has(materialCode))
+      ? deliveryQuantity(delivery)
+      : 0;
+  }
+  return delivery.lines
+    .filter((l) => l.materialCode === materialCode)
+    .reduce((sum, l) => sum + l.quantity, 0);
+}
+
+/**
+ * Split `inputs` (each a date and either its own lines or a quantity) over
+ * `lines`, oldest line first, so every delivery carries a quantity per line
+ * and the lines add up to the call-off's lines. Returns null when the inputs
+ * do not add up to the call-off's quantity.
+ * @param {readonly CallOffLine[]} lines
+ * @param {readonly { readonly date: string; readonly quantity?: unknown; readonly lines?: readonly CallOffDeliveryLine[] }[]} inputs
+ * @returns {CallOffDelivery[] | null}
+ */
+export function allocateDeliveryPlan(lines, inputs) {
+  const total = lines.reduce((sum, l) => sum + l.quantity, 0);
+  const wanted = inputs.reduce(
+    (sum, d) =>
+      sum +
+      (d.lines && d.lines.length > 0
+        ? d.lines.reduce((s, l) => s + l.quantity, 0)
+        : Number(d.quantity)),
+    0
+  );
+  if (!Number.isFinite(wanted) || wanted !== total) return null;
+  /** @type {Map<string, number>} */
+  const left = new Map(lines.map((l) => [`${l.poId}|${l.poLineId}`, l.quantity]));
+  /** @type {CallOffDelivery[]} */
+  const out = [];
+  for (const input of inputs) {
+    let remaining =
+      input.lines && input.lines.length > 0
+        ? input.lines.reduce((s, l) => s + l.quantity, 0)
+        : Number(input.quantity);
+    /** @type {CallOffDeliveryLine[]} */
+    const deliveryLines = [];
+    if (input.lines && input.lines.length > 0) {
+      for (const dl of input.lines) {
+        const key = `${dl.poId}|${dl.poLineId}`;
+        const avail = left.get(key);
+        if (avail === undefined || dl.quantity > avail) return null;
+        left.set(key, avail - dl.quantity);
+        deliveryLines.push({
+          poId: dl.poId,
+          poLineId: dl.poLineId,
+          materialCode: dl.materialCode,
+          quantity: dl.quantity
+        });
+      }
+    } else {
+      for (const l of lines) {
+        if (remaining <= 0) break;
+        const key = `${l.poId}|${l.poLineId}`;
+        const avail = left.get(key) ?? 0;
+        const take = Math.min(remaining, avail);
+        if (take <= 0) continue;
+        left.set(key, avail - take);
+        deliveryLines.push({
+          poId: l.poId,
+          poLineId: l.poLineId,
+          materialCode: l.materialCode,
+          quantity: take
+        });
+        remaining -= take;
+      }
+      if (remaining > 0) return null;
+    }
+    out.push({
+      quantity: deliveryLines.reduce((sum, l) => sum + l.quantity, 0),
+      date: input.date,
+      lines: deliveryLines
+    });
+  }
+  if ([...left.values()].some((n) => n !== 0)) return null;
+  return out;
 }

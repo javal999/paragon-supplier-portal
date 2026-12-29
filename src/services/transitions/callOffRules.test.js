@@ -325,9 +325,11 @@ describe('REQ-E09-03 · confirmation answers, no tolerance (CLO-4 BR-05, BL-463a
         { quantity: 400, date: '2026-09-17' }
       ]
     });
+    // BL-462a (task 13A): one delivery is a valid answer; an empty list is refused.
     expect(
       proposedDeliveries(base, 'partial', { deliveries: [{ quantity: 1000, date: '2026-09-10' }] })
-    ).toEqual({
+    ).toEqual({ deliveries: [{ quantity: 1000, date: '2026-09-10' }] });
+    expect(proposedDeliveries(base, 'partial', { deliveries: [] })).toEqual({
       refusal: 'splitCount'
     });
     expect(

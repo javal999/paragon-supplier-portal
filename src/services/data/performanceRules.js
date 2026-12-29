@@ -23,7 +23,12 @@
 /** @import { ASN, CallOff, PurchaseOrder } from './types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '../transitions/callOffRules' */
-import { callOffViews, confirmationDeadline, pendingDelay } from '../transitions/callOffRules';
+import {
+  callOffViews,
+  confirmationDeadline,
+  pendingDelay,
+  releasedDeliveries
+} from '../transitions/callOffRules';
 import { callOffLines } from '../transitions/callOffLines';
 import { responseDeadline } from './poResponseProjection';
 import { complianceScoreWeight } from '../transitions/inventoryConfig';
@@ -359,7 +364,28 @@ function callOffCfotRow(c, nowIso) {
     }
   }
   const requestedDate = c.needDate.slice(0, 10);
-  const result = cfotForRequest(c.quantity, requestedDate, confirmed);
+  // BL-462a (AC-8) — with several released deliveries each delivery is
+  // measured against its OWN released date and quantity: the confirmed
+  // delivery at the same place in date order counts only when it arrives on or
+  // before that date, capped at the delivery's quantity. With 1 delivery the
+  // formula is the one it always was.
+  const released = releasedDeliveries(c);
+  let result;
+  if (released.length > 1) {
+    const rel = [...released].sort((a, b) => a.date.localeCompare(b.date));
+    const conf = [...confirmed].sort((a, b) => a.date.localeCompare(b.date));
+    let counted = 0;
+    rel.forEach((d, i) => {
+      const got = conf[i];
+      if (got && got.date.slice(0, 10) <= d.date.slice(0, 10)) {
+        counted += Math.min(Math.max(0, d.quantity), Math.max(0, got.quantity || 0));
+      }
+    });
+    const confirmedQty = Math.min(c.quantity, counted);
+    result = { confirmedQty, pct: Math.round((confirmedQty / c.quantity) * 100) };
+  } else {
+    result = cfotForRequest(c.quantity, requestedDate, confirmed);
+  }
   if (!result) return null;
   const lines = callOffLines(c);
   const line = lines[0];

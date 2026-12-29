@@ -4,9 +4,11 @@ import Data from '@components/ui-v2/Data';
 import { formatDate } from '@lib/format';
 import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
+import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
 import {
   ConfirmationPill,
   DeliveryPill,
+  DeliveryStatePill,
   ToleranceFindings,
   qty
 } from '../../callOffs/callOffDisplay';
@@ -58,6 +60,35 @@ const CallOffDetails = ({ selected }) => {
           <DeliveryPill status={selected.delivery} />
         </dd>
       </dl>
+
+      {/* BL-462a — the state of each delivery of the call-off. */}
+      {selected.deliveries.length > 0 &&
+        (selected.deliveries.length > 1 || isConfirmedAndAccepted(selected.callOff)) && (
+          <section className="space-y-1" data-testid="supplier-calloff-deliveries">
+            <h4 className="text-label text-text-tertiary uppercase">{t('co.deliveries.title')}</h4>
+            <ul className="text-sm space-y-1">
+              {selected.deliveries.map((d, i) => (
+                <li
+                  key={d.id}
+                  data-testid={`supplier-calloff-delivery-${d.id}`}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span className="text-text-tertiary">
+                    {t('co.deliveries.line', { n: i + 1 })}
+                  </span>
+                  <Data>{`${qty(d.quantity)} ${selected.callOff.uom}`}</Data> ·{' '}
+                  <Data>{formatDate(d.date)}</Data>
+                  <DeliveryStatePill state={d.state} />
+                  {d.asns
+                    .filter((a) => a.status !== 'Draft')
+                    .map((a) => (
+                      <Data key={a.asnNumber}>{a.asnNumber}</Data>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
       {/* BL-461b — several PO lines show their PO numbers and quantities; a
           1-line call-off looks as it does today. */}

@@ -259,6 +259,21 @@ export const callOffFlow = {
       policyHooks: [POLICY_HOOKS.CALLOFF_DISPATCH_VALID],
       surfaceable: { surfaced: true },
       version: 1
+    },
+    {
+      // BL-462a (CLO-3, task 13A) — a delivery the supplier shipped short: the
+      // planner chooses "Wait for the rest" (the open remainder stays open for
+      // a new ASN) or "Close the rest" (the remainder goes back to the PO line).
+      id: 't_calloff_shortfall_decision',
+      from: CONFIRMED,
+      to: 'Confirmed',
+      statePreserving: true,
+      trigger: 'user',
+      requiredRole: 'calloff:plan',
+      requiredFields: ['deliveryId', 'decision'],
+      policyHooks: [POLICY_HOOKS.CALLOFF_SHORTFALL_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
     }
   ]
 };

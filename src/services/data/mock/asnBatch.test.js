@@ -219,8 +219,10 @@ describe('batch from declared stock (MR-6 BR-01 to BR-04)', () => {
 
     const read = formRead({ qty: '10', batch: 'PET-A', batchSource: 'typed' });
     expect(read.lines[0].input.batchSource).toBe('typed');
+    // BL-462a (task 13A) — a delivery has its own ASN and an open shortfall
+    // waits for the planner, so the second ASN is raised on another call-off.
     const second = /** @type {NonNullable<(Awaited<ReturnType<typeof createAsn>>)['entityId']>} */ (
-      (await createAsn({ lines: read.lines.map((l) => l.input) })).entityId
+      (await createAsn({ callOffId: 'co-0002', lines: read.lines.map((l) => l.input) })).entityId
     );
     expect(/** @type {import('../types').ASN} */ (asnStore.get(second)).lineItems[0]).toMatchObject(
       { lotNumber: 'PET-A', batchSource: 'typed' }

@@ -318,6 +318,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** Dispatch heads-up (REQ-E09-04): the confirmation is accepted, the dates are
    *  dates with arrival on or after shipping, and the quantity is positive. */
   CALLOFF_DISPATCH_VALID: 'calloff_dispatch_valid',
+  /** BL-462a (CLO-3) — a delivery shipped short: the planner chooses wait or close, on a pending open remainder. */
+  CALLOFF_SHORTFALL_VALID: 'calloff_shortfall_valid',
   /** ASN create (REQ-E09-03 BR-06): an ASN naming a call-off needs that call-off
    *  to be on the same PO and confirmed. A PO-level ASN is unaffected. */
   ASN_CALLOFF_CONFIRMED: 'asn_calloff_confirmed',

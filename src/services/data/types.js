@@ -473,12 +473,41 @@ export class DataError extends Error {
 /** How the supplier answered (the four confirming answers). */
 /** @typedef {'confirm' | 'newDate' | 'changes' | 'partial'} CallOffConfirmationKind */
 
-/** One confirmed delivery: a quantity on a date (`YYYY-MM-DD`). */
+/** BL-462a — one line's quantity in a delivery: the PO line the delivery draws from. */
+/**
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly quantity: number;
+ * }} CallOffDeliveryLine
+ */
+
+/**
+ * One confirmed delivery: a quantity on a date (`YYYY-MM-DD`).
+ * `lines` (BL-462a, CLO-3 BR-01): the quantity per call-off line; absent on an
+ * older record, where the delivery's quantity is read over the call-off's lines.
+ */
 /**
  * @typedef {{
  *   readonly quantity: number;
  *   readonly date: string;
+ *   readonly lines?: readonly CallOffDeliveryLine[];
  * }} CallOffDelivery
+ */
+
+/**
+ * BL-462a — the planner's decision on a delivery delivered short: "Wait for the
+ * rest" keeps the open remainder for a new ASN; "Close the rest" returns it to
+ * the PO line. `quantity` is the open quantity the decision covered.
+ */
+/**
+ * @typedef {{
+ *   readonly deliveryId: string;
+ *   readonly decision: 'wait' | 'close';
+ *   readonly quantity: number;
+ *   readonly at: string;
+ * }} CallOffShortfallDecision
  */
 
 /**
@@ -501,6 +530,7 @@ export class DataError extends Error {
 /** A dispatch heads-up from the supplier (REQ-E09-04). */
 /**
  * `asnNumber`:  Optional link to the ASN for this shipment.
+ * `deliveryId`:  BL-462a — the delivery of the call-off this notice is for.
  *
  * @typedef {{
  *   readonly id: string;
@@ -508,6 +538,7 @@ export class DataError extends Error {
  *   readonly expectedArrival: string;
  *   readonly quantity: number;
  *   readonly asnNumber?: string;
+ *   readonly deliveryId?: string;
  *   readonly recordedAt: string;
  * }} CallOffDispatch
  */
@@ -590,6 +621,8 @@ export class DataError extends Error {
  * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01). Written as the sum of the lines.
  * `releasedAt`:  When the supplier was last asked to confirm; the 1-working-day deadline counts from here.
  * `agreedDeliveries`: The deliveries last agreed by BOTH sides (BL-66 (2); REQ-E10-01 edge case "measure against the latest date agreed by both sides"). Kept when the planner changes a call-off the supplier had confirmed and that confirmation was accepted; OTIF measures against these until the supplier confirms the change and it is accepted. Absent when nothing was ever agreed.
+ * `deliveries`:  BL-462a (CLO-3 BR-01) — the deliveries the call-off was released with, each a date and a quantity per line. Absent on an older record (read as 1 delivery on `needDate` for `quantity`).
+ * `shortfallDecisions`:  BL-462a — the planner's answers to a delivery shipped short: `wait` (keep the open remainder for a new ASN) or `close` (the remainder went back to the PO line). Oldest first.
  * `rejectionReason`:  The supplier's reason when it rejected the call-off.
  * `origin`: Where the call-off came from, when not typed by the planner. `'poOnHold'`: PEX-8 — created by the end-of-grace execution of a PO On Hold line (confirmed by the supplier's choice; the execution ledger names it). `'engine'`: a draft the Order plan created from a forecast-engine recommendation (REQ-E14-05 BR-05). While the engine dataset is not live, such a draft is refused on release (X-03, owner decision 2026-09-23). `'ropFisik'`: BL-199 (DRC-13) — a draft the hub created when PTI SOH reached ROP Fisik, for the planner to approve. Absent for every call-off created on the Call-offs page.
  * `trigger`: BL-199 (DRC-13) — on a `'ropFisik'` draft only: the figures behind it (SOH, ROP Fisik, Max, quantity), stamped with their inputs and rules version (DRC-D16). PTI only: a supplier's read never carries it.
@@ -619,6 +652,8 @@ export class DataError extends Error {
  *   readonly releasedAt?: string;
  *   readonly confirmation?: CallOffConfirmation;
  *   readonly agreedDeliveries?: readonly CallOffDelivery[];
+ *   readonly deliveries?: readonly CallOffDelivery[];
+ *   readonly shortfallDecisions?: readonly CallOffShortfallDecision[];
  *   readonly rejectionReason?: string;
  *   readonly origin?: CallOffOrigin;
  *   readonly trigger?: import('../transitions/osipRules').Stamped<import('../transitions/callOffTriggerRules').TriggerFigures>;
@@ -2207,6 +2242,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {string} [packingListFile] -  Packing list attachment — the file name only in the prototype.
  * @property {string} [overShipReason] -  Why the shipped quantity exceeds the open quantity (BR-02), when it does.
  * @property {string} [callOffId] -  The call-off this ASN ships (REQ-E09-03 BR-06). Absent for a PO-level ASN.
+ * @property {string} [deliveryId] -  BL-462a (CLO-3 BR-02) — the delivery of that call-off this ASN is for (`d1`, `d2`, … in delivery-date order). Absent on an ASN that names no call-off, and on one stored before the rule (read as the first delivery).
  * @property {boolean} [callOffFinal] MR-6 BR-10 — the supplier marks this ASN as the last one for its call-off.
  *   Only then is shipping less than the agreed quantity a warning.
  * @property {readonly CallOffWarning[]} [callOffWarnings] MR-6 BR-12 — the call-off warnings shown at submit, kept for the record.

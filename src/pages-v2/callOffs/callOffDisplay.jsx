@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import StatusPill from '@components/ui-v2/StatusPill';
 /** @import { StatusTone } from '@lib/statusTone' */
-/** @import { CallOffDeliveryStatus, CallOffView, ToleranceCheck, ToleranceFinding } from '@services/transitions/callOffRules' */
+/** @import { CallOffDeliveryState, CallOffDeliveryStatus, CallOffView, ToleranceCheck, ToleranceFinding } from '@services/transitions/callOffRules' */
 import { useCallOffs, useASNs, useGoodsReceipts } from '@services/query/hooks';
 import { callOffViews } from '@services/transitions/callOffRules';
 import { formatDate } from '@lib/format';
@@ -75,6 +75,26 @@ export const DeliveryPill = ({ status }) => {
   const { t } = useTranslation();
   if (!status) return <span className="text-xs text-text-tertiary">{t('co.delivery.none')}</span>;
   return <StatusPill variant={DELIVERY_TONE[status]}>{t(`co.delivery.${status}`)}</StatusPill>;
+};
+
+/** @type {Record<CallOffDeliveryState, StatusTone>} */
+const DELIVERY_STATE_TONE = {
+  awaitingAsn: 'neutral',
+  draft: 'neutral',
+  shipped: 'info',
+  shortfall: 'warning',
+  waitingRest: 'warning',
+  closed: 'neutral',
+  received: 'success'
+};
+
+/** BL-462a — the state of one delivery of a call-off. */
+/** @type {React.FC<{ state: CallOffDeliveryState }>} */
+export const DeliveryStatePill = ({ state }) => {
+  const { t } = useTranslation();
+  return (
+    <StatusPill variant={DELIVERY_STATE_TONE[state]}>{t(`co.deliveryState.${state}`)}</StatusPill>
+  );
 };
 
 // ── CLO-4 BR-05 · the confirmation rule applied, said out loud (BL-463a) ─────

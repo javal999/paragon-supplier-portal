@@ -17,14 +17,17 @@ export const EMPTY = {
   answer: /** @type {Answer} */ ('confirm'),
   date: '',
   quantity: '',
-  qty1: '',
-  date1: '',
-  qty2: '',
-  date2: '',
+  // BL-462a — a split answer names 1 or more deliveries; the form starts with
+  // two rows and can add more.
+  deliveries: [
+    { qty: '', date: '' },
+    { qty: '', date: '' }
+  ],
   comment: '',
   reason: '',
   shippedDate: '',
   expectedArrival: '',
   dispatchQty: '',
+  deliveryId: '',
   asnNumber: ''
 };

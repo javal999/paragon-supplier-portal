@@ -75,10 +75,35 @@ export const actionKey = (v) =>
  */
 
 /**
+ * BL-462a — one delivery the planner types on the new call-off form: a date
+ * and a quantity (split over the call-off's lines oldest PO line first).
+ * @typedef {{ date: string; quantity: string }} DeliveryDraft
+ */
+
+/**
  * The call-off form the side panels edit: one shape for a new call-off, a
  * draft edit, a change and a review comment.
- * @typedef {{ quantity: string; needDate: string; type: CallOffType; reason: string; comment: string; lines: DraftLineChoice[] | null }} CallOffForm
+ * `deliveries`:  BL-462a — the delivery rows once the planner adds a second
+ *   one; absent/empty is the 1 delivery the form opens with.
+ * @typedef {{ quantity: string; needDate: string; type: CallOffType; reason: string; comment: string; lines: DraftLineChoice[] | null; deliveries?: DeliveryDraft[] }} CallOffForm
  */
+
+/**
+ * BL-462a — the total quantity a call-off form asks for: the sum of the typed
+ * deliveries when the planner split it, else the single quantity field.
+ * @param {CallOffForm} form
+ * @param {(raw: string) => number} numberOf
+ * @returns {number}
+ */
+export const formTotalQty = (form, numberOf) => {
+  if (form.deliveries && form.deliveries.length > 0) {
+    return form.deliveries.reduce((sum, d) => {
+      const n = numberOf(d.quantity);
+      return sum + (Number.isFinite(n) ? n : 0);
+    }, 0);
+  }
+  return numberOf(form.quantity);
+};
 
 /**
  * BL-457 — why a field of a change or a draft edit cannot be sent, as an i18n

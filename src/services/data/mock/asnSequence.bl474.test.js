@@ -129,7 +129,9 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     const firstId = /** @type {string} */ (first.entityId);
     expect((await submitAsn(firstId, { externalId: 'SJ-A' })).status).toBe('done');
 
-    const second = await createAsn();
+    // BL-462a (task 13A) — a delivery has its own ASN and an open shortfall
+    // waits for the planner, so the second ASN is raised on another call-off.
+    const second = await createAsn({ callOffId: 'co-0002' });
     expect(second.status, second.reason).toBe('done');
     const secondId = /** @type {string} */ (second.entityId);
     expect((await submitAsn(secondId, { externalId: 'SJ-B' })).status).toBe('done');

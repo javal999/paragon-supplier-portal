@@ -8,6 +8,7 @@ import { refusedByPolicy } from '@services/transitions/refusalMessage';
 import { callOffLines } from '@services/transitions/callOffLines';
 import { POLICY_HOOKS } from '@services/transitions/policyHooks';
 import { numberOf } from '../../callOffs/callOffDisplay';
+import { formTotalQty } from '../utils';
 
 /**
  * @typedef {object} CallOffActionsDeps
@@ -63,7 +64,8 @@ export function callOffActions({
       type: 'forecast',
       reason: '',
       comment: '',
-      lines: null
+      lines: null,
+      deliveries: undefined
     });
     setSeries({
       total: '',
@@ -120,8 +122,18 @@ export function callOffActions({
   /** @param {'release' | 'draft'} verb */
   const createOne = (verb) => {
     if (!panelLine) return;
-    const allocation = allocate(numberOf(form.quantity));
+    const allocation = allocate(formTotalQty(form, numberOf));
     if (allocation.lines.length === 0) return;
+    // BL-462a — the planner's deliveries travel with the call-off; without them
+    // the call-off opens with the 1 delivery on its need date.
+    const deliveries =
+      form.deliveries && form.deliveries.length > 0
+        ? form.deliveries.map((d) => ({
+            date: d.date,
+            quantity: numberOf(d.quantity)
+          }))
+        : undefined;
+    const earliest = deliveries ? [...deliveries].map((d) => d.date).sort()[0] : form.needDate;
     void run(
       {
         verb,
@@ -131,8 +143,9 @@ export function callOffActions({
           quantity: l.quantity
         })),
         quantity: allocation.covered,
-        needDate: form.needDate,
-        type: form.type
+        needDate: earliest,
+        type: form.type,
+        ...(deliveries ? { deliveries } : {})
       },
       t(verb === 'release' ? 'co.toast.released' : 'co.toast.drafted')
     );

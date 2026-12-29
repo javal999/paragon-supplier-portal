@@ -522,7 +522,7 @@ export const processFlowPurposeEn = {
   'processFlows.purpose.t_calloff_confirm_changes':
     'The supplier commits to a different amount. A small increase on a forecast-based call-off, or any increase on a JIT one, is accepted; anything else goes to the planner.',
   'processFlows.purpose.t_calloff_confirm_partial':
-    'The supplier splits the delivery into two, each with its own date and amount. Each part is measured on its own for on-time and in-full.',
+    'The supplier splits the delivery into several parts, each with its own date and amount. Each part is measured on its own for on-time and in-full.',
   'processFlows.purpose.t_calloff_reject':
     'The supplier cannot deliver this call-off and says why, so the planner can find the goods another way.',
   'processFlows.purpose.t_calloff_approve':
@@ -531,6 +531,8 @@ export const processFlowPurposeEn = {
     'The planner does not accept the confirmation from the supplier and explains why. The call-off goes back to the supplier to confirm again.',
   'processFlows.purpose.t_calloff_dispatch':
     'The supplier tells PTI the goods have left, with the expected arrival. It is the heads-up the planner needs; an ASN for the same call-off counts as one.',
+  'processFlows.purpose.t_calloff_shortfall_decision':
+    'The planner answers a delivery the supplier shipped short: wait for the rest, or close it and return the open amount to the umbrella order.',
 
   // ── inventory & capacity ────────────────────────────────────────────
   'processFlows.purpose.entity.stockAccess':
@@ -1232,7 +1234,7 @@ export const processFlowPurposeId = {
   'processFlows.purpose.t_calloff_confirm_changes':
     'Pemasok berkomitmen pada kuantitas yang berbeda. Kenaikan kecil pada call-off berbasis prakiraan, atau kenaikan berapa pun pada JIT, diterima; selebihnya diteruskan ke perencana.',
   'processFlows.purpose.t_calloff_confirm_partial':
-    'Pemasok membagi pengiriman menjadi dua, masing-masing dengan tanggal dan kuantitasnya. Setiap bagian diukur sendiri untuk tepat waktu dan lengkap.',
+    'Pemasok membagi pengiriman menjadi beberapa bagian, masing-masing dengan tanggal dan jumlahnya. Setiap bagian diukur sendiri untuk tepat waktu dan lengkap.',
   'processFlows.purpose.t_calloff_reject':
     'Pemasok tidak dapat memenuhi call-off ini dan menyatakan alasannya, agar perencana dapat mencari barang dengan cara lain.',
   'processFlows.purpose.t_calloff_approve':
@@ -1241,6 +1243,8 @@ export const processFlowPurposeId = {
     'Perencana tidak menerima konfirmasi pemasok dan menjelaskan alasannya. Call-off kembali ke pemasok untuk dikonfirmasi ulang.',
   'processFlows.purpose.t_calloff_dispatch':
     'Pemasok memberi tahu PTI bahwa barang sudah berangkat, beserta perkiraan tiba. Inilah kabar yang dibutuhkan perencana; ASN untuk call-off yang sama juga dihitung.',
+  'processFlows.purpose.t_calloff_shortfall_decision':
+    'Perencana menjawab pengiriman yang dikirim pemasok dengan jumlah kurang: tunggu sisanya, atau tutup dan kembalikan sisa jumlahnya ke pesanan induk.',
 
   // ── inventory & capacity ────────────────────────────────────────────
   'processFlows.purpose.entity.stockAccess':

@@ -27,7 +27,7 @@ import { formatDate } from '@lib/format';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
-import { callOffShipment, draftForCallOff } from '@services/transitions/shipmentNotice';
+import { callOffShipment } from '@services/transitions/shipmentNotice';
 import { useAdvanceShipNoticeCreate } from '@services/query/commandHooks';
 import { useCallOffViews } from '../callOffs/callOffDisplay';
 import { useCallOffChase } from '@services/query/hooks';
@@ -65,7 +65,7 @@ import CallOffPanel from './components/CallOffPanel';
 const SupplierCallOffs = () => {
   const { t } = useTranslation();
   const { identity } = useCurrentIdentity();
-  const { views, nowIso, asns, isPending, error, refetch } = useCallOffViews();
+  const { views, nowIso, isPending, error, refetch } = useCallOffViews();
   // UCX-P1 (BL-362) — the To do's missing-ASN row opens `?status=missingAsn`:
   // the call-offs with an open chase, read from the same source that counts it.
   const missingAsn = useCallOffChase();
@@ -91,12 +91,23 @@ const SupplierCallOffs = () => {
    * starts from the call-off's own values (UCX-F9): the shipped date is the
    * hub's today, the arrival its need date, and the quantity its agreed
    * figure. All three stay editable.
+   * BL-462a — with several deliveries the mark is for one delivery (`selected`
+   * picks the delivery; the first one still waiting for an ASN by default).
    * @param {CallOffView} v
+   * @param {string} [deliveryId]
    */
-  const formFor = (v) => {
-    const { quantity, expectedArrival } = callOffShipment(v.callOff, DECLARED_PRESENT);
+  const formFor = (v, deliveryId) => {
+    const multi = v.deliveries.length > 1;
+    const open = v.deliveries.find((d) => d.state === 'awaitingAsn' || d.state === 'waitingRest');
+    const chosen = deliveryId ?? (multi ? (open?.id ?? v.deliveries[0]?.id ?? 'd1') : '');
+    const { quantity, expectedArrival } = callOffShipment(
+      v.callOff,
+      DECLARED_PRESENT,
+      chosen || undefined
+    );
     return {
       ...EMPTY,
+      deliveryId: chosen,
       shippedDate: DECLARED_PRESENT,
       expectedArrival,
       dispatchQty: String(quantity)
@@ -186,8 +197,6 @@ const SupplierCallOffs = () => {
   // the open call-off out of the filter, and its panel must still show the next step.
   /** @type {CallOffView | null} */
   const selected = allRows.find((v) => v.callOff.id === effectiveSelectedId) ?? null;
-  // UCX-P3 — the open draft this call-off's mark step already created, if any.
-  const draftAsn = selected ? draftForCallOff(asns, selected.callOff.id) : null;
   const listed = searchMaterials(
     search,
     rows.filter((v) => pic.matches(v.callOff.mrpController)),
@@ -395,7 +404,6 @@ const SupplierCallOffs = () => {
         confirmAvailability={confirmAvailability}
         dispatchAvailability={dispatchAvailability}
         asnWizard={asnWizard}
-        draftAsn={draftAsn}
         markShipped={mark.markShipped}
         run={run}
         proposal={proposal}

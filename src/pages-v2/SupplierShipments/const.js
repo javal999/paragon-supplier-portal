@@ -51,6 +51,7 @@ export const labelClass = 'block text-label text-text-tertiary uppercase mb-1';
  * @property {Record<string, LineEntry>} lines -  Keyed by material code.
  * @property {string} overShipReason
  * @property {string} callOffId -  REQ-E09-03 BR-06 — the confirmed call-off this ASN ships, or '' for a PO-level ASN.
+ * @property {string} deliveryId -  BL-462a — the delivery of that call-off this ASN is for (`d1`, `d2`, …), or '' for a call-off with 1 delivery.
  * @property {boolean} callOffFinal -  MR-6 BR-10 — the last ASN for the call-off (a shortfall then warns).
  * @property {string} exceptionReason -  MR-6 BR-08 — the supplier's reason when shelf life blocks the submission.
  */
@@ -92,6 +93,7 @@ export const EMPTY_FORM = {
   lines: {},
   overShipReason: '',
   callOffId: '',
+  deliveryId: '',
   callOffFinal: false,
   exceptionReason: ''
 };

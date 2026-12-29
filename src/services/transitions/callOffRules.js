@@ -25,7 +25,14 @@ import { ANTICIPATION_DAYS, DRIFT_COUNT } from '../chase/deliveryChase';
 import { addWorkingDays, documentInstant } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
 import { callOffConfirmWorkingDays } from './callOffTolerance';
-import { callOffLineOf, callOffLines, callOffLineQty } from './callOffLines';
+import {
+  callOffLineOf,
+  callOffLines,
+  callOffLineQty,
+  deliveryLinesOf,
+  deliveryMaterialQty,
+  deliveryQuantity
+} from './callOffLines';
 import { poRefusesCallOffs, poRoute, umbrellaRemainingFor } from './poDeliveryRoute';
 
 const DAY_MS = 86_400_000;
@@ -62,6 +69,12 @@ const RELEASED_STATES = ['Awaiting Confirmation', ...CALL_OFF_CONFIRMED_STATES];
  * @returns {boolean}
  */
 export const isReleased = (c) => RELEASED_STATES.includes(c.status);
+
+/** ASN states that mean goods have left (a draft has not shipped, nor has an
+ *  ASN awaiting a shelf-life exception — MR-6 BR-08). Also read by the
+ *  feedstock reconcile (DRC-15a BR-01) for "ASN requested".
+ * @type {readonly ASN['status'][]} */
+export const SHIPPED_ASN_STATES = ['Submitted', 'In Transit', 'Delivered', 'Discrepancy'];
 
 /**
  * BL-478 — the ONE open-line predicate: a PO line stays open until a supplier's
@@ -533,7 +546,8 @@ export function generateCallOffSeries(input) {
  *   | 'quantity'
  *   | 'sameQuantity'
  *   | 'splitCount'
- *   | 'splitDates'} ConfirmationRefusal
+ *   | 'splitDates'
+ *   | 'splitTotal'} ConfirmationRefusal
  */
 
 /**
@@ -545,7 +559,57 @@ export function generateCallOffSeries(input) {
  */
 
 /**
- * @param {Pick<CallOff, 'quantity' | 'needDate'>} callOff
+ * BL-462a (CLO-3 BR-01) — the deliveries a call-off was released with: its
+ * stored `deliveries` when it has them, else 1 delivery for the whole call-off
+ * on its need date (an older record).
+ * @param {Pick<CallOff, 'quantity' | 'needDate'> & { readonly deliveries?: readonly CallOffDelivery[] }} callOff
+ * @returns {readonly CallOffDelivery[]}
+ */
+export function releasedDeliveries(callOff) {
+  if (callOff.deliveries && callOff.deliveries.length > 0) return callOff.deliveries;
+  return [{ quantity: callOff.quantity, date: callOff.needDate }];
+}
+
+/**
+ * One delivery copied, `lines` kept only when it carries them.
+ * @param {CallOffDelivery} d
+ * @returns {CallOffDelivery}
+ */
+const copyDelivery = (d) => ({
+  quantity: d.quantity,
+  date: d.date,
+  ...(d.lines && d.lines.length > 0 ? { lines: d.lines.map((l) => ({ ...l })) } : {})
+});
+
+/**
+ * @param {readonly { poLineId: string; quantity: number }[]} a
+ * @param {readonly { poLineId: string; quantity: number }[]} b
+ * @returns {boolean}
+ */
+const sameDeliveryLines = (a, b) => {
+  if (a.length !== b.length) return false;
+  return a.every((l, i) => l.poLineId === b[i].poLineId && l.quantity === b[i].quantity);
+};
+
+/**
+ * @param {readonly CallOffDelivery[]} a
+ * @param {readonly CallOffDelivery[]} b
+ * @returns {boolean}
+ */
+const sameDeliveries = (a, b) => {
+  if (a.length !== b.length) return false;
+  const sa = [...a].sort((x, y) => x.date.localeCompare(y.date));
+  const sb = [...b].sort((x, y) => x.date.localeCompare(y.date));
+  return sa.every(
+    (d, i) =>
+      d.date === sb[i].date &&
+      d.quantity === sb[i].quantity &&
+      (!d.lines || !sb[i].lines || sameDeliveryLines(d.lines, sb[i].lines ?? []))
+  );
+};
+
+/**
+ * @param {Pick<CallOff, 'quantity' | 'needDate'> & { readonly deliveries?: readonly CallOffDelivery[] }} callOff
  * @param {CallOffConfirmationKind} kind
  * @param {ConfirmationInput} input
  * @returns {{ deliveries: readonly CallOffDelivery[] } | { refusal: ConfirmationRefusal }}
@@ -553,7 +617,10 @@ export function generateCallOffSeries(input) {
 export function proposedDeliveries(callOff, kind, input) {
   switch (kind) {
     case 'confirm':
-      return { deliveries: [{ quantity: callOff.quantity, date: callOff.needDate }] };
+      // BL-462a — confirm as requested is the released deliveries, each with
+      // its own date and quantity (1 delivery on the need date for an older
+      // record).
+      return { deliveries: releasedDeliveries(callOff).map(copyDelivery) };
     case 'newDate': {
       if (!isCallOffDate(input.confirmedDate)) return { refusal: 'date' };
       if (input.confirmedDate === callOff.needDate) return { refusal: 'sameDate' };
@@ -570,8 +637,10 @@ export function proposedDeliveries(callOff, kind, input) {
       return { deliveries: [{ quantity: input.confirmedQty, date }] };
     }
     case 'partial': {
+      // BL-462a (AC-3) — 1 or more deliveries; they must add up to the
+      // quantity requested (the confirmed quantity of the call-off).
       const rows = input.deliveries;
-      if (!Array.isArray(rows) || rows.length !== 2) return { refusal: 'splitCount' };
+      if (!Array.isArray(rows) || rows.length === 0) return { refusal: 'splitCount' };
       /** @type {CallOffDelivery[]} */
       const out = [];
       for (const r of /** @type {Partial<CallOffDelivery>[]} */ (rows)) {
@@ -579,7 +648,10 @@ export function proposedDeliveries(callOff, kind, input) {
         if (!isCallOffDate(r?.date)) return { refusal: 'date' };
         out.push({ quantity: r.quantity, date: r.date });
       }
-      if (out[0].date === out[1].date) return { refusal: 'splitDates' };
+      const dates = new Set(out.map((d) => d.date));
+      if (dates.size !== out.length) return { refusal: 'splitDates' };
+      const total = out.reduce((sum, d) => sum + d.quantity, 0);
+      if (total !== callOff.quantity) return { refusal: 'splitTotal' };
       return { deliveries: [...out].sort((a, b) => a.date.localeCompare(b.date)) };
     }
   }
@@ -639,16 +711,26 @@ export function proposedDeliveries(callOff, kind, input) {
 const pctOf = (part, whole) => Math.round((part / whole) * 10_000) / 100;
 
 /**
- * CLO-4 BR-05 (BL-463a) — no tolerance. Exactly the requested quantity on the
- * need date, in one delivery, is accepted at once. Any other quantity or date,
- * higher or lower, earlier or later, waits for the planner; an answer in
- * several deliveries always waits (task 13A changes how several deliveries are
- * answered).
- * @param {Pick<CallOff, 'quantity' | 'needDate'>} callOff
+ * CLO-4 BR-05 (BL-463a) + BL-462a (CLO-3, task 13A) — no tolerance. An answer
+ * that equals the released deliveries, each with its date and quantity, is
+ * accepted at once. Any other answer waits for the planner: a different
+ * quantity or date, higher or lower, earlier or later, or any other split.
+ * @param {Pick<CallOff, 'quantity' | 'needDate'> & { readonly deliveries?: readonly CallOffDelivery[] }} callOff
  * @param {readonly CallOffDelivery[]} deliveries
  * @returns {ToleranceCheck}
  */
 export function checkTolerance(callOff, deliveries) {
+  const requested = releasedDeliveries(callOff);
+  if (sameDeliveries(requested, deliveries)) {
+    return {
+      within: true,
+      overQty: false,
+      short: false,
+      early: false,
+      late: false,
+      findings: [{ kind: 'asRequested', needsApproval: false }]
+    };
+  }
   const total = deliveries.reduce((s, d) => s + d.quantity, 0);
   const over = total - callOff.quantity;
   const overQty = over > 0;
@@ -814,7 +896,70 @@ export function delayAnswerRefusal(c, answer, delayAnswer) {
 export function approvedDeliveries(c) {
   if (c.confirmation && isConfirmedAndAccepted(c)) return c.confirmation.deliveries;
   if (c.agreedDeliveries && c.agreedDeliveries.length > 0) return c.agreedDeliveries;
-  return [{ quantity: c.quantity, date: c.needDate }];
+  return releasedDeliveries(c);
+}
+
+/** BL-462a — the stable id of the delivery at `seq` in `approvedDeliveries`: `d1`, `d2`, … */
+/** @param {number} seq @returns {string} */
+export const deliveryIdAt = (seq) => `d${seq + 1}`;
+
+/** BL-462a — the delivery id an ASN ships; an ASN stored before the rule is the first delivery. */
+/** @param {Pick<ASN, 'deliveryId'>} a @returns {string} */
+export const asnDeliveryId = (a) => a.deliveryId ?? 'd1';
+
+/**
+ * BL-462a — the approved deliveries of a call-off with their ids and indexes.
+ * @param {CallOff} c
+ * @returns {readonly (CallOffDelivery & { readonly id: string; readonly seq: number })[]}
+ */
+export const approvedDeliveriesWithIds = (c) =>
+  approvedDeliveries(c).map((d, seq) => ({ ...d, id: deliveryIdAt(seq), seq }));
+
+/**
+ * BL-462a — the live (non-cancelled) ASNs of one delivery of a call-off.
+ * @param {string} callOffId
+ * @param {string} deliveryId
+ * @param {readonly ASN[]} asns
+ * @returns {ASN[]}
+ */
+export function deliveryAsns(callOffId, deliveryId, asns) {
+  return asns.filter(
+    (a) => a.callOffId === callOffId && asnDeliveryId(a) === deliveryId && a.status !== 'Cancelled'
+  );
+}
+
+/**
+ * The shipped quantity of one delivery: the sum of the line quantities of its
+ * shipped ASNs (a draft has not shipped, a cancelled one never will).
+ * @param {Pick<CallOff, 'id'> & import('./callOffLines').CallOffLineSource} c
+ * @param {string} deliveryId
+ * @param {readonly ASN[]} asns
+ * @param {string} [excludeAsnNumber]
+ * @returns {number}
+ */
+export function deliveryShippedQty(c, deliveryId, asns, excludeAsnNumber) {
+  const materials = new Set(callOffLines(c).map((l) => l.materialCode));
+  return deliveryAsns(c.id, deliveryId, asns)
+    .filter((a) => SHIPPED_ASN_STATES.includes(a.status) && a.asnNumber !== excludeAsnNumber)
+    .reduce(
+      (sum, a) =>
+        sum +
+        a.lineItems
+          .filter((l) => materials.size === 0 || materials.has(l.materialCode))
+          .reduce((s, l) => s + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0),
+      0
+    );
+}
+
+/**
+ * BL-462a — the planner's latest decision on a delivery shipped short, if any.
+ * @param {Pick<CallOff, 'shortfallDecisions'>} c
+ * @param {string} deliveryId
+ * @returns {import('../data/types').CallOffShortfallDecision | undefined}
+ */
+export function shortfallDecisionFor(c, deliveryId) {
+  const list = (c.shortfallDecisions ?? []).filter((d) => d.deliveryId === deliveryId);
+  return list[list.length - 1];
 }
 
 // ── BR-05 · confirmation deadline and Escalated (derived) ──────────────────
@@ -849,14 +994,9 @@ export function isCallOffEscalated(c, nowIso) {
  *   readonly shippedDate: string;
  *   readonly expectedArrival: string;
  *   readonly quantity: number;
+ *   readonly deliveryId?: string;
  * }} HeadsUp
  */
-
-/** ASN states that mean goods have left (a draft has not shipped, nor has an
- *  ASN awaiting a shelf-life exception — MR-6 BR-08). Also read by the
- *  feedstock reconcile (DRC-15a BR-01) for "ASN requested".
- * @type {readonly ASN['status'][]} */
-export const SHIPPED_ASN_STATES = ['Submitted', 'In Transit', 'Delivered', 'Discrepancy'];
 
 /**
  * The call-off's heads-ups: its own dispatch notices, plus every shipped ASN
@@ -879,27 +1019,46 @@ export function headsUpsFor(c, asns) {
     ref: d.id,
     shippedDate: d.shippedDate,
     expectedArrival: d.expectedArrival,
-    quantity: d.quantity
+    quantity: d.quantity,
+    ...(d.deliveryId ? { deliveryId: d.deliveryId } : {})
   }));
   const named = new Set(live.map((d) => d.asnNumber).filter(Boolean));
   // BL-461b — a call-off's materials come from its lines. Two lines of the same
   // material give one material: the ASN's quantity counts once, not twice.
   const materials = new Set(callOffLines(c).map((l) => l.materialCode));
+  // BL-462a — an ASN naming a delivery reads that delivery's lines: its
+  // quantity and materials are the delivery's, not the whole call-off's.
+  const deliveryList = approvedDeliveries(c);
+  /**
+   * @param {ASN} a
+   * @returns {Set<string>}
+   */
+  const materialsFor = (a) => {
+    if (!a.deliveryId) return materials;
+    const seq = Number(a.deliveryId.replace(/^d/, '')) - 1;
+    const slot = deliveryList[seq];
+    if (!slot) return materials;
+    return new Set(deliveryLinesOf(c, slot).map((l) => l.materialCode));
+  };
   /** @type {HeadsUp[]} */
   const fromAsns = asns
     .filter(
       (a) =>
         a.callOffId === c.id && SHIPPED_ASN_STATES.includes(a.status) && !named.has(a.asnNumber)
     )
-    .map((a) => ({
-      source: 'asn',
-      ref: a.asnNumber,
-      shippedDate: a.shipDate ?? a.eta.slice(0, 10),
-      expectedArrival: a.eta.slice(0, 10),
-      quantity: a.lineItems
-        .filter((l) => materials.has(l.materialCode))
-        .reduce((s, l) => s + l.shippedQty, 0)
-    }));
+    .map((a) => {
+      const mats = materialsFor(a);
+      return {
+        source: 'asn',
+        ref: a.asnNumber,
+        shippedDate: a.shipDate ?? a.eta.slice(0, 10),
+        expectedArrival: a.eta.slice(0, 10),
+        quantity: a.lineItems
+          .filter((l) => mats.has(l.materialCode))
+          .reduce((s, l) => s + l.shippedQty, 0),
+        ...(a.deliveryId ? { deliveryId: a.deliveryId } : {})
+      };
+    });
   return [...notices, ...fromAsns].sort((a, b) =>
     a.expectedArrival.localeCompare(b.expectedArrival)
   );
@@ -915,14 +1074,14 @@ export function headsUpsFor(c, asns) {
 export function isAtRisk(c, headsUps) {
   const slots = [...approvedDeliveries(c)].sort((a, b) => a.date.localeCompare(b.date));
   let i = 0;
-  let left = slots[0]?.quantity ?? 0;
+  let left = slots[0] ? deliveryQuantity(slots[0]) : 0;
   for (const h of headsUps) {
     if (i >= slots.length) break;
     if (h.expectedArrival > slots[i].date) return true;
     left -= h.quantity;
     while (left <= 0 && i < slots.length) {
       i += 1;
-      left += slots[i]?.quantity ?? 0;
+      left += slots[i] ? deliveryQuantity(slots[i]) : 0;
     }
   }
   return false;
@@ -934,7 +1093,7 @@ export function isAtRisk(c, headsUps) {
 /**
  * `lineItems`:  The lines as entered: material and shipped quantity.
  *
- * @typedef {Pick<ASN, 'asnNumber' | 'eta'> & Partial<Pick<ASN, 'shipDate' | 'callOffFinal' | 'callOffId' | 'poReference'>> & {
+ * @typedef {Pick<ASN, 'asnNumber' | 'eta'> & Partial<Pick<ASN, 'shipDate' | 'callOffFinal' | 'callOffId' | 'poReference' | 'deliveryId'>> & {
  *     readonly lineItems: readonly Pick<AsnLineItem, 'materialCode' | 'shippedQty'>[];
  *   }} AsnForCallOffCheck
  */
@@ -1001,8 +1160,9 @@ export function callOffWarnings(callOff, asns, asn) {
   /** @type {CallOffWarning[]} */
   const out = [];
   const callOffNumber = callOff.callOffNumber;
+  const callOffMaterials = new Set(callOffLines(callOff).map((l) => l.materialCode));
   for (const l of asn.lineItems) {
-    if (l.materialCode !== callOff.materialCode) {
+    if (!callOffMaterials.has(l.materialCode)) {
       out.push({
         kind: 'material',
         detail: {
@@ -1013,13 +1173,68 @@ export function callOffWarnings(callOff, asns, asn) {
       });
     }
   }
+  const eta = (asn.eta ?? '').slice(0, 10);
+  // BL-462a (AC-2) — an ASN that names its delivery is compared with THAT
+  // delivery: its own date and quantity, so one ASN per delivery never reads
+  // as a Mismatch because of another delivery's shipment.
+  if (asn.deliveryId) {
+    const list = approvedDeliveries(callOff);
+    const seq = Number(asn.deliveryId.replace(/^d/, '')) - 1;
+    const slot = list[seq];
+    if (slot) {
+      const slotLines = deliveryLinesOf(callOff, slot);
+      const slotMaterials = new Set(slotLines.map((l) => l.materialCode));
+      const sumOf = (
+        /** @type {{ lineItems: readonly Pick<AsnLineItem, 'materialCode' | 'shippedQty'>[] }} */ a
+      ) =>
+        a.lineItems
+          .filter((l) => slotMaterials.has(l.materialCode) && Number.isFinite(l.shippedQty))
+          .reduce((s, l) => s + l.shippedQty, 0);
+      const prior = asns
+        .filter(
+          (a) =>
+            a.callOffId === callOff.id &&
+            a.asnNumber !== asn.asnNumber &&
+            asnDeliveryId(a) === asn.deliveryId &&
+            SHIPPED_ASN_STATES.includes(a.status)
+        )
+        .reduce((s, a) => s + sumOf(a), 0);
+      const shipped = prior + sumOf(asn);
+      const agreed = deliveryQuantity(slot);
+      const diff = shipped - agreed;
+      if (diff > 0) {
+        out.push({
+          kind: 'qtyOver',
+          detail: { callOffNumber, shipped, agreed, pct: pctOf(diff, agreed) }
+        });
+      }
+      if (diff < 0 && asn.callOffFinal === true) {
+        out.push({
+          kind: 'qtyUnder',
+          detail: { callOffNumber, shipped, agreed, pct: pctOf(-diff, agreed) }
+        });
+      }
+      if (isCallOffDate(eta)) {
+        const days = daysBetween(slot.date, eta);
+        if (days > 0) {
+          out.push({ kind: 'late', detail: { callOffNumber, eta, agreedDate: slot.date, days } });
+        } else if (days < 0) {
+          out.push({
+            kind: 'early',
+            detail: { callOffNumber, eta, agreedDate: slot.date, days: -days }
+          });
+        }
+      }
+      return out;
+    }
+  }
   const prior = earlierAsns(callOff.id, asns, asn).reduce(
     (s, a) => s + shippedOf(a, callOff.materialCode),
     0
   );
   const shipped = prior + shippedOf(asn, callOff.materialCode);
   const slots = [...approvedDeliveries(callOff)].sort((a, b) => a.date.localeCompare(b.date));
-  const agreed = slots.reduce((s, d) => s + d.quantity, 0);
+  const agreed = slots.reduce((s, d) => s + deliveryQuantity(d), 0);
   const diff = shipped - agreed;
   // CLO-4 BR-06 — any quantity above the agreed total warns (no tolerance).
   if (diff > 0) {
@@ -1034,10 +1249,10 @@ export function callOffWarnings(callOff, asns, asn) {
       detail: { callOffNumber, shipped, agreed, pct: pctOf(-diff, agreed) }
     });
   }
-  const eta = (asn.eta ?? '').slice(0, 10);
   if (isCallOffDate(eta) && slots.length > 0) {
     let filled = 0;
-    const slot = slots.find((d) => (filled += d.quantity) > prior) ?? slots[slots.length - 1];
+    const slot =
+      slots.find((d) => (filled += deliveryQuantity(d)) > prior) ?? slots[slots.length - 1];
     const days = daysBetween(slot.date, eta);
     if (days > 0) {
       out.push({ kind: 'late', detail: { callOffNumber, eta, agreedDate: slot.date, days } });
@@ -1155,9 +1370,10 @@ export function callOffCoverSubjects(views) {
     /** @type {CallOffDelivery[]} */
     const outstanding = [];
     for (const d of [...approvedDeliveries(c)].sort((a, b) => a.date.localeCompare(b.date))) {
-      const take = Math.min(sent, d.quantity);
+      const qty = deliveryQuantity(d);
+      const take = Math.min(sent, qty);
       sent -= take;
-      if (d.quantity - take > 0) outstanding.push({ quantity: d.quantity - take, date: d.date });
+      if (qty - take > 0) outstanding.push({ quantity: qty - take, date: d.date });
     }
     if (outstanding.length === 0) continue;
     // BL-461b — each material of the call-off counts its own share of the
@@ -1300,16 +1516,25 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
     callOffs.map((c) => [c.id, new Set(callOffLines(c).map((l) => l.materialCode))])
   );
   /**
+   * BL-462a — a delivery's materials: its own lines when it carries them,
+   * else the call-off's lines (an older record).
+   * @param {Slot} s
+   * @returns {Set<string>}
+   */
+  const materialsForSlot = (s) =>
+    s.d.lines && s.d.lines.length > 0
+      ? new Set(s.d.lines.map((l) => l.materialCode))
+      : (materialsOf.get(s.c.id) ?? new Set([s.c.materialCode]));
+  /**
    * @param {Slot} s
    * @param {ReceiptEvent} r
    * @returns {boolean}
    */
   const matchable = (s, r) => {
     const offset = daysBetween(s.d.date, r.date);
-    const materials = materialsOf.get(s.c.id);
     return (
       r.supplierId === s.c.supplierId &&
-      (materials ? materials.has(r.materialCode) : r.materialCode === s.c.materialCode) &&
+      materialsForSlot(s).has(r.materialCode) &&
       offset >= -EARLY_DELIVERY_WINDOW_DAYS &&
       offset <= MATCH_WINDOW_DAYS
     );
@@ -1321,10 +1546,11 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
   for (const s of slots) {
     const candidates = receipts.filter((r) => !used.has(r) && matchable(s, r));
     if (candidates.length === 0) continue;
+    const want = deliveryQuantity(s.d);
     const pick = [...candidates].sort(
       (a, b) =>
         Math.abs(daysBetween(s.d.date, a.date)) - Math.abs(daysBetween(s.d.date, b.date)) ||
-        Math.abs(a.quantity - s.d.quantity) - Math.abs(b.quantity - s.d.quantity) ||
+        Math.abs(a.quantity - want) - Math.abs(b.quantity - want) ||
         a.ref.localeCompare(b.ref)
     )[0];
     used.add(pick);
@@ -1343,7 +1569,7 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
   for (const r of leftovers) {
     const short = slots.filter((s) => {
       const got = matched.get(s);
-      return got !== undefined && total(got) < s.d.quantity && matchable(s, r);
+      return got !== undefined && total(got) < deliveryQuantity(s.d) && matchable(s, r);
     });
     if (short.length === 0) continue;
     // `slots` is date-ordered, so a tie on distance goes to the earlier delivery.
@@ -1354,20 +1580,24 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
     /** @type {NonNullable<ReturnType<typeof matched.get>>} */ (matched.get(target)).push(r);
   }
 
-  const headsUpCache = /** @type {Map<string, HeadsUp[]>} */ (new Map());
+  const headsUpCache = /** @type {Map<string, { list: HeadsUp[]; used: Set<number> }>} */ (
+    new Map()
+  );
   const nowDay = nowIso.slice(0, 10);
   /** @type {DeliveryResult[]} */
   const out = [];
   for (const s of slots) {
     const { c, d, seq } = s;
-    const base = { callOffId: c.id, seq, approvedDate: d.date, approvedQty: d.quantity };
+    const approvedQty = deliveryQuantity(d);
+    const deliveryId = deliveryIdAt(seq);
+    const base = { callOffId: c.id, seq, approvedDate: d.date, approvedQty };
     const got = matched.get(s);
     if (got) {
       const quantity = total(got);
       out.push({
         ...base,
         timing: got.every((r) => r.date <= d.date) ? 'onTime' : 'late',
-        inFull: quantity >= d.quantity,
+        inFull: quantity >= approvedQty,
         basis: 'receipt',
         ref: got[0].ref,
         refs: got.map((r) => r.ref),
@@ -1375,10 +1605,18 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
       });
       continue;
     }
-    if (!headsUpCache.has(c.id)) headsUpCache.set(c.id, [...headsUpsFor(c, asns)]);
-    const h = /** @type {NonNullable<ReturnType<typeof headsUpCache.get>>} */ (
+    if (!headsUpCache.has(c.id))
+      headsUpCache.set(c.id, { list: [...headsUpsFor(c, asns)], used: new Set() });
+    const cache = /** @type {NonNullable<ReturnType<typeof headsUpCache.get>>} */ (
       headsUpCache.get(c.id)
-    ).shift();
+    );
+    // BL-462a — a heads-up that names a delivery fills THAT delivery; one that
+    // names none fills the next open one (an older record).
+    const idx = cache.list.findIndex(
+      (h, i) => !cache.used.has(i) && (h.deliveryId === undefined || h.deliveryId === deliveryId)
+    );
+    const h = idx >= 0 ? cache.list[idx] : undefined;
+    if (idx >= 0) cache.used.add(idx);
     const missed = daysBetween(d.date, nowDay) > DELIVERY_GRACE_DAYS;
     if (h) {
       out.push({
@@ -1386,7 +1624,7 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
         // Nothing received DELIVERY_GRACE_DAYS after the date: missed, even
         // though it was dispatched (BL-66 (5)). Before then, the heads-up.
         timing: missed ? 'missed' : h.expectedArrival <= d.date ? 'onTime' : 'late',
-        inFull: missed ? null : h.quantity >= d.quantity,
+        inFull: missed ? null : h.quantity >= approvedQty,
         basis: 'dispatch',
         ref: h.ref,
         quantity: h.quantity
@@ -1531,9 +1769,15 @@ export function incomingFor({
 
     let leftQty = lineQty;
     for (const d of deliveries) {
-      const due = Math.min(d.quantity, leftQty);
+      // BL-462a — a delivery that carries its lines counts its own quantity for
+      // this material; an older delivery counts its total (capped by the line).
+      const due = Math.min(
+        d.lines && d.lines.length > 0 ? deliveryMaterialQty(c, d, materialCode) : d.quantity,
+        leftQty
+      );
       if (due <= 0) continue;
       leftQty -= due;
+      const deliveryId = deliveryIdAt(d.seq);
       const res = mine.find((r) => r.seq === d.seq && r.basis === 'receipt');
       const received = res?.quantity ?? 0;
       const refs = [...new Set(res?.refs ?? [])];
@@ -1552,6 +1796,7 @@ export function incomingFor({
       let arrived = received;
       for (const h of headsUps) {
         if (arrived <= 0) break;
+        if (h.deliveryId !== undefined && h.deliveryId !== deliveryId) continue;
         const take = Math.min(h.left, arrived);
         h.left -= take;
         arrived -= take;
@@ -1582,6 +1827,7 @@ export function incomingFor({
       for (const h of headsUps) {
         if (headsUpLeft <= 0) break;
         if (h.left <= 0) continue;
+        if (h.deliveryId !== undefined && h.deliveryId !== deliveryId) continue;
         const take = Math.min(h.left, headsUpLeft);
         h.left -= take;
         headsUpLeft -= take;
@@ -1715,10 +1961,47 @@ export function callOffOtif(callOffId, results) {
  */
 
 /**
+ * BL-462a — the state of one delivery of a call-off:
+ *   · `awaitingAsn`  — accepted, no live ASN: it asks for an ASN;
+ *   · `draft`        — a draft ASN is open for it;
+ *   · `shipped`      — a shipped ASN covers the delivery;
+ *   · `shortfall`    — a shipped ASN left quantity open; the planner decides;
+ *   · `waitingRest`  — the planner chose "Wait for the rest"; a new ASN may ship it;
+ *   · `closed`       — the planner chose "Close the rest";
+ *   · `received`     — a goods receipt is matched to the delivery.
+ * @typedef {| 'awaitingAsn'
+ *   | 'draft'
+ *   | 'shipped'
+ *   | 'shortfall'
+ *   | 'waitingRest'
+ *   | 'closed'
+ *   | 'received'} CallOffDeliveryState
+ */
+
+/**
+ * BL-462a — one delivery of a call-off as the screens show it.
+ * `shippedQty`: the quantity its shipped ASNs carry.
+ * `remainingQty`: the delivery quantity less what is shipped (never below 0).
+ * `asns`: its live (non-cancelled) ASNs, newest first as the store lists them.
+ * @typedef {{
+ *   readonly id: string;
+ *   readonly seq: number;
+ *   readonly date: string;
+ *   readonly quantity: number;
+ *   readonly lines: readonly import('../data/types').CallOffDeliveryLine[];
+ *   readonly state: CallOffDeliveryState;
+ *   readonly asns: readonly ASN[];
+ *   readonly shippedQty: number;
+ *   readonly remainingQty: number;
+ * }} CallOffDeliveryView
+ */
+
+/**
  * `confirmation`:  Confirmation status: the stored state, Awaiting Approval, or Escalated.
  * `dueDate`:  The earliest approved date — "must come".
  * `tolerance`:  The tolerance rule applied to the supplier's confirmation, read now (CR-05); null before an answer.
  * `shortfall`:  The confirmed shortfall against the released quantity — the visible partial (CR-05).
+ * `deliveries`:  BL-462a — each approved delivery with its state and its ASNs.
  *
  * @typedef {{
  *   readonly callOff: CallOff;
@@ -1731,8 +2014,48 @@ export function callOffOtif(callOffId, results) {
  *   readonly dueDate: string;
  *   readonly tolerance: ToleranceCheck | null;
  *   readonly shortfall: number;
+ *   readonly deliveries: readonly CallOffDeliveryView[];
  * }} CallOffView
  */
+
+/**
+ * @param {CallOff} c
+ * @param {readonly DeliveryResult[]} mine
+ * @param {readonly ASN[]} asns
+ * @returns {readonly CallOffDeliveryView[]}
+ */
+export function deliveryViewsFor(c, mine, asns) {
+  return approvedDeliveries(c).map((d, seq) => {
+    const id = deliveryIdAt(seq);
+    const quantity = deliveryQuantity(d);
+    const live = deliveryAsns(c.id, id, asns);
+    const shippedQty = deliveryShippedQty(c, id, asns);
+    const remainingQty = Math.max(0, quantity - shippedQty);
+    const decision = shortfallDecisionFor(c, id);
+    const result = mine.find((r) => r.seq === seq);
+    const hasDraft = live.some((a) => a.status === 'Draft');
+    /** @type {CallOffDeliveryState} */
+    let state;
+    if (result?.basis === 'receipt') state = 'received';
+    else if (shippedQty > 0 && remainingQty <= 0) state = 'shipped';
+    else if (decision?.decision === 'close') state = 'closed';
+    else if (shippedQty > 0 && decision?.decision === 'wait') state = 'waitingRest';
+    else if (shippedQty > 0) state = 'shortfall';
+    else if (hasDraft) state = 'draft';
+    else state = 'awaitingAsn';
+    return {
+      id,
+      seq,
+      date: d.date,
+      quantity,
+      lines: deliveryLinesOf(c, d),
+      state,
+      asns: live,
+      shippedQty,
+      remainingQty
+    };
+  });
+}
 
 /**
  * @param {readonly CallOff[]} callOffs
@@ -1776,7 +2099,8 @@ export function callOffViews(callOffs, asns, receipts, nowIso) {
       otif: callOffOtif(c.id, mine),
       dueDate: dates[0],
       tolerance: c.confirmation ? checkTolerance(c, c.confirmation.deliveries) : null,
-      shortfall: confirmedShortfall(c)
+      shortfall: confirmedShortfall(c),
+      deliveries: deliveryViewsFor(c, mine, asns)
     };
   });
 }
