@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { callOffBatchRefusal, deliveryBatchesByLine } from './index';
 import { deliveryLinesOf } from './callOffLines';
+import { batchesShippedOn, deliveryHasBatchData } from './callOffBatches';
 /** @import { CallOff, CallOffBatch } from '../data/types' */
 
 /**
@@ -155,5 +156,68 @@ describe('BL-463b — callOffBatchRefusal', () => {
         batches: [line('po-a', 'li-a', { quantity: 201 }), line('po-b', 'li-b', { quantity: 100 })]
       })
     ).toMatchObject({ code: 'BATCH_OVER_LINE', lineNo: 1, sum: 201, cap: 200 });
+  });
+
+  it('a line that left in full takes no more batch data; the other line does', () => {
+    /** @type {CallOffBatch} */
+    const left = {
+      deliveryId: 'd1',
+      poId: 'po-a',
+      poLineId: 'li-a',
+      materialCode: 'MAT-1',
+      batchNumber: 'A-1',
+      manufacturingDate: '2026-08-01',
+      quantity: 200,
+      source: 'typed',
+      asnNumber: 'ASN-2026-1'
+    };
+    const { asnNumber: _left, ...open } = left;
+    const rest = { ...open, poId: 'po-b', poLineId: 'li-b', quantity: 100 };
+    const callOff = twoLinesSameMaterial([left]);
+    /** @param {unknown[]} batches */
+    const refused = (batches) =>
+      callOffBatchRefusal({
+        deliveryNo: 1,
+        lines: lines(callOff),
+        storedBatches: [left],
+        batches,
+        today: '2026-08-31'
+      });
+    expect(refused([rest])).toBeNull();
+    expect(refused([])).toMatchObject({ code: 'BATCH_REQUIRED', lineNo: 2 });
+    const delivery = /** @type {NonNullable<CallOff['deliveries']>[number]} */ (
+      callOff.deliveries?.[0]
+    );
+    expect(deliveryHasBatchData(callOff, delivery, 'd1')).toBe(false);
+    expect(deliveryHasBatchData(twoLinesSameMaterial([left, rest]), delivery, 'd1')).toBe(true);
+  });
+
+  it('an ASN takes the batch it names first, and ships what it says even above the batches', () => {
+    const base = {
+      deliveryId: 'd1',
+      poId: 'po-a',
+      poLineId: 'li-a',
+      materialCode: 'MAT-1',
+      manufacturingDate: '2026-08-01',
+      source: /** @type {const} */ ('typed')
+    };
+    const two = [
+      { ...base, batchNumber: 'A-1', quantity: 100 },
+      { ...base, batchNumber: 'A-2', quantity: 100 }
+    ];
+    /** @param {number} shippedQty */
+    const after = (shippedQty) =>
+      batchesShippedOn(two, 'd1', {
+        asnNumber: 'ASN-1',
+        lineItems: [{ materialCode: 'MAT-1', shippedQty, lotNumber: 'A-2' }]
+      }).map((b) => [b.batchNumber, b.quantity, b.asnNumber]);
+    expect(after(100)).toEqual([
+      ['A-1', 100, undefined],
+      ['A-2', 100, 'ASN-1']
+    ]);
+    expect(after(250)).toEqual([
+      ['A-1', 150, 'ASN-1'],
+      ['A-2', 100, 'ASN-1']
+    ]);
   });
 });

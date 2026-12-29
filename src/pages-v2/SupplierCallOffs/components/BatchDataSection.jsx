@@ -102,11 +102,21 @@ const BatchDataSection = ({ selected }) => {
   const today = sdcClock.now().slice(0, 10);
   const held = availability.kind === 'held';
 
+  /**
+   * The lines that still have goods to ship: a line that left in full takes no
+   * more batch data.
+   * @param {CallOffView['deliveries'][number]} d
+   */
+  const toBatch = (d) =>
+    batchLinesOf(callOff, d, d.id)
+      .map((p, lineIndex) => ({ ...p, lineIndex }))
+      .filter((p) => p.remaining > 0);
+
   /** @param {CallOffView['deliveries'][number]} d */
   const startEdit = (d) => {
     const stored = openBatches(callOff, d.id);
     /** @type {BatchRow[]} */
-    const next = d.lines.flatMap((line) => {
+    const next = toBatch(d).flatMap(({ line }) => {
       const mine = stored.filter((b) => b.poId === line.poId && b.poLineId === line.poLineId);
       return mine.length > 0 ? mine.map((b) => rowOfStored(b, line)) : [emptyRow(line)];
     });
@@ -182,10 +192,11 @@ const BatchDataSection = ({ selected }) => {
    * @param {CallOffView['deliveries'][number]} d
    * @param {CallOffDeliveryLine} line
    * @param {number} lineIndex
+   * @param {number} remaining What the line still has to ship.
    * @param {{ row: BatchRow; index: number }[]} mine
    * @param {readonly AvailableBatch[]} options
    */
-  const renderLineBatches = (d, line, lineIndex, mine, options) => (
+  const renderLineBatches = (d, line, lineIndex, remaining, mine, options) => (
     <div
       key={`${d.id}|${line.poId}|${line.poLineId}`}
       data-testid={`calloff-batch-line-${d.id}-${lineIndex}`}
@@ -195,7 +206,7 @@ const BatchDataSection = ({ selected }) => {
         {t('co.batch.lineTitle', {
           n: lineIndex + 1,
           material: line.materialCode,
-          quantity: qty(line.quantity),
+          quantity: qty(remaining),
           uom: callOff.uom
         })}
       </p>
@@ -239,10 +250,10 @@ const BatchDataSection = ({ selected }) => {
                     patchRow(index, {
                       batchNumber: value,
                       batchSource: 'declared',
-                      ...(option?.expiryDate ? { expiryDate: option.expiryDate } : {}),
-                      ...(option?.manufacturingDate
-                        ? { manufacturingDate: option.manufacturingDate }
-                        : {})
+                      // The dates belong to the batch: another batch never
+                      // keeps the dates of the one chosen before.
+                      expiryDate: option?.expiryDate ?? '',
+                      manufacturingDate: option?.manufacturingDate ?? ''
                     });
                   }}
                 >
@@ -363,7 +374,7 @@ const BatchDataSection = ({ selected }) => {
             )}
             {editing ? (
               <div data-testid={`calloff-batch-form-${d.id}`} className="space-y-3">
-                {d.lines.map((line, lineIndex) => {
+                {toBatch(d).map(({ line, lineIndex, remaining }) => {
                   const mine = rows
                     .map((row, index) => ({ row, index }))
                     .filter(({ row }) => row.poId === line.poId && row.poLineId === line.poLineId);
@@ -371,6 +382,7 @@ const BatchDataSection = ({ selected }) => {
                     d,
                     line,
                     lineIndex,
+                    remaining,
                     mine,
                     declared[line.materialCode] ?? []
                   );

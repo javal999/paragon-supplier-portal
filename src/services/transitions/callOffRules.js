@@ -2329,7 +2329,7 @@ export function deliveryViewsFor(c, mine, asns) {
     // BL-463b — the rest after "Wait for the rest" needs its own batch data: it
     // stays waitingRest until that data is saved, then it is ready to ship.
     else if (shippedQty > 0 && decision?.decision === 'wait')
-      state = batchData ? 'readyToShip' : 'waitingRest';
+      state = hasDraft ? 'draft' : batchData ? 'readyToShip' : 'waitingRest';
     else if (shippedQty > 0) state = 'shortfall';
     else if (hasDraft) state = 'draft';
     else state = batchData ? 'readyToShip' : 'awaitingBatch';

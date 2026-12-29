@@ -547,3 +547,104 @@ describe('BL-463b — the rest after a short shipment, and a cancelled ASN', () 
     expect(reuse.status, reuse.reason).toBe('done');
   });
 });
+
+describe('BL-463b — what left, what stayed behind, and what no longer fits', () => {
+  /**
+   * A confirmed delivery of 1,000, batched in full, of which 900 left.
+   * @returns {Promise<{ id: string; asnNumber: string }>}
+   */
+  const shippedShort = async () => {
+    const id = await release({ quantity: 1000 });
+    await confirm(id);
+    const saved = await act(id, { deliveryId: 'd1', batches: [batch({ quantity: 1000 })] });
+    expect(saved.status, saved.reason).toBe('done');
+    const created = await createAsn(id, 'd1', 900);
+    expect(created.status, created.reason).toBe('done');
+    const asnNumber = /** @type {string} */ (created.entityId);
+    const submitted = await submitAsn(asnNumber, 900, 3);
+    expect(submitted.status, submitted.reason).toBe('done');
+    return { id, asnNumber };
+  };
+  /**
+   * @param {string} id
+   * @param {'wait' | 'close'} decision
+   */
+  const decide = async (id, decision) => {
+    const res = await svc.dispatch(buyer, {
+      transitionId: 't_calloff_shortfall_decision',
+      entity: 'callOff',
+      entityId: id,
+      payload: { deliveryId: 'd1', decision }
+    });
+    expect(res.status, res.reason).toBe('done');
+  };
+
+  it('a batch that left in part stays open for the rest, and the rest can take another batch', async () => {
+    const { id, asnNumber } = await shippedShort();
+    expect(stored(id).batches?.map((b) => [b.quantity, b.asnNumber])).toEqual([
+      [900, asnNumber],
+      [100, undefined]
+    ]);
+    await decide(id, 'wait');
+    expect(viewOf(id)?.deliveries[0]).toMatchObject({ state: 'readyToShip', batchQty: 100 });
+    const other = await act(id, {
+      deliveryId: 'd1',
+      batches: [batch({ batchNumber: 'LOT-2', quantity: 100 })]
+    });
+    expect(other.status, other.reason).toBe('done');
+    // A draft for the rest: the delivery is not offered for a second mark.
+    const draft = await createAsn(id, 'd1', 100);
+    expect(draft.status, draft.reason).toBe('done');
+    expect(viewOf(id)?.deliveries[0].state).toBe('draft');
+  });
+
+  it('cancelling the short ASN joins the parts of the batch again', async () => {
+    const { id, asnNumber } = await shippedShort();
+    const cancelled = await svc.dispatch(sup007, {
+      transitionId: 't_asn_cancel',
+      entity: 'advanceShipNotice',
+      entityId: asnNumber,
+      payload: { cancelReason: 'transport' }
+    });
+    expect(cancelled.status, cancelled.reason).toBe('done');
+    expect(stored(id).batches).toHaveLength(1);
+    expect(stored(id).batches?.[0]).toMatchObject({ batchNumber: 'LOT-1', quantity: 1000 });
+    expect(stored(id).batches?.[0].asnNumber).toBeUndefined();
+  });
+
+  it('"Close the rest" removes the batch data that will not ship', async () => {
+    const { id, asnNumber } = await shippedShort();
+    await decide(id, 'close');
+    expect(stored(id).batches?.map((b) => [b.quantity, b.asnNumber])).toEqual([[900, asnNumber]]);
+    expect(viewOf(id)?.deliveries[0].state).toBe('closed');
+  });
+
+  it('batch data above a lowered delivery has to be changed before the ASN', async () => {
+    const id = await release({ quantity: 1000 });
+    await confirm(id);
+    await act(id, { deliveryId: 'd1', batches: [batch({ quantity: 1000 })] });
+    callOffStore.update(id, (c) => ({
+      ...c,
+      quantity: 600,
+      ...(c.lines ? { lines: c.lines.map((l) => ({ ...l, quantity: 600 })) } : {}),
+      ...(c.confirmation
+        ? {
+            confirmation: {
+              ...c.confirmation,
+              deliveries: [{ quantity: 600, date: '2026-09-10' }]
+            }
+          }
+        : {})
+    }));
+    expect(viewOf(id)?.deliveries[0].state).toBe('awaitingBatch');
+    expect((await createAsn(id, 'd1', 600)).reason).toMatch(/BATCH_DATA_REQUIRED/);
+  });
+
+  it('an expiry date on or before the manufacturing date is refused', async () => {
+    const id = await release();
+    await confirm(id);
+    const res = await act(id, { deliveryId: 'd1', batches: [batch({ expiryDate: '2026-08-20' })] });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/BATCH_EXPIRY_BEFORE_MFG: line 1/);
+  });
+});

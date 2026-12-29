@@ -93,6 +93,8 @@ import {
   asnDeliveryId,
   callOffBatchRefusal,
   batchRefusalMessage,
+  batchesBackFrom,
+  batchesShippedOn,
   deliveryAsnRefusal,
   deliveryBatches,
   shortfallDecisionFor,
@@ -937,33 +939,22 @@ const advanceShipNoticeTarget = {
         return warnings.length > 0 ? { ...a, callOffWarnings: warnings } : a;
       });
     }
-    // BL-463b — the batch data of the delivery leaves on a submitted ASN: its
-    // open batches are linked to it, so after a short shipment they do not
-    // count for the rest. Cancelling the ASN clears the link, so the batch
-    // data can be used again.
-    if (current?.callOffId && (toState === 'Submitted' || toState === 'Cancelled')) {
-      const callOff = callOffStore.get(current.callOffId);
-      if (callOff?.batches) {
-        if (toState === 'Submitted') {
-          const deliveryId = asnDeliveryId(current);
-          callOffStore.update(callOff.id, (c) => ({
-            ...c,
-            batches: (c.batches ?? []).map((b) =>
-              b.deliveryId === deliveryId && !b.asnNumber
-                ? { ...b, asnNumber: current.asnNumber }
-                : b
-            )
-          }));
-        } else {
-          callOffStore.update(callOff.id, (c) => ({
-            ...c,
-            batches: (c.batches ?? []).map((b) => {
-              if (b.asnNumber !== current.asnNumber) return b;
-              const { asnNumber: _left, ...open } = b;
-              return open;
-            })
-          }));
-        }
+    // BL-463b — the batch data of the delivery leaves on a submitted ASN: the
+    // quantity it ships is linked to it, so after a short shipment only what
+    // stayed behind is open for the rest. Cancelling the ASN clears the link,
+    // so the batch data can be used again.
+    const moved = asnStore.get(id);
+    if (moved?.callOffId && callOffStore.get(moved.callOffId)?.batches) {
+      if (toState === 'Submitted' && current?.status !== 'Submitted') {
+        callOffStore.update(moved.callOffId, (c) => ({
+          ...c,
+          batches: batchesShippedOn(c.batches ?? [], asnDeliveryId(moved), moved)
+        }));
+      } else if (toState === 'Cancelled') {
+        callOffStore.update(moved.callOffId, (c) => ({
+          ...c,
+          batches: batchesBackFrom(c.batches ?? [], moved.asnNumber)
+        }));
       }
     }
   },
@@ -2344,6 +2335,10 @@ const callOffTarget = {
           {
             ...c,
             ...(deliveries ? { deliveries } : {}),
+            // BL-463b — nothing more ships, so batch data still open goes too.
+            ...(c.batches
+              ? { batches: c.batches.filter((b) => b.deliveryId !== deliveryId || b.asnNumber) }
+              : {}),
             ...(c.confirmation
               ? { confirmation: { ...c.confirmation, deliveries: plan } }
               : c.agreedDeliveries && c.agreedDeliveries.length > 0

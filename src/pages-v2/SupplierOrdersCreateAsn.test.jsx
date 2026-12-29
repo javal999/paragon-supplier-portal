@@ -17,8 +17,13 @@ import { useToast } from '@hooks/useToast';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
+import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import { POStatus } from '@services/data/types';
-import { isConfirmedAndAccepted, approvedDeliveries } from '@services/transitions/callOffRules';
+import {
+  approvedDeliveries,
+  callOffViews,
+  isConfirmedAndAccepted
+} from '@services/transitions/callOffRules';
 import { MockCommandService } from '@services/data/mock/MockCommandService';
 import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
 import { NO_PERSON } from '@context/noPerson';
@@ -116,7 +121,10 @@ const seedBatch = async (c) => {
   expect(res.status, res.reason).toBe('done');
 };
 
-/** A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against. */
+/**
+ * A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against, with
+ * nothing shipped or received yet: such a delivery takes no mark (BL-462a).
+ */
 const confirmedCallOff = () => {
   const shippable = new Set(
     purchaseOrderStore
@@ -128,12 +136,17 @@ const confirmedCallOff = () => {
       )
       .map((p) => p.id)
   );
-  const candidates = callOffStore
-    .all()
-    .filter((x) => shippable.has(x.poId) && isConfirmedAndAccepted(x));
-  // co-0006 is the confirmed call-off that can still ship (co-0001 is already
-  // received); this step is about the mark, so it stands on the one that offers it.
-  const c = candidates.find((x) => x.id === 'co-0006') ?? candidates[0];
+  const c = callOffViews(
+    callOffStore.all(),
+    asnStore.all(),
+    goodsReceiptStore.all(),
+    `${DECLARED_PRESENT}T00:00:00.000Z`
+  ).find(
+    (v) =>
+      shippable.has(v.callOff.poId) &&
+      isConfirmedAndAccepted(v.callOff) &&
+      v.deliveries.every((d) => d.state === 'awaitingBatch')
+  )?.callOff;
   if (!c) throw new Error('fixture premise: sup-007 has a confirmed call-off on a shippable PO');
   return c;
 };

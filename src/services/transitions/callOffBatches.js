@@ -121,20 +121,93 @@ function batchLineOf(callOff, line, deliveryId) {
 }
 
 /**
- * Whether a delivery has batch data for every line: at least one open batch on
- * each line of the delivery. The quantity may be lower than the line's (a
- * partial batch is saved as the lower quantity); `callOffBatchRefusal` is what
- * bounds it.
+ * Whether a delivery has batch data for every line it still has to ship: at
+ * least one open batch on each. The quantity may be lower than the line's (a
+ * partial batch is saved as the lower quantity). When the planner lowers the
+ * delivery below its batches, the data no longer fits and has to be changed.
  * @param {BatchSource} callOff
  * @param {CallOffDelivery} delivery
  * @param {string} deliveryId
  * @returns {boolean}
  */
 export function deliveryHasBatchData(callOff, delivery, deliveryId) {
-  const lines = deliveryLinesOf(callOff, delivery);
-  if (lines.length === 0) return false;
-  const open = openBatches(callOff, deliveryId);
-  return lines.every((line) => open.some((b) => batchKey(b) === batchLineKey(line)));
+  const toShip = batchLinesOf(callOff, delivery, deliveryId).filter((p) => p.remaining > 0);
+  return toShip.length > 0 && toShip.every((p) => p.open.length > 0 && p.batched <= p.remaining);
+}
+
+/**
+ * The batches of a call-off after an ASN of one delivery is submitted: the
+ * quantity the ASN ships leaves with it, the rest of a batch stays open. The
+ * ASN names materials, not PO lines, so its quantity is taken from the open
+ * batches of that material: the batch the ASN names first, then in stored
+ * order. When the ASN ships more than was batched, its last batch carries the
+ * difference, so what left always equals what the ASN shipped.
+ * @param {readonly CallOffBatch[]} batches
+ * @param {string} deliveryId
+ * @param {{ readonly asnNumber: string; readonly lineItems: readonly { readonly materialCode: string; readonly shippedQty: number; readonly lotNumber?: string }[] }} asn
+ * @returns {CallOffBatch[]}
+ */
+export function batchesShippedOn(batches, deliveryId, asn) {
+  /** @type {Map<CallOffBatch, number>} */
+  const taken = new Map();
+  for (const item of asn.lineItems) {
+    let need = Number.isFinite(item.shippedQty) ? Math.max(0, item.shippedQty) : 0;
+    const mine = batches.filter(
+      (b) => b.deliveryId === deliveryId && !b.asnNumber && b.materialCode === item.materialCode
+    );
+    const lot = (item.lotNumber ?? '').trim();
+    const ordered = [
+      ...mine.filter((b) => b.batchNumber === lot),
+      ...mine.filter((b) => b.batchNumber !== lot)
+    ];
+    /** @type {CallOffBatch | null} */
+    let last = null;
+    for (const b of ordered) {
+      const take = Math.min(need, Math.max(0, b.quantity - (taken.get(b) ?? 0)));
+      if (take <= 0) continue;
+      taken.set(b, (taken.get(b) ?? 0) + take);
+      need -= take;
+      last = b;
+    }
+    if (need > 0 && last) taken.set(last, (taken.get(last) ?? 0) + need);
+  }
+  return batches.flatMap((b) => {
+    const left = taken.get(b) ?? 0;
+    if (left <= 0) return [b];
+    const shipped = { ...b, quantity: left, asnNumber: asn.asnNumber };
+    return left < b.quantity ? [shipped, { ...b, quantity: b.quantity - left }] : [shipped];
+  });
+}
+
+/**
+ * The batches of a call-off after an ASN is cancelled: what left on it is open
+ * again. A part that was split off at the shipment joins its batch again.
+ * @param {readonly CallOffBatch[]} batches
+ * @param {string} asnNumber
+ * @returns {CallOffBatch[]}
+ */
+export function batchesBackFrom(batches, asnNumber) {
+  /** @type {CallOffBatch[]} */
+  const out = [];
+  for (const b of batches) {
+    const { asnNumber: left, ...open } = b;
+    /** @type {CallOffBatch} */
+    const next = left === asnNumber ? open : b;
+    const i = next.asnNumber
+      ? -1
+      : out.findIndex(
+          (o) =>
+            !o.asnNumber &&
+            o.deliveryId === next.deliveryId &&
+            batchKey(o) === batchKey(next) &&
+            o.batchNumber === next.batchNumber &&
+            o.manufacturingDate === next.manufacturingDate &&
+            o.expiryDate === next.expiryDate
+        );
+    if (i >= 0) out[i] = { ...out[i], quantity: out[i].quantity + next.quantity };
+    else out.push(next);
+  }
+  return out;
 }
 
 /** The refusal codes of the batch rule. */
@@ -145,6 +218,7 @@ export function deliveryHasBatchData(callOff, delivery, deliveryId) {
  *   | 'BATCH_MFG_FUTURE'
  *   | 'BATCH_EXPIRY_REQUIRED'
  *   | 'BATCH_EXPIRY_INVALID'
+ *   | 'BATCH_EXPIRY_BEFORE_MFG'
  *   | 'BATCH_QTY_REQUIRED'
  *   | 'BATCH_OVER_LINE'} BatchRefusalCode */
 
@@ -172,10 +246,11 @@ export function deliveryHasBatchData(callOff, delivery, deliveryId) {
  * form and the `t_calloff_batch` policy hook both call this one function.
  *
  * Rules (BL-463b):
- *   · every line of the delivery needs at least 1 batch;
+ *   · every line that still has goods to ship needs at least 1 batch;
  *   · each batch needs a batch number, a manufacturing date (not after the
  *     hub's today, `today`) and a quantity above zero;
- *   · a shelf-life material needs an expiry date;
+ *   · a shelf-life material needs an expiry date; an expiry date is after the
+ *     manufacturing date;
  *   · the batch quantities of a line may fall short of its quantity (fewer
  *     goods ready) but never exceed what the line still has to ship (its
  *     quantity less the batches that already left on a submitted ASN).
@@ -207,7 +282,10 @@ export function callOffBatchRefusal({ deliveryNo, lines, storedBatches = [], bat
     const mine = rows.filter(
       (raw) => `${String(raw.poId ?? '')}|${String(raw.poLineId ?? '')}` === key
     );
+    const left = batchQty(storedBatches.filter((b) => b.asnNumber && batchKey(b) === key));
+    const cap = Math.max(0, line.quantity - left);
     if (mine.length === 0) {
+      if (cap === 0) continue;
       return {
         code: 'BATCH_REQUIRED',
         deliveryNo,
@@ -263,6 +341,15 @@ export function callOffBatchRefusal({ deliveryNo, lines, storedBatches = [], bat
           materialCode: line.materialCode
         };
       }
+      if (expiry !== '' && expiry <= mfg) {
+        return {
+          code: 'BATCH_EXPIRY_BEFORE_MFG',
+          deliveryNo,
+          lineNo,
+          materialCode: line.materialCode,
+          batchNumber
+        };
+      }
       const quantity = raw.quantity;
       if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0) {
         return {
@@ -274,8 +361,6 @@ export function callOffBatchRefusal({ deliveryNo, lines, storedBatches = [], bat
       }
       sum += quantity;
     }
-    const left = batchQty(storedBatches.filter((b) => b.asnNumber && batchKey(b) === key));
-    const cap = Math.max(0, line.quantity - left);
     if (sum > cap) {
       return {
         code: 'BATCH_OVER_LINE',
@@ -315,6 +400,8 @@ export function batchRefusalMessage(refusal) {
       return `BATCH_EXPIRY_REQUIRED: ${line} needs an expiry date for a shelf-life material`;
     case 'BATCH_EXPIRY_INVALID':
       return `BATCH_EXPIRY_INVALID: ${line} has an expiry date that is not a date (YYYY-MM-DD)`;
+    case 'BATCH_EXPIRY_BEFORE_MFG':
+      return `BATCH_EXPIRY_BEFORE_MFG: ${line} batch ${refusal.batchNumber ?? ''} has an expiry date that is not after its manufacturing date`;
     case 'BATCH_QTY_REQUIRED':
       return `BATCH_QTY_REQUIRED: ${line} needs a quantity above zero`;
     case 'BATCH_OVER_LINE':

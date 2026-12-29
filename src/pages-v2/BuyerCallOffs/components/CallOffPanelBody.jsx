@@ -142,10 +142,11 @@ const CallOffPanelBody = ({
 
       {/* BL-462a (AC-5) — a delivery shipped short: the planner sees the open
           quantity and chooses Wait for the rest or Close the rest. After Wait,
-          the planner can still close it when the rest does not come. */}
+          the planner can still close it when the rest does not come, also when
+          its batch data is there (BL-463b). */}
       {isConfirmedAndAccepted(c) &&
         view.deliveries
-          .filter((d) => d.state === 'shortfall' || d.state === 'waitingRest')
+          .filter((d) => d.shippedQty > 0 && d.remainingQty > 0)
           .map((d) => (
             <section key={d.id} className="space-y-2" data-testid="calloff-shortfall">
               <h3 className="text-label text-text-tertiary uppercase">{t('co.shortfall.title')}</h3>
