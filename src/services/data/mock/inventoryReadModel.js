@@ -271,6 +271,7 @@ export function allBlanketPoRunOuts(nowIso = sdcClock.now()) {
     {
       pos: purchaseOrderStore.all(),
       callOffs: callOffStore.all(),
+      receipts: goodsReceiptStore.all(),
       ltpLines: allCommitmentLines(null),
       leadTimeDays: leadTimeOf
     },

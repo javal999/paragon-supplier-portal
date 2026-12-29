@@ -12,12 +12,14 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { CALL_OFF_PO_STATES, isLineOpen } from '@services/transitions/callOffRules';
+import { poRefusesCallOffs } from '@services/transitions/poDeliveryRoute';
 /** @import { POLineItem, PurchaseOrder } from '@services/data/types' */
 
 /**
  * The open umbrella PO line a recommendation can be drafted on: the same
  * supplier and material, on a PO in a call-off state; the lowest PO number
- * first. Null means "No PO" (REQ-E09-01 edge case).
+ * first. A one-delivery PO (type or override, BL-475) takes no call-off and is
+ * skipped. Null means "No PO" (REQ-E09-01 edge case).
  * @param {readonly PurchaseOrder[]} pos
  * @param {string | null} supplierId
  * @param {string} materialCode
@@ -26,7 +28,12 @@ import { CALL_OFF_PO_STATES, isLineOpen } from '@services/transitions/callOffRul
 export function umbrellaLineFor(pos, supplierId, materialCode) {
   if (!supplierId) return null;
   const hits = pos
-    .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
+    .filter(
+      (po) =>
+        po.supplierId === supplierId &&
+        CALL_OFF_PO_STATES.includes(po.status) &&
+        !poRefusesCallOffs(po)
+    )
     .flatMap((po) =>
       po.lineItems
         .filter((l) => l.materialCode === materialCode && isLineOpen(l))

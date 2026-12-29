@@ -8,7 +8,8 @@
 /** @import { AsnLinesRead, LineEntry, OpenLine } from '../shipments/asnLines' */
 /** @import { AsnForm } from './const' */
 import { formatDate } from '@lib/format';
-import { asnCallOffWarnings } from '@services/transitions/callOffRules';
+import { asnCallOffWarnings, isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import { poRoute } from '@services/transitions/poDeliveryRoute';
 import { carrierFor, defaultCarrier } from '../shipments/CarrierPicker';
 import { openLinesFor, readLines, seedLines } from '../shipments/asnLines';
 import { EMPTY_FORM } from './const';
@@ -254,7 +255,22 @@ export function readWizard({
         asns
       )
     : [];
-  const step1Valid = form.poId !== '';
+  // BL-475 — a callOffs PO takes an ASN only from a confirmed call-off.
+  const callOffRequired = selectedPO
+    ? poRoute(
+        selectedPO,
+        callOffViewList.map((v) => v.callOff)
+      ) === 'callOffs'
+    : false;
+  const chosenCallOff = form.callOffId
+    ? callOffViewList.find((v) => v.callOff.id === form.callOffId)?.callOff
+    : undefined;
+  const callOffChosen =
+    chosenCallOff !== undefined &&
+    selectedPO !== undefined &&
+    chosenCallOff.poId === selectedPO.id &&
+    isConfirmedAndAccepted(chosenCallOff);
+  const step1Valid = form.poId !== '' && (!callOffRequired || callOffChosen);
   // BR-04 required fields; `complete` carries each line's refusal, including
   // BR-02's reason when a line ships above open. UCX-P3 — the same one list
   // the message renders decides whether Next may advance, so a blocked Next

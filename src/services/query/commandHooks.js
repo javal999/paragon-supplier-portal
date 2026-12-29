@@ -417,6 +417,23 @@ export function usePurchaseOrderLineAnswer() {
 }
 
 /**
+ * @typedef {object} PoSwitchDeliveryRouteVars
+ * @property {string} poId
+ * @property {string} reason
+ */
+
+/**
+ * BL-475 — Procurement switches a callOffs PO to one delivery
+ * (fires `t_po_switch_delivery_route`).
+ */
+export function usePurchaseOrderSwitchDeliveryRoute() {
+  return /** @type {typeof usePoCommand<PoSwitchDeliveryRouteVars>} */ (usePoCommand)(
+    't_po_switch_delivery_route',
+    ({ reason }) => ({ reason })
+  );
+}
+
+/**
  * @typedef {object} AsnCreateVars
  * @property {string} poReference
  * @property {string} [carrier]

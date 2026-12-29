@@ -27,6 +27,7 @@ import { formatDate } from '@lib/format';
 import {
   useBlanketPoRunOuts,
   useCallOffChase,
+  useGoodsReceipts,
   useInventory,
   usePurchaseOrders,
   useSafetyStock,
@@ -106,6 +107,8 @@ const BuyerCallOffs = () => {
     status: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED]
   });
   const { views, nowIso, isPending, error, refetch, asns } = useCallOffViews();
+  const receiptsQuery = useGoodsReceipts();
+  const receipts = receiptsQuery.data?.items ?? [];
   const inventoryQuery = useInventory();
   const safetyStockQuery = useSafetyStock();
   const suppliersQuery = useSuppliers();
@@ -179,7 +182,8 @@ const BuyerCallOffs = () => {
     posData: posQuery.data,
     drilledPo,
     onToAct,
-    statusFilter
+    statusFilter,
+    receipts
   });
 
   // IA-B13 — a link naming one call-off opens its panel once, on arrival.

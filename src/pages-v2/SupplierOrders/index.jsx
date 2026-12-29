@@ -25,12 +25,20 @@ import NoSupplierIdentity from '@components/ui-v2/NoSupplierIdentity';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
 import EmptyState from '@components/ui-v2/EmptyState';
-import { useASNs, useCurrentSupplier, usePurchaseOrders } from '@services/query/hooks';
+import {
+  useASNs,
+  useCallOffs,
+  useCurrentSupplier,
+  useGoodsReceipts,
+  usePurchaseOrders
+} from '@services/query/hooks';
 /** @import { PoRejectionCause, PurchaseOrder } from '@services/data/types' */
 import { ordersNow } from '../orders/PoCollaboration';
 import { useActiveReasonCodes, useReasonLabel } from '../admin/reasonCodeDisplay';
 import { seedConfirmQty } from '../orders/poConfirmModel';
 import { createAsnHref, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
+import { goToCallOffsHref, poOrderAction, viewAsnHref } from '../orders/poRouteControls';
+import SingleDeliveryFacts from '../orders/SingleDeliveryFacts';
 /** @import { AdjustDraft, PanelMode, RejectDraft, TabKey } from './const' */
 import { ACTION_STATUSES, COMPLETED_STATUSES, PROGRESS_STATUSES } from './const';
 import { filterByTab, fmtDate, readPanelDrafts } from './utils';
@@ -179,6 +187,8 @@ const SupplierOrdersList = () => {
   const supplierQuery = useCurrentSupplier();
   const posQuery = usePurchaseOrders();
   const asnsQuery = useASNs();
+  const callOffsQuery = useCallOffs();
+  const receiptsQuery = useGoodsReceipts();
   const nowIso = ordersNow();
 
   const mySupplier = supplierQuery.data ?? null;
@@ -304,16 +314,37 @@ const SupplierOrdersList = () => {
   }, [linkedPoId, MY_POS]);
 
   if (!supplierId) return <NoSupplierIdentity />;
-  if (supplierQuery.isPending || posQuery.isPending)
+  if (
+    supplierQuery.isPending ||
+    posQuery.isPending ||
+    asnsQuery.isPending ||
+    callOffsQuery.isPending ||
+    receiptsQuery.isPending
+  )
     return <LoadingState breadcrumb={ORDERS_CRUMB} />;
-  if (supplierQuery.isError || posQuery.isError)
+  if (
+    supplierQuery.isError ||
+    posQuery.isError ||
+    asnsQuery.isError ||
+    callOffsQuery.isError ||
+    receiptsQuery.isError
+  )
     return (
       <ErrorState
         breadcrumb={ORDERS_CRUMB}
-        error={supplierQuery.error ?? posQuery.error}
+        error={
+          supplierQuery.error ??
+          posQuery.error ??
+          asnsQuery.error ??
+          callOffsQuery.error ??
+          receiptsQuery.error
+        }
         onRetry={() => {
           supplierQuery.refetch();
           posQuery.refetch();
+          asnsQuery.refetch();
+          callOffsQuery.refetch();
+          receiptsQuery.refetch();
         }}
       />
     );
@@ -338,6 +369,13 @@ const SupplierOrdersList = () => {
   // same class as the KPI staleness. Falls back to the snapshot if the row left
   // the current view.
   const selectedLive = selected ? (MY_POS.find((p) => p.id === selected.id) ?? selected) : null;
+  const callOffs = callOffsQuery.data?.items ?? [];
+  const asns = asnsQuery.data?.items ?? [];
+  const receipts = receiptsQuery.data?.items ?? [];
+  /** @param {PurchaseOrder} po */
+  const routeActionOf = (po) => poOrderAction(po, { callOffs, asns, receipts });
+  const selectedPo = selectedLive ?? selected;
+  const selectedRouteAction = selectedPo ? routeActionOf(selectedPo) : 'view';
 
   // A hoisted declaration, so the `?po=` effect above the early returns can call it.
   /**
@@ -430,11 +468,28 @@ const SupplierOrdersList = () => {
     e.stopPropagation();
     if (ACTION_STATUSES.includes(po.status)) {
       openOrderPanel(po, 'editing');
-    } else if (po.status === POStatus.CONFIRMED && asnWizard.held) {
-      openAsnWizard(po);
-    } else {
-      openOrderPanel(po, 'detail');
+      return;
     }
+    const action = routeActionOf(po);
+    if (action === 'callOffs') {
+      navigate(goToCallOffsHref(po));
+      return;
+    }
+    if (action === 'viewAsn') {
+      navigate(viewAsnHref(po));
+      return;
+    }
+    if (action === 'createAsn' && asnWizard.held) {
+      openAsnWizard(po);
+      return;
+    }
+    openOrderPanel(po, 'detail');
+  };
+  const goToCallOffs = () => {
+    if (selectedPo) navigate(goToCallOffsHref(selectedPo));
+  };
+  const viewAsn = () => {
+    if (selectedPo) navigate(viewAsnHref(selectedPo));
   };
 
   const panelTitle = selected
@@ -591,6 +646,7 @@ const SupplierOrdersList = () => {
         bulkTickedIds={bulkTicked}
         onToggleBulk={toggleBulk}
         bulkReasonOf={bulkReasonOf}
+        routeActionOf={routeActionOf}
         t={t}
       />
 
@@ -640,6 +696,9 @@ const SupplierOrdersList = () => {
               submitAdjust={submitAdjust}
               submitReject={submitReject}
               goToASN={goToASN}
+              routeAction={selectedRouteAction}
+              goToCallOffs={goToCallOffs}
+              viewAsn={viewAsn}
               allQtysOk={allQtysOk}
               adjustReady={adjustReady}
               rejectCauses={rejectCauses}
@@ -656,6 +715,12 @@ const SupplierOrdersList = () => {
               nowIso={nowIso}
               nextAct={nextAct}
               t={t}
+            />
+
+            <SingleDeliveryFacts
+              po={selectedLive ?? selected}
+              callOffs={callOffs}
+              receipts={receipts}
             />
 
             <LineItemsSection
@@ -725,7 +790,7 @@ const SupplierOrdersList = () => {
                 setCompletionDate={setCompletionDate}
                 saveCompletionDate={saveCompletionDate}
                 shippingMutation={shippingMutation}
-                asns={asnsQuery.data?.items ?? []}
+                asns={asns}
                 t={t}
               />
             )}
@@ -733,6 +798,7 @@ const SupplierOrdersList = () => {
             {effectivePanelMode === 'confirmed' && (
               <ConfirmedSummary
                 selected={selected}
+                routeAction={selectedRouteAction}
                 confirmedAt={confirmedAt}
                 deliveryDate={deliveryDate}
                 totalConfirmedQty={totalConfirmedQty}

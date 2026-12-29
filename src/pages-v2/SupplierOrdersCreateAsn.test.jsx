@@ -51,12 +51,24 @@ beforeEach(() => {
   asnStore.reset();
 });
 
-/** A Confirmed order the seeded supplier seat can see, read from the store. */
+/**
+ * A Confirmed one-delivery order the seeded supplier seat can see, read from
+ * the store. BL-475 — a callOffs PO (mrp / directMaterial) offers Go to
+ * call-offs, not Create ASN, so the Create-ASN entrances are probed on a
+ * single-route PO (PO-2026-00127, capex).
+ */
 const confirmedPo = () => {
   const po = purchaseOrderStore
     .all()
-    .find((p) => p.supplierId === SUPPLIER.supplierId && p.status === POStatus.CONFIRMED);
-  if (!po) throw new Error('fixture premise: sup-007 has a Confirmed order');
+    .find(
+      (p) =>
+        p.supplierId === SUPPLIER.supplierId &&
+        p.status === POStatus.CONFIRMED &&
+        p.documentType !== undefined &&
+        p.documentType !== 'mrp' &&
+        p.documentType !== 'directMaterial'
+    );
+  if (!po) throw new Error('fixture premise: sup-007 has a Confirmed one-delivery order');
   return po;
 };
 

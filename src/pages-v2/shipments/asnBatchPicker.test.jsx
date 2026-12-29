@@ -93,6 +93,12 @@ describe('supplier ASN form — batch from declared stock', () => {
     expect(await screen.findByText('ASN-2025-00215')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Create ASN/ }));
     fireEvent.click(await screen.findByRole('button', { name: /PO-2025-00107/ }));
+    // BL-475 — a callOffs PO (PO-2025-00107 is mrp) needs a confirmed call-off to go on.
+    const callOffPicker = await screen.findByLabelText('Call-off (optional)');
+    await waitFor(() =>
+      expect(callOffPicker.querySelector('option[value="co-0006"]')).not.toBeNull()
+    );
+    fireEvent.change(callOffPicker, { target: { value: 'co-0006' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     fireEvent.change(await screen.findByLabelText('Tracking or vehicle number'), {

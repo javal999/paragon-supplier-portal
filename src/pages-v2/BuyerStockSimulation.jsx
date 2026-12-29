@@ -23,6 +23,7 @@ import ErrorState from '@components/ui-v2/ErrorState';
 import { formatDate, formatDateTime } from '@lib/format';
 import {
   useCallOffs,
+  useGoodsReceipts,
   usePlanningGroups,
   usePurchaseOrders,
   useStockSimulation
@@ -121,6 +122,7 @@ const BuyerStockSimulation = () => {
   // P-06 — the agreement lines, read the way the call-off page reads them.
   const posQuery = usePurchaseOrders({ status: [...CALL_OFF_PO_STATES] });
   const callOffsQuery = useCallOffs();
+  const receiptsQuery = useGoodsReceipts();
   const crumb = [t('hub.nav.section.inventory'), t('sim.title')];
 
   const rows = useMemo(() => query.data?.items ?? [], [query.data]);
@@ -311,7 +313,13 @@ const BuyerStockSimulation = () => {
                     onToggle={() => toggle(key)}
                     canInput={canInput}
                     onInput={(f) => openInputFor(key, f)}
-                    line={agreementLineFor(pos, callOffs, r.supplierId, r.materialCode)}
+                    line={agreementLineFor(
+                      pos,
+                      callOffs,
+                      r.supplierId,
+                      r.materialCode,
+                      receiptsQuery.data?.items ?? []
+                    )}
                     onCallOff={() => createCallOff(r)}
                     onPoRequest={() => createPoRequest(r)}
                     matchReason={<MaterialMatchReason match={match} testId={`sim-match-${key}`} />}

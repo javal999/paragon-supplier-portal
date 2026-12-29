@@ -47,6 +47,7 @@ import {
   supplierRopInputs
 } from '../../transitions/callOffNeedDate';
 import { blanketBalances } from '../../transitions/supplyBelowDemandRules';
+import { poRefusesCallOffs } from '../../transitions/poDeliveryRoute';
 import {
   CALL_OFF_TRIGGER_RULES,
   allocateCallOffs,
@@ -177,13 +178,16 @@ function triggerLines(materialCode, rops) {
         .map((po) => po.supplierId)
     )
   ];
+  const receipts = goodsReceiptStore.all();
   return suppliers.flatMap((supplierId) => {
     const r = rops.find((x) => x.supplierId === supplierId);
     const mpq = r?.mpq ?? null;
     const f = r ? r.f : areaCycleDays(supplierId);
-    return blanketBalances(pos, callOffStore.all(), supplierId, materialCode)
+    return blanketBalances(pos, callOffStore.all(), supplierId, materialCode, receipts)
       .filter((b) => {
-        const line = pos.find((po) => po.id === b.poId)?.lineItems.find((l) => l.id === b.lineId);
+        const po = pos.find((x) => x.id === b.poId);
+        if (!po || poRefusesCallOffs(po)) return false;
+        const line = po.lineItems.find((l) => l.id === b.lineId);
         return line !== undefined && isLineOpen(line);
       })
       .map((b) => ({

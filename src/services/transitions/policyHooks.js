@@ -75,6 +75,15 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   PO_ESCALATION_TARGET_AWAITING: 'po_escalation_target_awaiting',
   /** Shipping notice: the expected completion date is a real `YYYY-MM-DD` date. */
   PO_SHIPPING_NOTICE_DATE_VALID: 'po_shipping_notice_date_valid',
+  /** BL-475 — Procurement's switch of a callOffs PO to one delivery: a reason
+   *  of substance, an mrp/directMaterial PO not already single, no released
+   *  call-off and no open draft call-off on it. */
+  PO_DELIVERY_ROUTE_SWITCH_VALID: 'po_delivery_route_switch_valid',
+  /** BL-475 — the PO's delivery route on ASN create: a callOffs PO takes an
+   *  ASN only from a confirmed call-off; a single PO takes at most one active
+   *  ASN and none after its first goods receipt (unless the whole receipt was
+   *  rejected). */
+  ASN_ROUTE_VALID: 'asn_route_valid',
   /** BL-479 — Procurement approves a line rejection: a waiting rejection and a
    *  reason of at least 15 characters. */
   PO_LINE_REJECTION_APPROVE_VALID: 'po_line_rejection_approve_valid',

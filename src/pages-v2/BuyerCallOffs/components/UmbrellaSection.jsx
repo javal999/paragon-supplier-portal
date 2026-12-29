@@ -17,6 +17,7 @@ import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import { formatDate, formatNumber } from '@lib/format';
 import { RunOutFacts } from '../../callOffs/blanketRunOutDisplay';
 import { PicCell, PicHeader, ptiPicOf } from '../../materials/picDisplay';
+import { poRefusesCallOffs } from '@services/transitions/poDeliveryRoute';
 import { isLineOpen, lineRejectionState } from '@services/transitions/callOffRules';
 import CallOffRow from './CallOffRow';
 import RemainingFacts from './RemainingFacts';
@@ -57,6 +58,7 @@ const UmbrellaSection = ({
   linkedAsns
 }) => {
   const { t } = useTranslation();
+  const takesCallOffs = !poRefusesCallOffs(po);
   return (
     <section
       data-testid={`calloff-umbrella-${po.id}-${line.id}`}
@@ -120,7 +122,7 @@ const UmbrellaSection = ({
           )}
         </div>
         <div className="flex gap-2 shrink-0">
-          {planHeld ? (
+          {!takesCallOffs ? null : planHeld ? (
             <>
               {/* BL-31 (WCAG 2.4.6): these two buttons repeat on every agreement line;
                         describedby ties each to its PO and supplier. */}

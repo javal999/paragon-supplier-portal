@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
 import PageHeader from '@components/ui-v2/PageHeader';
 import PageMetaLine from '@components/ui-v2/PageMetaLine';
@@ -26,6 +26,12 @@ import EmptyState from '@components/ui-v2/EmptyState';
 /** @import { StatusFilter, TabKey } from './const' */
 import { OrderNotFound, PoFilterBanner, drilledPoId } from '../orders/PoDrillFilter';
 import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import {
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished
+} from '@services/transitions/poDeliveryRoute';
+import { goToCallOffsHref } from '../orders/poRouteControls';
 import { callOffLines } from '@services/transitions/callOffLines';
 import { CALL_OFF_PARAM, DRAFT_PARAM, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
 import { poSelection, readWizard } from './utils';
@@ -87,6 +93,7 @@ const SupplierShipments = () => {
     submitAsnMutation,
     requestExceptionMutation
   });
+  const navigate = useNavigate();
 
   const {
     supplierQuery,
@@ -207,19 +214,33 @@ const SupplierShipments = () => {
     supplierQuery.isPending ||
     asnsQuery.isPending ||
     posQuery.isPending ||
-    receiptsQuery.isPending
+    receiptsQuery.isPending ||
+    callOffsQuery.isPending
   )
     return <LoadingState breadcrumb={SHIPMENTS_CRUMB} />;
-  if (supplierQuery.isError || asnsQuery.isError || posQuery.isError || receiptsQuery.isError)
+  if (
+    supplierQuery.isError ||
+    asnsQuery.isError ||
+    posQuery.isError ||
+    receiptsQuery.isError ||
+    callOffsQuery.isError
+  )
     return (
       <ErrorState
         breadcrumb={SHIPMENTS_CRUMB}
-        error={supplierQuery.error ?? asnsQuery.error ?? posQuery.error ?? receiptsQuery.error}
+        error={
+          supplierQuery.error ??
+          asnsQuery.error ??
+          posQuery.error ??
+          receiptsQuery.error ??
+          callOffsQuery.error
+        }
         onRetry={() => {
           supplierQuery.refetch();
           asnsQuery.refetch();
           posQuery.refetch();
           receiptsQuery.refetch();
+          callOffsQuery.refetch();
         }}
       />
     );
@@ -251,6 +272,22 @@ const SupplierShipments = () => {
       ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {})
     });
 
+  const allCallOffs = callOffsQuery.data?.items ?? [];
+  const draftPoNumber = wizard.draftAsn
+    ? (asns.find((a) => a.asnNumber === wizard.draftAsn)?.poReference ?? null)
+    : null;
+  // BL-475 — a single PO already carrying its one active ASN (or finished) is
+  // not offered as a Create-ASN candidate; a callOffs PO stays, with a call-off required.
+  const wizardPos = SHIPPABLE_POS.filter(
+    (po) =>
+      poRoute(po, allCallOffs) === 'callOffs' ||
+      draftPoNumber === po.poNumber ||
+      (!singleDeliveryFinished(po, allCallOffs, receipts) &&
+        !singleDeliveryActiveAsn(po, allCallOffs, asns, receipts))
+  );
+  /** @param {import('@services/data/types').PurchaseOrder} po */
+  const goToCallOffs = (po) => navigate(goToCallOffsHref(po));
+
   /** @type {WizardStep[]} */
   const wizardSteps = [
     {
@@ -260,13 +297,13 @@ const SupplierShipments = () => {
       description: t('supplierShipments.wizard.select.desc'),
       content: (
         <WizardSelectStep
-          shippablePos={SHIPPABLE_POS}
+          shippablePos={wizardPos}
           asns={asns}
           receipts={receipts}
           form={form}
           updateForm={updateForm}
           selectedPO={selectedPO}
-          callOffs={callOffsQuery.data?.items ?? []}
+          callOffs={allCallOffs}
         />
       )
     },
@@ -284,6 +321,8 @@ const SupplierShipments = () => {
           wizardRead={wizardRead}
           declaredBatches={declaredBatches}
           callOff={selectedCallOff}
+          selectedPO={selectedPO}
+          callOffs={allCallOffs}
         />
       )
     },
@@ -299,6 +338,7 @@ const SupplierShipments = () => {
           selectedPO={selectedPO}
           wizardRead={wizardRead}
           wizardWarnings={wizardWarnings}
+          callOffs={allCallOffs}
         />
       )
     }
@@ -366,7 +406,10 @@ const SupplierShipments = () => {
           onSubmitAsn={drawer.openSubmitForm}
           onCancelAsn={setCancelTarget}
           onCreateAsnForPO={createAsnForPO}
+          onGoToCallOffs={goToCallOffs}
           confirmedPOs={CONFIRMED_POS}
+          callOffs={allCallOffs}
+          receipts={receipts}
         />
       )}
 

@@ -13,6 +13,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-011',
     poNumber: 'PO-2025-00111',
+    documentType: 'generalGoods',
     supplierId: 'sup-001',
     supplierName: 'PT Sample Oleochemicals',
     status: POStatus.CLOSED,
@@ -39,6 +40,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-012',
     poNumber: 'PO-2025-00112',
+    documentType: 'generalService',
     supplierId: 'sup-003',
     supplierName: 'Sample Fragrance House Indonesia',
     status: POStatus.SENT,
@@ -74,6 +76,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-013',
     poNumber: 'PO-2025-00113',
+    documentType: 'maintenance',
     supplierId: 'sup-005',
     supplierName: 'Sample Personal Care Emulsifiers GmbH',
     status: POStatus.DELIVERED,
@@ -100,6 +103,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-014',
     poNumber: 'PO-2025-00114',
+    documentType: 'sparepart',
     supplierId: 'sup-006',
     supplierName: 'Sample Specialty Chemicals France',
     status: POStatus.ACKNOWLEDGED,
@@ -126,6 +130,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-015',
     poNumber: 'PO-2025-00115',
+    documentType: 'generalGoods',
     supplierId: 'sup-009',
     supplierName: 'Sample Vitamins Co.',
     status: POStatus.CLOSED,
@@ -152,6 +157,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-016',
     poNumber: 'PO-2025-00116',
+    documentType: 'generalGoods',
     supplierId: 'sup-002',
     supplierName: 'PT Sample Specialty Fats',
     status: POStatus.PARTIALLY_DELIVERED,
@@ -187,6 +193,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-017',
     poNumber: 'PO-2025-00117',
+    documentType: 'mrp',
     supplierId: 'sup-008',
     supplierName: 'PT Sample Carton Packaging',
     status: POStatus.CONFIRMED,
@@ -213,6 +220,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-018',
     poNumber: 'PO-2025-00118',
+    documentType: 'asset',
     supplierId: 'sup-004',
     supplierName: 'Sample Aromatics Sdn. Bhd.',
     status: POStatus.DELIVERED,
@@ -239,6 +247,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-019',
     poNumber: 'PO-2025-00119',
+    documentType: 'subcontract',
     supplierId: 'sup-010',
     supplierName: 'PT Sample Halal Emulsifiers',
     status: POStatus.SENT,
@@ -265,6 +274,7 @@ export const baseOrders2Raw = [
   {
     id: 'po-020',
     poNumber: 'PO-2025-00120',
+    documentType: 'opex',
     supplierId: 'sup-011',
     supplierName: 'Sample Salicylics & Niacinamide Ltd.',
     status: POStatus.VIEWED,
