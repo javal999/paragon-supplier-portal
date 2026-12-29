@@ -116,7 +116,7 @@ describe('CAP-12 — "Below demand anticipation" on What to order', () => {
     ).toHaveLength(recs.length);
   });
 
-  it('AC-02 — the draft lands on the oldest blanket line with the gap quantity and its week’s need date', async () => {
+  it('AC-02 — the draft lands on the oldest blanket line with the gap quantity and the default need date from ROP Fisik', async () => {
     const g = (await gaps()).find(
       (x) => x.supplierId === 'sup-002' && x.materialCode === 'RM-STEAR-7300' && x.week === W3
     );
@@ -139,7 +139,9 @@ describe('CAP-12 — "Below demand anticipation" on What to order', () => {
       poId: c.poId,
       poLineId: c.lineId,
       quantity: c.qty,
-      needDate: W3,
+      // BL-460 — no longer the gap week (2026-09-14): RM-STEAR-7300 SOH is at
+      // ROP Fisik on the present, so the default need date is 2026-08-31 + f(2).
+      needDate: '2026-09-02',
       supplierId: 'sup-002',
       materialCode: 'RM-STEAR-7300'
     });

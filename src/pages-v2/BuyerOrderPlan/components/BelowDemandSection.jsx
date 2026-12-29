@@ -16,9 +16,9 @@ import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useDemandAnticipation } from '@services/query/hooks';
 import { supplyGapRows } from '@services/transitions/supplyBelowDemandRules';
 /** @import { SupplyGapRow } from '@services/transitions/supplyBelowDemandRules' */
-import { draftNeedDate } from '../../orderPlan/orderPlanRelease';
 import { gapDraftKey } from '../hooks/useDraftGapCallOff';
 import { weekLabel } from '../utils';
+import DraftNeedDate, { canDraftOn } from './DraftNeedDate';
 import OpenCallOffLink from '../../callOffs/OpenCallOffLink';
 import TryWhatIfLink from '../../BuyerWhatIfSandbox/TryWhatIfLink';
 
@@ -54,14 +54,14 @@ export const BELOW_DEMAND_FIRST_ROWS = 20;
 const rowKeyOf = (g) => `${g.supplierId}-${g.materialCode}-${g.week}`;
 
 /**
- * @param {{ today: string; drafts: ReturnType<typeof useDraftGapCallOff> }} props
+ * @param {{ drafts: ReturnType<typeof useDraftGapCallOff>; today: string }} props
  * @returns {React.ReactNode}
  */
-const BelowDemandSection = ({ today, drafts }) => {
+const BelowDemandSection = ({ drafts, today }) => {
   const { t } = useTranslation();
   const query = useDemandAnticipation();
   const planAvailability = useVerbAvailability('calloff:plan');
-  const { drafted, pending, createDraft } = drafts;
+  const { drafted, pending, needDateOf, setNeedDate, createDraft } = drafts;
   const gaps = supplyGapRows(query.data?.items ?? []);
   const [showAll, setShowAll] = useState(false);
   const shown = showAll ? gaps : gaps.slice(0, BELOW_DEMAND_FIRST_ROWS);
@@ -170,6 +170,7 @@ const BelowDemandSection = ({ today, drafts }) => {
                       <ul className="space-y-2">
                         {g.proposal.callOffs.map((c, i) => {
                           const dKey = gapDraftKey(g, c);
+                          const date = needDateOf(g, c);
                           return (
                             <li key={dKey} data-testid={`op-gap-calloff-${key}-${c.poNumber}`}>
                               <div className="text-sm text-text-primary">
@@ -201,20 +202,24 @@ const BelowDemandSection = ({ today, drafts }) => {
                                   ) : null}
                                 </div>
                               ) : planAvailability.kind === 'held' ? (
-                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <div className="mt-1">
+                                  <DraftNeedDate
+                                    testId={`op-gap-need-date-${key}-${c.poNumber}`}
+                                    date={date}
+                                    onChange={(value) => setNeedDate(g, c, value)}
+                                    today={today}
+                                    materialCode={g.materialCode}
+                                    week={g.week}
+                                    poNumber={c.poNumber}
+                                  />
                                   <Button
                                     variant="outline"
                                     onClick={() => void createDraft(g, c)}
-                                    disabled={pending}
+                                    disabled={pending || !canDraftOn(date.value, today)}
                                     data-testid={`op-gap-draft-${key}-${c.poNumber}`}
                                   >
                                     {t('supplyGap.action.draft')}
                                   </Button>
-                                  <span className="text-xs text-text-tertiary">
-                                    {t('supplyGap.action.needDate', {
-                                      date: formatDate(draftNeedDate(g.week, today))
-                                    })}
-                                  </span>
                                 </div>
                               ) : (
                                 <HandoffNotice

@@ -4,9 +4,11 @@ import StatusPill from '@components/ui-v2/StatusPill';
 import TableCell from '@components/ui-v2/TableCell';
 import Button from '@components/ui-v2/Button';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
+import DraftNeedDate, { canDraftOn } from './DraftNeedDate';
 import OpenCallOffLink from '../../callOffs/OpenCallOffLink';
 /** @import { VerbAvailability } from '@services/transitions/handoff' */
 /** @import { Recommendation } from '@services/engine/orderSizing' */
+/** @import { FieldNeedDate } from '../hooks/useNeedDates' */
 /** @import { umbrellaLineFor } from '@pages-v2/orderPlan/orderPlanRelease' */
 
 /**
@@ -21,6 +23,9 @@ import OpenCallOffLink from '../../callOffs/OpenCallOffLink';
  * @property {VerbAvailability} planAvailability The seat's answer for `calloff:plan`.
  * @property {boolean} pending A draft command is in flight (disables the button).
  * @property {boolean} releaseWithheld X-03: release refuses engine drafts while the dataset is not live.
+ * @property {string} today Hub date, the earliest need date.
+ * @property {(r: Recommendation) => FieldNeedDate} needDateOf The need date in a row's field (BL-460).
+ * @property {(r: Recommendation, value: string) => void} onNeedDate Keeps the date the planner typed.
  * @property {(r: Recommendation, line: UmbrellaLine) => Promise<void>} onDraft Drafts the call-off.
  */
 
@@ -28,7 +33,7 @@ import OpenCallOffLink from '../../callOffs/OpenCallOffLink';
  * The "Action" cell of a recommended order (BR-05): no umbrella PO line (with
  * the reason read out), already drafted (with the link to that draft on
  * Call-offs, IA-B13), the Draft button for a seat holding
- * `calloff:plan` (with the PO it lands on and the X-03 release note), or the
+ * `calloff:plan` (with its need date, the PO it lands on and the X-03 release note), or the
  * handoff notice naming who acts instead.
  * @type {React.FC<RecActionCellProps>}
  */
@@ -39,6 +44,9 @@ const RecActionCell = ({
   planAvailability,
   pending,
   releaseWithheld,
+  today,
+  needDateOf,
+  onNeedDate,
   onDraft
 }) => {
   const { t } = useTranslation();
@@ -68,10 +76,19 @@ const RecActionCell = ({
         </div>
       ) : planAvailability.kind === 'held' ? (
         <div>
+          <DraftNeedDate
+            testId={`op-need-date-${r.materialCode}-${r.weekStart}`}
+            date={needDateOf(r)}
+            onChange={(value) => onNeedDate(r, value)}
+            today={today}
+            materialCode={r.materialCode}
+            week={r.weekStart}
+            poNumber={line.po.poNumber}
+          />
           <Button
             variant="outline"
             onClick={() => void onDraft(r, line)}
-            disabled={pending}
+            disabled={pending || !canDraftOn(needDateOf(r).value, today)}
             data-testid={`op-draft-${r.materialCode}-${r.weekStart}`}
           >
             {t('op.action.draft')}

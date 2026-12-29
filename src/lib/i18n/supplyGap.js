@@ -44,7 +44,6 @@ export const supplyGapEn = {
     'No blanket line has balance left for this. The hub recommends it; the planner raises the PO in SAP.',
   'supplyGap.action.draft': 'Create draft call-off',
   'supplyGap.action.drafted': 'Draft created',
-  'supplyGap.action.needDate': 'Need date {{date}}',
   'supplyGap.action.releaseNote':
     'Release it from the Call-offs page, which checks the blanket balance again.',
   'supplyGap.toast.drafted': 'Draft call-off created',
@@ -84,7 +83,6 @@ export const supplyGapId = {
     'Tidak ada baris PO induk yang masih bersaldo untuk ini. Hub merekomendasikannya; perencana membuat PO di SAP.',
   'supplyGap.action.draft': 'Buat draf call-off',
   'supplyGap.action.drafted': 'Draf dibuat',
-  'supplyGap.action.needDate': 'Tanggal kebutuhan {{date}}',
   'supplyGap.action.releaseNote':
     'Rilis dari halaman Call-off, yang memeriksa saldo PO induk sekali lagi.',
   'supplyGap.toast.drafted': 'Draf call-off dibuat',
