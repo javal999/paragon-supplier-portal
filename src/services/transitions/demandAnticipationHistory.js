@@ -38,6 +38,7 @@
 /** @import { Carry } from './osipRules' */
 /** @import { DaCause } from './daCauseRules' */
 /** @import { DemandAnticipationPublication, RollingDaFlag } from './demandAnticipationRules' */
+/** @import { SafetyOrderChoiceRow } from './safetyOrderChoiceRules' */
 import { addDays, dayOf, mondayOf } from './inventoryRules';
 
 /**
@@ -92,6 +93,11 @@ export const DA_HISTORY_RULES = Object.freeze({
  * `rulesVersion` / `inputs`:  The stamp (DRC-D16).
  * `version`:  BL-268 (PEX-6 BR-02) — the count of publications of this pair and planning week, up to this one.
  * `causes`:  BL-268 — what changed since the previous publication and moved DA (none stored: none known).
+ * `safetyOrderUsed`:  BL-481a — the safety order the publication's week 1 used;
+ *   an older publication without it reads its calculated value (`safetyOrder`).
+ * `safetyOrderReason`:  BL-481a — the reason of the choice in force at the
+ *   publication's ledger mark; null when no changed value was in force (a
+ *   supplier view never carries it).
  * `daBefore` (per week): the previous publication's DA for the week, same planning week only; null when there is none.
  *
  * @typedef {{
@@ -110,6 +116,8 @@ export const DA_HISTORY_RULES = Object.freeze({
  *   readonly weeks: readonly DaHistoryWeek[];
  *   readonly totalDa: number;
  *   readonly safetyOrder: number;
+ *   readonly safetyOrderUsed: number;
+ *   readonly safetyOrderReason: string | null;
  *   readonly ospo: number;
  *   readonly additionalPo: number;
  *   readonly callOff: number;
@@ -179,12 +187,16 @@ export function approvedDelaysBetween(callOffs, supplierId, materialCode, after,
 
 /**
  * Every publication × supplier × material, newest publication first, pairs in
- * key order within one publication.
+ * key order within one publication. `safetyOrderChoiceRows` (oldest first, as
+ * the store keeps them) gives the choice in force at each publication: the
+ * last row for the pair among the rows before `ledgerMark.safetyOrderChoice`
+ * (a publication without the mark counts as 0).
  * @param {readonly DemandAnticipationPublication[]} publications  Oldest first, as the store keeps them.
  * @param {readonly Pick<CallOff, 'id' | 'callOffNumber' | 'supplierId' | 'materialCode' | 'delays'>[]} callOffs
+ * @param {readonly SafetyOrderChoiceRow[]} [safetyOrderChoiceRows]
  * @returns {DaHistoryRowCore[]}
  */
-export function daHistoryRows(publications, callOffs) {
+export function daHistoryRows(publications, callOffs, safetyOrderChoiceRows = []) {
   /** @type {DaHistoryRowCore[][]} */
   const groups = [];
   publications.forEach((pub, i) => {
@@ -196,8 +208,18 @@ export function daHistoryRows(publications, callOffs) {
     const entries = [...pub.entries].sort((a, b) =>
       `${a.supplierId}|${a.materialCode}`.localeCompare(`${b.supplierId}|${b.materialCode}`)
     );
+    const choicesInForce = safetyOrderChoiceRows.slice(0, pub.ledgerMark?.safetyOrderChoice ?? 0);
     for (const e of entries) {
       const f = e.figure.value;
+      const choice =
+        [...choicesInForce]
+          .reverse()
+          .find(
+            (c) =>
+              c.supplierId === e.supplierId &&
+              c.materialCode === e.materialCode &&
+              c.planningWeek === pub.planningWeek
+          ) ?? null;
       // BL-268 — the earlier publications of this pair and planning week give the version number and the "before".
       const sameWeekEarlier = publications
         .slice(0, i)
@@ -246,6 +268,9 @@ export function daHistoryRows(publications, callOffs) {
         })),
         totalDa: f.totalDa,
         safetyOrder: f.safetyOrder,
+        // BL-481a — an older publication without safetyOrderUsed reads its calculated value.
+        safetyOrderUsed: typeof f.safetyOrderUsed === 'number' ? f.safetyOrderUsed : f.safetyOrder,
+        safetyOrderReason: choice && typeof choice.value === 'number' ? choice.reason : null,
         ospo: f.ospo,
         additionalPo: f.additionalPo,
         callOff: f.callOff,
@@ -344,13 +369,17 @@ export const DA_HISTORY_CSV_COLUMNS = Object.freeze(
  * The filtered rows as CSV text, one line per publication × supplier × material
  * × horizon week, headed by the given (translated) column labels. `actorText`
  * and `statusText` render the attribution and in-force / superseded state.
+ * `safetyText`, when given, renders the week's safety-order cell (BL-481a: both
+ * values and the reason when the choice differs from the calculated value);
+ * without it the stored number is written as before.
  * @param {readonly DaHistoryRow[]} rows
  * @param {readonly string[]} header  One label per `DA_HISTORY_CSV_COLUMNS` entry.
  * @param {(a: ActorAttribution) => string} actorText
  * @param {(r: DaHistoryRow) => string} statusText
+ * @param {(r: DaHistoryRow, w: DaHistoryWeek) => string | number} [safetyText]
  * @returns {string}
  */
-export function daHistoryCsv(rows, header, actorText, statusText) {
+export function daHistoryCsv(rows, header, actorText, statusText, safetyText) {
   const body = rows.flatMap((r) =>
     r.weeks.map((w) =>
       [
@@ -364,7 +393,7 @@ export function daHistoryCsv(rows, header, actorText, statusText) {
         r.materialCode,
         w.week,
         w.ltp,
-        w.safety,
+        safetyText ? safetyText(r, w) : w.safety,
         w.carriedIn.reduce((s, c) => s + c.qty, 0),
         w.carriedIn.map((c) => c.fromWeek).join(' '),
         w.da,

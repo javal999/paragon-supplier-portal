@@ -151,6 +151,86 @@ describe('daCauses: the safety stock switch (PEX-13 BR-03)', () => {
   });
 });
 
+describe('daCauses: the safety order choice (BL-481a)', () => {
+  /** @param {Record<string, unknown>} [over] */
+  const choice = (over = {}) => ({
+    key: 'safetyOrderChoice|2026-08-31|sup-007|M',
+    planningWeek: '2026-08-31',
+    supplierId: 'sup-007',
+    materialCode: 'M',
+    value: 0,
+    reason: 'No call this week',
+    previous: 3000,
+    setAt: '2026-08-31T03:00:00.000Z',
+    setBy: by,
+    ...over
+  });
+  const args = {
+    ...base,
+    supplierId: 'sup-007',
+    planningWeek: '2026-08-31',
+    ltpRows: [],
+    safetyOrderChoiceRows: [choice()],
+    safetyOrderCalculated: 3000
+  };
+
+  it('a choice of this supplier, material and planning week after the mark is a cause: old value, new value, reason, who and when', () => {
+    const causes = daCauses(args);
+    expect(causes).toHaveLength(1);
+    expect(causes[0]).toMatchObject({
+      kind: 'safetyOrderChoice',
+      detail: null,
+      before: 3000,
+      after: 0,
+      reason: 'No call this week',
+      at: '2026-08-31T03:00:00.000Z',
+      by
+    });
+    expect(
+      daCauseText(
+        causes[0],
+        () => 'Safety order choice',
+        (n) => String(n)
+      )
+    ).toBe('Safety order choice 3000 → 0');
+  });
+
+  it('a second supplier of the same material does not get the cause; the supplier that chose does', () => {
+    const rows = [choice({ supplierId: 'sup-012', key: 'safetyOrderChoice|2026-08-31|sup-012|M' })];
+    const mine = daCauses({ ...args, safetyOrderChoiceRows: rows });
+    const theirs = daCauses({ ...args, supplierId: 'sup-012', safetyOrderChoiceRows: rows });
+    expect(mine).toEqual([]);
+    expect(theirs.map((c) => c.kind)).toEqual(['safetyOrderChoice']);
+  });
+
+  it('a choice of another planning week is not a cause', () => {
+    const rows = [choice({ planningWeek: '2026-08-24' })];
+    expect(daCauses({ ...args, safetyOrderChoiceRows: rows })).toEqual([]);
+  });
+
+  it('a keep row (value null) states the calculated value as the new value; a keep that changes nothing is no cause', () => {
+    const keep = choice({ value: null, previous: 0, reason: null });
+    const [c] = daCauses({ ...args, safetyOrderChoiceRows: [keep] });
+    expect(c).toMatchObject({ kind: 'safetyOrderChoice', before: 0, after: 3000, reason: null });
+    const same = choice({ value: null, previous: 3000, reason: null });
+    expect(daCauses({ ...args, safetyOrderChoiceRows: [same] })).toEqual([]);
+  });
+
+  it('rows before the mark are not causes; a publication without the new mark counts as 0', () => {
+    const rows = [choice()];
+    expect(
+      daCauses({ ...args, since: { ltp: 0, osip: 0 }, safetyOrderChoiceRows: rows })
+    ).toHaveLength(1);
+    expect(
+      daCauses({
+        ...args,
+        since: { ltp: 0, osip: 0, safetyOrderChoice: 1 },
+        safetyOrderChoiceRows: rows
+      })
+    ).toEqual([]);
+  });
+});
+
 describe('compareVersions', () => {
   it('lines the weeks up and gives second − first; a week one lacks has no difference', () => {
     const w = (/** @type {string} */ week, /** @type {number} */ da) => ({
