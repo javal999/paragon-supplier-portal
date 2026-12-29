@@ -69,6 +69,22 @@ describe('BL-481a · safety order choice on the page', () => {
     expect(screen.getByTestId(`dant-safety-reason-${KEY}`)).toHaveTextContent('No call this week');
   });
 
+  it('BL-481a fix 3 · the reason field empties after a save, so a second change needs its own reason', async () => {
+    renderPage();
+    await screen.findByTestId(`dant-safety-choice-${KEY}`, {}, { timeout: 15000 });
+    setValue('0');
+    setReason('No call this week');
+    fireEvent.click(screen.getByTestId(`dant-safety-save-${KEY}`));
+    await waitFor(() => expect(safetyOrderChoiceStore.all()).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByTestId(`dant-safety-reason-input-${KEY}`)).toHaveValue('')
+    );
+    setValue('100');
+    fireEvent.click(screen.getByTestId(`dant-safety-save-${KEY}`));
+    expect(await screen.findByTestId(`dant-safety-refusal-${KEY}`)).toHaveTextContent(/reason/i);
+    expect(safetyOrderChoiceStore.all()).toHaveLength(1);
+  });
+
   it('AC-3 · the form refuses no reason, a negative and a decimal for a material counted in pieces', async () => {
     renderPage();
     await screen.findByTestId(`dant-safety-choice-${KEY}`, {}, { timeout: 15000 });

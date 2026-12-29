@@ -6,12 +6,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NO_PERSON } from '@context/noPerson';
 import { MockCommandService } from './MockCommandService';
+import { MockProcurementService } from './MockProcurementService';
 import { allDemandAnticipation, supplierDemandAnticipation } from './demandAnticipationReadModel';
+import { allDemandAnticipationHistory } from './demandAnticipationHistoryReadModel';
 import { demandAnticipationStore } from './stores/demandAnticipationStore';
 import { safetyOrderChoiceStore } from './stores/safetyOrderChoiceStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { ltpInputStore } from './stores/ltpInputStore';
 import { safetyOrderChoiceKey } from '../../transitions/safetyOrderChoiceRules';
+import { DA_HISTORY_CSV_COLUMNS, daHistoryCsv } from '../../transitions/demandAnticipationHistory';
 import { osipParamKey } from '../../transitions/osipParams';
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
 import { sdcClock } from '../../sdc';
@@ -231,6 +234,149 @@ describe('BL-481a · safety order choice through the command layer', () => {
     expect(row.today.safetyOrderUsed).toBe(0);
     expect(row.today.weeks[0].safety).toBe(0);
     expect(row.safetyOrderChoice.calculated).toBe(0);
+  });
+
+  it('BL-481a fix 1 · saving the calculated value stores a keep, so the plan follows the calculated value when safety stock is switched off', async () => {
+    const calculated = mustRow().today.safetyOrder;
+    expect(calculated).toBeGreaterThan(0);
+    const res = await choose(planning, { value: calculated, reason: '' });
+    expect(res.status, res.reason).toBe('done');
+    expect(safetyOrderChoiceStore.all()).toHaveLength(1);
+    expect(safetyOrderChoiceStore.all()[0]).toMatchObject({ value: null, reason: null });
+    expect(mustRow().today.safetyOrderUsed).toBe(calculated);
+    osipParamStore.append({
+      key: osipParamKey('safetyStockOn', { materialCode: MAT }),
+      param: 'safetyStockOn',
+      value: false,
+      previous: true,
+      reason: 'Supplier audit pending',
+      setAt: sdcClock.now(),
+      setBy: NO_PERSON
+    });
+    const after = mustRow();
+    expect(after.today.safetyOrder).toBe(0);
+    expect(after.today.safetyOrderUsed).toBe(0);
+    expect(after.today.weeks[0].safety).toBe(0);
+    expect(after.safetyOrderChoice).toMatchObject({ calculated: 0, used: 0, value: null });
+  });
+
+  it('BL-481a fix 1 · a keep after an earlier change cancels that change', async () => {
+    const calculated = mustRow().today.safetyOrder;
+    expect((await choose(planning, { value: 0, reason: 'No call this week' })).status).toBe('done');
+    expect(mustRow().today.safetyOrderUsed).toBe(0);
+    expect(
+      (await choose(planning, { value: calculated, reason: 'Back to the calculated value' })).status
+    ).toBe('done');
+    const row = mustRow();
+    expect(row.today.safetyOrderUsed).toBe(calculated);
+    expect(row.today.weeks[0].safety).toBe(calculated);
+    expect(row.safetyOrderChoice).toMatchObject({
+      calculated,
+      used: calculated,
+      value: null,
+      reason: null
+    });
+    const rows = safetyOrderChoiceStore.all();
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({ value: null, previous: 0 });
+  });
+
+  it('BL-481a · a setAt and setBy in the payload are ignored: the hub clock and the session actor are stored', async () => {
+    const res = await cmd.dispatch(planning, {
+      transitionId: 't_safetyorderchoice_set',
+      entity: 'safetyOrderChoice',
+      entityId: safetyOrderChoiceKey(WEEK, SUP, MAT),
+      payload: {
+        planningWeek: WEEK,
+        safetyOrderChoiceValue: 0,
+        safetyOrderChoiceReason: 'No call this week',
+        setAt: '1999-01-01T00:00:00.000Z',
+        setBy: 'spoofed'
+      }
+    });
+    expect(res.status, res.reason).toBe('done');
+    expect(safetyOrderChoiceStore.all()[0]).toMatchObject({
+      setAt: sdcClock.now(),
+      setBy: NO_PERSON
+    });
+  });
+
+  it('BL-481a fix 4 · a choice for a supplier and material with no plan this week is refused', async () => {
+    const res = await cmd.dispatch(planning, {
+      transitionId: 't_safetyorderchoice_set',
+      entity: 'safetyOrderChoice',
+      entityId: safetyOrderChoiceKey(WEEK, 'sup-001', MAT),
+      payload: {
+        planningWeek: WEEK,
+        safetyOrderChoiceValue: 0,
+        safetyOrderChoiceReason: 'No plan this week'
+      }
+    });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/NO_PLAN|no plan/i);
+    expect(safetyOrderChoiceStore.all()).toHaveLength(0);
+  });
+
+  it('BL-481a fix 2 · the choice is a cause of the published version; the history row shows calculated and used with the reason; the supplier view carries no reason', async () => {
+    const calculated = mustRow().today.safetyOrder;
+    expect((await choose(planning, { value: 0, reason: 'No call this week' })).status).toBe('done');
+    expect((await publish()).status).toBe('done');
+    const pubs = demandAnticipationStore.all();
+    const pub = pubs[pubs.length - 1];
+    const entry = pub.entries.find((e) => e.supplierId === SUP && e.materialCode === MAT);
+    const cause = entry?.causes?.find((c) => c.kind === 'safetyOrderChoice');
+    expect(cause).toMatchObject({
+      before: calculated,
+      after: 0,
+      reason: 'No call this week',
+      at: sdcClock.now(),
+      by: NO_PERSON
+    });
+    const hist = allDemandAnticipationHistory().find(
+      (h) => h.publicationId === pub.id && h.supplierId === SUP && h.materialCode === MAT
+    );
+    expect(hist).toMatchObject({
+      safetyOrder: calculated,
+      safetyOrderUsed: 0,
+      safetyOrderReason: 'No call this week'
+    });
+    const sup = supplierDemandAnticipation().find(
+      (r) => r.supplierId === SUP && r.materialCode === MAT
+    );
+    expect(sup?.weeks[0].safety).toBe(0);
+    expect(JSON.stringify(sup)).not.toContain('No call this week');
+  });
+
+  it('BL-481a fix 2 · a choice that moves the published DA marks it out of date with the choice cause', async () => {
+    const svc = new MockProcurementService();
+    expect((await choose(planning, { value: 0, reason: 'No call this week' })).status).toBe('done');
+    const row = (await svc.getDemandAnticipation(planning)).items.find(
+      (r) => r.supplierId === SUP && r.materialCode === MAT
+    );
+    expect(row?.outOfDate?.causes.some((c) => c.kind === 'safetyOrderChoice')).toBe(true);
+  });
+
+  it('BL-481a fix 2 · the CSV safety cell takes the formatted both-values text', async () => {
+    const calculated = mustRow().today.safetyOrder;
+    expect((await choose(planning, { value: 0, reason: 'No call this week' })).status).toBe('done');
+    expect((await publish()).status).toBe('done');
+    const hist = allDemandAnticipationHistory().filter(
+      (h) => h.supplierId === SUP && h.materialCode === MAT && h.safetyOrderUsed === 0
+    );
+    expect(hist).toHaveLength(1);
+    const row = hist[0];
+    const header = [...DA_HISTORY_CSV_COLUMNS];
+    const csv = daHistoryCsv(
+      [row],
+      header,
+      () => 'nobody',
+      () => 'in force',
+      (r, w) =>
+        w.week === r.planningWeek && r.safetyOrderUsed !== r.safetyOrder
+          ? `Calculated ${r.safetyOrder}, used ${r.safetyOrderUsed} · Reason: ${r.safetyOrderReason}`
+          : String(w.safety)
+    );
+    expect(csv).toContain(`"Calculated ${calculated}, used 0 · Reason: No call this week"`);
   });
 });
 

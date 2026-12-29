@@ -199,4 +199,19 @@ describe('BL-481a · the safety order choice', () => {
     expect(off.weeks[0].safety).toBe(0);
     expect(off.totalDa).toBe(4000);
   });
+
+  it('AC-9 · a supplier and material with no plan this week is refused', () => {
+    const refusal = safetyOrderChoiceRefusal({
+      key: safetyOrderChoiceKey(WEEKS[0], 'sup-001', MAT),
+      payload: {
+        planningWeek: WEEKS[0],
+        safetyOrderChoiceValue: 0,
+        safetyOrderChoiceReason: 'No plan this week'
+      },
+      currentWeek: WEEKS[0],
+      uom: 'PCS',
+      calculated: null
+    });
+    expect(refusal).toMatch(/NO_PLAN|no plan/i);
+  });
 });
