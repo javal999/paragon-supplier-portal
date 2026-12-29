@@ -70,6 +70,23 @@ describe('UCX-P2 — the call-off bulk bar', () => {
     );
   });
 
+  it('a ticked call-off that the search hides is not counted and not confirmed', async () => {
+    renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER, route: ROUTE });
+    const bar = await screen.findByTestId('calloffs-bulk-bar', {}, { timeout: 15000 });
+    fireEvent.click(within(bar).getByTestId('calloffs-bulk-select-all'));
+    expect(within(bar).getByTestId('calloffs-bulk-count')).not.toHaveTextContent('0 selected');
+    const box = screen.getByTestId('supplier-calloff-search');
+    const input = /** @type {HTMLElement} */ (
+      box.matches('input') ? box : box.querySelector('input')
+    );
+    fireEvent.change(input, { target: { value: 'no such material' } });
+    await waitFor(() =>
+      expect(screen.queryByTestId('calloffs-bulk-count')?.textContent ?? '0 selected').toBe(
+        '0 selected'
+      )
+    );
+  });
+
   it('a delay-pending call-off cannot be ticked, and its checkbox says why', async () => {
     const [c] = awaiting();
     callOffStore.update(c.id, (x) => ({

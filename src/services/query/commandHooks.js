@@ -2986,17 +2986,41 @@ export function useApplicationReject() {
  *  BL-32 / DRC-5 (BL-191) — `reasonCode` on a change: the coded reason (`callOffChange`);
  *  `ltp-dropped` proposes a delay the supplier answers with `delayAnswer` on `confirm`.
  *
- * @typedef {| { verb: 'release'; poId: string; poLineId: string; quantity: number; needDate: string; type: CallOffType }
+ * BL-461b — a call-off payload names its PO lines in `lines` (one or more);
+ * the lines win over the single fields.
+ * @typedef {{ readonly poId: string; readonly poLineId: string; readonly quantity: number }} CallOffCommandLine
+ *
+ * @typedef {| {
+ *       verb: 'release';
+ *       poId?: string;
+ *       poLineId?: string;
+ *       quantity?: number;
+ *       lines?: readonly CallOffCommandLine[];
+ *       needDate: string;
+ *       type: CallOffType;
+ *     }
  *   | {
  *       verb: 'draft';
- *       poId: string;
- *       poLineId: string;
- *       quantity: number;
+ *       poId?: string;
+ *       poLineId?: string;
+ *       quantity?: number;
+ *       lines?: readonly CallOffCommandLine[];
  *       needDate: string;
  *       type: CallOffType;
  *       origin?: CallOffOrigin;
  *     }
- *   | { verb: 'editDraft'; id: string; reason: string; quantity?: number; needDate?: string; type?: CallOffType }
+ *   | {
+ *       verb: 'editDraft';
+ *       id: string;
+ *       reason: string;
+ *       quantity?: number;
+ *       needDate?: string;
+ *       type?: CallOffType;
+ *       lines?: readonly CallOffCommandLine[];
+ *       poLineId?: string;
+ *       poId?: string;
+ *     }
+ *   | { verb: 'combineDrafts'; id: string; draftIds: readonly string[] }
  *   | { verb: 'releaseDraft'; id: string }
  *   | { verb: 'dismiss'; id: string; reason: string }
  *   | {
@@ -3030,6 +3054,7 @@ const CALL_OFF_TRANSITION = {
   release: 't_calloff_release',
   draft: 't_calloff_draft',
   editDraft: 't_calloff_edit_draft',
+  combineDrafts: 't_calloff_combine_drafts',
   releaseDraft: 't_calloff_release_draft',
   dismiss: 't_calloff_dismiss',
   change: 't_calloff_change',

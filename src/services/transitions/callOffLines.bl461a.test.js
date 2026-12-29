@@ -130,6 +130,14 @@ const PO_LINE_ID_ALLOWED = new Set([
   'services/transitions/callOffTriggerRules.js',
   'pages-v2/BuyerCallOffs/hooks/useCallOffSections.js',
   'pages-v2/BuyerCallOffs/index.jsx',
+  // BL-461b — readers and editors of a call-off's several lines.
+  'pages-v2/BuyerCallOffs/components/CallOffFacts.jsx',
+  'pages-v2/BuyerCallOffs/components/CallOffPanelBody.jsx',
+  'pages-v2/BuyerCallOffs/components/DraftSection.jsx',
+  'pages-v2/BuyerCallOffs/components/NewCallOffPanel.jsx',
+  'pages-v2/BuyerCallOffs/utils.js',
+  'pages-v2/BuyerCallOffs/hooks/useHighlightArrival.js',
+  'pages-v2/SupplierCallOffs/components/CallOffDetails.jsx',
   // The sample data.
   'services/data/mock/fixtures/callOffs.js',
   'services/data/mock/fixtures/stockSimulationSample.js',

@@ -114,25 +114,39 @@ describe('release (REQ-E09-01 BR-04 / AC-03) — blocked beyond what remains, by
     expect(res.reason).not.toMatch(/EXCEEDS_REMAINING_VALUE/);
   });
 
-  it('a draft may be planned beyond remaining, but releasing it is refused', async () => {
-    const drafted = await svc.dispatch(buyer, {
+  // OLD RULE: a draft could be planned beyond remaining and release refused it.
+  // NEW RULE (BL-461b, CLO-2 BR-03): a line never exceeds what is left on its PO
+  // line, checked at draft (creation) and again at release.
+  it('a draft beyond remaining is refused at draft too, and a draft within it releases', async () => {
+    const before = callOffStore.all().length;
+    const refused = await svc.dispatch(buyer, {
       transitionId: 't_calloff_draft',
       entity: 'callOff',
       payload: { ...LINE, quantity: 20000, needDate: '2026-09-25', type: 'jit' }
     });
+    expect(refused.status).toBe('failed');
+    expect(refused.reason).toMatch(/EXCEEDS_REMAINING: 20000 PCS/);
+    expect(refused.reason).toMatch(/15000 PCS remaining/);
+    expect(callOffStore.all()).toHaveLength(before);
+
+    const drafted = await svc.dispatch(buyer, {
+      transitionId: 't_calloff_draft',
+      entity: 'callOff',
+      payload: { ...LINE, quantity: 15000, needDate: '2026-09-25', type: 'jit' }
+    });
     expect(drafted.status).toBe('done');
-    const refused = await verb(
+    const released = await verb(
       't_calloff_release_draft',
       /** @type {NonNullable<typeof drafted.entityId>} */ (drafted.entityId),
       {},
       buyer
     );
-    expect(refused.reason).toMatch(/EXCEEDS_REMAINING/);
+    expect(released.status).toBe('done');
     expect(
       /** @type {import('../types').CallOff} */ (
         callOffStore.get(/** @type {NonNullable<typeof drafted.entityId>} */ (drafted.entityId))
       ).status
-    ).toBe('Draft');
+    ).toBe('Awaiting Confirmation');
   });
 
   it('the umbrella PO must be approved and open, and the need date real and not past', async () => {

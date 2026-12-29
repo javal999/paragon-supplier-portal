@@ -193,6 +193,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** Draft edit / call-off change: a reason is given, and a new quantity or
    *  need date is valid. */
   CALLOFF_EDIT_VALID: 'calloff_edit_valid',
+  /** BL-461b (CLO-2 BR-07) — combining drafts of one supplier checks the supplier and the merged lines' limit. */
+  CALLOFF_COMBINE_VALID: 'calloff_combine_valid',
   /** Call-off change: nothing has been dispatched yet and no confirmation is
    *  waiting for the planner. */
   CALLOFF_CHANGEABLE: 'calloff_changeable',

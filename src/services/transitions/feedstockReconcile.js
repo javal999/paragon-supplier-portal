@@ -40,6 +40,7 @@
 /** @import { ASN, CallOff, PurchaseOrder } from '../data/types' */
 import { POStatus } from '../data/types';
 import { SHIPPED_ASN_STATES, countsAsSupply, isReleased } from './callOffRules';
+import { callOffLines } from './callOffLines';
 
 /**
  * DRC-15a BR-01 — PO states whose quantity is NOT "PO ordered". The PO model
@@ -52,7 +53,7 @@ export const FEEDSTOCK_PO_EXCLUDED_STATES = [POStatus.REJECTED];
 
 /**
  * @typedef {Pick<PurchaseOrder, 'poNumber' | 'supplierId' | 'supplierName' | 'status' | 'lineItems'>} FsPoInput
- * @typedef {Pick<CallOff, 'id' | 'callOffNumber' | 'supplierId' | 'supplierName' | 'materialCode' | 'description' | 'uom' | 'status' | 'quantity'>} FsCallOffInput
+ * @typedef {Pick<CallOff, 'id' | 'callOffNumber' | 'supplierId' | 'supplierName' | 'materialCode' | 'description' | 'uom' | 'status' | 'quantity'> & import('./callOffLines').CallOffLineSource} FsCallOffInput
  * @typedef {Pick<ASN, 'asnNumber' | 'status' | 'callOffId' | 'lineItems'>} FsAsnInput
  */
 
@@ -268,27 +269,35 @@ export function buildFeedstockReconcile(input) {
   }
 
   // Called off — released call-offs only (drafts, dismissed, rejected count nothing).
+  // BL-461b — summed per material from the lines: 2 lines of one material add
+  // both lines once; another material has its own row.
   const released = /** @type {Map<string, FsCallOffInput>} */ (new Map());
   for (const c of input.callOffs) {
     if (!isReleased(c)) continue;
     released.set(c.id, c);
-    const acc = accFor(c.supplierId, c.supplierName, c.materialCode, c.description, c.uom);
-    acc.calledOff += c.quantity;
-    acc.callOffNumbers.add(c.callOffNumber);
+    for (const line of callOffLines(c)) {
+      const acc = accFor(c.supplierId, c.supplierName, line.materialCode, c.description, c.uom);
+      acc.calledOff += line.quantity;
+      acc.callOffNumbers.add(c.callOffNumber);
+    }
   }
 
-  // ASN requested — shipped ASNs against those call-offs, the call-off's material only.
+  // ASN requested — shipped ASNs against those call-offs, per material of the
+  // call-off's lines.
   for (const a of input.asns) {
     if (!a.callOffId || !SHIPPED_ASN_STATES.includes(a.status)) continue;
     const c = released.get(a.callOffId);
     if (!c) continue;
-    const qty = a.lineItems
-      .filter((l) => l.materialCode === c.materialCode)
-      .reduce((s, l) => s + l.shippedQty, 0);
-    if (qty === 0) continue;
-    const acc = /** @type {Acc} */ (groups.get(pairKey(c.supplierId, c.materialCode)));
-    acc.asnRequested += qty;
-    acc.asnNumbers.add(a.asnNumber);
+    for (const materialCode of new Set(callOffLines(c).map((l) => l.materialCode))) {
+      const qty = a.lineItems
+        .filter((l) => l.materialCode === materialCode)
+        .reduce((s, l) => s + l.shippedQty, 0);
+      if (qty === 0) continue;
+      const acc = groups.get(pairKey(c.supplierId, materialCode));
+      if (!acc) continue;
+      acc.asnRequested += qty;
+      acc.asnNumbers.add(a.asnNumber);
+    }
   }
 
   /** @type {FsRow[]} */

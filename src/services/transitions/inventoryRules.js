@@ -19,6 +19,7 @@
 /** @import { ASN, CallOff, IncomingItem, InventoryPosition, RiskBasis, RiskClass, StockAccessGrant, StockSyncAttempt, StockUpdateMode, DemandSource } from '../data/types' */
 /** @import { ForecastLine, InventoryDeclaration, MaterialMasterEntry, StockChannel } from '../sdc/types' */
 /** @import { CallOffView } from './callOffRules' */
+import { callOffLines } from './callOffLines';
 import { normalizeQty } from '@lib/localeNumber';
 import {
   coverageThresholds,
@@ -356,7 +357,11 @@ export function inTransitItems(supplierId, materialCode, asns, views) {
   for (const v of views) {
     /** @type {CallOff} */
     const c = v.callOff;
-    if (c.supplierId !== supplierId || c.materialCode !== materialCode) continue;
+    if (
+      c.supplierId !== supplierId ||
+      !callOffLines(c).some((l) => l.materialCode === materialCode)
+    )
+      continue;
     if (v.delivery !== 'dispatched' && v.delivery !== 'atRisk') continue;
     for (const d of c.dispatches) {
       if (d.asnNumber && counted.has(d.asnNumber)) continue;

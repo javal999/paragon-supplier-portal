@@ -16,13 +16,14 @@ import { forecastCrumb, forecastTitle } from '@components/forecast/forecastPages
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { usePageTab } from '@hooks/usePageTab';
 import {
+  useGoodsReceipts,
   useInventory,
   useOrderPlan,
   usePurchaseOrders,
   useSafetyStock,
   useSuppliers
 } from '@services/query/hooks';
-import { CALL_OFF_PO_STATES } from '@services/transitions/callOffRules';
+import { CALL_OFF_PO_STATES, allocateCallOffQuantity } from '@services/transitions/callOffRules';
 /** @import { Recommendation } from '@services/engine/orderSizing' */
 /** @import { WarehouseKind } from '@services/engine/types' */
 /** @import { RecRow } from './utils' */
@@ -104,6 +105,7 @@ const BuyerOrderPlan = () => {
   const { t } = useTranslation();
   const query = useOrderPlan();
   const posQuery = usePurchaseOrders({ status: [...CALL_OFF_PO_STATES] });
+  const receiptsQuery = useGoodsReceipts();
   const inventoryQuery = useInventory();
   const safetyStockQuery = useSafetyStock();
   const suppliersQuery = useSuppliers();
@@ -128,9 +130,22 @@ const BuyerOrderPlan = () => {
   );
   // X-03 — the registry's own answer, read at render; the verb reads it again at release.
   const releaseWithheld = !isLive('engineDataset');
+  // BL-461b — a recommendation's draft spreads over the supplier's open PO
+  // lines, oldest PO first, so a line never exceeds what is left on it.
+  /** @param {string} supplierId @param {string} materialCode @param {number} quantity */
+  const allocateDraft = (supplierId, materialCode, quantity) =>
+    allocateCallOffQuantity({
+      pos: posQuery.data?.items ?? [],
+      callOffs: callOffViews.views.map((v) => v.callOff),
+      receipts: receiptsQuery.data?.items ?? [],
+      supplierId,
+      materialCode,
+      quantity
+    });
   const { drafted, pending, needDateOf, setNeedDate, createDraft } = useDraftCallOff(
     releaseWithheld,
-    needDateFor
+    needDateFor,
+    allocateDraft
   );
   // CAP-12 drafts and typed need dates are held here, not in their section, so they outlive a change of tab.
   const gapDrafts = useDraftGapCallOff(needDateFor);
@@ -153,6 +168,7 @@ const BuyerOrderPlan = () => {
   if (
     query.isPending ||
     posQuery.isPending ||
+    receiptsQuery.isPending ||
     inventoryQuery.isPending ||
     safetyStockQuery.isPending ||
     suppliersQuery.isPending ||
@@ -162,6 +178,7 @@ const BuyerOrderPlan = () => {
   if (
     query.isError ||
     posQuery.isError ||
+    receiptsQuery.isError ||
     inventoryQuery.isError ||
     safetyStockQuery.isError ||
     suppliersQuery.isError ||
@@ -173,6 +190,7 @@ const BuyerOrderPlan = () => {
         error={
           query.error ??
           posQuery.error ??
+          receiptsQuery.error ??
           inventoryQuery.error ??
           safetyStockQuery.error ??
           suppliersQuery.error ??
@@ -181,6 +199,7 @@ const BuyerOrderPlan = () => {
         onRetry={() => {
           void query.refetch();
           void posQuery.refetch();
+          void receiptsQuery.refetch();
           void inventoryQuery.refetch();
           void safetyStockQuery.refetch();
           void suppliersQuery.refetch();

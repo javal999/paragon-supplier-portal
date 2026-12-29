@@ -119,7 +119,7 @@ describe('AC-5 — release, edit, dismiss, reject and change work as before', ()
   });
 });
 
-describe('AC-6 — a create command with 2 lines is refused', () => {
+describe('AC-6 — BL-461b supersedes the old rule: a create command with 2 lines is accepted', () => {
   /** @type {readonly { poId: string; poNumber: string; poLineId: string; materialCode: string; quantity: number }[]} */
   const twoLines = [
     {
@@ -138,8 +138,10 @@ describe('AC-6 — a create command with 2 lines is refused', () => {
     }
   ];
 
-  it('AC-6: a create command with 2 lines is refused', async () => {
-    const before = callOffStore.all().length;
+  // OLD RULE (BL-461a): a create command with 2 lines was refused (/1 PO line/).
+  // NEW RULE (BL-461b, CLO-2 BR-01): a call-off has 1 or more lines; the lines
+  // win over the single fields and the total is their sum.
+  it('AC-6: a create command with 2 lines is accepted and stores both lines', async () => {
     const release = await svc.dispatch(buyer, {
       transitionId: 't_calloff_release',
       entity: 'callOff',
@@ -152,8 +154,12 @@ describe('AC-6 — a create command with 2 lines is refused', () => {
         lines: twoLines
       }
     });
-    expect(release.status).toBe('failed');
-    expect(release.reason).toMatch(/1 PO line/);
+    expect(release.status).toBe('done');
+    const releasedRow = /** @type {CallOff} */ (
+      callOffStore.get(/** @type {string} */ (release.entityId))
+    );
+    expect(releasedRow.lines).toEqual(twoLines);
+    expect(releasedRow.quantity).toBe(200);
 
     const draft = await svc.dispatch(buyer, {
       transitionId: 't_calloff_draft',
@@ -167,9 +173,13 @@ describe('AC-6 — a create command with 2 lines is refused', () => {
         lines: twoLines
       }
     });
-    expect(draft.status).toBe('failed');
-    expect(draft.reason).toMatch(/1 PO line/);
-    expect(callOffStore.all()).toHaveLength(before);
+    expect(draft.status).toBe('done');
+    const draftedRow = /** @type {CallOff} */ (
+      callOffStore.get(/** @type {string} */ (draft.entityId))
+    );
+    expect(draftedRow.status).toBe('Draft');
+    expect(draftedRow.lines).toEqual(twoLines);
+    expect(draftedRow.quantity).toBe(200);
   });
 
   it('a new call-off holds exactly 1 line, and its single fields are written from it', async () => {
