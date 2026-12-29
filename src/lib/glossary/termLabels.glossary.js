@@ -530,11 +530,11 @@ export const TERM_LABEL_GLOSSARY =
     },
     freeToCallOff: {
       label: { en: 'Free to call off', id: 'Bebas untuk call-off' },
-      en: 'What PTI can still call off from the supplier’s estimated stock, after the call-offs already confirmed.',
-      id: 'Yang masih dapat di-call-off PTI dari perkiraan stok pemasok, setelah call-off yang sudah dikonfirmasi.',
+      en: 'What PTI can still call off from the supplier’s estimated stock, after the call-offs already confirmed. A call-off without an answer is not subtracted.',
+      id: 'Yang masih dapat di-call-off PTI dari perkiraan stok pemasok, setelah call-off yang sudah dikonfirmasi. Call-off yang belum dijawab tidak dikurangi.',
       formula: {
-        en: 'Supplier available − already called off, not shipped.',
-        id: 'Tersedia di pemasok − sudah di-call-off, belum dikirim.'
+        en: 'Supplier available − already called off, not shipped. Call-offs without an answer are not subtracted.',
+        id: 'Tersedia di pemasok − sudah di-call-off, belum dikirim. Call-off yang belum dijawab tidak dikurangi.'
       }
     },
     ptiInbound: {
@@ -2045,8 +2045,8 @@ export const TERM_LABEL_GLOSSARY =
       en: 'The supplier’s assessment score, 0 to 100, with its grade: A at 90 or more, B at 80, C at 70, else D.',
       id: 'Skor penilaian pemasok, 0 sampai 100, dengan grade-nya: A pada 90 atau lebih, B pada 80, C pada 70, selain itu D.',
       formula: {
-        en: 'Average of the two delivery measures − 5 points per rejection.',
-        id: 'Rata-rata kedua ukuran pengiriman − 5 poin per penolakan.'
+        en: 'Average of OTIF and CFOT − 5 points per rejection.',
+        id: 'Rata-rata OTIF dan CFOT − 5 poin per penolakan.'
       }
     },
     stockAccess: {

@@ -20,7 +20,7 @@ import { Figure, RiskPill, inventoryNow, labelClass } from './inventoryDisplay';
 import AskSupplierButton from './AskSupplierButton';
 import FeedstockLine from './FeedstockLine';
 import { callOffHref, poRequestHref, stockSimulationHref } from './inventoryLinks';
-import { agreementLineFor, isOverCalled } from './stockSimulationDisplay';
+import { agreementLineFor, isOverCalled, WaitingForAnswer } from './stockSimulationDisplay';
 import { PicCell, PicHeader } from '../materials/picDisplay';
 import { TradeNameBeside } from '../materials/tradeNameDisplay';
 
@@ -278,6 +278,12 @@ const MaterialDrawer = ({
             <div className="text-xs text-text-tertiary">
               {simRow?.sample ? t('sim.sample') : t('inv.drawer.fig.freeSimulated')}
             </div>
+            <WaitingForAnswer
+              waiting={simRow?.simulation?.waitingForAnswer ?? 0}
+              free={free}
+              uom={p.uom}
+              testId="material-drawer-waiting"
+            />
           </Tile>
         </div>
 

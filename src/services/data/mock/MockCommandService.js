@@ -10,7 +10,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { POStatus } from '../types';
-/** @import { PurchaseOrder, PoLineResponse, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType } from '../types' */
+/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffConfirmationKind, CallOffStatus, CallOffType } from '../types' */
 /** @import { GoodsReceipt, GRStatus, Disposition, InspectionResult, ReceiptDiscrepancyStatus } from '@data/mockGoodsReceipts' */
 import { receiptDiscrepancyStore } from './stores/receiptDiscrepancyStore';
 import { inboundAcknowledgmentStore } from './stores/inboundAcknowledgmentStore';
@@ -379,19 +379,44 @@ const purchaseOrderTarget = {
      * @returns {string | undefined}
      */
     const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+    /** @type {Map<string, PoLineRejection>} */
+    const rejections = new Map();
+    if (Array.isArray(payload.rejectedLines)) {
+      for (const raw of payload.rejectedLines) {
+        if (!raw || typeof raw !== 'object') continue;
+        const entry = /** @type {Record<string, unknown>} */ (raw);
+        const lineId = typeof entry.lineId === 'string' ? entry.lineId : null;
+        const reasonCode = typeof entry.reasonCode === 'string' ? entry.reasonCode : null;
+        if (!lineId || !reasonCode) continue;
+        const note = text(entry.note);
+        rejections.set(lineId, {
+          reasonCode,
+          ...(note ? { note } : {}),
+          rejectedAt: now
+        });
+      }
+    }
     purchaseOrderStore.update(id, (po) => {
       const from = po.status;
       /** @type {PurchaseOrder} */
       const next = { ...po, status: /** @type {POStatus} */ (toState) };
 
       // Approve (t_po_confirm): confirmed quantities + the confirmed date.
+      // BL-478 — a rejected line keeps qty 0 and stores its rejection; every
+      // earlier rejection is replaced by this answer.
       const qtys = payload.confirmedQuantities;
       if (Array.isArray(qtys)) {
-        next.lineItems = po.lineItems.map((li, i) =>
-          typeof qtys[i] === 'number'
-            ? { ...li, confirmedQty: /** @type {number} */ (qtys[i]) }
-            : li
-        );
+        next.lineItems = po.lineItems.map((li, i) => {
+          const { rejection: _old, ...clean } = li;
+          const rejection = rejections.get(li.id);
+          if (rejection) return { ...clean, confirmedQty: 0, rejection };
+          return {
+            ...clean,
+            ...(typeof qtys[i] === 'number'
+              ? { confirmedQty: /** @type {number} */ (qtys[i]) }
+              : {})
+          };
+        });
         const date = text(payload.confirmedDeliveryDate);
         if (date) next.confirmedDeliveryDate = date;
         next.response = {
@@ -403,7 +428,14 @@ const purchaseOrderTarget = {
       }
 
       // Adjust (t_po_adjust): the per-line counter-offer record.
+      // BL-478 — a rejected line is stored on the line, separately from the
+      // counter-offer lines; earlier rejections are replaced.
       if (Array.isArray(payload.lineResponses)) {
+        next.lineItems = po.lineItems.map((li) => {
+          const { rejection: _old, ...clean } = li;
+          const rejection = rejections.get(li.id);
+          return rejection ? { ...clean, confirmedQty: 0, rejection } : clean;
+        });
         next.response = {
           option: 'adjust',
           respondedAt: now,
@@ -432,8 +464,11 @@ const purchaseOrderTarget = {
       if (from === POStatus.ADJUSTED && po.response) {
         if (toState === POStatus.CONFIRMED) {
           // t_po_accept_counter — the PO stands at the counter-offer.
+          // BL-478 — a rejected line is not filled with the ordered quantity:
+          // it keeps confirmedQty 0 and the waiting rejection.
           const byLine = new Map((po.response.lines ?? []).map((l) => [l.lineId, l]));
           next.lineItems = po.lineItems.map((li) => {
+            if (li.rejection) return { ...li };
             const counter = byLine.get(li.id);
             return { ...li, confirmedQty: counter ? counter.counterQty : li.quantity };
           });
@@ -442,6 +477,9 @@ const purchaseOrderTarget = {
           next.response = { ...po.response, review: { decision: 'accepted', reviewedAt: now } };
         } else if (toState === POStatus.SENT) {
           // t_po_reject_counter — reopened; the deadline counts again from now.
+          // BL-478 — the earlier line rejection is no longer in force: every
+          // line is answered again.
+          next.lineItems = po.lineItems.map(({ rejection: _dropped, ...li }) => li);
           next.response = {
             ...po.response,
             review: { decision: 'rejected', comment: text(payload.reviewComment), reviewedAt: now }
@@ -920,6 +958,13 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       // BL-140 — a value-limit line is bounded by this call-off (CR-04).
       callOff
     });
+    if (refusal === 'lineRejected') {
+      const item = po.lineItems.find((li) => li.materialCode === line.materialCode);
+      return {
+        ok: false,
+        reason: `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier and is waiting for Procurement`
+      };
+    }
     if (refusal === 'overOpen') {
       return {
         ok: false,
@@ -1873,6 +1918,15 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_LINE_VALID, ({ payload }) => {
       reason: `PO ${/** @type {PurchaseOrder} */ (po).poNumber} is not approved and open (${/** @type {PurchaseOrder} */ (po).status})`
     };
   if (refusal === 'lineNotFound') return { ok: false, reason: 'PO line not found' };
+  if (refusal === 'lineRejected') {
+    const line = /** @type {PurchaseOrder} */ (po).lineItems.find(
+      (li) => li.id === payload.poLineId
+    );
+    return {
+      ok: false,
+      reason: `PO line ${String(payload.poLineId)} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`
+    };
+  }
   if (!isPositiveQty(payload.quantity))
     return { ok: false, reason: 'quantity must be greater than zero' };
   if (!isCallOffDate(payload.needDate))

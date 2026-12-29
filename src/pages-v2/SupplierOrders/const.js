@@ -22,6 +22,14 @@ import { POStatus } from '@services/data/types';
  * @property {string} date
  */
 
+/** BL-478 — one line's Cannot supply draft, raw-backed like the others. */
+/**
+ * @typedef {object} RejectDraft
+ * @property {boolean} on
+ * @property {PoReasonCode | ''} reasonCode
+ * @property {string} note
+ */
+
 /** @type {POStatus[]} */
 export const ACTION_STATUSES = [POStatus.SENT, POStatus.ACKNOWLEDGED];
 /** @type {POStatus[]} */

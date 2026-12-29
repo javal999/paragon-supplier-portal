@@ -18,7 +18,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { scopeKey } from './useServiceQuery';
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
 /** @import { FxPinSource } from '@lib/fxPin' */
-/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
+/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
 /** @import { AsnLineInput } from '../transitions/fulfilmentRules' */
 /** @import { DelayAnswer } from '../transitions/callOffRules' */
 /** @import { SourcingType, SourcingTypeKey } from '../sourcing/sourcingType' */
@@ -178,6 +178,7 @@ function useInvalidateProcurement() {
  * @property {string} [confirmedDeliveryDate] -  REQ-E07-02 Approve — the delivery date the supplier confirms. Optional so
  *    an older caller that sends quantities only still dispatches.
  * @property {string} [comment]
+ * @property {PoLineRejectionInput[]} [rejectedLines] -  BL-478 — lines answered Cannot supply.
  */
 
 /**
@@ -191,13 +192,14 @@ export function usePurchaseOrderConfirm() {
   const invalidate = useInvalidateProcurement();
 
   return /** @type {typeof useMutation<CommandResult, Error, PoConfirmVars>} */ (useMutation)({
-    mutationFn: ({ poId, confirmedQuantities, confirmedDeliveryDate, comment }) =>
+    mutationFn: ({ poId, confirmedQuantities, confirmedDeliveryDate, comment, rejectedLines }) =>
       svc.commands.dispatch(scope, {
         transitionId: 't_po_confirm',
         entity: 'purchaseOrder',
         entityId: poId,
         payload: {
           confirmedQuantities,
+          ...(rejectedLines && rejectedLines.length > 0 ? { rejectedLines } : {}),
           ...(confirmedDeliveryDate ? { confirmedDeliveryDate } : {}),
           ...(comment ? { comment } : {})
         }
@@ -282,6 +284,7 @@ function usePoCommand(transitionId, payloadOf) {
  * @typedef {object} PoAdjustVars
  * @property {string} poId
  * @property {PoLineResponse[]} lineResponses
+ * @property {PoLineRejectionInput[]} [rejectedLines] -  BL-478 — lines answered Cannot supply.
  * @property {string} [comment]
  */
 
@@ -289,8 +292,9 @@ function usePoCommand(transitionId, payloadOf) {
 export function usePurchaseOrderAdjust() {
   return /** @type {typeof usePoCommand<PoAdjustVars>} */ (usePoCommand)(
     't_po_adjust',
-    ({ lineResponses, comment }) => ({
+    ({ lineResponses, rejectedLines, comment }) => ({
       lineResponses,
+      ...(rejectedLines && rejectedLines.length > 0 ? { rejectedLines } : {}),
       ...(comment ? { comment } : {})
     })
   );
@@ -2908,6 +2912,8 @@ export function useCallOffCommand() {
             q.queryKey[1] === 'blanketPoRunOuts' ||
             // CAP-12 — and open supply, the gap and its proposal.
             q.queryKey[1] === 'demandAnticipation' ||
+            // BL-482a — the waiting quantity and free to call off move on a release or answer.
+            q.queryKey[1] === 'stockSimulation' ||
             q.queryKey[1] === 'inventoryAlerts')
       });
     }

@@ -13,6 +13,8 @@
 //     or a dispatch notice (BR-07; INV-D7 — a call-off counts as shipped from
 //     dispatch, and an ASN that arrives later confirms the same quantity)
 //   Free to call off = available − already called off, not shipped (BR-07, MAT-D10)
+//   Waiting for an answer = released call-offs still awaiting the supplier's
+//     answer, at their requested quantity; information only, never subtracted (CLO-8)
 //   PTI inbound(d) = in transit to PTI with ETA on or after d (`inTransitItems`)
 //
 // Available and PTI inbound are separate fields and are never added (BR-02).
@@ -188,6 +190,8 @@ const OPEN_LEG_STATES = ['Booked', 'Shipped', 'Arrived'];
  * `t0`:  The `declaredAt` of the latest stock record (or of the planner's SOH when there is none).
  * `available`:  Supplier available stock; null when there is no stock record and no planner SOH (BR-06).
  * `freeToCallOff`:  available − calledOffNotShipped; null when available is null.
+ * `waitingForAnswer`:  Released call-offs with status Awaiting Confirmation, at
+ *   their requested quantity (the updated quantity after a change); never subtracted.
  * `ptiInbound`:  Already left the supplier: never added to `available` (BR-02).
  * `cappedByCapacity`:  An in-production quantity counted at the check date was scaled down (BR-04).
  * `basis`:  "Includes planner input" when any planner input was used (MR-7 step 3).
@@ -200,6 +204,7 @@ const OPEN_LEG_STATES = ['Booked', 'Shipped', 'Arrived'];
  *   readonly available: number | null;
  *   readonly calledOffNotShipped: number;
  *   readonly freeToCallOff: number | null;
+ *   readonly waitingForAnswer: number;
  *   readonly ptiInbound: number;
  *   readonly components: readonly SimulationComponent[];
  *   readonly cappedByCapacity: boolean;
@@ -660,6 +665,26 @@ function calledOffNotShippedItems(world, supplierId, materialCode) {
   return { items, dispatched };
 }
 
+/**
+ * CLO-8 — released call-offs the supplier has not answered yet, at their
+ * requested quantity. The state without an answer is Awaiting Confirmation; a
+ * call-off that returns there after a change counts with its new quantity.
+ * @param {SimulationWorld} world
+ * @param {string} supplierId
+ * @param {string} materialCode
+ * @returns {number}
+ */
+function waitingForAnswerQty(world, supplierId, materialCode) {
+  let total = 0;
+  for (const view of world.callOffViews) {
+    const c = view.callOff;
+    if (c.supplierId !== supplierId || c.materialCode !== materialCode) continue;
+    if (c.status !== 'Awaiting Confirmation') continue;
+    total += c.quantity;
+  }
+  return total;
+}
+
 // ── PTI inbound ──────────────────────────────────────────────────────────────
 
 /**
@@ -710,6 +735,7 @@ export function simulateSupplierStock(query, world) {
   );
   const movements = movementsAfterT0(world, overrides, query, basis, flags, dispatched);
   const calledOffNotShipped = sumQty(calledOff);
+  const waitingForAnswer = waitingForAnswerQty(world, supplierId, materialCode);
   // PTI inbound: the in-transit ASNs, plus each call-off dispatched with no ASN
   // yet and not yet received (INV-D7). A dispatch an ASN confirms is that ASN.
   /** @type {IncomingItem[]} */
@@ -796,6 +822,7 @@ export function simulateSupplierStock(query, world) {
     available,
     calledOffNotShipped,
     freeToCallOff: free(available),
+    waitingForAnswer,
     ptiInbound: ptiOn(checkDate),
     components,
     cappedByCapacity: counted.some((m) => m.uncappedQty !== undefined),

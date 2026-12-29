@@ -1,9 +1,9 @@
 /** @import React from 'react' */
 /** @import { TFunction } from 'i18next' */
-/** @import { PoLineResponse, PoReasonCode, PurchaseOrder } from '@services/data/types' */
-/** @import { CounterOfferRefusal } from '@services/transitions/policies' */
+/** @import { PoLineRejectionInput, PoLineResponse, PoReasonCode, PurchaseOrder } from '@services/data/types' */
+/** @import { CounterOfferRefusal, LineRejectionRefusal } from '@services/transitions/policies' */
 /** @import { useReasonLabel } from '../../admin/reasonCodeDisplay' */
-/** @import { AdjustDraft } from '../const' */
+/** @import { AdjustDraft, RejectDraft } from '../const' */
 import Data from '@components/ui-v2/Data';
 import { readConfirmedQty } from '../../orders/poConfirmModel';
 import { poLineQuantityText } from '../../orders/poLineQuantity';
@@ -18,6 +18,14 @@ const ADJUST_REFUSAL_KEY = {
   date: 'oc.adjust.refusal.date'
 };
 
+/** BL-478 — the line-rejection courtesy mirror, same keys as the adjust refusal. */
+/** @type {Record<LineRejectionRefusal, string>} */
+const LINE_REJECTION_REFUSAL_KEY = {
+  unknownLine: 'oc.adjust.refusal.unknownLine',
+  reason: 'oc.adjust.refusal.reason',
+  note: 'oc.adjust.refusal.note'
+};
+
 /**
  * @typedef {object} AdjustFormProps
  * @property {PurchaseOrder} selected  The PO open in the panel.
@@ -25,6 +33,10 @@ const ADJUST_REFUSAL_KEY = {
  * @property {{ lineId: string; read: Partial<PoLineResponse>; refusal: CounterOfferRefusal | null }[]} adjustLines
  *   The ticked lines, read, with the policy's refusal (the courtesy mirror).
  * @property {(lineId: string, patch: Partial<AdjustDraft>) => void} updateDraft
+ * @property {Record<string, RejectDraft>} rejectDrafts  BL-478 — each line's Cannot supply draft.
+ * @property {(lineId: string, patch: Partial<RejectDraft>) => void} updateRejectDraft
+ * @property {readonly { lineId: string; read: PoLineRejectionInput; refusal: LineRejectionRefusal | null }[]} rejectedLines
+ * @property {boolean} rejectAll
  * @property {string[]} adjustReasons  The active `poAdjust` reason codes (BL-32).
  * @property {ReturnType<typeof useReasonLabel>} reasonLabel
  * @property {string} responseComment  The optional comment sent with the answer.
@@ -35,9 +47,10 @@ const ADJUST_REFUSAL_KEY = {
 /**
  * The adjust form (REQ-E07-02): one card per line with a toggle and, when on,
  * the reason, the note for `other`, the counter quantity and date, and the
- * line's refusal; then the optional comment. Rendered in `adjusting` mode.
- * Moved out of `SupplierOrders.jsx` by the Phase 5 page split (no behaviour
- * change).
+ * line's refusal; then the optional comment. BL-478 adds Cannot supply per
+ * line (reason required, Other needs a note) on a multi-line PO; a line marked
+ * Cannot supply is stored as a line rejection instead of a counter-offer.
+ * Rendered in `adjusting` mode.
  * @type {React.FC<AdjustFormProps>}
  */
 const AdjustForm = ({
@@ -45,6 +58,10 @@ const AdjustForm = ({
   adjustDrafts,
   adjustLines,
   updateDraft,
+  rejectDrafts,
+  updateRejectDraft,
+  rejectedLines,
+  rejectAll,
   adjustReasons,
   reasonLabel,
   responseComment,
@@ -58,6 +75,14 @@ const AdjustForm = ({
       {selected.lineItems.map((li) => {
         const d = adjustDrafts[li.id];
         if (!d) return null;
+        const rejectDraft = rejectDrafts[li.id] ?? {
+          on: false,
+          reasonCode: /** @type {''} */ (''),
+          note: ''
+        };
+        const rejectOn = rejectDraft.on;
+        const rejectRefusal = rejectedLines.find((l) => l.lineId === li.id)?.refusal ?? null;
+        const canRejectLine = selected.lineItems.length > 1;
         const refusal = adjustLines.find((l) => l.lineId === li.id)?.refusal ?? null;
         // "70.000" is refused because it reads two ways, not because of the bound.
         const qtyRead = readConfirmedQty(d.qty);
@@ -77,7 +102,68 @@ const AdjustForm = ({
                 (<Data>{poLineQuantityText(t, li)}</Data>)
               </span>
             </label>
-            {d.on && (
+            {canRejectLine && (
+              <label className="flex items-center gap-2 text-sm text-text-primary mt-2">
+                <input
+                  type="checkbox"
+                  checked={rejectOn}
+                  aria-label={t('oc.lineReject.toggle')}
+                  onChange={(e) => updateRejectDraft(li.id, { on: e.target.checked })}
+                />
+                <span>{t('oc.lineReject.toggle')}</span>
+                <Data>{li.materialCode}</Data>
+              </label>
+            )}
+            {rejectOn && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                <div>
+                  <label className={labelClass} htmlFor={`rej-reason-${li.id}`}>
+                    {t('oc.adjust.reason')}
+                  </label>
+                  <select
+                    id={`rej-reason-${li.id}`}
+                    className={inputClass}
+                    value={rejectDraft.reasonCode}
+                    onChange={(e) =>
+                      updateRejectDraft(li.id, {
+                        reasonCode: /** @type {PoReasonCode | ''} */ (e.target.value)
+                      })
+                    }
+                  >
+                    <option value="">{t('oc.adjust.reasonPlaceholder')}</option>
+                    {adjustReasons.map((code) => (
+                      <option key={code} value={code}>
+                        {reasonLabel('poAdjust', code)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {rejectDraft.reasonCode === 'other' && (
+                  <div>
+                    <label className={labelClass} htmlFor={`rej-note-${li.id}`}>
+                      {t('oc.adjust.note')}
+                    </label>
+                    <input
+                      id={`rej-note-${li.id}`}
+                      type="text"
+                      className={inputClass}
+                      value={rejectDraft.note}
+                      onChange={(e) => updateRejectDraft(li.id, { note: e.target.value })}
+                    />
+                  </div>
+                )}
+                {rejectRefusal && (
+                  <div
+                    role="alert"
+                    data-testid={`po-line-reject-refusal-${li.id}`}
+                    className="sm:col-span-2 text-[length:var(--fs-label-3)] text-danger"
+                  >
+                    {t(LINE_REJECTION_REFUSAL_KEY[rejectRefusal])}
+                  </div>
+                )}
+              </div>
+            )}
+            {d.on && !rejectOn && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                 <div>
                   <label className={labelClass} htmlFor={`adj-reason-${li.id}`}>
@@ -166,8 +252,13 @@ const AdjustForm = ({
         );
       })}
     </div>
-    {adjustLines.length === 0 && (
+    {adjustLines.length === 0 && !rejectAll && (
       <p className="mt-2 text-xs text-text-secondary">{t('oc.adjust.needLine')}</p>
+    )}
+    {rejectAll && (
+      <p role="alert" data-testid="po-reject-all-lines" className="mt-2 text-xs text-danger">
+        {t('oc.lineReject.allLines')}
+      </p>
     )}
     <label className={`${labelClass} mt-3`} htmlFor="po-response-comment">
       {t('oc.response.commentOptional')}
