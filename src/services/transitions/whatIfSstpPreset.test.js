@@ -107,7 +107,9 @@ describe('SSTP preset — golden: what the app computes today', () => {
     expect(a.poOnHold).toBe(299417);
     expect(a.fsNotYetCalledOff).toBe(386784);
     expect(a.ropFisik).toBe(54622);
-    expect(a.maxSystem).toBe(54720);
+    // BL-482d (CLO-8 BR-03): ROP Fisik 54,622 + MDQ 30,096 rounded to koli 144
+    // = 30,096, CEILING(84,718, 144) = 84,816.
+    expect(a.maxSystem).toBe(84816);
     expect(a.max).toBe(25488);
     expect(a.run.maxSource).toBe('override');
     expect(a.run.totalDrafted).toBe(386784);

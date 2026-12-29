@@ -207,6 +207,7 @@ import { callOffChaseTarget } from './targets/callOffChase';
 import { osipParamTarget } from './targets/osipParam';
 import { ltpInputTarget } from './targets/ltpInput';
 import { safetyOrderChoiceTarget } from './targets/safetyOrderChoice';
+import { ptiMaxStockTarget } from './targets/ptiMaxStock';
 import { eventCalendarTarget } from './targets/eventCalendar';
 import { promotionTarget } from './targets/promotion';
 import { capacityMonthTarget } from './targets/capacityMonth';
@@ -6969,6 +6970,8 @@ const TARGETS = {
   // DRC-D11 (BL-196) — the OSIP level per material. Ships in the same commit as its flow.
   osipLevel: osipLevelTarget,
   osipParam: osipParamTarget,
+  // BL-482d (CLO-8 BR-03) — PTI's maximum stock per material, append-only.
+  ptiMaxStock: ptiMaxStockTarget,
   // BL-267 (PEX-5) — LTP A, Festive, B uploads and the LTP choice, append-only.
   ltpInput: ltpInputTarget,
   // BL-481a (CLO-7) — the planner's safety-order choice for DA week 1, append-only.

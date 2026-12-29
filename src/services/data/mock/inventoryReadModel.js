@@ -25,6 +25,7 @@ import { buildCapacityPlans } from '../../transitions/capacityRules';
 import { blanketPoAlertSubjects, blanketPoRunOuts } from '../../transitions/blanketPoRules';
 import { demandAnticipationUnabsorbed } from './demandAnticipationReadModel';
 import { systemRopFigures } from './osipRopReadModel';
+import { ptiMaxStockValues, systemMaxOf } from './ptiMaxStockReadModel';
 import { commitmentAlertSubjects } from '../../transitions/forecastRules';
 import { allCommitmentLines } from './forecastReadModel';
 /** @import { AlertCondition } from '../../transitions/inventoryAlertRules' */
@@ -290,13 +291,16 @@ export function activeAlertConditions(nowIso = sdcClock.now()) {
   // REQ-E08-05 / DRC-D15 — `supplierBelowRop` reads the system ROP Supplier (BL-196).
   // PSC-5 BR-02 (BL-341) — `ptiAtOrAboveMax` reads the DRC-10 Max of the same figures.
   const system = systemRopFigures(nowIso);
+  // CLO-8 BR-03 (BL-482d) — `systemMax` is PTI's max stock of the MATERIAL
+  // (entered, else calculated), the one value every reader uses.
+  const ptiMax = ptiMaxStockValues(nowIso);
   return deriveAlertConditions(
     allPositions(nowIso).map((p) => {
       const f = system.get(`${p.supplierId}|${p.materialCode}`) ?? null;
       return {
         ...p,
         systemRopSupplier: f?.supplier.ropSupplier ?? null,
-        systemMax: f?.max ?? null
+        ...systemMaxOf(ptiMax.get(p.materialCode))
       };
     }),
     plans,

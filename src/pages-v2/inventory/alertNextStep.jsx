@@ -157,11 +157,13 @@ export function alertBasisText(t, a, ctx) {
     if (!p || p.ptiSoh === null) return t('inv.alerts.basis.ptiNone');
     const max = p.systemMax?.value ?? null;
     if (max === null) return null;
-    return t('inv.alerts.basis.atMax', {
-      pti: qty(p.ptiSoh),
-      max: qty(max),
-      uom: p.uom
-    });
+    return (
+      t('inv.alerts.basis.atMax', {
+        pti: qty(p.ptiSoh),
+        max: qty(max),
+        uom: p.uom
+      }) + (p.systemMaxSource === 'calculated' ? ` (${t('inv.alerts.basis.atMaxCalculated')})` : '')
+    );
   }
   if (PTI_STOCK_RULES.includes(a.rule)) {
     const p = ctx.positions.find(

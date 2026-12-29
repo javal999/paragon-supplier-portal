@@ -60,6 +60,7 @@ import {
 } from '../../transitions/callOffTriggerRules';
 import { osipSafetyInputs } from './osipSafetyReadModel';
 import { osipRopInputs } from './osipRopReadModel';
+import { ptiMaxStockValues } from './ptiMaxStockReadModel';
 import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
@@ -293,6 +294,9 @@ export function observeCallOffTriggers(
 
   const today = dayOf(nowIso);
   const ropsByMaterial = supplierRops(changed, nowIso);
+  // CLO-8 BR-03 (BL-482d) — PTI's max stock of the material: the entered value
+  // in force, else the calculated value, ONE value per material.
+  const ptiMax = ptiMaxStockValues(nowIso);
   const callOffs = callOffStore.all();
   const results = deliveryResults(
     callOffs,
@@ -307,13 +311,16 @@ export function observeCallOffTriggers(
     const sohSeq = Math.max(...records.map((r) => r.seq));
     const rops = ropsByMaterial.get(code) ?? [];
     const rop = materialRop(rops);
+    const pti = ptiMax.get(code);
+    const maxStock = pti?.value ?? rop?.max ?? null;
     const check = sohCheck(records, rop?.ropFisik ?? 0, rules);
     const openSupply = releasedNotReceived(callOffStore.all(), results, code);
     const incoming = incomingCallOffDeliveries(callOffs, results, code);
     const lines = triggerLines(code, rops);
     const allocation = allocateCallOffs(
       {
-        max: rop?.max ?? 0,
+        max: maxStock ?? 0,
+        ropFisik: rop?.ropFisik ?? null,
         soh: check.soh,
         openSupply,
         lines
@@ -356,7 +363,8 @@ export function observeCallOffTriggers(
       soh: check.soh,
       plants: check.plants,
       ropFisik: rop?.ropFisik ?? null,
-      max: rop?.max ?? null,
+      max: maxStock,
+      maxSource: pti?.source ?? 'calculated',
       openSupply,
       room: allocation.room,
       quantity: step.draft ? dated.reduce((n, d) => n + (d.needDate ? d.c.qty : 0), 0) : 0,
@@ -371,6 +379,7 @@ export function observeCallOffTriggers(
       sohSeq,
       records: records.map((r) => ({ plant: r.plant, ptiSoh: r.ptiSoh })),
       suppliers: rops,
+      ptiMaxStock: { value: maxStock, source: pti?.source ?? 'calculated' },
       lines: lines.map((l) => ({
         poNumber: l.poNumber,
         lineId: l.lineId,

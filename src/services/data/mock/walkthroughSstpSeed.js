@@ -6,7 +6,7 @@
 // the hub records only through a governed verb is recorded here the same way,
 // so each row carries its verb's audit event and passes its policy:
 //   · t_ltpinput_set           — LTP A, the sheet's row 20 (planner seat);
-//   · t_osipparam_set maxPti   — Max stock fisik PTI 25,488 (planner seat);
+//   · t_ptimaxstock_set        — PTI max stock 25,488 (planner seat, BL-482d);
 //   · t_feedstock_confirm      — the supplier's feedstock today.
 // Called once at startup (`main.jsx`), after the other seeds and before the
 // first render, so the DA publication the store seeds on first read already
@@ -21,7 +21,7 @@ import { sdcClock } from '../../sdc';
 import { MockCommandService } from './MockCommandService';
 import { SSTP, SSTP_FIGURES, SSTP_LTP_WEEKS } from './fixtures/walkthroughSstp';
 import { ltpInputStore } from './stores/ltpInputStore';
-import { osipParamStore } from './stores/osipParamStore';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { feedstockConfirmationStore } from './stores/feedstockConfirmationStore';
 /** @import { QueryScope } from '../types' */
 
@@ -90,17 +90,20 @@ export async function seedWalkthroughSstp(commands = new MockCommandService()) {
         payload: { weeks: { ...SSTP_LTP_WEEKS }, sourceFile: SSTP_LTP_SOURCE_FILE }
       })
   );
-  await step(
-    't_osipparam_set',
-    osipParamStore.valueOf(`maxPti|${supplierId}|${materialCode}`) !== undefined &&
-      osipParamStore.valueOf(`maxPti|${supplierId}|${materialCode}`) !== null,
-    () =>
-      commands.dispatch(PLANNER, {
-        transitionId: 't_osipparam_set',
-        entity: 'osipParam',
-        entityId: `maxPti|${supplierId}|${materialCode}`,
-        payload: { osipParamValue: SSTP_FIGURES.maxStockFisikPti }
-      })
+  // BL-482d (CLO-8 BR-03) — PTI's max stock is master data per material,
+  // entered with a start date and a reason. The seed's start date sits before
+  // the hub's today (31 Aug 2026), so 25,488 is in force from the start.
+  await step('t_ptimaxstock_set', ptiMaxStockStore.forMaterial(materialCode).length > 0, () =>
+    commands.dispatch(PLANNER, {
+      transitionId: 't_ptimaxstock_set',
+      entity: 'ptiMaxStock',
+      entityId: materialCode,
+      payload: {
+        quantity: SSTP_FIGURES.maxStockFisikPti,
+        startDate: '2026-08-01',
+        reason: 'SSTP Excel Max Stock Fisik (4 Nov 2026 sheet)'
+      }
+    })
   );
   await step(
     't_feedstock_confirm',

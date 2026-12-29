@@ -28,7 +28,10 @@ describe('PO On Hold — planner', () => {
     expect(screen.getByTestId(`poh-option-fsSpread-${K}`)).toBeChecked();
     // What the hub does not hold is said, not guessed.
     expect(screen.getByTestId(`poh-fact-pipo-${K}`)).toBeInTheDocument();
-    expect(screen.getByTestId(`poh-fact-maxpti-${K}`)).toBeInTheDocument();
+    // BL-482d (CLO-8 BR-03): Max PTI is PTI's max stock of the material, shown
+    // with its value and the calculated mark until a value is entered.
+    expect(screen.getByTestId(`poh-maxpti-${K}`)).toHaveTextContent('41,800 PCS');
+    expect(screen.getByTestId(`poh-maxpti-${K}`)).toHaveTextContent('Calculated, not yet set');
   });
 
   it('sends a suggestion; the line then waits for the supplier', async () => {

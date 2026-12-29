@@ -21,6 +21,7 @@ import { allDemandAnticipationWithSupply } from './supplyBelowDemandReadModel';
 import { withLtpFgDemandRead } from './ltpFgDemandReadModel';
 import { osipSafetyInputs } from './osipSafetyReadModel';
 import { npdReviews, osipRopInputs, systemRopFigures } from './osipRopReadModel';
+import { ptiMaxStockValues, systemMaxOf } from './ptiMaxStockReadModel';
 import { whatIfPairs, whatIfSandbox } from './whatIfSandboxReadModel';
 /** @import { WhatIfPair, WhatIfSandbox } from './whatIfSandboxReadModel' */
 import {
@@ -527,12 +528,15 @@ export class MockProcurementService {
     // the ROP-level view and the `ptiAtOrAboveMax` alert's basis read it here.
     if (scope.personaType === 'buyer' && rows.length > 0) {
       const system = systemRopFigures();
+      // CLO-8 BR-03 (BL-482d) — `systemMax` is PTI's max stock of the MATERIAL
+      // (entered, else calculated), the one value every reader uses.
+      const ptiMax = ptiMaxStockValues();
       rows = rows.map((r) => {
         const f = system.get(`${r.supplierId}|${r.materialCode}`) ?? null;
         return {
           ...r,
           systemRopSupplier: f?.supplier.ropSupplier ?? null,
-          systemMax: f?.max ?? null
+          ...systemMaxOf(ptiMax.get(r.materialCode))
         };
       });
     }
@@ -1247,6 +1251,9 @@ export class MockProcurementService {
     const osip = osipSafetyInputs();
     // BL-196 (DRC-D11) / BL-198 (DRC-12a) — each material's level and NPD tags.
     const rop = osipRopInputs(run.materials.map((m) => m.materialCode));
+    // BL-482d (CLO-8 BR-03) — PTI's max stock per material: the value in force
+    // (entered, else calculated), marked with its source, and its history.
+    const ptiMax = ptiMaxStockValues();
     return {
       ...run,
       previousAsOf,
@@ -1262,7 +1269,18 @@ export class MockProcurementService {
         ),
         rop: /** @type {import('../../transitions/osipRopRules').MaterialRopInputs} */ (
           rop.get(m.materialCode)
-        )
+        ),
+        ptiMax: ptiMax.get(m.materialCode) ?? {
+          value: null,
+          source: /** @type {const} */ ('calculated'),
+          calculated: null,
+          ropFisik: null,
+          minimumDelivery: null,
+          threshold: null,
+          warning: false,
+          inForce: null,
+          history: []
+        }
       }))
     };
   }

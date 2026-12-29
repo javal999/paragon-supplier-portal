@@ -147,6 +147,7 @@ import { whatIfScenarioStore } from '../data/mock/stores/whatIfScenarioStore';
 import { hubSettingsStore, settingValue } from './hubSettingsStore';
 import { reasonCodeStore } from './reasonCodes';
 import { safetyOrderChoiceStore } from '../data/mock/stores/safetyOrderChoiceStore';
+import { ptiMaxStockStore } from '../data/mock/stores/ptiMaxStockStore';
 import { safetyOrderChoiceKey } from './safetyOrderChoiceRules';
 import { hubWeeks } from './demandAnticipationRules';
 
@@ -428,7 +429,10 @@ async function realIds() {
     // BL-481a — `entityId` IS the planning week × supplier × material key;
     // any well-formed key for a master pair exists. PTI's planning input:
     // owner-less.
-    safetyOrderChoice: SAFETY_ORDER_ID
+    safetyOrderChoice: SAFETY_ORDER_ID,
+    // BL-482d — `entityId` IS the material code; every master material exists.
+    // PTI's max stock: owner-less.
+    ptiMaxStock: 'PK-PETB-8801'
   };
 }
 
@@ -529,6 +533,7 @@ async function walk(entity, t) {
   if (entity === 'promotion')
     return at(`promo|SYN-FG-001|${currentDemandForecast().weeks[2]}`, 'Maintained');
   if (entity === 'safetyOrderChoice') return at(SAFETY_ORDER_ID, 'Maintained');
+  if (entity === 'ptiMaxStock') return at('PK-PETB-8801', 'Maintained');
   if (entity === 'supplierApplication') {
     const raised = await svc.dispatch(buyerSeat('procurement'), {
       transitionId: 't_application_submit',
@@ -602,6 +607,7 @@ const resetAll = () => {
   hubSettingsStore.reset();
   reasonCodeStore.reset();
   safetyOrderChoiceStore.reset();
+  ptiMaxStockStore.reset();
   // NR-2 — the id supply closes rfp-002 and opens a firm-offer round.
   rfpEventStore.reset();
   rfpOfferRoundStore.reset();
@@ -854,6 +860,8 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
       'planningGroup',
       // BL-235 — a promotion for a SKU is PTI's planning input.
       'promotion',
+      // BL-482d — PTI's max stock is the Material Planning team's; no supplier is its owner.
+      'ptiMaxStock',
       'purchaseRequisition',
       // Material G1 — the qualification lists are PTI's; no supplier is their owner.
       'qualificationRule',
@@ -1202,5 +1210,15 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
     });
     expect(socRes.status, socRes.reason).toBe('done');
     expect(safetyOrderChoiceStore.all().map((r) => r.value)).toEqual([0]);
+
+    // BL-482d — Material Planning (planning) can still set PTI's max stock.
+    const pmRes = await svc.dispatch(buyerSeat('planning'), {
+      transitionId: 't_ptimaxstock_set',
+      entity: 'ptiMaxStock',
+      entityId: 'PK-PETB-8801',
+      payload: { quantity: 5_000, startDate: '2026-08-31', reason: 'Owner-less gate probe' }
+    });
+    expect(pmRes.status, pmRes.reason).toBe('done');
+    expect(ptiMaxStockStore.forMaterial('PK-PETB-8801').map((r) => r.quantity)).toEqual([5_000]);
   });
 });

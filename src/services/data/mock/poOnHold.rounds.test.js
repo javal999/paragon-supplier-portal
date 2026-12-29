@@ -29,6 +29,7 @@ import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { consumptionStore } from './stores/consumptionStore';
 import { maxStockStore } from '../../transitions/maxStock';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { openSupplyIndex } from '../../transitions/supplyBelowDemandRules';
 import {
   planExecution,
@@ -67,6 +68,16 @@ const suggest = (p, option) =>
     payload: { ...p, option }
   });
 /** @param {string} param @param {{supplierId: string; materialCode: string}} p @param {number} value */
+// BL-482d (CLO-8 BR-03) — PTI's max stock per material, entered by the planner.
+/** @param {{ materialCode: string }} p @param {number} quantity */
+const setPtiMax = (p, quantity) =>
+  svc.dispatch(planner, {
+    transitionId: 't_ptimaxstock_set',
+    entity: 'ptiMaxStock',
+    entityId: p.materialCode,
+    payload: { quantity, startDate: '2026-08-31', reason: 'FG cap test' }
+  });
+/** @param {string} param @param {{ supplierId: string; materialCode: string }} p @param {number | boolean | null} value */
 const setParam = (param, p, value) =>
   svc.dispatch(planner, {
     transitionId: 't_osipparam_set',
@@ -127,7 +138,7 @@ async function fgRoundOne(cap) {
   });
   const probe = await live(SMALL);
   const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
-  await setParam('maxPti', SMALL, cap - base);
+  await setPtiMax(SMALL, cap - base);
   expect((await suggest(SMALL, 'fg')).status).not.toBe('failed');
   await setParam('grace', SMALL, 0);
   const r = await live(SMALL);
@@ -146,6 +157,7 @@ beforeEach(() => {
   osipParamStore.reset();
   consumptionStore.reset();
   maxStockStore.reset();
+  ptiMaxStockStore.reset();
   commandAuditSink.clear();
   sdcClock.reset();
 });
@@ -313,7 +325,7 @@ describe('FG [Proposed]: what an earlier round absorbed counts against the cap',
 
   it('a cap raised between rounds opens only the extra room', async () => {
     const base = await fgRoundOne(120);
-    await setParam('maxPti', SMALL, 200 - base); // the cap is 200 now: 80 more than round 1 took
+    await setPtiMax(SMALL, 200 - base); // the cap is 200 now: 80 more than round 1 took
     expect((await live(SMALL))?.cap).toBe(80);
     expect((await suggest(SMALL, 'fg')).status).not.toBe('failed');
     const r2 = await live(SMALL);

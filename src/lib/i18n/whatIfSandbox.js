@@ -136,6 +136,7 @@ export const whatIfSandboxEn = {
   'whatIf.opt.lastWeek': 'Last week of the horizon',
   'whatIf.opt.firstOutside': 'First week outside the horizon',
   'whatIf.opt.salesOrderQty4w': 'Sales-order quantity, last 4 weeks',
+  'whatIf.opt.ropPlusMinDelivery': 'ROP Fisik + 1 minimum delivery, rounded up',
   'whatIf.opt.deck': 'Deck (PPT 11)',
   'whatIf.opt.sheet': 'Sheet (XLS)',
   'whatIf.opt.ltp13w': 'LTP, next 13 weeks',
@@ -183,6 +184,7 @@ export const whatIfSandboxEn = {
   'whatIf.bar.see': 'See all results',
   'whatIf.weekShift': '{{from}} → {{to}}',
   'whatIf.maxOverride': 'typed',
+  'whatIf.maxCalculated': 'Calculated, not yet set',
   'whatIf.flag.LEAD_TIME_BEYOND_HORIZON':
     'The lead time is longer than the horizon: no demand anticipation.',
   'whatIf.flag.NO_TRIGGER':
@@ -355,6 +357,7 @@ export const whatIfSandboxId = {
   'whatIf.opt.lastWeek': 'Minggu terakhir horizon',
   'whatIf.opt.firstOutside': 'Minggu pertama di luar horizon',
   'whatIf.opt.salesOrderQty4w': 'Kuantitas pesanan penjualan, 4 minggu terakhir',
+  'whatIf.opt.ropPlusMinDelivery': 'ROP Fisik + 1 minimum delivery, dibulatkan ke atas',
   'whatIf.opt.deck': 'Deck (PPT 11)',
   'whatIf.opt.sheet': 'Sheet (XLS)',
   'whatIf.opt.ltp13w': 'LTP, 13 minggu ke depan',
@@ -401,6 +404,7 @@ export const whatIfSandboxId = {
   'whatIf.bar.see': 'Lihat semua hasil',
   'whatIf.weekShift': '{{from}} → {{to}}',
   'whatIf.maxOverride': 'diketik',
+  'whatIf.maxCalculated': 'Dihitung, belum ditetapkan',
   'whatIf.flag.LEAD_TIME_BEYOND_HORIZON':
     'Lead time lebih panjang dari horizon: tidak ada demand anticipation.',
   'whatIf.flag.NO_TRIGGER':

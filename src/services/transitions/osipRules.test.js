@@ -229,7 +229,7 @@ describe('OSIP_RULES and stamp', () => {
       fisikSafety: 'deck',
       fisikDemandIncludesLtp: true,
       fixedSafetyDays: 1,
-      maxRule: 'deck',
+      maxRule: 'ropPlusMinDelivery',
       replenishmentCycleDays: { import: 7, jabodetabek: 1, outsideJabodetabek: 2 },
       cvThreshold: 0.5,
       cvBucket: 'month',
@@ -452,10 +452,24 @@ describe('ropFisik by level', () => {
 });
 
 describe('maxStock switches', () => {
-  it('deck: local ceiling to koli, import ceiling to MOQ', () => {
+  it('default (CLO-8 BR-03): ROP + 1 minimum delivery, rounded up as today (local koli, import MOQ)', () => {
+    expect(
+      maxStock({ rop: 1050, area: 'jabodetabek', koli: 100, moq: 1000, minDelivery: 500 })
+    ).toBe(1600); // CEILING(1550, 100)
+    expect(maxStock({ rop: 1050, area: 'import', koli: 100, moq: 1000, minDelivery: 500 })).toBe(
+      2000
+    ); // CEILING(1550, 1000)
+    // With no minimum delivery it is the ROP alone, rounded as today.
     expect(maxStock({ rop: 1050, area: 'jabodetabek', koli: 100, moq: 1000 })).toBe(1100);
-    expect(maxStock({ rop: 1050, area: 'outsideJabodetabek', koli: 100, moq: 1000 })).toBe(1100);
-    expect(maxStock({ rop: 1050, area: 'import', koli: 100, moq: 1000 })).toBe(2000);
+  });
+
+  it('deck switch: local ceiling to koli, import ceiling to MOQ', () => {
+    const deck = rulesWith({ maxRule: 'deck' });
+    expect(maxStock({ rop: 1050, area: 'jabodetabek', koli: 100, moq: 1000 }, deck)).toBe(1100);
+    expect(maxStock({ rop: 1050, area: 'outsideJabodetabek', koli: 100, moq: 1000 }, deck)).toBe(
+      1100
+    );
+    expect(maxStock({ rop: 1050, area: 'import', koli: 100, moq: 1000 }, deck)).toBe(2000);
   });
 
   it('sheetGuidance: ROP + cycle stock', () => {

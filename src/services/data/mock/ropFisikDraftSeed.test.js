@@ -24,7 +24,7 @@ describe('BL-199 — the startup ROP Fisik draft is grown, not written', () => {
     expect(callOffStore.all().some((c) => c.origin === 'ropFisik')).toBe(false);
   });
 
-  it('drafts the minimum delivery for RM-STEAR-7300, stamped by the trigger, Above Max', () => {
+  it('drafts the minimum delivery for RM-STEAR-7300, stamped by the trigger, not Above Max', () => {
     const out = seedRopFisikDraft();
     expect(out.status).toBe('seeded');
     const d = /** @type {import('../types').CallOff} */ (
@@ -37,7 +37,10 @@ describe('BL-199 — the startup ROP Fisik draft is grown, not written', () => {
     expect(f.soh).toBe(900);
     expect(f.quantity).toBe(d.quantity);
     expect(f.minDelivery).toBe(d.quantity);
-    expect(f.flags).toContain('ABOVE_MAX');
+    // BL-482d (CLO-8 BR-03): the calculated max stock is 2,800 (1,400 + 1,400),
+    // so 900 + 1,400 fits and the draft is no longer Above Max.
+    expect(f.max).toBe(2800);
+    expect(f.flags).not.toContain('ABOVE_MAX');
     expect(f.flags).not.toContain('BELOW_MIN_DELIVERY');
   });
 

@@ -110,6 +110,10 @@ export const RopRuleSwitches = ({ value, onChange }) => {
             id="sst-rop-maxRule"
             testId="sst-rop-switch-maxRule"
             options={[
+              {
+                value: 'ropPlusMinDelivery',
+                label: t('sst.rop.rules.maxRule.ropPlusMinDelivery')
+              },
               { value: 'deck', label: t('sst.rop.rules.maxRule.deck') },
               { value: 'sheetGuidance', label: t('sst.rop.rules.maxRule.sheetGuidance') }
             ]}
@@ -328,10 +332,20 @@ const LevelControl = ({ materialCode, current }) => {
 
 /**
  * BL-196 / BL-198 — the material's level, NPD tag and every ROP per supplier,
- * in the detail panel.
- * @type {React.FC<{ materialCode: string; uom: Uom; osip: MaterialOsipInputs; rop: MaterialRopInputs; figures: readonly OsipRopFigures[]; npdRule: NpdRule }>}
+ * in the detail panel. BL-482d: Max is PTI's max stock of the material, one
+ * value shown on every supplier row (entered, else calculated and marked).
+ * @type {React.FC<{ materialCode: string; uom: Uom; osip: MaterialOsipInputs; rop: MaterialRopInputs; figures: readonly OsipRopFigures[]; npdRule: NpdRule; ptiMaxValue: number | null; ptiMaxSource: 'entered' | 'calculated' }>}
  */
-export const RopDetail = ({ materialCode, uom, osip, rop, figures, npdRule }) => {
+export const RopDetail = ({
+  materialCode,
+  uom,
+  osip,
+  rop,
+  figures,
+  npdRule,
+  ptiMaxValue,
+  ptiMaxSource
+}) => {
   const { t } = useTranslation();
   const availability = useVerbAvailability('osiplevel:set');
   const tag = rop.npd[npdRule];
@@ -443,7 +457,19 @@ export const RopDetail = ({ materialCode, uom, osip, rop, figures, npdRule }) =>
                     <FigureText fig={f.ropFisik} uom={uom} testId={`${id}-ropFisik`} />
                   </td>
                   <td className="py-1 pr-4">
-                    <FigureText fig={f.max} uom={uom} testId={`${id}-max`} />
+                    <FigureText
+                      fig={{
+                        value: ptiMaxValue,
+                        unavailable: ptiMaxValue === null ? 'NO_FISIK_SAFETY' : null
+                      }}
+                      uom={uom}
+                      testId={`${id}-max`}
+                    />
+                    {ptiMaxValue !== null && ptiMaxSource === 'calculated' ? (
+                      <span className="block text-xs text-text-tertiary">
+                        {t('sst.ptiMax.calculated')}
+                      </span>
+                    ) : null}
                   </td>
                   {SUPPLIER_ROP_KEYS.map((k) => (
                     <td key={k} className="py-1 pr-4">
