@@ -13,6 +13,7 @@ import { withOpenSupply } from '../../transitions/supplyBelowDemandRules';
 import { allDemandAnticipation } from './demandAnticipationReadModel';
 import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { goodsReceiptStore } from './stores/goodsReceiptStore';
 
 /**
  * The demand anticipation rows with open supply, the gap and its proposal per week.
@@ -22,6 +23,7 @@ import { purchaseOrderStore } from './stores/purchaseOrderStore';
 export function allDemandAnticipationWithSupply(nowIso = sdcClock.now()) {
   return withOpenSupply(allDemandAnticipation(nowIso), {
     pos: purchaseOrderStore.all(),
-    callOffs: callOffStore.all()
+    callOffs: callOffStore.all(),
+    receipts: goodsReceiptStore.all()
   });
 }

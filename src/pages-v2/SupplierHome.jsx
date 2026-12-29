@@ -47,8 +47,13 @@ import { responseDeadline } from '@services/data/poResponseProjection';
 import { effectiveDeadline } from '@services/transitions/rfxRules';
 import { awaitsSupplierAnswer } from '@services/transitions/fulfilmentRules';
 import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
+import {
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished
+} from '@services/transitions/poDeliveryRoute';
 import { useCallOffViews } from './callOffs/callOffDisplay';
-import { planStatus } from '@services/transitions/capacityRules';
+import { isCapacityConfirmationDue, planStatus } from '@services/transitions/capacityRules';
 import { positionRisk, stockFreshness } from '@services/transitions/inventoryRules';
 import { deadlineState } from '@services/transitions/forecastRules';
 import { forecastNow } from './forecasts/forecastDisplay';
@@ -116,6 +121,18 @@ const SupplierHome = () => {
         (po) => po.status === POStatus.SENT || po.status === POStatus.ACKNOWLEDGED
       );
       const readyToShip = poItems.filter((po) => po.status === POStatus.CONFIRMED);
+      const asnItems = asns.data?.items ?? [];
+      const callOffItems = callOffs.views.map((v) => v.callOff);
+      const receiptItems = receipts.data?.items ?? [];
+      // BL-475 — the Create ASN task counts only single-route POs that can still
+      // create their one ASN; a callOffs PO is a Go to call-offs task.
+      const singleReadyToShip = readyToShip.filter(
+        (po) =>
+          poRoute(po, callOffItems) === 'single' &&
+          !singleDeliveryFinished(po, callOffItems, receiptItems) &&
+          !singleDeliveryActiveAsn(po, callOffItems, asnItems, receiptItems)
+      );
+      const callOffsToShip = readyToShip.filter((po) => poRoute(po, callOffItems) === 'callOffs');
       const noNotice = poItems.filter(
         (po) =>
           (po.status === POStatus.CONFIRMED || po.status === POStatus.PARTIALLY_DELIVERED) &&
@@ -149,7 +166,6 @@ const SupplierHome = () => {
       const unpaid = (invoices.data?.items ?? []).filter(
         (i) => i.status !== 'Payment Released' && i.status !== 'Remittance Received'
       );
-      const asnItems = asns.data?.items ?? [];
       // REQ-E07-06 — receipts that differ from what was shipped (or had quantity
       // rejected) and still wait for this supplier's answer. Derived at read time.
       const toAnswer = (receipts.data?.items ?? []).filter((gr) =>
@@ -186,9 +202,7 @@ const SupplierHome = () => {
         weekly !== null && (weekly.reminder !== null || stalePositions.length > 0);
       const weeklyMissing = weeklyShown ? weekly.status.missing : [];
       const weeklyText = weekly ? weeklyStatusText(weekly.status, positions, inventoryNow()) : null;
-      const capacityDue = (capacity.data?.items ?? []).filter(
-        (p) => planStatus(p) === 'notStarted' || planStatus(p) === 'outdated'
-      );
+      const capacityDue = (capacity.data?.items ?? []).filter(isCapacityConfirmationDue);
       // UCX-P1 / UCX-F23 — "Confirm capacity" opens the group that is Not
       // started, not the first group on the page. The shared value is the
       // fallback when every due plan is merely outdated.
@@ -482,10 +496,28 @@ const SupplierHome = () => {
           act: 'asn:create',
           lane: 'orders',
           label: t('hub.home.task.sup.createAsn'),
-          count: readyToShip.length,
-          deadlines: readyToShip.map((po) => po.confirmedDeliveryDate || po.requestedDeliveryDate),
-          stock: coverOf(poMaterials(readyToShip)),
+          count: singleReadyToShip.length,
+          deadlines: singleReadyToShip.map(
+            (po) => po.confirmedDeliveryDate || po.requestedDeliveryDate
+          ),
+          stock: coverOf(poMaterials(singleReadyToShip)),
           to: deepLink('/supplier/shipments', { tab: 'create' })
+        },
+        {
+          // BL-475 — a confirmed callOffs PO: the supplier ships from its call-offs.
+          id: 'go-to-calloffs',
+          lane: 'orders',
+          label: t('hub.home.task.sup.goToCallOffs'),
+          count: callOffsToShip.length,
+          deadlines: callOffsToShip.map(
+            (po) => po.confirmedDeliveryDate || po.requestedDeliveryDate
+          ),
+          stock: coverOf(poMaterials(callOffsToShip)),
+          to: oneRecordOrFiltered(
+            callOffsToShip,
+            (po) => deepLink('/supplier/call-offs', { po: po.id }),
+            () => '/supplier/call-offs'
+          )
         },
         {
           id: 'receipt-discrepancies',

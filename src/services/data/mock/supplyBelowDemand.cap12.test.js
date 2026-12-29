@@ -48,6 +48,9 @@ beforeEach(() => {
   sdcClock.reset();
   callOffStore.reset();
   purchaseOrderStore.reset();
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; this spec
+  // probes the CAP-12 draft/release rule on its balance, so it stands mrp here.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
   demandAnticipationStore.reset();
   forecastVersionStore.reset();
 });

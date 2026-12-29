@@ -33,8 +33,8 @@ const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) =>
   }
   const trimmed = text.trim();
   const busy = approve.isPending || refuse.isPending;
-  /** @param {string} titleKey */
-  const outcome = (titleKey) => ({
+  /** @param {string} title */
+  const outcome = (title) => ({
     /** @param {{ status: string; reason?: string }} result */
     onSuccess: (result) => {
       if (result.status === 'failed') {
@@ -47,7 +47,7 @@ const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) =>
       }
       toast({
         variant: 'success',
-        title: t(titleKey, { poNumber, material: lineMaterial })
+        title
       });
       setText('');
     },
@@ -67,7 +67,10 @@ const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) =>
           variant="outline"
           disabled={busy || trimmed.length < LINE_REJECTION_REASON_MIN}
           onClick={() =>
-            approve.mutate({ poId, lineId, reason: trimmed }, outcome('oc.toast.lineClosed.title'))
+            approve.mutate(
+              { poId, lineId, reason: trimmed },
+              outcome(t('oc.toast.lineClosed.title', { poNumber, material: lineMaterial }))
+            )
           }
         >
           {t('oc.lineDecision.approve')}
@@ -76,7 +79,10 @@ const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) =>
           variant="secondary"
           disabled={busy || trimmed.length === 0}
           onClick={() =>
-            refuse.mutate({ poId, lineId, comment: trimmed }, outcome('oc.toast.lineRefused.title'))
+            refuse.mutate(
+              { poId, lineId, comment: trimmed },
+              outcome(t('oc.toast.lineRefused.title', { poNumber, material: lineMaterial }))
+            )
           }
         >
           {t('oc.lineDecision.refuse')}

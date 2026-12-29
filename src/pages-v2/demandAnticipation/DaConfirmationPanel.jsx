@@ -16,7 +16,7 @@ import { isoWeek } from '@services/engine/dates';
 import { daConfirmationRefusal, daStockCutoffAt } from '@services/transitions/daConfirmationRules';
 import { updateCycleSettings } from '@services/transitions/inventoryConfig';
 import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
-import { planStatus } from '@services/transitions/capacityRules';
+import { isCapacityConfirmationDue } from '@services/transitions/capacityRules';
 import { responseDeadline, isAwaitingResponse } from '@services/data/poResponseProjection';
 import {
   useASNs,
@@ -162,9 +162,7 @@ const DaConfirmationPanel = ({ rows, positions, supplierId, nowIso }) => {
     (po) => po.supplierId === supplierId && isAwaitingResponse(po)
   );
   const groups = (capacity.data?.items ?? []).filter((g) => g.supplierId === supplierId);
-  const groupsDue = groups.filter(
-    (g) => planStatus(g) === 'notStarted' || planStatus(g) === 'outdated'
-  );
+  const groupsDue = groups.filter(isCapacityConfirmationDue);
   /** @param {PurchaseOrder} po */
   const poDue = (po) => formatDateTime(responseDeadline(po));
   const foresight = foresightPublishedInWeek(

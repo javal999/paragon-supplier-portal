@@ -1,6 +1,7 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
 import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import { poRoute } from '@services/transitions/poDeliveryRoute';
 import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
@@ -26,6 +27,7 @@ const WizardSelectStep = ({
   callOffs
 }) => {
   const { t } = useTranslation();
+  const callOffRequired = selectedPO ? poRoute(selectedPO, callOffs) === 'callOffs' : false;
   return (
     <div className="flex flex-col gap-3">
       {shippablePos.length === 0 ? (
@@ -58,7 +60,9 @@ const WizardSelectStep = ({
             onChange={(e) => updateForm({ callOffId: e.target.value, callOffFinal: false })}
             className="w-full px-3 py-2 text-sm text-text-primary bg-white border border-border-input rounded-md focus:outline-none focus:border-action"
           >
-            <option value="">{t('co.asn.noCallOff')}</option>
+            <option value="" disabled={callOffRequired}>
+              {t('co.asn.noCallOff')}
+            </option>
             {callOffs
               .filter(
                 (c) =>
@@ -71,6 +75,11 @@ const WizardSelectStep = ({
               ))}
           </select>
           <p className="mt-1 text-xs text-text-tertiary">{t('co.asn.callOffHint')}</p>
+          {callOffRequired ? (
+            <p className="mt-1 text-xs text-warning-hover" data-testid="asn-calloff-required">
+              {t('co.asn.callOffRequired')}
+            </p>
+          ) : null}
           {form.callOffId ? (
             <CallOffFinalToggle
               id="asn-wizard-calloff-final"

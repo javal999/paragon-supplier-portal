@@ -100,19 +100,33 @@ describe('BL-140 · a standalone ASN on the value-limit line is refused by name'
     expect(asnStore.all().filter((a) => a.poReference === PO_NUMBER)).toHaveLength(0);
   });
 
-  it('fires on submit: a draft created without a call-off cannot be submitted', async () => {
-    // The row action drafts an ASN with no lines; the supplier then enters one.
-    const created = await createAsn({});
-    expect(created.status).toBe('done');
-    const res = await submitAsn(
-      /** @type {NonNullable<typeof created.entityId>} */ (created.entityId),
-      { lines: lines(10) }
-    );
+  it('fires on submit: a draft without a call-off cannot be submitted', async () => {
+    // BL-475 — a callOffs PO can no longer be drafted without a call-off; a
+    // legacy draft (already on record) still meets the value-limit rule at submit.
+    asnStore.add({
+      asnNumber: 'ASN-LEGACY-BL140',
+      supplierId: 'sup-003',
+      poReference: PO_NUMBER,
+      status: 'Draft',
+      carrier: 'Sample Courier',
+      trackingNumber: 'B 1 XY',
+      eta: callOff().needDate,
+      shipDate: callOff().needDate,
+      details: {
+        originCity: 'Bekasi, ID',
+        destinationWarehouse: 'NDC Jatake 6, Tangerang',
+        totalCartons: 0,
+        grossWeightKg: 0,
+        temperatureRequirement: 'Ambient'
+      },
+      lineItems: []
+    });
+    const res = await submitAsn('ASN-LEGACY-BL140', { lines: lines(10) });
     expect(res.status).toBe('failed');
     expect(res.reason).toMatch(
       /POLICY_REJECTED:asn_lines_within_open:VALUE_LIMIT_CALL_OFF_REQUIRED:/
     );
-    expect(stored(created.entityId).status).toBe('Draft');
+    expect(stored('ASN-LEGACY-BL140').status).toBe('Draft');
   });
 });
 
@@ -156,11 +170,12 @@ describe('BL-140 · raised against the released call-off, the ASN is accepted', 
 
 describe('BL-140 · the quantity-line behaviour is unchanged (known-good controls)', () => {
   it('a standalone ASN on a PO line that carries a quantity is still accepted', async () => {
+    // BL-475 — PO-2026-00127 is a one-delivery PO (capex), so a standalone ASN is allowed.
     const res = await svc.dispatch(sup007, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
       payload: {
-        poReference: 'PO-2025-00107',
+        poReference: 'PO-2026-00127',
         shipDate: callOff().needDate,
         lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 1000, batchNumber: 'LOT-1' }]
       }
@@ -174,7 +189,7 @@ describe('BL-140 · the quantity-line behaviour is unchanged (known-good control
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
       payload: {
-        poReference: 'PO-2025-00107',
+        poReference: 'PO-2026-00127',
         shipDate: callOff().needDate,
         lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 300_000, batchNumber: 'LOT-1' }]
       }

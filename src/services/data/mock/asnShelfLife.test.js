@@ -72,6 +72,7 @@ const createAsn = (expiryDate) =>
     entity: 'advanceShipNotice',
     payload: {
       poReference: PO,
+      callOffId: 'co-0006',
       lines: [
         {
           materialCode: MAT,

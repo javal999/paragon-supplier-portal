@@ -293,6 +293,8 @@ describe('BL-51 · the ASN names its 3PL through the ASN verbs', () => {
       entity: 'advanceShipNotice',
       payload: {
         poReference: 'PO-2025-00108',
+        // BL-475 — directMaterial PO, on the call-off route: name a confirmed call-off.
+        callOffId: 'co-0013',
         carrier: 'Sample Carrier (illustrative)',
         threePlId,
         trackingNumber: 'SMPL-1',

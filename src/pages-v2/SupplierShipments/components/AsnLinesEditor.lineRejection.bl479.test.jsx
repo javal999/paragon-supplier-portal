@@ -141,6 +141,8 @@ describe('BL-479 · ASN form — a line that is not open', () => {
         pendingPOs={[po]}
         create={/** @type {any} */ ({ kind: 'held' })}
         onCreateAsnForPO={() => {}}
+        onGoToCallOffs={() => {}}
+        callOffs={[]}
       />
     );
     expect(pending.container).toHaveTextContent('PET Bottle 100ml Clear — Emina Series');

@@ -516,14 +516,12 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
     ).toMatch(/ALREADY_DISPATCHED/);
   });
 
-  it('a PO-level ASN (no call-off named) keeps its existing behaviour', async () => {
+  it('BL-475 — a PO-level ASN (no call-off named) is refused on a callOffs PO', async () => {
+    // PREMISE CHANGED BY BL-475 (OAG-1 BR-05): PO-2025-00107 is an mrp PO, and
+    // a callOffs PO takes an ASN only from a confirmed call-off.
     const res = await createAsn({});
-    expect(res.status).toBe('done');
-    expect(
-      /** @type {import('../types').ASN} */ (
-        asnStore.get(/** @type {NonNullable<typeof res.entityId>} */ (res.entityId))
-      ).callOffId
-    ).toBeUndefined();
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/CALL_OFF_REQUIRED/);
   });
 });
 

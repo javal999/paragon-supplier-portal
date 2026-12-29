@@ -14,7 +14,7 @@
 // so it is called off anyway, flagged ABOVE_MAX [Owner, 2026-10-28, BL-230].
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService, applyPtiStockRefresh } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { callOffStore } from './stores/callOffStore';
@@ -49,6 +49,12 @@ const sup002 = {
   businessRoles: PERSONA_SYSTEM_ROLES.supplier,
   actor: NO_PERSON
 };
+
+beforeEach(() => {
+  // BL-475 — the sample PO-2025-00116 is a one-delivery PO with a receipt; this
+  // spec walks the call-off trigger on it, so it stands as an mrp call-offs PO.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+});
 
 afterEach(() => {
   callOffStore.reset();

@@ -229,6 +229,17 @@ export function planStatus(plan) {
   return 'confirmed';
 }
 
+/**
+ * BL-488 — a capacity group that still waits for the supplier's answer:
+ * Not started (never submitted) or Update needed (out of date with the
+ * current horizon). A group with the status Gap was already answered, so it
+ * does not wait. The one rule Supplier home and the weekly page both count.
+ * @param {CapacityPlan} plan
+ * @returns {boolean}
+ */
+export const isCapacityConfirmationDue = (plan) =>
+  planStatus(plan) === 'notStarted' || planStatus(plan) === 'outdated';
+
 /** @type {Record<CapacityConfirmationStatus, number>} */
 const STATUS_RANK = { gap: 0, notStarted: 1, outdated: 2, confirmed: 3 };
 

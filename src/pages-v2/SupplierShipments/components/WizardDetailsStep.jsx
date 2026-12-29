@@ -4,19 +4,20 @@ import { useTranslation } from 'react-i18next';
 import FormSection from '@components/ui-v2/FormSection';
 /** @import { AvailableBatch } from '@services/transitions/fulfilmentRules' */
 /** @import { AsnLinesRead, LineEntry, OpenLine } from '../../shipments/asnLines' */
-/** @import { CallOff } from '@services/data/types' */
+/** @import { CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { AsnForm } from '../const' */
 import CarrierPicker from '../../shipments/CarrierPicker';
 import { inputClass, labelClass } from '../const';
 import { missingDeliveryFields } from '../utils';
 import AsnLinesEditor from './AsnLinesEditor';
+import SingleDeliveryShortfallNotice from './SingleDeliveryShortfallNotice';
 
 /**
  * Wizard step 2 — logistics (carrier, tracking, ship date, ETA), the shipped
  * lines through the shared line editor, packaging, and documents and notes.
  * BL-474 — the hub assigns the sequence at submit, so the form shows only
  * "Assigned when you submit", never a sequence input or a list of numbers in use.
- * @type {React.FC<{ form: AsnForm; updateForm: (patch: Partial<AsnForm>) => void; onLineChange: (materialCode: string, patch: Partial<LineEntry>) => void; wizardOpenLines: readonly OpenLine[]; wizardRead: AsnLinesRead; declaredBatches: Readonly<Record<string, readonly AvailableBatch[]>>; callOff?: Pick<CallOff, 'materialCode' | 'quantity'> }>}
+ * @type {React.FC<{ form: AsnForm; updateForm: (patch: Partial<AsnForm>) => void; onLineChange: (materialCode: string, patch: Partial<LineEntry>) => void; wizardOpenLines: readonly OpenLine[]; wizardRead: AsnLinesRead; declaredBatches: Readonly<Record<string, readonly AvailableBatch[]>>; callOff?: Pick<CallOff, 'materialCode' | 'quantity'>; selectedPO?: PurchaseOrder; callOffs?: readonly CallOff[] }>}
  */
 const WizardDetailsStep = ({
   form,
@@ -25,7 +26,9 @@ const WizardDetailsStep = ({
   wizardOpenLines,
   wizardRead,
   declaredBatches,
-  callOff
+  callOff,
+  selectedPO,
+  callOffs = []
 }) => {
   const { t } = useTranslation();
   // UCX-P3 (BL-364) / UCX-F8, UCX-F32 — ONE list and ONE message: logistics,
@@ -168,6 +171,7 @@ const WizardDetailsStep = ({
           onReasonChange={(v) => updateForm({ overShipReason: v })}
           callOff={callOff}
         />
+        <SingleDeliveryShortfallNotice po={selectedPO} callOffs={callOffs} read={wizardRead} />
       </FormSection>
 
       <FormSection

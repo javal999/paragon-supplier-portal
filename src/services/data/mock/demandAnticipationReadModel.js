@@ -63,6 +63,7 @@ import { daCauses, daMoved } from '../../transitions/daCauseRules';
 import { consumptionStore } from './stores/consumptionStore';
 import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { allCommitmentLines } from './forecastReadModel';
 import { engineDataset } from './fixtures/engineDataset';
 import { ptiStockStore } from './stores/ptiStockStore';
@@ -72,7 +73,7 @@ import { standingAgreements } from '../../transitions/daAgreementRules';
 import { osipSafetySizes } from './osipSafetyReadModel';
 /** @import { SupplierDaRowCore } from '../../transitions/supplierDaView' */
 import { supplierDaRows } from '../../transitions/supplierDaView';
-import { daConfirmationDueAt } from '../../transitions/daConfirmationRules';
+import { daConfirmationDueAt, daDeadlinePublication } from '../../transitions/daConfirmationRules';
 /** @import { DaConfirmationView } from './daConfirmationReadModel' */
 import { daConfirmationView } from './daConfirmationReadModel';
 import { hubWorkingCalendar } from '../../transitions/workingCalendarStore';
@@ -191,6 +192,7 @@ function pairInputs(publications, nowIso, agreed) {
   const planningWeek = hubWeeks(nowIso, 1)[0];
   const pos = purchaseOrderStore.all();
   const callOffs = callOffStore.all();
+  const receipts = goodsReceiptStore.all();
   const supply = openSupplyIndex(callOffs);
   const sizes = osipSafetySizes(nowIso);
   const lines = allCommitmentLines(null);
@@ -230,7 +232,7 @@ function pairInputs(publications, nowIso, agreed) {
         leadTimeWeeks,
         mpq: src ? src[DEMAND_ANTICIPATION_RULES.mpqField] : 0,
         soh: p.soh,
-        ospoOpen: blanketBalances(pos, callOffs, p.supplierId, p.materialCode).reduce(
+        ospoOpen: blanketBalances(pos, callOffs, p.supplierId, p.materialCode, receipts).reduce(
           (n, l) => n + l.balance,
           0
         ),
@@ -456,7 +458,14 @@ export function demandAnticipationUnabsorbed(nowIso = sdcClock.now()) {
  */
 export function supplierDemandAnticipation() {
   const calendar = hubWorkingCalendar();
-  return supplierDaRows(demandAnticipationStore.all()).map((r) => {
+  const publications = demandAnticipationStore.all();
+  const rows = supplierDaRows(publications);
+  if (rows.length === 0) return [];
+  // BL-483 — the one deadline: the first publication of a weekly plan sets it.
+  const deadline = daDeadlinePublication(publications, sdcClock.now(), calendar);
+  if (deadline === null) return [];
+  const dueAt = daConfirmationDueAt(deadline.publishedAt, calendar);
+  return rows.map((r) => {
     const entry = materialEntry(r.materialCode);
     return {
       ...r,
@@ -466,7 +475,7 @@ export function supplierDemandAnticipation() {
       // PSC-1 — the confirmation is per supplier × week (BR-10).
       confirmation: {
         ...daConfirmationView(r.supplierId, r.planningWeek),
-        dueAt: daConfirmationDueAt(r.publishedAt, calendar),
+        dueAt,
         publishedAt: r.publishedAt
       }
     };

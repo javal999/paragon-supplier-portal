@@ -9,7 +9,7 @@
 // cycle f, and with it the need date, is missing.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mockSuppliers } from '@data/mockSuppliers';
 import { NO_PERSON } from '@context/noPerson';
 import { MockCommandService, applyPtiStockRefresh } from './MockCommandService';
@@ -131,6 +131,12 @@ const oneDatedOneNot = async (balance) => {
   closePo('PO-2026-01933');
   dropCountry('sup-003');
 };
+
+beforeEach(() => {
+  // BL-475 — the sample PO-2025-00116 is a one-delivery PO with a receipt; this
+  // spec walks the call-off trigger on it, so it stands as an mrp call-offs PO.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+});
 
 afterEach(() => {
   for (const undo of restore) undo();

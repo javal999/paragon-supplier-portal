@@ -142,7 +142,7 @@ describe('BL-474 — a new ASN shows the hub-assigned notice, not a prefilled fi
   it('opens step 2 with no sequence input and says "Assigned when you submit"', async () => {
     renderWithProviders(<SupplierShipments />, {
       identity: SUPPLIER,
-      route: '/supplier/shipments?tab=create&po=po-007'
+      route: '/supplier/shipments?tab=create&po=po-007&callOff=co-0006'
     });
     const card = await screen.findByRole('button', { name: /PO-2025-00107/ });
     expect(card).toHaveAttribute('aria-pressed', 'true');
