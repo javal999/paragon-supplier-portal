@@ -2,11 +2,11 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '@hooks/useToast';
 import { useRefusalText } from '@hooks/useRefusalText';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
-/** @import { ASN, CallOff } from '@services/data/types' */
+/** @import { CallOff } from '@services/data/types' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 /** @import { useAdvanceShipNoticeCreate } from '@services/query/commandHooks' */
 import { useCallOffCommand } from '@services/query/commandHooks';
-import { markShippedDraft, nextFreeSequence } from '@services/transitions/shipmentNotice';
+import { markShippedDraft } from '@services/transitions/shipmentNotice';
 import { numberOf } from '../../callOffs/callOffDisplay';
 /** @import { EMPTY } from '../const' */
 
@@ -25,11 +25,11 @@ import { numberOf } from '../../callOffs/callOffDisplay';
 
 /**
  * The mark-as-shipped act and whether either of its two commands is in flight.
+ * BL-474 — the draft carries no sequence; the hub assigns it at submit.
  * @param {object} args
- * @param {readonly ASN[]} args.asns  The supplier's ASNs, for the next free sequence.
  * @param {ReturnType<typeof useAdvanceShipNoticeCreate>} args.createAsnMutation  The page's own create mutation.
  */
-export function useMarkShipped({ asns, createAsnMutation }) {
+export function useMarkShipped({ createAsnMutation }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const refusalText = useRefusalText();
@@ -73,7 +73,6 @@ export function useMarkShipped({ asns, createAsnMutation }) {
       const draft = await createAsnMutation.mutateAsync(
         markShippedDraft({
           callOff: c,
-          sequence: nextFreeSequence(asns),
           shippedDate,
           expectedArrival,
           quantity

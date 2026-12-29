@@ -48,11 +48,10 @@ export function useAsnWizard({
    * Open the wizard on an existing draft ASN, at the delivery-details step.
    * @param {ASN} asn
    * @param {PurchaseOrder | undefined} po
-   * @param {string} [sequence]  The prefilled next free number, when the draft holds none.
    */
-  const startFromDraft = (asn, po, sequence) => {
+  const startFromDraft = (asn, po) => {
     setDraftAsn(asn.asnNumber);
-    setForm({ ...newAsnForm(), ...draftForm(asn, po, sequence) });
+    setForm({ ...newAsnForm(), ...draftForm(asn, po) });
     setStep(1);
   };
 
@@ -94,8 +93,8 @@ export function useAsnWizard({
       trackingNumber: form.trackingNumber,
       eta: form.eta,
       shipDate: form.shipDate,
-      // AIB-1 BR-03 / BR-04 (BL-348) — the sequence and the Surat Jalan.
-      sequence: form.sequence.trim(),
+      // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the
+      // sequence when the ASN is submitted (or an exception is requested).
       externalId: form.externalId.trim()
     };
     try {

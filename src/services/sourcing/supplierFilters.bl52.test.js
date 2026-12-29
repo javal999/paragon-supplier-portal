@@ -87,11 +87,23 @@ describe('BL-52 · certificate validity, through the existing projection', () =>
 });
 
 describe('BL-52 · performance band, from the calculated grade', () => {
-  it('each band has a named member: A sup-016 · B sup-019 · C sup-020 · D sup-001 · No history sup-006', () => {
-    expect(bandIds('A')).toEqual(['sup-016']);
-    expect(bandIds('B')).toContain('sup-019');
-    expect(bandIds('C')).toContain('sup-020');
-    expect(bandIds('D')).toContain('sup-001');
+  it('each band reads the calculated grade after BL-477: A sup-016 and sup-019 · C sup-003 · D sup-002 · No history sup-006 (no B in this sample)', () => {
+    // BL-477 moved CFOT to the supplier's confirmation against the requested
+    // date; the sample scores and grades moved with it: sup-001, sup-004,
+    // sup-005, sup-007, sup-019 and sup-020 join sup-016 in A, sup-003 is C,
+    // sup-002, sup-008 and sup-009 are D, and no supplier is in B.
+    expect(bandIds('A')).toEqual([
+      'sup-001',
+      'sup-004',
+      'sup-005',
+      'sup-007',
+      'sup-016',
+      'sup-019',
+      'sup-020'
+    ]);
+    expect(bandIds('B')).toEqual([]);
+    expect(bandIds('C')).toEqual(['sup-003']);
+    expect(bandIds('D')).toEqual(['sup-002', 'sup-008', 'sup-009']);
     expect(bandIds('noHistory')).toContain('sup-006');
     // No-history is never folded into D.
     expect(bandIds('D')).not.toContain('sup-006');
@@ -105,9 +117,9 @@ describe('BL-52 · performance band, from the calculated grade', () => {
 });
 
 describe('BL-52 · the filters compose with purchasing group, and live in the address', () => {
-  it('group 101 + expired-or-missing + band B → exactly sup-019', () => {
-    const rows = matchingInvitees({ purchasingGroup: '101', cert: 'expiredOrMissing', band: 'B' });
-    expect(rows.map((r) => r.supplierId)).toEqual(['sup-019']);
+  it('group 102 + expired-or-missing + band D → exactly sup-002', () => {
+    const rows = matchingInvitees({ purchasingGroup: '102', cert: 'expiredOrMissing', band: 'D' });
+    expect(rows.map((r) => r.supplierId)).toEqual(['sup-002']);
   });
 
   it('country DE → sup-005 (active); the suspended sup-012 stays out, as every status gate says', () => {

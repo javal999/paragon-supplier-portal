@@ -81,7 +81,7 @@ describe('My performance — calculated (REQ-E10-01)', () => {
     expect(await screen.findByTestId('my-update-compliance-value')).toHaveTextContent(
       'Update compliance 92%'
     );
-    const delivery = Math.round((90 + 40) / 2) - 1 * REJECTION_PENALTY_POINTS;
+    const delivery = Math.round((90 + 100) / 2) - 1 * REJECTION_PENALTY_POINTS;
     const expected = Math.round(0.9 * delivery + 0.1 * 92);
     expect(await screen.findByTestId('my-performance-grade')).toHaveTextContent(`${expected}/100`);
     expect(
@@ -109,12 +109,15 @@ describe('My performance — calculated (REQ-E10-01)', () => {
   // its supplier: sup-006 has nothing measured, sup-009 has a measured zero, and
   // both are asserted there. What is left here is the half this page can still
   // make falsifiable: CFOT is computed, and it names the orders it counted.
-  it('CFOT is calculated from the orders due in the period, and says how many', async () => {
+  it('CFOT is calculated from the call-offs and order lines requested in the period, and says how many', async () => {
     renderWithProviders(<SupplierPerformance />, { identity: SUPPLIER });
     expect(await screen.findByTestId('my-performance-cfot')).toHaveTextContent(
-      'From 3 orders due in this period'
+      'From 13 call-offs or order lines requested in this period'
     );
-    expect(await screen.findByText('40%')).toBeInTheDocument();
+    expect(await screen.findByTestId('my-performance-cfot-basis')).toHaveTextContent(
+      'Confirmed for the requested date ÷ requested, by quantity, last 90 days.'
+    );
+    expect(await screen.findByText('100%')).toBeInTheDocument();
   });
 
   it('offers the period chips that drive the computation', async () => {
