@@ -65,6 +65,7 @@ export const LTP_WEEKS = 65;
  *   readonly opening: number; readonly accepted: number; readonly closing: number; readonly lowest: number;
  *   readonly calledOff: number; readonly shipped: number;
  *   readonly ospoOpening: number; readonly newPo: number; readonly ospoClosing: number;
+ *   readonly processOrder: number; readonly prNeed: number;
  *   readonly cycleStock: number; readonly safetyOrder: number; readonly ropOrder: number;
  *   readonly capacity: number; readonly produced: number;
  *   readonly fgOpening: number; readonly fgClosing: number;
@@ -94,7 +95,8 @@ const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 function baseLtp(m) {
   return Array.from(
     { length: LTP_WEEKS },
-    (_, i) => m.ltp[i] ?? (m.story === 'pipoOld' ? 0 : m.ltp[i % 13])
+    (_, i) =>
+      m.ltp[i] ?? (m.story === 'pipoOld' ? 0 : m.story === 'pipoNew' ? m.ltp[12] : m.ltp[i % 13])
   );
 }
 
@@ -111,13 +113,14 @@ export function ltpA(m, asOf) {
 }
 
 /**
- * LTP Festive: uploaded with the February plan, for its weeks only.
+ * LTP Festive: uploaded with the February plan, for its weeks only. A code that
+ * stops has none: its last schedule is fixed.
  * @param {Q1Material} m
  * @param {number} asOf
  * @returns {Record<number, number>} by week number; empty before February
  */
 export function ltpFestive(m, asOf) {
-  if (asOf < FEBRUARY_PLAN_WEEK) return {};
+  if (asOf < FEBRUARY_PLAN_WEEK || m.story === 'pipoOld') return {};
   const base = ltpA(m, asOf);
   return Object.fromEntries(
     Object.entries(FESTIVE_FACTOR).map(([w, f]) => [w, Math.round(base[Number(w) - 1] * f)])
@@ -250,7 +253,7 @@ function runMaterial(m, poBase) {
     const a = ltpA(m, week);
     const ltp = a[week - 1];
     const planned = expected(m, week, week);
-    // The phase-out code's use is one process order, which is a fixed quantity.
+    // The phase-out code's use is a fixed schedule.
     const used = m.story === 'pipoOld' ? ltp : Math.round(ltp * USE_FACTOR[week - 1]);
     const ospoOpening = sum([...left.values()]);
 
@@ -265,11 +268,27 @@ function runMaterial(m, poBase) {
         .filter((p) => p.week >= week)
         .map((p) => p.shipped)
     );
-    // The PR covers the month ahead too, so the PO lasts until the next check.
-    const monthAhead = sum(a.slice(week - 1 + m.leadTimeWeeks, week + 3 + m.leadTimeWeeks));
-    const pr = rop + monthAhead - stock - onOrder - ospoOpening;
+    // The PR rule of 29 December: process order + ROP Order − stock − open supply.
+    // The process order is this week's use, so this ROP Order starts next week;
+    // with the portal's ROP Order, which starts this week, it would count twice.
+    const processOrder = ltp;
+    const after = a.slice(week, week + 13);
+    const ropAfter = ropOrder({
+      cycleStock: cycleStock(after, m.leadTimeWeeks),
+      safetyOrder: safetyOrder({ ltp: after, leadTimeWeeks: m.leadTimeWeeks, mpq: m.mpq }).value
+    });
+    // The PIPO worksheet decides for a code that stops: only what is still planned.
+    const need = m.story === 'pipoOld' ? sum(a.slice(week - 1)) : processOrder + ropAfter;
+    const prNeed = Math.max(0, need - stock - onOrder - ospoOpening);
+    // The PO covers the month ahead too, so it lasts until the next check.
+    const monthAhead = sum(a.slice(week + m.leadTimeWeeks, week + 4 + m.leadTimeWeeks));
+    const pr = need + monthAhead - stock - onOrder - ospoOpening;
+    const orders =
+      m.story === 'pipoOld'
+        ? week === PIPO.lastOrderWeek
+        : week === FEBRUARY_PLAN_WEEK || week === MARCH_PLAN_WEEK;
     let newPo = 0;
-    if ((week === FEBRUARY_PLAN_WEEK || week === MARCH_PLAN_WEEK) && pr > 0) {
+    if (orders && pr > 0) {
       newPo = ceilingTo(Math.max(pr, m.moq), m.mdq);
       addPo(week, monday, newPo);
     }
@@ -299,11 +318,16 @@ function runMaterial(m, poBase) {
       : m.weeklyCapacity;
     const nextShip = sum(partsOf(week + 1).map((p) => p.shipped));
     const wanted = Math.max(0, shipped + nextShip + m.supplierStock / 2 - fg);
-    const active =
-      m.story === 'pipoOld' ? sum(a.slice(week, week + 3)) > 0 : m.story !== 'pipoNew' || week >= 2;
+    const active = m.story !== 'pipoNew' || week >= PIPO.switchWeek - 3;
     const produced = active ? Math.min(capacity, ceilingTo(wanted, m.koli), feed) : 0;
     const fgClosing = fg + produced - shipped;
-    const feedReceived = active ? Math.max(0, m.feedstock - (feed - produced)) : 0;
+    // For a code that stops, the supplier buys material for the last order only.
+    const feedReceived =
+      m.story === 'pipoOld'
+        ? sum(pos.filter((p) => p.orderWeek === week - 2).map((p) => p.quantity))
+        : active
+          ? Math.max(0, m.feedstock - (feed - produced))
+          : 0;
 
     rows.push({
       week,
@@ -320,6 +344,8 @@ function runMaterial(m, poBase) {
       ospoOpening,
       newPo,
       ospoClosing: ospoOpening + newPo - calledOff,
+      processOrder,
+      prNeed,
       cycleStock: cs,
       safetyOrder: ss,
       ropOrder: rop,

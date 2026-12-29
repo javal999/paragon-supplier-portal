@@ -78,24 +78,33 @@ describe('Q1 2027 timeline — the stories', () => {
     );
   });
 
-  it('PIPO: the old code ends on the sheet’s 770 pieces, and the new one starts after it', () => {
+  it('PIPO: the worksheet’s one last order covers its schedule, then the new code takes over', () => {
     const [old, next] = [PIPO.oldCode, PIPO.newCode].map(
       (code) =>
         /** @type {import('./timeline').Q1Track} */ (
           q1Tracks().find((t) => t.material.code === code)
         )
     );
-    expect(old.weeks.map((w) => w.closing)).toEqual(old.weeks.map(() => 770));
-    // Nothing is ordered or called off for a code that stops.
-    expect(sum(old.weeks.map((w) => w.newPo + w.calledOff))).toBe(0);
-    next.weeks.forEach((w) => expect(w.ltp > 0).toBe(w.week >= 4 && w.week % 2 === 0));
+    // The worksheet: 10,182 to make, 7,992 in stock, 2,190 short, order 10,000.
+    expect(sum(old.weeks.map((w) => w.used))).toBe(10_182);
+    expect(old.weeks[0].prNeed).toBe(2_190);
+    expect(old.weeks.map((w) => w.newPo)).toEqual([10_000, ...Array(11).fill(0)]);
+    expect(old.weeks[Q1_WEEK_COUNT - 1].closing).toBe(7_810);
+    // One code at a time carries demand.
+    next.weeks.forEach((w) => expect(w.ltp > 0).toBe(w.week >= PIPO.switchWeek));
+    expect(old.weeks.slice(PIPO.switchWeek - 1).every((w) => w.ltp === 0)).toBe(true);
+  });
+
+  it('max stock is at least ROP Fisik plus one delivery', () => {
+    for (const { material: m } of q1Tracks())
+      expect(m.maxStock).toBeGreaterThanOrEqual(m.ropFisik + m.mdq);
   });
 
   it('LTP and the first weeks are the workbook’s own figures', () => {
     const sstp = q1Tracks()[0];
     expect(sstp.weeks.slice(0, 4).map((w) => w.ltp)).toEqual([15_385, 26_729, 28_710, 10_063]);
-    // The sheet's SS for this container is 26,248 as well.
-    expect(sstp.weeks[0].safetyOrder).toBe(26_248);
+    // One production batch: the sheet's SS with MPQ 27,311.
+    expect(sstp.weeks[0].safetyOrder).toBe(27_311);
   });
 });
 

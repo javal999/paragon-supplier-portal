@@ -10,6 +10,13 @@
 //
 // `[Sheet]`   the number is typed or calculated in the workbook.
 // `[Assumed]` the workbook has no such number; it is hypothetical.
+// `[Rolled]`  the sheet's stock carried forward to 4 January: each week minus the
+//             sheet's LTP, plus whole deliveries (MDQ) so it stays at ROP Fisik.
+// `[Owner]`   the owner's answers of 29 December: SSTP (2) has MPQ 27,311; max stock
+//             is at least ROP Fisik + one MDQ; the PIPO worksheet decides the
+//             last order of a code that stops.
+//
+// Max stock uses the higher ROP Fisik of the sheet and the portal's own rule.
 //
 // Supplier names are the portal's own sample suppliers, never the real ones.
 // ────────────────────────────────────────────────────────────────────────────
@@ -65,12 +72,14 @@ const TUBES = {
 
 /**
  * The PIPO pair: the sheet's phase-out code, and a made-up code that follows it.
- * `switchWeek` [Assumed]: the first week the new code carries demand (25 January).
+ * `switchWeek` [Assumed]: the first week the new code carries demand, right after
+ * the old code's last use (22 February). `lastOrderWeek`: the PIPO worksheet's order.
  */
 export const PIPO = Object.freeze({
   oldCode: '2000021708',
   newCode: 'PK-PIPO-7702',
-  switchWeek: 4
+  lastOrderWeek: 1,
+  switchWeek: 8
 });
 
 /** @type {readonly Q1Material[]} */
@@ -82,12 +91,12 @@ export const Q1_MATERIALS = Object.freeze([
     story: 'stable',
     ...PACKAGING,
     unitPrice: 2_350, // [Assumed]
-    soh: 31_630, // [Sheet] SOH of 4 November, used as the W01 opening
+    soh: 42_613, // [Rolled] from 31,630 on 4 November
     ropFisik: 25_428, // [Sheet]
-    maxStock: 25_488, // [Sheet] "Max PTI"
+    maxStock: 84_816, // [Owner] 54,622 + 30,096, whole cartons; the sheet has 25,488
     mdq: 30_096, // [Sheet]
     moq: 30_096, // [Sheet]
-    mpq: 3_281, // [Sheet] 24 November; the 11 November copy had 27,311
+    mpq: 27_311, // [Owner]; the cell in the sheet shows 3,281
     koli: 144, // [Sheet]
     leadTimeWeeks: 5, // [Sheet]
     deliveryDays: [2], // [Assumed] Wednesday
@@ -111,9 +120,9 @@ export const Q1_MATERIALS = Object.freeze([
     story: 'stable',
     ...TUBES,
     unitPrice: 1_450, // [Assumed]
-    soh: 78_357, // [Sheet]
+    soh: 95_879, // [Rolled] from 78,357 on 8 August
     ropFisik: 93_124, // [Sheet]
-    maxStock: 93_960, // [Sheet]
+    maxStock: 159_624, // [Owner] 136,555 + 23,040, whole cartons; the sheet has 93,960
     mdq: 23_040, // [Sheet]
     moq: 50_000, // [Sheet]
     mpq: 27_311, // [Sheet]
@@ -140,27 +149,31 @@ export const Q1_MATERIALS = Object.freeze([
     story: 'fluctuating',
     ...PACKAGING,
     unitPrice: 3_900, // [Assumed]
-    soh: 116_329, // [Sheet]
+    soh: 122_521, // [Rolled] from 116,329 on 8 August
     ropFisik: 122_448, // [Sheet]
-    maxStock: 122_580, // [Sheet]
+    maxStock: 145_620, // [Owner] 122,448 + 23,040, whole cartons; the sheet has 122,580
     mdq: 23_040, // [Sheet]
     moq: 50_000, // [Assumed] the sheet's MOQ is not used in a formula
     mpq: 61_224, // [Sheet]
     koli: 180, // [Assumed] the box size with which ROP Fisik rounds up to the sheet's max stock
     leadTimeWeeks: 5, // [Sheet]
     deliveryDays: [2], // [Assumed] Wednesday
-    ospo: 506_880, // [Assumed] OSPO is blank in the sheet; 22 deliveries
+    ospo: 599_040, // [Assumed] the PR rule on 4 January; OSPO is blank in the sheet
     weeklyCapacity: 115_200, // [Assumed]
     supplierStock: 138_240, // [Assumed]
     feedstock: 244_896, // [Sheet] safety stock, used as the feedstock on hand
     ltp: [
       64_624, 129_248, 64_624, 64_624, 0, 64_624, 0, 64_624, 64_624, 0, 64_624, 64_624, 129_248
     ], // [Sheet] W01 to W13 2027
-    history: [64_624, 129_248, 64_624, 64_624, 0, 64_624, 64_624, 64_624, 0, 64_624, 64_624, 64_624] // [Assumed] same pattern; W52 and W53 are [Sheet]
+    history: [
+      129_248, 64_624, 129_248, 129_248, 64_624, 129_248, 64_624, 64_624, 64_624, 129_248, 64_624,
+      64_624
+    ] // [Sheet] W42 to W53 2026
   },
   {
-    // Sheet "Simulasi PIPO": the last process order uses 7,222 of 7,992 pieces and
-    // nothing is planned after it. The sheet's W50 2026 is used as W01 2027.
+    // Sheet "Simulasi PIPO" and the PIPO worksheet pictured in it: 10,182 pieces
+    // still to make against 7,992 in stock, so 2,190 are short and one MOQ of
+    // 10,000 is ordered. The sheet's W50 2026 is used as W01 2027.
     code: PIPO.oldCode,
     label: 'STC VAR CVM LIP MOUSSE 17 W (phase-out)',
     story: 'pipoOld',
@@ -168,7 +181,7 @@ export const Q1_MATERIALS = Object.freeze([
     unitPrice: 150, // [Assumed]
     soh: 7_992, // [Sheet] SOH of 11 December, used as the W01 opening
     ropFisik: 0, // [Sheet]
-    maxStock: 0, // [Sheet]
+    maxStock: 10_000, // [Owner] 0 + one MDQ; the sheet has 0
     mdq: 10_000, // [Sheet]
     moq: 10_000, // [Sheet]
     mpq: 7_104, // [Sheet]
@@ -179,12 +192,14 @@ export const Q1_MATERIALS = Object.freeze([
     weeklyCapacity: 20_000, // [Assumed]
     supplierStock: 0, // [Assumed] nothing left at the supplier
     feedstock: 0, // [Sheet] "Safety feedstock di supplier"
-    ltp: [7_222, ...Array.from({ length: 12 }, () => 0)], // [Sheet]
+    // [Sheet] the process order of 7,222, then the rest of the PIPO worksheet's
+    // schedule of 10,182. [Assumed] W07, the first week after the order's lead time.
+    ltp: [7_222, 0, 0, 0, 0, 0, 2_960, 0, 0, 0, 0, 0, 0],
     history: Array.from({ length: 12 }, () => 0) // [Assumed] fits the sheet's ROP Fisik of 0
   },
   {
     // [Assumed] every number: the sheet has no phase-in code. The order sizes are
-    // the old code's; one production batch (MPQ) every second week.
+    // the old code's; one production batch (MPQ) a week from the switch.
     code: PIPO.newCode,
     label: 'SAMPLE STICKER LIP MOUSSE 17, NEW DESIGN (phase-in)',
     story: 'pipoNew',
@@ -192,7 +207,7 @@ export const Q1_MATERIALS = Object.freeze([
     unitPrice: 160,
     soh: 0,
     ropFisik: 14_208, // two production batches, the portal’s own rule
-    maxStock: 14_300,
+    maxStock: 24_300,
     mdq: 10_000,
     moq: 10_000,
     mpq: 7_104,
@@ -203,7 +218,7 @@ export const Q1_MATERIALS = Object.freeze([
     weeklyCapacity: 20_000,
     supplierStock: 0,
     feedstock: 20_000,
-    ltp: [0, 0, 0, 7_104, 0, 7_104, 0, 7_104, 0, 7_104, 0, 7_104, 0],
+    ltp: [...Array.from({ length: 7 }, () => 0), ...Array.from({ length: 6 }, () => 7_104)],
     history: []
   }
 ]);
