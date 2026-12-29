@@ -419,6 +419,18 @@ export const LOOSE_END_CENSUS = Object.freeze([
       'is neither an entry nor an exit, and the state is correctly declared terminal. The verdicts a ' +
       'value decides are derived at read by the rules that read it and are never states of any machine.'
   },
+  // ── safetyOrderChoice (BL-481a) ───────────────────────────────────────────
+  {
+    entity: 'safetyOrderChoice',
+    kind: 'initial-integrity',
+    subject: 'Maintained',
+    reason: 'substrate-only',
+    note:
+      'THE SAME DEGENERATE SINGLE-STATE LEDGER SHAPE AS THE OSIP VALUE: the entity IS one planning week ' +
+      '× supplier × material key, and its first choice adds it — so there is no separate creation verb to ' +
+      'be an entry. A change or removal is a new row; nothing is edited or deleted. The verb is ' +
+      'statePreserving, so the state is correctly declared terminal.'
+  },
   // ── stockAccess (REQ-E08-03) ───────────────────────────────────────────────
   {
     entity: 'stockAccess',

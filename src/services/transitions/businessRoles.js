@@ -400,6 +400,9 @@ const LANE_BUNDLES = Object.freeze({
     // BL-267 (PEX-5) — the Material Planner uploads LTP A, Festive and B and
     // records the LTP choice per material (PEX-D12, proposed).
     'ltpinput:set',
+    // BL-481a (CLO-7) — the Material Planner keeps, changes or removes the
+    // safety order demand anticipation uses in week 1 for a planning week.
+    'safetyorderchoice:set',
     // BL-235 (REQ-E14-08 BR-05) — the Material Planner enters, changes and
     // withdraws a promotion for one SKU and week [Proposed].
     'promotion:set',

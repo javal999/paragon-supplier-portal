@@ -586,6 +586,10 @@ export const processFlowPurposeEn = {
     'An LTP quantity the Material Planner uploaded for one material (LTP A, LTP Festive or LTP B, a quantity per week, with the file it came from) or the LTP choice for that material. Nothing is edited or deleted; the latest of each is in force.',
   'processFlows.purpose.t_ltpinput_set':
     'The Material Planner uploads LTP A, LTP Festive or LTP B for a material, or records which of them the demand anticipation uses. The hub never picks the LTP. Nothing is sent to SAP or a supplier.',
+  'processFlows.purpose.entity.safetyOrderChoice':
+    'A planner’s choice of the safety order for demand anticipation week 1 of one planning week, supplier and material, with the reason and who made it. It applies only to that planning week and never overwrites the calculated value used by ROP Order, ROP Fisik and max stock.',
+  'processFlows.purpose.t_safetyorderchoice_set':
+    'The Material Planner keeps, changes or removes the safety order that demand anticipation uses in week 1 for the current planning week. A changed or removed value needs a reason; ROP Order, ROP Fisik and max stock keep the calculated value, and nothing is sent to SAP or a supplier.',
   'processFlows.purpose.entity.eventCalendar':
     "The Chinese New Year and Typhoon periods the additional stock cover for an event follows. The Hub administrator keeps them; a planner may override one material's switch separately. Nothing is sent to SAP or a supplier.",
   'processFlows.purpose.t_eventcalendar_set':
@@ -1272,6 +1276,10 @@ export const processFlowPurposeId = {
     'Kuantitas LTP yang diunggah Perencana Material untuk satu material (LTP A, LTP Festive atau LTP B, kuantitas per minggu, beserta berkasnya) atau pilihan LTP untuk material itu. Tidak ada yang diubah atau dihapus; yang terakhir berlaku.',
   'processFlows.purpose.t_ltpinput_set':
     'Perencana Material mengunggah LTP A, LTP Festive atau LTP B untuk satu material, atau mencatat mana yang dipakai demand anticipation. Hub tidak pernah memilih LTP. Tidak ada yang dikirim ke SAP atau pemasok.',
+  'processFlows.purpose.entity.safetyOrderChoice':
+    'Pilihan Perencana Material atas safety order untuk minggu 1 demand anticipation pada satu minggu perencanaan, pemasok dan material, beserta alasan dan siapa yang membuatnya. Pilihan berlaku hanya untuk minggu perencanaan itu dan tidak menimpa nilai terhitung yang dipakai ROP Order, ROP Fisik dan max stock.',
+  'processFlows.purpose.t_safetyorderchoice_set':
+    'Perencana Material mempertahankan, mengubah, atau menghapus safety order yang dipakai demand anticipation di minggu 1 untuk minggu perencanaan saat ini. Nilai yang diubah atau dihapus memerlukan alasan; ROP Order, ROP Fisik dan max stock tetap memakai nilai terhitung, dan tidak ada yang dikirim ke SAP atau pemasok.',
   'processFlows.purpose.entity.eventCalendar':
     'Periode Tahun Baru Imlek dan topan yang diikuti tambahan cadangan stok untuk suatu peristiwa. Administrator Hub mengelolanya; perencana dapat mengoverride saklar satu material secara terpisah. Tidak ada yang dikirim ke SAP atau pemasok.',
   'processFlows.purpose.t_eventcalendar_set':

@@ -56,6 +56,8 @@ import { ltpWeeks, materialLtpInputs } from '../../transitions/ltpInputRules';
 import { bufferModelAFor } from './bufferModelARead';
 import { ltpInputStore } from './stores/ltpInputStore';
 import { osipParamStore } from './stores/osipParamStore';
+import { safetyOrderChoiceStore } from './stores/safetyOrderChoiceStore';
+import { safetyOrderChoiceFor, safetyOrderHistory } from '../../transitions/safetyOrderChoiceRules';
 import { daCauses, daMoved } from '../../transitions/daCauseRules';
 import { consumptionStore } from './stores/consumptionStore';
 import { callOffStore } from './stores/callOffStore';
@@ -203,6 +205,12 @@ function pairInputs(publications, nowIso, agreed) {
     // adds nothing (BR-08). LTP A is the baseline (BR-01, BR-02).
     const lw = ltpWeeksOf(p, p.weeks, lines);
     const leadTimeWeeks = src ? leadTimeBreakdown(src).totalWeeks : null;
+    const choice = safetyOrderChoiceFor(
+      safetyOrderChoiceStore.all(),
+      planningWeek,
+      p.supplierId,
+      p.materialCode
+    );
     const buffers = bufferModelAFor({
       materialCode: p.materialCode,
       week: planningWeek,
@@ -249,7 +257,10 @@ function pairInputs(publications, nowIso, agreed) {
               z: size.z,
               safetyOn: size.safetyOn
             }
-          : {})
+          : {}),
+        // BL-481a — a keep (value null) follows the calculated value, so only a
+        // chosen number is passed.
+        ...(choice && typeof choice.value === 'number' ? { safetyOrderChoice: choice.value } : {})
       }
     };
   });
@@ -285,9 +296,15 @@ export function demandAnticipationToPublish(agreed, nowIso = sdcClock.now()) {
   const today = figuresAt(publications, nowIso, standingKeys);
   const ltpRows = ltpInputStore.all();
   const osipRows = osipParamStore.all();
+  const choiceRows = safetyOrderChoiceStore.all();
   return {
-    // BL-268 (PEX-6 BR-02) — what a publication made now would record of the ledgers.
-    ledgerMark: { ltp: ltpRows.length, osip: osipRows.length },
+    // BL-268 (PEX-6 BR-02) — what a publication made now would record of the
+    // ledgers; BL-481a adds the safety-order choice ledger.
+    ledgerMark: {
+      ltp: ltpRows.length,
+      osip: osipRows.length,
+      safetyOrderChoice: choiceRows.length
+    },
     planningWeek,
     remainders: new Map(
       today.map((f) => [pairKey(f.supplierId, f.materialCode), f.figure.remainder])
@@ -310,10 +327,14 @@ export function demandAnticipationToPublish(agreed, nowIso = sdcClock.now()) {
         ...f,
         causes: daCauses({
           materialCode: f.materialCode,
-          since: prevPub.ledgerMark ?? { ltp: 0, osip: 0 },
+          supplierId: f.supplierId,
+          planningWeek,
+          since: prevPub.ledgerMark ?? { ltp: 0, osip: 0, safetyOrderChoice: 0 },
           moved: daMoved(prev.figure.value.weeks, f.figure.weeks),
           ltpRows,
-          osipRows
+          osipRows,
+          safetyOrderChoiceRows: choiceRows,
+          safetyOrderCalculated: f.figure.safetyOrder
         })
       };
     })
@@ -335,7 +356,11 @@ demandAnticipationStore.useSeeder(() => {
         planningWeek: hubWeeks(now, 1)[0],
         agreedFirstOutside: [],
         entries: entriesOf(figures),
-        ledgerMark: { ltp: ltpInputStore.all().length, osip: osipParamStore.all().length }
+        ledgerMark: {
+          ltp: ltpInputStore.all().length,
+          osip: osipParamStore.all().length,
+          safetyOrderChoice: safetyOrderChoiceStore.all().length
+        }
       };
 });
 
@@ -352,21 +377,42 @@ export function allDemandAnticipation(nowIso = sdcClock.now()) {
   /** @param {string} supplierId */
   const nameOf = (supplierId) =>
     lines.find((l) => l.supplierId === supplierId)?.supplierName ?? supplierNameOf(supplierId);
+  const planningWeek = hubWeeks(nowIso, 1)[0];
   const pairs = figuresAt(publications, nowIso, new Set(standing.keys())).map((f) => ({
     ...f,
     today: f.figure
   }));
   return withConsumption(
-    demandAnticipationRows(publications, pairs, hubWeeks(nowIso, 1)[0]),
+    demandAnticipationRows(publications, pairs, planningWeek),
     consumptionStore.all()
   ).map((r) => {
     const entry = materialEntry(r.materialCode);
+    const choice = safetyOrderChoiceFor(
+      safetyOrderChoiceStore.all(),
+      planningWeek,
+      r.supplierId,
+      r.materialCode
+    );
     return {
       ...r,
       supplierName: nameOf(r.supplierId),
       materialLabel: entry?.label ?? r.materialCode,
       uom: entry?.canonicalUom ?? '',
-      agreement: standing.get(pairKey(r.supplierId, r.materialCode)) ?? null
+      agreement: standing.get(pairKey(r.supplierId, r.materialCode)) ?? null,
+      safetyOrderChoice: {
+        calculated: r.today.safetyOrder,
+        used: r.today.safetyOrderUsed,
+        value: choice ? choice.value : null,
+        reason: choice ? choice.reason : null,
+        setAt: choice ? choice.setAt : null,
+        setBy: choice ? choice.setBy : null
+      },
+      safetyOrderHistory: safetyOrderHistory(
+        publications,
+        r.supplierId,
+        r.materialCode,
+        planningWeek
+      )
     };
   });
 }
@@ -522,23 +568,28 @@ export function withLtpInputsRead(rows) {
  * moved and at least one ledger change since the publication can explain it.
  * A move no ledger change explains (a new forecast version, a call-off) stays
  * the "Would be" delta it already is. Read only.
- * @template {Pick<DemandAnticipationRow, 'materialCode' | 'planSource' | 'weeks' | 'publishedBy'>} R
+ * @template {Pick<DemandAnticipationRow, 'materialCode' | 'supplierId' | 'planningWeek' | 'today' | 'planSource' | 'weeks' | 'publishedBy'>} R
  * @param {readonly R[]} rows
  * @returns {(R & { readonly outOfDate: DaOutOfDate | null })[]}
  */
 export function withOutOfDateRead(rows) {
   const ltpRows = ltpInputStore.all();
   const osipRows = osipParamStore.all();
+  const choiceRows = safetyOrderChoiceStore.all();
   return rows.map((r) => {
     const pub = r.publishedBy ? demandAnticipationStore.get(r.publishedBy.publicationId) : null;
     if (!pub || r.planSource !== 'published') return { ...r, outOfDate: null };
     const moved = r.weeks.some((w) => w.delta !== null && w.delta !== 0);
     const causes = daCauses({
       materialCode: r.materialCode,
-      since: pub.ledgerMark ?? { ltp: 0, osip: 0 },
+      supplierId: r.supplierId,
+      planningWeek: r.planningWeek,
+      since: pub.ledgerMark ?? { ltp: 0, osip: 0, safetyOrderChoice: 0 },
       moved,
       ltpRows,
-      osipRows
+      osipRows,
+      safetyOrderChoiceRows: choiceRows,
+      safetyOrderCalculated: r.today.safetyOrder
     });
     return {
       ...r,
