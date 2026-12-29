@@ -108,7 +108,7 @@ describe('the next publication stores the causes (BR-02, BR-04)', () => {
     const withCause = (pub?.entries ?? []).filter((e) => (e.causes ?? []).length > 0);
     expect(withCause.length).toBeGreaterThan(0);
     expect(withCause[0].causes?.some((c) => c.kind === 'ltpA')).toBe(true);
-    expect(pub?.ledgerMark).toEqual({ ltp: 1, osip: 0 });
+    expect(pub?.ledgerMark).toEqual({ ltp: 1, osip: 0, safetyOrderChoice: 0 });
     // Nothing is out of date once published.
     for (const r of await rows()) expect(r.outOfDate).toBeNull();
 

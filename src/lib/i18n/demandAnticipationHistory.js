@@ -23,6 +23,8 @@ export const demandAnticipationHistoryEn = {
   'daHist.compare.causesOf': 'Cause of version {{version}}:',
   'daHist.compare.noCause':
     'Version {{version}} stores no cause: no input change that moved DA was recorded.',
+  'daHist.compare.safety':
+    'Version {{version}} safety order: Calculated {{calculated}}, used {{used}}',
   'daHist.subtitle':
     'Every demand anticipation publication, with who published it, each week’s figure and its parts, and the rules version it was calculated with. Read only: Material Planning, Procurement and Finance audit it here.',
   'daHist.asOf': 'As of',
@@ -107,6 +109,8 @@ export const demandAnticipationHistoryId = {
   'daHist.compare.causesOf': 'Penyebab versi {{version}}:',
   'daHist.compare.noCause':
     'Versi {{version}} tidak menyimpan penyebab: tidak ada perubahan input yang menggeser DA tercatat.',
+  'daHist.compare.safety':
+    'Safety order versi {{version}}: Dihitung {{calculated}}, dipakai {{used}}',
   'daHist.subtitle':
     'Setiap publikasi demand anticipation, dengan siapa yang memublikasikan, angka tiap minggu beserta komponennya, dan versi aturan yang dipakai menghitungnya. Hanya baca: Material Planning, Procurement, dan Finance mengauditnya di sini.',
   'daHist.asOf': 'Per',

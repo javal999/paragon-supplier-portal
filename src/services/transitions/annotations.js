@@ -379,6 +379,7 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_consumption_record: { purposeKey: 'processFlows.purpose.t_consumption_record' },
   t_osiplevel_set: { purposeKey: 'processFlows.purpose.t_osiplevel_set' },
   t_osipparam_set: { purposeKey: 'processFlows.purpose.t_osipparam_set' },
+  t_safetyorderchoice_set: { purposeKey: 'processFlows.purpose.t_safetyorderchoice_set' },
   t_capacitymonth_submit: { purposeKey: 'processFlows.purpose.t_capacitymonth_submit' },
   t_ltpinput_set: { purposeKey: 'processFlows.purpose.t_ltpinput_set' },
   // PSC-4 BR-07 (BL-339) — the Material Buffer's event calendar.
@@ -509,6 +510,7 @@ export const ENTITY_PURPOSE = Object.freeze({
   consumption: { purposeKey: 'processFlows.purpose.entity.consumption' },
   osipLevel: { purposeKey: 'processFlows.purpose.entity.osipLevel' },
   osipParam: { purposeKey: 'processFlows.purpose.entity.osipParam' },
+  safetyOrderChoice: { purposeKey: 'processFlows.purpose.entity.safetyOrderChoice' },
   capacityMonth: { purposeKey: 'processFlows.purpose.entity.capacityMonth' },
   ltpInput: { purposeKey: 'processFlows.purpose.entity.ltpInput' },
   // PSC-4 BR-07 (BL-339) — the CNY and Typhoon windows.

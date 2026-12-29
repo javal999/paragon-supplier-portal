@@ -10,6 +10,7 @@ import { materialEntry } from '../../sdc';
 import { daHistoryRows } from '../../transitions/demandAnticipationHistory';
 import { demandAnticipationStore } from './stores/demandAnticipationStore';
 import { callOffStore } from './stores/callOffStore';
+import { safetyOrderChoiceStore } from './stores/safetyOrderChoiceStore';
 import { allCommitmentLines } from './forecastReadModel';
 import { supplierNameOf } from './inventoryReadModel';
 // The read model registers the store's seed; importing it makes sure the
@@ -25,7 +26,11 @@ export function allDemandAnticipationHistory() {
   /** @param {string} supplierId */
   const nameOf = (supplierId) =>
     lines.find((l) => l.supplierId === supplierId)?.supplierName ?? supplierNameOf(supplierId);
-  return daHistoryRows(demandAnticipationStore.all(), callOffStore.all()).map((r) => {
+  return daHistoryRows(
+    demandAnticipationStore.all(),
+    callOffStore.all(),
+    safetyOrderChoiceStore.all()
+  ).map((r) => {
     const entry = materialEntry(r.materialCode);
     return {
       ...r,

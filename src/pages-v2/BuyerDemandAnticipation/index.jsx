@@ -11,8 +11,10 @@ import Data from '@components/ui-v2/Data';
 import Button from '@components/ui-v2/Button';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
+import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { formatDate } from '@lib/format';
 import { usePageTab } from '@hooks/usePageTab';
+import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import CycleSteps from '@components/forecast/CycleSteps';
 import DataHealthChip from '@components/forecast/DataHealthChip';
 import PurposeHeader from '@components/forecast/PurposeHeader';
@@ -29,6 +31,7 @@ import LtpInputsPanel from './components/LtpInputsPanel';
 import { OutOfDateNote } from './components/DaCauses';
 import ConsumptionPanel from './components/ConsumptionPanel';
 import PlanCheck from './components/PlanCheck';
+import SafetyOrderChoicePanel from './components/SafetyOrderChoicePanel';
 import {
   latestPublication,
   planningWeekOptions,
@@ -155,6 +158,7 @@ const BuyerDemandAnticipation = () => {
   const [weeksOpen, setWeeksOpen] = useState(
     /** @type {ReadonlyMap<string, boolean>} */ (new Map())
   );
+  const safetyAvailability = useVerbAvailability('safetyorderchoice:set');
 
   if (query.isPending) return <LoadingState breadcrumb={crumb} />;
   if (query.isError)
@@ -276,6 +280,14 @@ const BuyerDemandAnticipation = () => {
 
             {/* BL-267 (PEX-5) — the LTP inputs: upload LTP A, Festive, B and the choice per material. */}
             <LtpInputsPanel materials={ltpMaterials} />
+            {safetyAvailability.kind !== 'held' && (
+              <div className="mb-4">
+                <HandoffNotice
+                  availability={safetyAvailability}
+                  testId="handoff-safety-order-choice"
+                />
+              </div>
+            )}
 
             <div
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,16rem))_auto] items-end gap-3 mb-4"
@@ -399,6 +411,13 @@ const BuyerDemandAnticipation = () => {
                     ) : null
                   }
                   <PlanCheck row={r} rowKey={keyOf(r)} />
+                  <SafetyOrderChoicePanel
+                    key={`${keyOf(r)}-${r.planningWeek}`}
+                    row={r}
+                    rowKey={keyOf(r)}
+                    currentWeek={weekOptions[0]}
+                    held={safetyAvailability.kind === 'held'}
+                  />
                   <CardWeeks
                     row={r}
                     rowKey={keyOf(r)}
