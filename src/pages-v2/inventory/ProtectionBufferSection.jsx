@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import { useSafetyStock } from '@services/query/hooks';
-import { COVER_WEEKS_DEFAULT, protectionBuffer } from '@services/transitions/bufferModelA';
+import { COVER_WEEKS_DEFAULT, meanOf, protectionBuffer } from '@services/transitions/bufferModelA';
 import { qty } from './inventoryDisplay';
 import { qtyOf } from '../materialPlan/planDisplay';
 
@@ -13,10 +13,11 @@ import { qtyOf } from '../materialPlan/planDisplay';
 // Reads the SAME Safety stock targets read (`useSafetyStock`) and the same model
 // A rule (`bufferModelA.protectionBuffer`) as Safety stock targets. One row per
 // supplier × material: average LTP A, average LTP B, cover weeks and the buffer.
-// No monthly rows, no level rule, no production MPQ. Missing LTP B or lead time
-// reads "Not available", never 0. When the planner switched protectionBufferOn
-// off for the material, the buffer cell says "Switched off" — the same words as
-// Safety stock targets.
+// No monthly rows, no level rule, no production MPQ. Each average shows when
+// it is known; a missing LTP B or lead time reads "Not available" in its own
+// column, never 0, and the buffer stays "Not available" when either is missing.
+// When the planner switched protectionBufferOn off for the material, the buffer
+// cell says "Switched off" — the same words as Safety stock targets.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -52,14 +53,20 @@ const ProtectionBufferSection = ({ supplierId, materialCode }) => {
           leadTimeWeeks: s.leadTimeWeeks,
           coverWeeks
         });
+        // Each average is shown when its own series supports it; protectionBuffer
+        // returns both as null when either is missing, which would hide a known
+        // LTP A average when only LTP B is missing. The buffer still uses p.value.
+        const leadWeeks = Math.max(0, Math.round(s.leadTimeWeeks));
+        const avgA = meanOf(s.ltp.slice(0, leadWeeks));
+        const avgB = s.ltpB == null ? null : meanOf(s.ltpB.slice(0, leadWeeks));
         out.push({
           supplierId: s.supplierId,
           supplierName: s.supplierName,
           materialCode: m.materialCode,
           materialLabel: m.materialLabel,
           uom: m.uom,
-          avgA: p.avgA,
-          avgB: p.avgB,
+          avgA,
+          avgB,
           coverWeeks,
           value: p.value,
           protectionOn: s.protectionOn !== false

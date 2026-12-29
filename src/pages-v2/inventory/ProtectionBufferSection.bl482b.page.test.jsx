@@ -74,6 +74,20 @@ const upload = async (series, value) => {
   expect(res.status, res.reason).toBe('done');
 };
 
+/** @param {string} materialCode @param {'A' | 'B'} series @param {readonly number[]} values */
+const uploadSeries = async (materialCode, series, values) => {
+  const res = await cmd.dispatch(planning, {
+    transitionId: 't_ltpinput_set',
+    entity: 'ltpInput',
+    entityId: `upload|${materialCode}|${series}`,
+    payload: {
+      weeks: Object.fromEntries(weeks().map((w, i) => [w, values[i] ?? 0])),
+      sourceFile: `${series}.csv`
+    }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {number} level */
 const setLevel = async (level) => {
   const res = await cmd.dispatch(planning, {
@@ -268,5 +282,81 @@ describe('BL-482b · Protection buffer section on the Capacity page', () => {
       /usulan|sementara|tampilan cadangan|kuantitas produksi|MPQ|level 5|level OSIP 5/i
     );
     expect(idSection.textContent).toContain('Protection buffer');
+  });
+
+  it('filter · the supplier filter narrows the protection buffer rows to that supplier', async () => {
+    openCapacity();
+    await screen.findByTestId('protection-buffer-table', {}, { timeout: 15000 });
+    expect(screen.getByTestId('protection-buffer-row-sup-010-RM-EMUL-3320')).toBeDefined();
+    fireEvent.change(within(screen.getByTestId('capacity-filters')).getByLabelText('Supplier'), {
+      target: { value: 'sup-007' }
+    });
+    const rows = screen.getAllByTestId(/^protection-buffer-row-/);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      rows.every((row) =>
+        (row.getAttribute('data-testid') ?? '').startsWith('protection-buffer-row-sup-007-')
+      )
+    ).toBe(true);
+    expect(screen.getByTestId('protection-buffer-row-sup-007-PK-PETB-8801')).toBeDefined();
+    expect(screen.queryByTestId('protection-buffer-row-sup-010-RM-EMUL-3320')).toBeNull();
+  });
+
+  it('filter · the material filter narrows the protection buffer rows to that material', async () => {
+    openCapacity();
+    await screen.findByTestId('protection-buffer-table', {}, { timeout: 15000 });
+    fireEvent.change(within(screen.getByTestId('capacity-filters')).getByLabelText('Material'), {
+      target: { value: 'PK-PETB-8801' }
+    });
+    const rows = screen.getAllByTestId(/^protection-buffer-row-/);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(
+      rows.every((row) => (row.getAttribute('data-testid') ?? '').endsWith('-PK-PETB-8801'))
+    ).toBe(true);
+    expect(screen.getByTestId('protection-buffer-row-sup-007-PK-PETB-8801')).toBeDefined();
+    expect(screen.getByTestId('protection-buffer-row-sup-012-PK-PETB-8801')).toBeDefined();
+    expect(screen.queryByTestId('protection-buffer-row-sup-010-RM-EMUL-3320')).toBeNull();
+  });
+
+  it('lead time · two pairs with different lead times average over their own lead-time weeks', async () => {
+    // RM-EMUL-3320 (sup-010) has a 3-week lead time; RM-LAURIC-7200 (sup-002) 7.
+    const M3 = 'RM-EMUL-3320';
+    const M7 = 'RM-LAURIC-7200';
+    await uploadSeries(M3, 'A', Array(13).fill(100));
+    await uploadSeries(M3, 'B', [120, 130, 140, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500]);
+    await uploadSeries(M7, 'A', Array(13).fill(100));
+    await uploadSeries(M7, 'B', [110, 120, 130, 140, 150, 160, 170, 999, 999, 999, 999, 999, 999]);
+    openCapacity();
+    await screen.findByTestId('protection-buffer-table', {}, { timeout: 15000 });
+    const k3 = `sup-010-${M3}`;
+    const k7 = `sup-002-${M7}`;
+    expect(screen.getByTestId(`protection-buffer-avg-a-${k3}`)).toHaveTextContent(
+      formatNumber(100)
+    );
+    expect(screen.getByTestId(`protection-buffer-avg-b-${k3}`)).toHaveTextContent(
+      formatNumber(130)
+    );
+    expect(screen.getByTestId(`protection-buffer-value-${k3}`)).toHaveTextContent('120 KG');
+    expect(screen.getByTestId(`protection-buffer-avg-a-${k7}`)).toHaveTextContent(
+      formatNumber(100)
+    );
+    expect(screen.getByTestId(`protection-buffer-avg-b-${k7}`)).toHaveTextContent(
+      formatNumber(140)
+    );
+    expect(screen.getByTestId(`protection-buffer-value-${k7}`)).toHaveTextContent('160 KG');
+  });
+
+  it('average LTP A · a pair with LTP A and no LTP B shows its average LTP A, and "Not available" only for LTP B and the buffer', async () => {
+    openCapacity();
+    await screen.findByTestId('protection-buffer-table', {}, { timeout: 15000 });
+    const k = 'sup-007-PK-PETB-8801';
+    expect(screen.getByTestId(`protection-buffer-avg-a-${k}`)).toHaveTextContent(
+      formatNumber(34300)
+    );
+    expect(screen.getByTestId(`protection-buffer-avg-a-${k}`)).not.toHaveTextContent(
+      'Not available'
+    );
+    expect(screen.getByTestId(`protection-buffer-avg-b-${k}`)).toHaveTextContent('Not available');
+    expect(screen.getByTestId(`protection-buffer-value-${k}`)).toHaveTextContent('Not available');
   });
 });
