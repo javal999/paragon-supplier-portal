@@ -59,7 +59,7 @@ describe('BL-460 · a supplier that is not a source of the material', () => {
     '%s: sup-020 gets f from its supply area, so the default date is filled',
     async (code) => {
       const { safetyStock, needDateFor } = await lookup();
-      const sources = safetyStock.materials.find((m) => m.materialCode === code)?.osip.suppliers;
+      const sources = safetyStock?.materials.find((m) => m.materialCode === code)?.osip.suppliers;
       expect(sources?.some((s) => s.supplierId === SUP)).toBe(false);
       const info = needDateFor(SUP, code);
       expect(info).toMatchObject({ fDays: 2, missingF: false });
@@ -85,6 +85,15 @@ describe('BL-460 · a supplier that is not a source of the material', () => {
       s.id === SUP ? { ...s, country: /** @type {any} */ (undefined) } : s
     );
     expect(needDateFor(SUP, MAT)).toMatchObject({ needDate: '', missingF: true });
+  });
+
+  it('a material with no safety stock record names ROP Fisik only, because f is known', async () => {
+    const { needDateFor } = await lookup();
+    expect(needDateFor(SUP, 'NO-SAFETY-RECORD')).toMatchObject({
+      needDate: '',
+      missingRopFisik: true,
+      missingF: false
+    });
   });
 
   it('the new call-off form opens with the default date on the sup-020 line', async () => {

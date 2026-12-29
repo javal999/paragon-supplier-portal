@@ -29,7 +29,8 @@ import {
   useCallOffChase,
   useInventory,
   usePurchaseOrders,
-  useSafetyStock
+  useSafetyStock,
+  useSuppliers
 } from '@services/query/hooks';
 import { runningOut } from '@services/transitions/blanketPoRules';
 import { RunningOutList } from '../callOffs/blanketRunOutDisplay';
@@ -106,6 +107,7 @@ const BuyerCallOffs = () => {
   const { views, nowIso, isPending, error, refetch, asns } = useCallOffViews();
   const inventoryQuery = useInventory();
   const safetyStockQuery = useSafetyStock();
+  const suppliersQuery = useSuppliers();
   // CAP-9 — every blanket PO line's run-out, projected by the read model.
   const runOutQuery = useBlanketPoRunOuts();
   // AIB-3 (BL-351) — the missing-ASN chase, derived at read; the planner closes
@@ -145,9 +147,10 @@ const BuyerCallOffs = () => {
         today,
         positions: inventoryQuery.data?.items ?? [],
         safetyStock: safetyStockQuery.data ?? null,
+        suppliers: suppliersQuery.data?.items ?? [],
         views
       }),
-    [today, inventoryQuery.data, safetyStockQuery.data, views]
+    [today, inventoryQuery.data, safetyStockQuery.data, suppliersQuery.data, views]
   );
   // REQ-E07-03 — the drill-through filter from the order summary.
   const drill = usePoDrillFilter();
@@ -185,7 +188,10 @@ const BuyerCallOffs = () => {
   // opens the new call-off form on the matching agreement line, once.
   const prefillMissing = usePrefillFromSimulation(
     allSections,
-    posQuery.isPending || inventoryQuery.isPending || safetyStockQuery.isPending,
+    posQuery.isPending ||
+      inventoryQuery.isPending ||
+      safetyStockQuery.isPending ||
+      suppliersQuery.isPending,
     isPending,
     setForm,
     setPanel,
@@ -196,6 +202,7 @@ const BuyerCallOffs = () => {
     posQuery.isPending ||
     inventoryQuery.isPending ||
     safetyStockQuery.isPending ||
+    suppliersQuery.isPending ||
     isPending ||
     runOutQuery.isPending ||
     chaseQuery.isPending ||
@@ -208,6 +215,7 @@ const BuyerCallOffs = () => {
     posQuery.isError ||
     inventoryQuery.isError ||
     safetyStockQuery.isError ||
+    suppliersQuery.isError ||
     error ||
     runOutQuery.isError ||
     chaseQuery.isError
@@ -219,6 +227,7 @@ const BuyerCallOffs = () => {
           posQuery.error ??
           inventoryQuery.error ??
           safetyStockQuery.error ??
+          suppliersQuery.error ??
           error ??
           runOutQuery.error ??
           chaseQuery.error
@@ -227,6 +236,7 @@ const BuyerCallOffs = () => {
           posQuery.refetch();
           inventoryQuery.refetch();
           safetyStockQuery.refetch();
+          suppliersQuery.refetch();
           refetch();
           runOutQuery.refetch();
           chaseQuery.refetch();

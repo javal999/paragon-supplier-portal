@@ -220,9 +220,10 @@ describe('BuyerOrderPlan — the planner page (REQ-E14-05)', () => {
       callOffStore.all().find((c) => c.poLineId === line.line.id && c.quantity === r.quantity)
     );
     expect(made.status).toBe('Draft');
-    const [inventory, safety, callOffs, asns, receipts] = await Promise.all([
+    const [inventory, safety, suppliers, callOffs, asns, receipts] = await Promise.all([
       mockDataService.procurement.getInventory(buyerScope),
       mockDataService.procurement.getSafetyStock(buyerScope),
+      mockDataService.suppliers.list(buyerScope),
       mockDataService.procurement.getCallOffs(buyerScope),
       mockDataService.procurement.getASNs(buyerScope),
       mockDataService.procurement.getGoodsReceipts(buyerScope)
@@ -232,6 +233,7 @@ describe('BuyerOrderPlan — the planner page (REQ-E14-05)', () => {
       today,
       positions: inventory.items,
       safetyStock: safety,
+      suppliers: suppliers.items,
       views
     });
     expect(made.needDate).toBe(needDateFor(r.supplierId ?? '', r.materialCode).needDate);

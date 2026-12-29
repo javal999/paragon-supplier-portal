@@ -5,7 +5,7 @@
 // the explanation the form shows.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** @import { InventoryPosition, SafetyStockView } from '@services/data/types' */
+/** @import { InventoryPosition, SafetyStockView, Supplier } from '@services/data/types' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 /** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 import { formatDate } from '@lib/format';
@@ -15,12 +15,15 @@ import {
   supplierRopInputs
 } from '@services/transitions/callOffNeedDate';
 import { materialRop } from '@services/transitions/callOffTriggerRules';
+import { cycleDaysOf } from '@services/transitions/osipParams';
+import { supplyAreaOf } from '@services/transitions/osipRules';
 
 /**
  * @typedef {object} NeedDateLookupInput
  * @property {string} today Hub date `YYYY-MM-DD`.
  * @property {readonly InventoryPosition[]} positions Inventory rows.
  * @property {SafetyStockView | null | undefined} safetyStock Safety stock read.
+ * @property {readonly Supplier[]} suppliers Supplier master rows, for the supply area.
  * @property {readonly CallOffView[]} views Call-off views with results.
  */
 
@@ -32,7 +35,7 @@ import { materialRop } from '@services/transitions/callOffTriggerRules';
  * @param {NeedDateLookupInput} input
  * @returns {NeedDateFor}
  */
-export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
+export function buildNeedDateLookup({ today, positions, safetyStock, suppliers, views }) {
   /** @type {Map<string, number>} */
   const sohByMaterial = new Map();
   for (const p of positions) {
@@ -41,6 +44,17 @@ export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
     }
   }
   const materialByCode = new Map((safetyStock?.materials ?? []).map((m) => [m.materialCode, m]));
+  const supplierById = new Map(suppliers.map((s) => [s.id, s]));
+  /**
+   * BR-01a — f of a supplier that holds a blanket line but is not a source of
+   * the material: its supply area's, the same as the automatic draft uses.
+   * @param {string} supplierId
+   * @returns {number | null}
+   */
+  const areaCycleDays = (supplierId) => {
+    const supplier = supplierById.get(supplierId);
+    return cycleDaysOf(null, supplier ? supplyAreaOf(supplier) : null);
+  };
   const callOffs = views.map((v) => v.callOff);
   const results = views.flatMap((v) => v.results);
   /** @type {Map<string, ReturnType<typeof incomingCallOffDeliveries>>} */
@@ -68,7 +82,7 @@ export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
         soh: sohByMaterial.get(materialCode) ?? null,
         ropFisik: null,
         demandPerDay: null,
-        fDays: null,
+        fDays: areaCycleDays(supplierId),
         incoming: []
       });
     }
@@ -82,7 +96,7 @@ export function buildNeedDateLookup({ today, positions, safetyStock, views }) {
       soh: sohByMaterial.get(materialCode) ?? null,
       ropFisik: rop?.ropFisik ?? null,
       demandPerDay,
-      fDays: supplierRop?.f ?? null,
+      fDays: supplierRop ? supplierRop.f : areaCycleDays(supplierId),
       incoming: incomingFor(materialCode)
     });
   };

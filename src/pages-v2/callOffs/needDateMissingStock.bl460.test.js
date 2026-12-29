@@ -26,15 +26,22 @@ afterEach(async () => {
  * @param {number | null | undefined} ptiSoh
  */
 const infoAt = async (ptiSoh) => {
-  const [inventory, safetyStock] = await Promise.all([
+  const [inventory, safetyStock, suppliers] = await Promise.all([
     mockDataService.procurement.getInventory(scope),
-    mockDataService.procurement.getSafetyStock(scope)
+    mockDataService.procurement.getSafetyStock(scope),
+    mockDataService.suppliers.list(scope)
   ]);
   const positions = inventory.items.flatMap((p) => {
     if (p.materialCode !== MAT) return [p];
     return ptiSoh === undefined ? [] : [{ ...p, ptiSoh }];
   });
-  return buildNeedDateLookup({ today: TODAY, positions, safetyStock, views: [] })(SUP, MAT);
+  return buildNeedDateLookup({
+    today: TODAY,
+    positions,
+    safetyStock,
+    suppliers: suppliers.items,
+    views: []
+  })(SUP, MAT);
 };
 
 describe('BL-460 · missing PTI stock is not stock 0', () => {

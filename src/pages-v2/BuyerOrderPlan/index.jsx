@@ -19,7 +19,8 @@ import {
   useInventory,
   useOrderPlan,
   usePurchaseOrders,
-  useSafetyStock
+  useSafetyStock,
+  useSuppliers
 } from '@services/query/hooks';
 import { CALL_OFF_PO_STATES } from '@services/transitions/callOffRules';
 /** @import { Recommendation } from '@services/engine/orderSizing' */
@@ -105,6 +106,7 @@ const BuyerOrderPlan = () => {
   const posQuery = usePurchaseOrders({ status: [...CALL_OFF_PO_STATES] });
   const inventoryQuery = useInventory();
   const safetyStockQuery = useSafetyStock();
+  const suppliersQuery = useSuppliers();
   const callOffViews = useCallOffViews();
   const planAvailability = useVerbAvailability('calloff:plan');
   const [kind, setKind] = useState(/** @type {WarehouseKind} */ ('packaging'));
@@ -119,9 +121,10 @@ const BuyerOrderPlan = () => {
         today,
         positions: inventoryQuery.data?.items ?? [],
         safetyStock: safetyStockQuery.data ?? null,
+        suppliers: suppliersQuery.data?.items ?? [],
         views: callOffViews.views
       }),
-    [today, inventoryQuery.data, safetyStockQuery.data, callOffViews.views]
+    [today, inventoryQuery.data, safetyStockQuery.data, suppliersQuery.data, callOffViews.views]
   );
   // X-03 — the registry's own answer, read at render; the verb reads it again at release.
   const releaseWithheld = !isLive('engineDataset');
@@ -152,6 +155,7 @@ const BuyerOrderPlan = () => {
     posQuery.isPending ||
     inventoryQuery.isPending ||
     safetyStockQuery.isPending ||
+    suppliersQuery.isPending ||
     callOffViews.isPending
   )
     return <LoadingState breadcrumb={crumb} />;
@@ -160,6 +164,7 @@ const BuyerOrderPlan = () => {
     posQuery.isError ||
     inventoryQuery.isError ||
     safetyStockQuery.isError ||
+    suppliersQuery.isError ||
     callOffViews.error
   )
     return (
@@ -170,6 +175,7 @@ const BuyerOrderPlan = () => {
           posQuery.error ??
           inventoryQuery.error ??
           safetyStockQuery.error ??
+          suppliersQuery.error ??
           callOffViews.error
         }
         onRetry={() => {
@@ -177,6 +183,7 @@ const BuyerOrderPlan = () => {
           void posQuery.refetch();
           void inventoryQuery.refetch();
           void safetyStockQuery.refetch();
+          void suppliersQuery.refetch();
           callOffViews.refetch();
         }}
       />
