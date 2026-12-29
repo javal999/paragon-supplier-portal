@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Version | 1.2, 2026-12-29 (OAG-1 BR-07: no call-off on a PO with one delivery). Previous: 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
+| Version | 1.3, 2026-12-29 (OAG-1 BR-06 and BR-08: a PO with one delivery closes after its receipt). Previous: 1.2, 2026-12-29 (OAG-1 BR-07: no call-off on a PO with one delivery). Previous: 1.1, 2026-12-29 (OAG-3 BR-02: "New PO" links to the PR from ROP Order). Previous: 1.0, 2026-12-28 |
 | Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
-| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Versions 1.1 and 1.2: the owner's answers of 2026-12-29 |
+| Sources | The minutes of the SC Hub meeting of 2026-12-23 (section 1) and the owner's answers of 2026-12-28 to 9 points and 7 ASN rules. Versions 1.1 to 1.3: the owner's answers of 2026-12-29 |
 | Covers | OAG-1 to OAG-7. Amends REQ-E07-01, REQ-E07-02, REQ-E07-04, REQ-E07-06, REQ-E10-01, CR-10 and AIB-1 |
 | Not covered | The call-off notes of the same meeting. They are in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6) |
 | Build | The portal follows as separate work, BACKLOG BL-472 to BL-480 |
@@ -31,12 +31,14 @@
 - BR-03. Procurement can switch a PO from call-offs to one delivery, with a reason, before its first call-off is released. [Proposed]
 - BR-04. A PO without a document type uses call-offs when it has a released call-off, else one delivery. [Proposed]
 - BR-05. Route call-offs: no order-level control offers Create ASN. The supplier sees "Go to call-offs" and creates the ASN from a confirmed call-off. This amends REQ-E07-04 AC-01. [Meeting 2026-12-23; the text is Proposed]
-- BR-06. Route one delivery: Create ASN stays on the order page. It disappears after 1 active ASN. It returns when that ASN is cancelled, or when a receipt was kept open for a missing quantity (CR-25). [Proposed]
+- BR-06. Route one delivery: Create ASN stays on the order page. It disappears after 1 active ASN. It returns when that ASN is cancelled, or when PTI rejected the whole receipt. A missing quantity does not bring it back (BR-08). [Proposed]
 - BR-07. The hub refuses a call-off on a PO with one delivery, also from the automatic draft. [Owner, 2026-12-29] This holds when the document type or Procurement's switch sets the route. A PO without a document type still takes its first call-off. Its route is then call-offs (BR-04). The switch is refused while a draft call-off on the PO is open. [Proposed]
+- BR-08. A PO with one delivery closes after its goods receipt, also when less arrived than was ordered. The rest is not used, and it no longer counts as open PO. [Owner, 2026-12-29] For these POs, this replaces the answer of 2026-11-02 that a missing quantity reopens (GR-1, BL-71). A PO on the call-off route keeps that answer. The hub counts the PO as finished from the receipt, before quality control ends, and for all its lines. A receipt that PTI rejected as a whole does not finish it. The ASN form tells the supplier which quantity will not be used. SAP closes the PO itself. [Proposed]
 - AC-01. A confirmed MRP PO offers "Go to call-offs" and no Create ASN, on every page. An ASN without a call-off on it is refused. [BR-02, BR-05]
 - AC-02. A confirmed Capex PO offers Create ASN. After its ASN is submitted, it does not. After that ASN is cancelled, it does. [BR-02, BR-06]
 - AC-03. After the first released call-off, the switch to one delivery is refused. [BR-03]
 - AC-04. A draft and a release of a call-off on a Capex PO are refused, and the message names the PO. The automatic draft uses the next open PO on the call-off route. [BR-07]
+- AC-05. A PO with one delivery has 15,000 ordered. After a receipt of 8,000, its open quantity is 0, 7,000 shows as not used, and no ASN can be created. [BR-08]
 
 ### OAG-2 A supplier rejects a PO line
 
