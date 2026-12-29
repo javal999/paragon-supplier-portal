@@ -135,6 +135,8 @@ const PO_LINE_ID_ALLOWED = new Set([
   'pages-v2/BuyerCallOffs/components/CallOffPanelBody.jsx',
   'pages-v2/BuyerCallOffs/components/DraftSection.jsx',
   'pages-v2/BuyerCallOffs/components/NewCallOffPanel.jsx',
+  // BL-464 — the series preview lists each call-off's PO lines.
+  'pages-v2/BuyerCallOffs/components/SeriesPreview.jsx',
   'pages-v2/BuyerCallOffs/utils.js',
   'pages-v2/BuyerCallOffs/hooks/useHighlightArrival.js',
   'pages-v2/SupplierCallOffs/components/CallOffDetails.jsx',

@@ -524,6 +524,121 @@ export function generateCallOffSeries(input) {
   }).map((l) => ({ quantity: l.plannedQty, date: l.releaseDate }));
 }
 
+/**
+ * One row of a call-off series to allocate.
+ * @typedef {{
+ *   readonly date: string;
+ *   readonly quantity: number;
+ * }} CallOffSeriesRowInput
+ */
+
+/**
+ * One allocated row of a call-off series. `requested` is what the row asked
+ * for, `quantity` what the call-off is created for (the part the open PO lines
+ * cover), `lines` its PO lines, and `created` is false when no open PO line
+ * covers any of it.
+ * @typedef {{
+ *   readonly date: string;
+ *   readonly requested: number;
+ *   readonly quantity: number;
+ *   readonly lines: readonly import('../data/types').CallOffLine[];
+ *   readonly missing: number;
+ *   readonly created: boolean;
+ * }} CallOffSeriesRow
+ */
+
+/**
+ * The allocated series: `rows` aligned with the rows asked for, and `missing`
+ * the quantity no open PO covers over the whole series.
+ * @typedef {{
+ *   readonly rows: readonly CallOffSeriesRow[];
+ *   readonly missing: number;
+ * }} CallOffSeriesAllocation
+ */
+
+/**
+ * BL-464 (CLO-5 BR-02; AC-2, AC-3, AC-6, AC-7) — allocate a series of
+ * call-offs over the open PO lines in date order. Each row calls
+ * `allocateCallOffQuantity` with the lines the earlier rows of the same series
+ * already took, passed as released call-offs, so a later call-off uses only
+ * what the earlier ones leave. A row no open PO line covers is not created
+ * (`created: false`); a row covered in part is created for the covered part
+ * only (`quantity` is the covered part). The returned rows stay aligned with
+ * the rows asked for. `savedLines` are the lines of the call-offs of this
+ * series that are drafts already (a save that stopped at a refusal): a draft
+ * takes nothing from a PO line, so they are counted here too.
+ * @param {{
+ *   readonly rows: readonly CallOffSeriesRowInput[];
+ *   readonly savedLines?: readonly (readonly import('../data/types').CallOffLine[])[];
+ *   readonly pos: readonly PurchaseOrder[];
+ *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts?: readonly Pick<import('@data/mockGoodsReceipts').GoodsReceipt, 'poNumber' | 'status'>[];
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ * }} input
+ * @returns {CallOffSeriesAllocation}
+ */
+export function allocateCallOffSeries({
+  rows,
+  savedLines = [],
+  pos,
+  callOffs,
+  receipts = [],
+  supplierId,
+  materialCode
+}) {
+  /** @type {CallOffSeriesRow[]} */
+  const out = rows.map((row) => {
+    const requested = isPositiveQty(row.quantity) ? row.quantity : 0;
+    return {
+      date: row.date,
+      requested,
+      quantity: 0,
+      lines: [],
+      missing: requested,
+      created: false
+    };
+  });
+  // What a call-off of this series takes is no longer left on its PO lines for
+  // the ones after it; drafts take nothing, so it is counted as released.
+  const taken = (
+    /** @type {string} */ id,
+    /** @type {readonly import('../data/types').CallOffLine[]} */ lines
+  ) =>
+    /** @type {CallOff} */ (
+      /** @type {unknown} */ ({ id: `series-${id}`, status: 'Awaiting Confirmation', lines })
+    );
+  const earlier = savedLines.map((lines, i) => taken(`saved-${i}`, lines));
+  const ordered = rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => isPositiveQty(row.quantity))
+    .sort((a, b) => String(a.row.date).localeCompare(String(b.row.date)) || a.index - b.index);
+  let missing = 0;
+  for (const { row, index } of ordered) {
+    const allocation = allocateCallOffQuantity({
+      pos,
+      callOffs: [...callOffs, ...earlier],
+      receipts,
+      supplierId,
+      materialCode,
+      quantity: row.quantity
+    });
+    missing += allocation.missing;
+    out[index] = {
+      date: row.date,
+      requested: row.quantity,
+      quantity: allocation.covered,
+      lines: allocation.lines,
+      missing: allocation.missing,
+      created: allocation.lines.length > 0
+    };
+    if (allocation.lines.length > 0) {
+      earlier.push(taken(`preview-${index}`, allocation.lines));
+    }
+  }
+  return { rows: out, missing };
+}
+
 // ── REQ-E09-03 · supplier confirmation and tolerance (CR-05; BL-47, BL-56) ──
 
 /** The deliveries a confirming answer proposes, or a refusal. */
