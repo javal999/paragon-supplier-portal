@@ -78,18 +78,45 @@ describe('BR-05 [Default F1] — SOH against ROP Fisik, all plants combined', ()
 
 describe('the material ROP Fisik and Max — the sum over its suppliers', () => {
   it('adds every supplier holding a figure, flags a partial sum, and is null with none', () => {
+    // BL-482d (CLO-8 BR-03): the calculated max stock is ROP Fisik + 1 minimum
+    // delivery (the largest) rounded with that supplier's rounding — PK-PETB-8801:
+    // ROP 12,000 + 20,000 = 32,000, + 7,600 = 39,600, CEILING(39,600, 3,800) = 41,800.
     expect(
       materialRop([
-        { supplierId: 'a', ropFisik: 12000, max: 15200 },
-        { supplierId: 'b', ropFisik: 20000, max: 21000 }
+        {
+          supplierId: 'sup-007',
+          ropFisik: 12000,
+          max: 15200,
+          minimumDelivery: 7600,
+          supplyArea: 'jabodetabek',
+          koli: 3800,
+          moq: 6000
+        },
+        {
+          supplierId: 'sup-012',
+          ropFisik: 20000,
+          max: 21000,
+          minimumDelivery: 3000,
+          supplyArea: 'import',
+          koli: 3800,
+          moq: 3000
+        }
       ])
-    ).toEqual({ ropFisik: 32000, max: 36200, flags: [] });
+    ).toEqual({ ropFisik: 32000, max: 41800, flags: [] });
     expect(
       materialRop([
-        { supplierId: 'a', ropFisik: 12000, max: 15200 },
+        {
+          supplierId: 'a',
+          ropFisik: 12000,
+          max: 15200,
+          minimumDelivery: 7600,
+          supplyArea: 'jabodetabek',
+          koli: 3800,
+          moq: 6000
+        },
         { supplierId: 'b', ropFisik: null, max: null }
       ])
-    ).toEqual({ ropFisik: 12000, max: 15200, flags: ['PARTIAL_ROP'] });
+    ).toEqual({ ropFisik: 12000, max: 22800, flags: ['PARTIAL_ROP'] });
     expect(materialRop([{ supplierId: 'a', ropFisik: null, max: null }])).toBeNull();
   });
 });

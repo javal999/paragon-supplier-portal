@@ -172,11 +172,13 @@ describe('BR-03 · the current plan in the sandbox is the live plan', () => {
     expect(chain.rops.ropFisik.value).toBe(12_000);
     expect(chain.callOffs.map((c) => c.qty)).toEqual([22_800, 38_000, 30_400, 30_400, 38_000, 400]);
     expect(chain.totalDrafted).toBe(160_000);
-    // PEX-2 — 619,193 under the 13-week grid. Weeks 14 to 17 are weekly lines
-    // now and January 2027 starts on 28 December (BR-03); the LTP read spreads
-    // a month line over its calendar month, so the weekly LTP from 28 December
-    // shifts and the PR moves by 3.
-    expect(chain.triggerPr).toBe(619_196);
+    // BL-482d (CLO-8 BR-03): the starting Max is PTI's max stock of the
+    // material, the calculated 41,800 (ROP Fisik 32,000 + 1 minimum delivery
+    // 7,600, CEILING(39,600, 3,800)), so the PR recommendation rises by 26,600
+    // (41,800 − 15,200) to 645,796. (PEX-2's 619,193 plus the 3 above.)
+    expect(chain.max).toBe(41_800);
+    expect(chain.maxSource).toBe('override');
+    expect(chain.triggerPr).toBe(645_796);
     expect(chain.firstShortageWeek).toBe('2026-10-12');
     expect(chain.weeks.filter((w) => w.soh < 0)).toHaveLength(18);
     const b37 = runWhatIf(inputs, withSwitch(DEFAULT_SWITCHES, 'reArm', 'aboveRopFisik'));
@@ -289,7 +291,15 @@ describe('BR-05 · comparing three scenarios with the current plan', () => {
   it('each saved scenario recalculates from its stored inputs and compares with the plan', async () => {
     await save('Z 2.0', withSwitch(DEFAULT_SWITCHES, 'osip.z', 2));
     await save('g 3 days', withSwitch(DEFAULT_SWITCHES, 'osip.fixedSafetyDays', 3));
-    await save('Max by sheet', withSwitch(DEFAULT_SWITCHES, 'osip.maxRule', 'sheetGuidance'));
+    // BL-482d: the live starting value of Max is PTI's max stock (36,000 here),
+    // which a rule switch does not move; the switch moves the system Max when
+    // no value is typed (`maxOverride: null`).
+    await save(
+      'Max by sheet',
+      withSwitch(DEFAULT_SWITCHES, 'osip.maxRule', 'sheetGuidance'),
+      buyer,
+      { ...live(PM), maxOverride: null }
+    );
     const box = whatIfSandbox(PM.supplierId, PM.materialCode);
     expect(box?.scenarios.map((s) => s.name)).toEqual(['Z 2.0', 'g 3 days', 'Max by sheet']);
     const plan = runWhatIf(/** @type {NonNullable<typeof box>} */ (box).live);

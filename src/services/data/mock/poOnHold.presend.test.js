@@ -23,6 +23,7 @@ import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { consumptionStore } from './stores/consumptionStore';
 import { maxStockStore } from '../../transitions/maxStock';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { planHasNoRoom } from '../../transitions/poOnHoldExecution';
 import { sdcClock } from '../../sdc';
 import { NO_PERSON } from '@context/noPerson';
@@ -55,6 +56,16 @@ const suggest = (p, option) =>
     payload: { ...p, option }
   });
 /** @param {string} param @param {{supplierId: string; materialCode: string}} p @param {number} value */
+// BL-482d (CLO-8 BR-03) — PTI's max stock per material, entered by the planner.
+/** @param {{ materialCode: string }} p @param {number} quantity */
+const setPtiMax = (p, quantity) =>
+  svc.dispatch(planner, {
+    transitionId: 't_ptimaxstock_set',
+    entity: 'ptiMaxStock',
+    entityId: p.materialCode,
+    payload: { quantity, startDate: '2026-08-31', reason: 'FG cap test' }
+  });
+/** @param {string} param @param {{ supplierId: string; materialCode: string }} p @param {number | boolean | null} value */
 const setParam = (param, p, value) =>
   svc.dispatch(planner, {
     transitionId: 't_osipparam_set',
@@ -84,6 +95,7 @@ beforeEach(() => {
   osipParamStore.reset();
   consumptionStore.reset();
   maxStockStore.reset();
+  ptiMaxStockStore.reset();
   commandAuditSink.clear();
   sdcClock.reset();
 });
@@ -139,7 +151,7 @@ describe('the room per option before the send (BL-323)', () => {
     });
     const probe = await live(SMALL);
     const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
-    await setParam('maxPti', SMALL, 120 - base);
+    await setPtiMax(SMALL, 120 - base);
     const before = await live(SMALL);
     expect(before?.cap).toBe(120);
     expect(before?.noRoomByOption.fg).toBe(false);

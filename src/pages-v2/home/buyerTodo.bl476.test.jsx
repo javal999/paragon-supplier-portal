@@ -30,6 +30,7 @@ const sup007 = {
 };
 
 const PO = 'PO-2025-00107';
+const SINGLE_PO = 'PO-2026-00127';
 const MAT = 'PK-PETB-8801';
 
 beforeEach(() => {
@@ -37,6 +38,8 @@ beforeEach(() => {
   asnStore.reset();
   goodsReceiptStore.reset();
   callOffStore.reset();
+  // BL-475 — an ASN without a call-off needs a PO that is delivered once.
+  purchaseOrderStore.update('po-027', (po) => ({ ...po, documentType: 'capex' }));
   i18n.changeLanguage('en');
 });
 
@@ -83,7 +86,7 @@ const createAsn = (callOffId) =>
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: {
-      poReference: PO,
+      poReference: callOffId ? PO : SINGLE_PO,
       ...(callOffId ? { callOffId } : {}),
       lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'B-476' }]
     }

@@ -24,9 +24,9 @@ import BasisLine from '@components/forecast/BasisLine';
 import AboutThisPage from '@components/forecast/AboutThisPage';
 import DataAsOf from '@components/forecast/DataAsOf';
 import { forecastCrumb, forecastTitle } from '@components/forecast/forecastPages';
-import { OSIP_RULES } from '@services/transitions/osipRules';
+import { OSIP_RULES, calculatedMaxStock } from '@services/transitions/osipRules';
 import { osipSafety } from '@services/transitions/osipSafetyRules';
-import { osipRops } from '@services/transitions/osipRopRules';
+import { OSIP_ROP_READ, minimumDeliveryOf, osipRops } from '@services/transitions/osipRopRules';
 import {
   CvCell,
   CvGuide,
@@ -46,6 +46,7 @@ import {
 } from './safetyStock/osipRops';
 import BufferModelAPanel from './safetyStock/bufferModelA';
 import { RopLevelView } from './safetyStock/ropLevelView';
+import { PtiMaxStockPanel } from './safetyStock/ptiMaxStock';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SAFETY STOCK AND REORDER POINT — REQ-E14-04, the Material Planner's view.
@@ -254,6 +255,36 @@ const HistoryPanel = ({ m, children }) => {
   );
 };
 
+/**
+ * CLO-8 BR-03 (BL-482d) — the Max Stock column: PTI's max stock of the
+ * MATERIAL, one value (entered in force, else calculated and marked). Under a
+ * rule switch it shows the value recalculated with that variant, for
+ * comparison (the old max rules kept through the switch).
+ * @type {React.FC<{ materialCode: string; uom: MaterialSafetyStockView['uom']; value: number | null; source: 'entered' | 'calculated'; variant: boolean }>}
+ */
+const PtiMaxCell = ({ materialCode, uom, value, source, variant }) => {
+  const { t } = useTranslation();
+  if (value === null)
+    return (
+      <span className="text-xs text-text-tertiary" data-testid={`sst-rop-max-${materialCode}`}>
+        {t('sst.ptiMax.unavailable')}
+      </span>
+    );
+  return (
+    <>
+      <Data data-testid={`sst-rop-max-${materialCode}`}>{`${qtyOf(value, uom)} ${uom}`}</Data>
+      {!variant && source === 'calculated' ? (
+        <span
+          className="block text-xs text-text-tertiary"
+          data-testid={`sst-rop-max-source-${materialCode}`}
+        >
+          {t('sst.ptiMax.calculated')}
+        </span>
+      ) : null}
+    </>
+  );
+};
+
 /** @type {React.FC} */
 const BuyerSafetyStock = () => {
   const { t } = useTranslation();
@@ -276,23 +307,46 @@ const BuyerSafetyStock = () => {
   const [switches, setSwitches] = useState(defaultSwitches);
   // BL-196 / BL-198 — the Max rule (B8) and NPD rule (D1) switches.
   const [ropSwitches, setRopSwitches] = useState(defaultRopSwitches);
-  const { osipFigures, ropFigures } = useMemo(() => {
+  // BL-482d — a switch variant recomputes the Max column for comparison; the
+  // default shows the value in force (entered, else calculated and marked).
+  const variant =
+    ropSwitches.maxRule !== OSIP_RULES.maxRule || ropSwitches.npdRule !== OSIP_ROP_READ.npdRule;
+  const { osipFigures, ropFigures, ptiMaxFigures } = useMemo(() => {
     const rules = { ...OSIP_RULES, ...switches, maxRule: ropSwitches.maxRule };
     /** @type {Map<string, import('@services/transitions/osipSafetyRules').OsipSafetyFigures[]>} */
     const safety = new Map();
     /** @type {Map<string, import('@services/transitions/osipRopRules').OsipRopFigures[]>} */
     const rops = new Map();
+    /** @type {Map<string, number | null>} */
+    const ptiMax = new Map();
     for (const m of materials) {
       // BL-198 — an NPD material's ROP Fisik demand is the NPD branch.
       const npd = m.rop.npd[ropSwitches.npdRule].npd;
       const figs = m.osip.suppliers.map((s) => osipSafety({ ...s, npd }, rules));
       safety.set(m.materialCode, figs);
-      rops.set(
+      const supplierRops = m.osip.suppliers.map((s, i) =>
+        osipRops(s, figs[i], m.rop.level.level, rules)
+      );
+      rops.set(m.materialCode, supplierRops);
+      // BL-482d — the material's calculated max stock under the rules shown
+      // (ROP Fisik + 1 minimum delivery, rounded with that supplier's unit).
+      ptiMax.set(
         m.materialCode,
-        m.osip.suppliers.map((s, i) => osipRops(s, figs[i], m.rop.level.level, rules))
+        calculatedMaxStock(
+          m.osip.suppliers.map((s, i) => ({
+            supplierId: s.supplierId,
+            rop: supplierRops[i].ropFisik.value,
+            minDelivery: minimumDeliveryOf(s, rules),
+            area: s.supplyArea,
+            koli: s.koli,
+            moq: s.moq,
+            cycleStock: supplierRops[i].ropFisik.cycle ?? null
+          })),
+          rules
+        )
       );
     }
-    return { osipFigures: safety, ropFigures: rops };
+    return { osipFigures: safety, ropFigures: rops, ptiMaxFigures: ptiMax };
   }, [materials, switches, ropSwitches]);
 
   if (query.isPending) return <LoadingState breadcrumb={crumb} />;
@@ -494,7 +548,7 @@ const BuyerSafetyStock = () => {
                   />
                 </TableCell>
                 {
-                  /** @type {const} */ (['ropOrder', 'ropFisik', 'max']).map((column) => (
+                  /** @type {const} */ (['ropOrder', 'ropFisik']).map((column) => (
                     <TableCell key={column} className="align-top whitespace-nowrap">
                       <RopCell
                         column={column}
@@ -506,6 +560,15 @@ const BuyerSafetyStock = () => {
                     </TableCell>
                   ))
                 }
+                <TableCell className="align-top whitespace-nowrap">
+                  <PtiMaxCell
+                    materialCode={m.materialCode}
+                    uom={m.uom}
+                    value={variant ? (ptiMaxFigures.get(m.materialCode) ?? null) : m.ptiMax.value}
+                    source={variant ? 'calculated' : m.ptiMax.source}
+                    variant={variant}
+                  />
+                </TableCell>
                 <TableCell className="align-top">
                   <Data data-testid={`sst-ss-${m.materialCode}`}>
                     {wholeIn(m.safetyStock, m.uom)}
@@ -613,6 +676,16 @@ const BuyerSafetyStock = () => {
             rop={current.rop}
             figures={ropFigures.get(current.materialCode) ?? []}
             npdRule={ropSwitches.npdRule}
+            ptiMaxValue={
+              variant ? (ptiMaxFigures.get(current.materialCode) ?? null) : current.ptiMax.value
+            }
+            ptiMaxSource={variant ? 'calculated' : current.ptiMax.source}
+          />
+          {/* BL-482d (CLO-8 BR-03) — PTI's max stock: enter, warning, history. */}
+          <PtiMaxStockPanel
+            materialCode={current.materialCode}
+            uom={current.uom}
+            ptiMax={current.ptiMax}
           />
         </HistoryPanel>
       ) : (

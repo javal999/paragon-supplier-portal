@@ -36,6 +36,7 @@ import { asnStore } from './stores/asnStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { ltpInputStore } from './stores/ltpInputStore';
 import { osipParamStore } from './stores/osipParamStore';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { feedstockConfirmationStore } from './stores/feedstockConfirmationStore';
 import { inventoryDeclarationStore } from './stores/inventoryDeclarationStore';
 import { demandAnticipationStore } from './stores/demandAnticipationStore';
@@ -211,12 +212,16 @@ describe('the startup seed (main.jsx), through the verbs', () => {
   it('records LTP A, Max PTI and the feedstock, once', async () => {
     const first = await seedWalkthroughSstp();
     expect(first).toEqual({
-      seeded: ['t_ltpinput_set', 't_osipparam_set', 't_feedstock_confirm'],
+      seeded: ['t_ltpinput_set', 't_ptimaxstock_set', 't_feedstock_confirm'],
       skipped: [],
       refused: []
     });
     expect(ltpInputStore.all().find((r) => r.materialCode === CODE)?.weeks).toEqual(SSTP_LTP_WEEKS);
-    expect(osipParamStore.valueOf(`maxPti|sup-007|${CODE}`)).toBe(25_488);
+    // BL-482d (CLO-8 BR-03): PTI's max stock is master data per material.
+    expect(ptiMaxStockStore.forMaterial(CODE).map((c) => [c.quantity, c.startDate])).toEqual([
+      [25_488, '2026-08-01']
+    ]);
+    expect(osipParamStore.valueOf(`maxPti|sup-007|${CODE}`)).toBeNull();
     expect(feedstockConfirmationStore.all().map((f) => [f.materialCode, f.feedstockQty])).toEqual([
       [CODE, 56_409]
     ]);

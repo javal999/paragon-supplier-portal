@@ -66,6 +66,7 @@ export { simulationOverrideFlow } from './flows/simulationOverride.flow';
 export { hubSettingFlow } from './flows/hubSetting.flow';
 export { reasonCodeFlow } from './flows/reasonCode.flow';
 export { maxStockFlow } from './flows/maxStock.flow';
+export { ptiMaxStockFlow } from './flows/ptiMaxStock.flow';
 export { supplierApplicationFlow } from './flows/supplierApplication.flow';
 export { receiptDiscrepancyFlow } from './flows/receiptDiscrepancy.flow';
 export { callOffFlow } from './flows/callOff.flow';
@@ -144,6 +145,7 @@ import { simulationOverrideFlow } from './flows/simulationOverride.flow';
 import { hubSettingFlow } from './flows/hubSetting.flow';
 import { reasonCodeFlow } from './flows/reasonCode.flow';
 import { maxStockFlow } from './flows/maxStock.flow';
+import { ptiMaxStockFlow } from './flows/ptiMaxStock.flow';
 import { supplierApplicationFlow } from './flows/supplierApplication.flow';
 import { receiptDiscrepancyFlow } from './flows/receiptDiscrepancy.flow';
 import { callOffFlow } from './flows/callOff.flow';
@@ -277,6 +279,7 @@ flowRegistry.register(reasonCodeFlow); // BL-32 — reason codes
 // REQ-E06-04 BR-06 — Procurement's maximum stock per supplier × material: the
 // same single-state ledger shape. The reconcile reads the value in force at read.
 flowRegistry.register(maxStockFlow); // REQ-E06-04 — maximum stock
+flowRegistry.register(ptiMaxStockFlow); // BL-482d (CLO-8 BR-03) — PTI's maximum stock per material
 flowRegistry.register(supplierApplicationFlow); // B1 — Supplier onboarding
 flowRegistry.register(receiptDiscrepancyFlow); // REQ-E07-06 — receipt discrepancy response
 flowRegistry.register(callOffFlow); // REQ-E09-01 / 03 / 04 — call-offs under an umbrella PO

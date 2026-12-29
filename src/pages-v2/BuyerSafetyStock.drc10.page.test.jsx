@@ -117,7 +117,7 @@ describe('BL-196 — the ROP columns', () => {
     );
   });
 
-  it('RM-STEAR-7300 × sup-002 at level 4 (default): ROP Order 20,850 · ROP Fisik 1,250 · Max 1,400', async () => {
+  it('RM-STEAR-7300 × sup-002 at level 4 (default): ROP Order 20,850 · ROP Fisik 1,250 · Max 2,800 (calculated, BL-482d)', async () => {
     recordConsumption();
     fulfilFirstOrder();
     await render();
@@ -127,7 +127,13 @@ describe('BL-196 — the ROP columns', () => {
     );
     expect(screen.getByTestId(`sst-rop-ropOrder-${ID}`)).toHaveTextContent('20,850 KG');
     expect(screen.getByTestId(`sst-rop-ropFisik-${ID}`)).toHaveTextContent('1,250 KG');
-    expect(screen.getByTestId(`sst-rop-max-${ID}`)).toHaveTextContent('1,400 KG');
+    // BL-482d (CLO-8 BR-03): PTI's max stock is one value per material, the
+    // calculated value ROP Fisik 1,250 + 1 minimum delivery 1,400 = 2,650,
+    // CEILING(2,650, pallet 700) = 2,800, marked calculated.
+    expect(screen.getByTestId('sst-rop-max-RM-STEAR-7300')).toHaveTextContent('2,800 KG');
+    expect(screen.getByTestId('sst-rop-max-source-RM-STEAR-7300')).toHaveTextContent(
+      'Calculated, not yet set'
+    );
   });
 
   it('with no consumption recorded, ROP Fisik and Max say which input is missing', async () => {
@@ -136,8 +142,8 @@ describe('BL-196 — the ROP columns', () => {
     expect(screen.getByTestId(`sst-rop-ropFisik-${ID}`)).toHaveTextContent(
       'Not available: no ROP Fisik safety'
     );
-    expect(screen.getByTestId(`sst-rop-max-${ID}`)).toHaveTextContent(
-      'Not available: no ROP Fisik safety'
+    expect(screen.getByTestId('sst-rop-max-RM-STEAR-7300')).toHaveTextContent(
+      'Not available: the ROP Fisik inputs are missing'
     );
   });
 
@@ -146,7 +152,7 @@ describe('BL-196 — the ROP columns', () => {
     fulfilFirstOrder();
     await render();
     pickRop('maxRule', 'sheetGuidance');
-    expect(screen.getByTestId(`sst-rop-max-${ID}`)).toHaveTextContent('2,075 KG');
+    expect(screen.getByTestId('sst-rop-max-RM-STEAR-7300')).toHaveTextContent('2,075 KG');
     expect(screen.getByTestId('sst-rop-variant')).toHaveTextContent('Not the default rules');
   });
 });
@@ -222,7 +228,7 @@ describe('BL-196 — the detail panel: supplier-side ROPs and the level control'
     );
   });
 
-  it('the planner sets level 5: ROP Fisik becomes CEILING(824.5, MDQ = MOQ 1,250) + 425 = 1,675 and Max 2,100', async () => {
+  it('the planner sets level 5: ROP Fisik becomes CEILING(824.5, MDQ = MOQ 1,250) + 425 = 1,675 and Max 3,500', async () => {
     recordConsumption();
     fulfilFirstOrder();
     await render();
@@ -240,7 +246,9 @@ describe('BL-196 — the detail panel: supplier-side ROPs and the level control'
       'Set by the planner'
     );
     expect(screen.getByTestId(`sst-rop-ropFisik-${ID}`)).toHaveTextContent('1,675 KG');
-    expect(screen.getByTestId(`sst-rop-max-${ID}`)).toHaveTextContent('2,100 KG');
+    // BL-482d: the max stock is the calculated value under the default rule:
+    // ROP Fisik 1,675 + 1 minimum delivery 1,400 = 3,075, CEILING(3,075, 700) = 3,500.
+    expect(screen.getByTestId('sst-rop-max-RM-STEAR-7300')).toHaveTextContent('3,500 KG');
     expect(osipLevelStore.all().map((r) => [r.materialCode, r.level])).toEqual([
       ['RM-STEAR-7300', 5]
     ]);

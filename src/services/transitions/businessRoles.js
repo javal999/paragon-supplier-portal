@@ -397,6 +397,9 @@ const LANE_BUNDLES = Object.freeze({
     // Z and g per material, f and the pull agreement per supplier, and the
     // bottleneck production lead time per supplier × material.
     'osipparam:set',
+    // BL-482d (CLO-8 BR-03) — the Material Planner enters and changes PTI's
+    // maximum stock per material, with a start date and a reason.
+    'ptimaxstock:set',
     // BL-267 (PEX-5) — the Material Planner uploads LTP A, Festive and B and
     // records the LTP choice per material (PEX-D12, proposed).
     'ltpinput:set',

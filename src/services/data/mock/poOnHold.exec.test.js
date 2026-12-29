@@ -18,6 +18,7 @@ import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { consumptionStore } from './stores/consumptionStore';
 import { maxStockStore } from '../../transitions/maxStock';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { fgCap, optionConditions, suggestOption, outcomeOf } from '../../transitions/poOnHold';
 import { planExecution, spreadAcrossWeeks } from '../../transitions/poOnHoldExecution';
 import { fulfilmentWindow } from '../../transitions/fulfilmentWindow';
@@ -67,6 +68,15 @@ const setParam = (param, p, value) =>
       param === 'pipo' ? `pipo|${p.materialCode}` : `${param}|${p.supplierId}|${p.materialCode}`,
     payload: { osipParamValue: value }
   });
+// BL-482d (CLO-8 BR-03) — PTI's max stock per material, entered by the planner.
+/** @param {{ materialCode: string }} p @param {number} quantity */
+const setPtiMax = (p, quantity) =>
+  svc.dispatch(planner, {
+    transitionId: 't_ptimaxstock_set',
+    entity: 'ptiMaxStock',
+    entityId: p.materialCode,
+    payload: { quantity, startDate: '2026-08-31', reason: 'FG cap test' }
+  });
 const made = () => callOffStore.all().filter((c) => c.origin === 'poOnHold');
 
 beforeEach(() => {
@@ -81,6 +91,7 @@ beforeEach(() => {
   osipParamStore.reset();
   consumptionStore.reset();
   maxStockStore.reset();
+  ptiMaxStockStore.reset();
   commandAuditSink.clear();
 });
 
@@ -268,12 +279,13 @@ describe('FG data settings', () => {
     expect((await setParam('pipo', LINE, 3)).status).toBe('failed');
   });
 
-  it('Max PTI is per supplier × material; until set the cap is not computable', async () => {
+  it('PTI max stock is per material (BL-482d); until set the cap is not computable', async () => {
     expect((await find(SMALL))?.maxPti).toBeNull();
-    expect((await setParam('maxPti', SMALL, 200)).status).not.toBe('failed');
-    expect(osipParamStore.valueOf('maxPti|sup-003|FR-EMIN-4420')).toBe(200);
+    expect((await setPtiMax(SMALL, 200)).status).not.toBe('failed');
+    expect(ptiMaxStockStore.forMaterial('FR-EMIN-4420').map((c) => c.quantity)).toEqual([200]);
     expect((await find(SMALL))?.maxPti).toBe(200);
-    expect((await setParam('maxPti', SMALL, -1)).status).toBe('failed');
+    expect((await find(SMALL))?.maxPtiSource).toBe('entered');
+    expect((await setPtiMax(SMALL, -1)).status).toBe('failed');
   });
 });
 
@@ -370,9 +382,9 @@ describe('the execution through the real services', () => {
       setAt: sdcClock.now()
     });
     const probe = await find(SMALL);
-    // cap = maxPti + min(100, sohSupplier) − sohPti; pick maxPti for a cap of 120 (< 300).
+    // cap = maxPti + min(100, sohSupplier) − sohPti; pick PTI's max stock for a cap of 120 (< 300).
     const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
-    await setParam('maxPti', SMALL, 120 - base);
+    await setPtiMax(SMALL, 120 - base);
     expect((await find(SMALL))?.cap).toBe(120);
     await suggest({ ...SMALL, option: 'fg' });
     await setParam('grace', SMALL, 0);

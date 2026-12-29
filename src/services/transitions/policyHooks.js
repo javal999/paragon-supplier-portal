@@ -260,6 +260,12 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    */
   OSIP_PARAM_VALID: 'osipparam_valid',
   /**
+   * PTI's maximum stock per material (BL-482d, CLO-8 BR-03): a known
+   * material, a whole number of 0 or more, a start date (YYYY-MM-DD) and a
+   * non-empty reason. The rule is `ptiMaxStockRefusal`.
+   */
+  PTI_MAX_STOCK_VALID: 'ptimaxstock_valid',
+  /**
    * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
    * week, supplier and material, a number from 0, a whole number for a
    * material counted in pieces, and a reason when the value changes or is

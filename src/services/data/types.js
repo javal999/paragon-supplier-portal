@@ -681,7 +681,10 @@ export class DataError extends Error {
  * `systemRopSupplier`:  DRC-D15 (BL-196) — the system's ROP Supplier for this pair (`osipRopRules`),
  *   shown beside `supplierRop` on PTI's read; a figure or why not. Absent on a supplier's read;
  *   null when the pair has no engine source.
- * `systemMax`:  PSC-5 BR-02 (BL-341) — the DRC-10 Max Stock of this pair (`osipRopRules`), the figure
+ * `systemMaxSource`:  BL-482d (CLO-8 BR-03) — where the material's max stock came from: an
+ *   entered master-data row ('entered') or the calculated value ('calculated').
+ * `systemMax`:  PSC-5 BR-02 (BL-341) — PTI's max stock of this material (BL-482d: one value per
+ *   material, entered or calculated — `ptiMaxStockReadModel`), the figure
  *   the `ptiAtOrAboveMax` alert and the ROP-level view compare PTI stock with; a figure or why not.
  *   Absent on a supplier's read; null when the pair has no engine source.
  * `ptiSoh`:  PTI stock and reorder point from SAP. Null for a supplier without access.
@@ -709,6 +712,7 @@ export class DataError extends Error {
  *   readonly supplierRop: number | null;
  *   readonly systemRopSupplier?: import('../transitions/osipRopRules').RopFigure | null;
  *   readonly systemMax?: import('../transitions/osipRopRules').RopFigure | null;
+ *   readonly systemMaxSource?: 'entered' | 'calculated' | null;
  *   readonly ptiSoh: number | null;
  *   readonly ptiRop: number | null;
  *   readonly ptiStockShared: boolean;
@@ -1163,12 +1167,27 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `rop`:  BL-196 (DRC-D11) / BL-198 (DRC-12a) — the material's OSIP level in force and its NPD
  *   tag under every variant; the page computes the ROPs and Max from `osip` at that level.
  *
+ * `ptiMax`:  BL-482d (CLO-8 BR-03) — PTI's max stock of the material: the value in force
+ *   (an entered row, else the calculated value), its source, the calculated value, the ROP
+ *   Fisik and minimum delivery behind the warning, the floor, and the history (newest first).
+ *
  * @typedef {MaterialSafetyStock & {
  *     readonly materialLabel: string;
  *     readonly supplierName: string | null;
  *     readonly change: SafetyStockChange;
  *     readonly osip: MaterialOsipInputs;
  *     readonly rop: import('../transitions/osipRopRules').MaterialRopInputs;
+ *     readonly ptiMax: {
+ *       readonly value: number | null;
+ *       readonly source: 'entered' | 'calculated';
+ *       readonly calculated: number | null;
+ *       readonly ropFisik: number | null;
+ *       readonly minimumDelivery: number | null;
+ *       readonly threshold: number | null;
+ *       readonly warning: boolean;
+ *       readonly inForce: import('../transitions/ptiMaxStockRules').PtiMaxStockChange | null;
+ *       readonly history: readonly import('../transitions/ptiMaxStockRules').PtiMaxStockChange[];
+ *     };
  *   }} MaterialSafetyStockView
  */
 

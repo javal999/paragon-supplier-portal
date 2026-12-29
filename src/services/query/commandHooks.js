@@ -2426,6 +2426,41 @@ export function useMaxStockSet() {
   });
 }
 
+// ── BL-482d (CLO-8 BR-03) · PTI'S MAXIMUM STOCK PER MATERIAL ─────────────────
+// One value per material, with its start date and reason. `setBy` comes from
+// the session, never the form.
+/**
+ * @typedef {object} PtiMaxStockSetVars
+ * @property {string} materialCode
+ * @property {number} quantity
+ * @property {string} startDate  YYYY-MM-DD
+ * @property {string} reason
+ */
+
+/** Enter or change PTI's maximum stock of one material (`t_ptimaxstock_set`). */
+export function usePtiMaxStockSet() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, PtiMaxStockSetVars>} */ (useMutation)({
+    mutationFn: ({ materialCode, quantity, startDate, reason }) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_ptimaxstock_set',
+        entity: 'ptiMaxStock',
+        entityId: materialCode,
+        payload: { quantity, startDate, reason }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      // Safety stock targets, inventory (the max stock alert), PO On Hold,
+      // the call-off trigger and the what-if sandbox all read this value.
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
+    }
+  });
+}
+
 // ── §67 · THE APPROVAL LANE — approve / reject, the two verbs procurement holds ─
 //
 // ⚠️ **THE GAP THIS CLOSES WAS NEVER A SURFACE.** `BuyerRequisitions` already

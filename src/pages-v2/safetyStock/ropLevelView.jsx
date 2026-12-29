@@ -14,11 +14,14 @@ import { qtyOf } from '../materialPlan/planDisplay';
 // PSC-5 BR-02 (BL-341) — the ROP-level view on Safety stock targets.
 //
 // Materials grouped by their OSIP level, each with PTI stock against the PTI
-// ROP and the DRC-10 Max. Two warnings:
+// ROP and PTI's max stock. Two warnings:
 //   · below the ROP — `isPtiBelowRop`, THE predicate the `ptiBelowRop` alert
 //     reads, so the view and the alert agree;
 //   · at or above Max — `isPtiAtOrAboveMax` over the Max the position carries
-//     (`systemMax`, `osipRops`), the figure the `ptiAtOrAboveMax` alert reads.
+//     (`systemMax`), the figure the `ptiAtOrAboveMax` alert reads.
+// BL-482d (CLO-8 BR-03) — the Max is PTI's max stock of the MATERIAL: ONE
+// value (entered, else calculated), marked "Calculated, not yet set" until a
+// value is in force (`systemMaxSource`).
 // The page renders and does not compute: the level is the read's, the figures
 // are the inventory read's, and the two predicates are the rules'.
 //
@@ -37,21 +40,20 @@ const ptiRowOf = (positions, materialCode) =>
   positions.find((p) => p.materialCode === materialCode && p.ptiSoh !== null) ?? null;
 
 /**
- * The largest DRC-10 Max across the material's supplier rows — the figure the
- * Max Stock column shows; null when no row carries one.
+ * PTI's max stock of the material — one value on every supplier row of the
+ * material (BL-482d: one value per material), with its source; null when no
+ * row carries one.
  * @param {readonly InventoryPosition[]} positions
  * @param {string} materialCode
- * @returns {number | null}
+ * @returns {{ value: number; source: 'entered' | 'calculated' } | null}
  */
 const maxOf = (positions, materialCode) => {
-  /** @type {number | null} */
-  let best = null;
   for (const p of positions) {
     if (p.materialCode !== materialCode) continue;
     const v = p.systemMax?.value ?? null;
-    if (v !== null && (best === null || v > best)) best = v;
+    if (v !== null) return { value: v, source: p.systemMaxSource ?? 'calculated' };
   }
-  return best;
+  return null;
 };
 
 /**
@@ -132,8 +134,16 @@ export const RopLevelView = ({ materials, positions }) => {
                   </TableCell>
                   <TableCell className="align-top whitespace-nowrap">
                     <Data data-testid={`sst-rop-level-max-${m.materialCode}`}>
-                      {max === null ? t('inv.figure.none') : `${qtyOf(max, m.uom)} ${m.uom}`}
+                      {max === null ? t('inv.figure.none') : `${qtyOf(max.value, m.uom)} ${m.uom}`}
                     </Data>
+                    {max !== null && max.source === 'calculated' ? (
+                      <span
+                        className="block text-xs text-text-tertiary"
+                        data-testid={`sst-rop-level-max-source-${m.materialCode}`}
+                      >
+                        {t('sst.ptiMax.calculated')}
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="align-top">
                     <div className="flex flex-wrap items-center gap-2">

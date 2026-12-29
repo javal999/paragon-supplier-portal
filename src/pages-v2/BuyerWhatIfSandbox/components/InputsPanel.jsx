@@ -203,7 +203,8 @@ const SafetyAndSizes = ({ inputs, onInputs, switches, onSwitch, run }) => {
             label={t('whatIf.in.max')}
             value={inputs.maxOverride}
             blank
-            onChange={(v) => onInputs({ maxOverride: v })}
+            note={inputs.maxSource === 'calculated' ? t('whatIf.maxCalculated') : undefined}
+            onChange={(v) => onInputs({ maxOverride: v, maxSource: undefined })}
           />
         </div>
       </Section>

@@ -58,6 +58,7 @@ import { osipSafetyInputs } from './osipSafetyReadModel';
 import { osipRopInputs } from './osipRopReadModel';
 import { demandAnticipationToPublish } from './demandAnticipationReadModel';
 import { feedstockInForce } from './feedstockConfirmationReadModel';
+import { ptiMaxStockOf } from './ptiMaxStockReadModel';
 import { allCommitmentLines, forecastSupplierName } from './forecastReadModel';
 import { engineDataset } from './fixtures/engineDataset';
 import { ptiStockStore } from './stores/ptiStockStore';
@@ -289,6 +290,9 @@ export function whatIfLiveInputs(supplierId, materialCode, nowIso = sdcClock.now
   ).reduce((n, l) => n + l.balance, 0);
   const previous = da ? da.inputs.previous : chain.previous;
   const lt = source ? leadTimeBreakdown(source) : null;
+  // BL-482d (CLO-8 BR-03) — the starting value of Max is PTI's max stock of the
+  // material: the entered value in force, else the calculated value.
+  const ptiMax = ptiMaxStockOf(materialCode, nowIso);
   /** @type {Record<NpdRule, boolean>} */
   const npd = /** @type {Record<NpdRule, boolean>} */ (
     Object.fromEntries(NPD_RULES.map((r) => [r, rop ? rop.npd[r].npd : false]))
@@ -315,7 +319,8 @@ export function whatIfLiveInputs(supplierId, materialCode, nowIso = sdcClock.now
     mpq: s.mpq,
     moq: s.moq,
     koli: s.koli,
-    maxOverride: null,
+    maxOverride: ptiMax.value,
+    maxSource: ptiMax.source,
     soh: plantSplit(materialCode, pairSoh),
     stockOnRecord: da ? da.inputs.soh !== null : stockOnRecord,
     previous: previous !== null,
