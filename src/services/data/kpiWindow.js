@@ -18,10 +18,10 @@
 // The window is measured back from the date each measure is held to, and a
 // planner-confirmed earlier date BECOMES that date:
 //   · OTIF — the supplier proposes the earlier date in its call-off
-//     confirmation; the early allowance is 0 days (BL-56), so it waits for the
-//     planner (CR-05, `approval: 'awaiting'`) and binds once approved
-//     (`approval: 'approved'`). `approvedDeliveries` then returns that date,
-//     so a receipt on it is 0 days early, not 14.
+//     confirmation; there is no tolerance (CLO-4 BR-05, BL-463a), so any
+//     earlier date waits for the planner (`approval: 'awaiting'`) and binds
+//     once approved (`approval: 'approved'`). `approvedDeliveries` then
+//     returns that date, so a receipt on it is 0 days early, not 14.
 //   · Hub CFOT — the supplier's counter-offer date binds only once the planner
 //     ACCEPTED it (`confirmedLine`, BL-66 (1)); the date then measured is it.
 //   · Engine CFOT (`engine/cfot.js`) — the engine data records no planner
@@ -29,9 +29,8 @@
 //     receipt keeps the window (stated on the reliability page).
 // `kpiAlignment.bl234.test.js` fires the three cases through the real measures.
 //
-// This is NOT the call-off confirmation's early allowance (`callOff.
-// earlyAllowanceDays`, 0 days, decided with BL-56): that decides whether a
-// confirmed EARLIER DATE needs the planner's approval, not whether a receipt counts.
+// This is NOT the call-off confirmation rule: that decides whether a confirmed
+// EARLIER DATE waits for the planner's approval, not whether a receipt counts.
 //
 // Pure: no clock, no store — the engine imports it and stays portable (X-01).
 // ─────────────────────────────────────────────────────────────────────────────

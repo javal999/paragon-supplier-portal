@@ -31,7 +31,7 @@
 /** @import { LtpLine } from './capacityRules' */
 /** @import { ReleaseBasis, UmbrellaRemaining } from './callOffRules' */
 import { FORECAST_HORIZON_WEEKS } from '../engine/demandForecast';
-import { CALL_OFF_PO_STATES } from './callOffRules';
+import { CALL_OFF_PO_STATES, countsAsSupply } from './callOffRules';
 import { umbrellaRemainingFor } from './poDeliveryRoute';
 import { groupWeekLtp } from './capacityRules';
 import { addDays, dayOf, daysBetween, hasLeadTime, mondayOf } from './inventoryRules';
@@ -299,6 +299,9 @@ export function blanketPoRunOuts(input, nowIso) {
     if (!CALL_OFF_PO_STATES.includes(po.status)) continue;
     poOf.set(po.id, po);
     for (const line of po.lineItems) {
+      // BL-479 — a rejected line that waits for Procurement, or is closed, is
+      // not supply and does not draw the run-out down.
+      if (!countsAsSupply(line)) continue;
       const row = {
         poId: po.id,
         poNumber: po.poNumber,

@@ -12,10 +12,13 @@ import Data from '@components/ui-v2/Data';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { MaterialMatchReason } from '@components/ui-v2/MaterialSearch';
 import Table from '@components/ui-v2/Table';
+import StatusPill from '@components/ui-v2/StatusPill';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
+import { formatDate, formatNumber } from '@lib/format';
 import { RunOutFacts } from '../../callOffs/blanketRunOutDisplay';
 import { PicCell, PicHeader, ptiPicOf } from '../../materials/picDisplay';
 import { poRefusesCallOffs } from '@services/transitions/poDeliveryRoute';
+import { isLineOpen, lineRejectionState } from '@services/transitions/callOffRules';
 import CallOffRow from './CallOffRow';
 import RemainingFacts from './RemainingFacts';
 
@@ -73,6 +76,19 @@ const UmbrellaSection = ({
           <div className="text-xs text-text-secondary mt-0.5">
             <Data className="text-text-tertiary">{line.materialCode}</Data> · {line.description}
           </div>
+          {/* BL-479 fix — the supplier's new answer to this line shows its own date. */}
+          {line.lineAnswer && (
+            <div
+              className="mt-1 text-xs text-text-secondary"
+              data-testid={`calloff-line-answer-${line.id}`}
+            >
+              {t('oc.lineAnswer.answered', {
+                qty: formatNumber(line.lineAnswer.quantity),
+                uom: line.uom,
+                date: formatDate(line.lineAnswer.date)
+              })}
+            </div>
+          )}
           <MaterialMatchReason match={match} testId={`calloff-match-${line.id}`} />
           <div className="text-xs text-text-secondary mt-1 flex flex-wrap items-center gap-2">
             <PicHeader />
@@ -90,6 +106,20 @@ const UmbrellaSection = ({
             )}
           </p>
           <RunOutFacts row={runOut} />
+          {/* BL-479 — a line that is not open shows its state. */}
+          {!isLineOpen(line) && (
+            <div className="mt-1" data-testid={`calloff-line-state-${line.id}`}>
+              <StatusPill variant={lineRejectionState(line) === 'closed' ? 'neutral' : 'warning'}>
+                {t(
+                  lineRejectionState(line) === 'closed'
+                    ? 'oc.lineReject.closed'
+                    : lineRejectionState(line) === 'refused'
+                      ? 'oc.lineReject.refused'
+                      : 'oc.lineReject.waiting'
+                )}
+              </StatusPill>
+            </div>
+          )}
         </div>
         <div className="flex gap-2 shrink-0">
           {!takesCallOffs ? null : planHeld ? (
@@ -99,6 +129,7 @@ const UmbrellaSection = ({
               <Button
                 variant="secondary"
                 aria-describedby={`calloff-umbrella-title-${po.id}-${line.id}`}
+                disabled={!isLineOpen(line)}
                 onClick={() => open({ kind: 'series', poId: po.id, lineId: line.id })}
               >
                 {t('co.action.series')}
@@ -106,6 +137,7 @@ const UmbrellaSection = ({
               <Button
                 variant="outline"
                 aria-describedby={`calloff-umbrella-title-${po.id}-${line.id}`}
+                disabled={!isLineOpen(line)}
                 onClick={() => open({ kind: 'new', poId: po.id, lineId: line.id })}
               >
                 {t('co.action.new')}

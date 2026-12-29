@@ -4,6 +4,7 @@
 /** @import { StatusFilter } from '../utils' */
 import { useMemo } from 'react';
 import { deliveryDrift } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { umbrellaRemainingFor } from '@services/transitions/poDeliveryRoute';
 import { callOffsForPo } from '../../orders/orderSummaryModel';
 import { needsAction } from '../utils';
@@ -70,7 +71,7 @@ export function useCallOffSections({
       .flatMap((po) =>
         po.lineItems.map((line) => {
           const rows = (drilledViews ?? views)
-            .filter((v) => v.callOff.poLineId === line.id)
+            .filter((v) => callOffLines(v.callOff).some((l) => l.poLineId === line.id))
             .sort((a, b) => a.callOff.needDate.localeCompare(b.callOff.needDate));
           return {
             po,

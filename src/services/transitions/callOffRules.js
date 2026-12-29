@@ -16,6 +16,7 @@
 import { POStatus } from '../data/types';
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { generateSchedule } from '../delivery/generator';
+/** @import { TransitionId } from './schema' */
 /** @import { ReleaseCadence } from '../delivery/types' */
 import { DELIVERY_GRACE_DAYS, MATCH_WINDOW_DAYS } from '../delivery/fulfillment';
 import { EARLY_DELIVERY_WINDOW_DAYS } from '../data/kpiWindow';
@@ -23,8 +24,8 @@ import { ANTICIPATION_DAYS, DRIFT_COUNT } from '../chase/deliveryChase';
 /** @import { WorkingCalendar } from '@lib/workingCalendar' */
 import { addWorkingDays, documentInstant } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
-/** @import { CallOffTolerance } from './callOffTolerance' */
-import { callOffConfirmWorkingDays, callOffTolerance } from './callOffTolerance';
+import { callOffConfirmWorkingDays } from './callOffTolerance';
+import { callOffLines, callOffLineQty } from './callOffLines';
 
 const DAY_MS = 86_400_000;
 
@@ -70,6 +71,74 @@ export const isReleased = (c) => RELEASED_STATES.includes(c.status);
  * @returns {boolean}
  */
 export const isLineOpen = (line) => line.rejection === undefined;
+
+/**
+ * BL-479 — where a PO line stands after a supplier's Cannot supply answer:
+ *   · `open`     — no rejection, or the supplier answered a refusal and the
+ *                  rejection was moved to `rejectionHistory`.
+ *   · `pending`  — rejected by the supplier, waiting for Procurement.
+ *   · `refused`  — Procurement refused the rejection; the line waits for the
+ *                  supplier's new answer and counts as supply again.
+ *   · `closed`   — Procurement approved the rejection; closed, no further action.
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {'open' | 'pending' | 'refused' | 'closed'}
+ */
+export const lineRejectionState = (line) =>
+  line.rejection === undefined
+    ? 'open'
+    : line.rejection.decision === undefined
+      ? 'pending'
+      : line.rejection.decision.result === 'approved'
+        ? 'closed'
+        : 'refused';
+
+/** BL-479 — Procurement approved the rejection: the line is closed. */
+/**
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const isLineClosed = (line) => lineRejectionState(line) === 'closed';
+
+/** BL-479 — Procurement refused the rejection: it goes back to the supplier. */
+/**
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const isLineRejectionRefused = (line) => lineRejectionState(line) === 'refused';
+
+/** @type {readonly TransitionId[]} */
+const DECISION_VERBS = Object.freeze(['t_po_line_rejection_approve', 't_po_line_rejection_refuse']);
+/** @type {readonly TransitionId[]} */
+const ANSWER_VERBS = Object.freeze(['t_po_line_answer']);
+/** @type {readonly TransitionId[]} */
+const NO_LINE_VERBS = Object.freeze([]);
+
+/**
+ * BL-479 — the line verbs that wait on this PO: Procurement's decision while a
+ * rejection is pending, else the supplier's answer while a refusal is open. The
+ * lists are constants, so a hook can hold them as a dependency.
+ * @param {{ readonly lineItems: readonly Pick<POLineItem, 'rejection'>[] } | null | undefined} po
+ * @returns {readonly TransitionId[]}
+ */
+export const waitingLineVerbs = (po) => {
+  const states = (po?.lineItems ?? []).map(lineRejectionState);
+  if (states.includes('pending')) return DECISION_VERBS;
+  return states.includes('refused') ? ANSWER_VERBS : NO_LINE_VERBS;
+};
+
+/**
+ * BL-479 — does the line count as supply (open PO, PO On Hold, blanket run-out,
+ * feedstock reconcile, PR quantity)? True when the line has no `rejection`, or
+ * when Procurement refused it (OAG-2 BR-10). A pending or closed line does not.
+ * Deliberately NOT `isLineOpen`: after a refusal the line is supply again, but
+ * it is not open for a call-off until the supplier answers.
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const countsAsSupply = (line) => {
+  const state = lineRejectionState(line);
+  return state === 'open' || state === 'refused';
+};
 
 /**
  * X-03 (owner decision 2026-09-23) — a draft the Order plan created from an
@@ -160,8 +229,8 @@ export const releaseBasis = (line) => (line.valueLimit === undefined ? 'quantity
 export function umbrellaRemaining(line, callOffs, excludeId) {
   const basis = releaseBasis(line);
   const releasedQty = callOffs
-    .filter((c) => c.poLineId === line.id && c.id !== excludeId && isReleased(c))
-    .reduce((s, c) => s + c.quantity, 0);
+    .filter((c) => c.id !== excludeId && isReleased(c))
+    .reduce((s, c) => s + callOffLineQty(c, line.id), 0);
   const orderedValue = line.valueLimit ?? line.quantity * line.unitPrice;
   const releasedValue = releasedQty * line.unitPrice;
   return {
@@ -218,7 +287,7 @@ export function exceedsRemaining(quantity, line, callOffs, excludeId) {
 }
 
 /** Why a call-off could not be placed on this PO line, or null. */
-/** @typedef {'poNotFound' | 'poNotOpen' | 'lineNotFound' | 'lineRejected'} UmbrellaRefusal */
+/** @typedef {'poNotFound' | 'poNotOpen' | 'lineNotFound' | 'lineRejected' | 'lineClosed'} UmbrellaRefusal */
 
 /**
  * @param {PurchaseOrder | undefined} po
@@ -230,6 +299,7 @@ export function umbrellaRefusal(po, lineId) {
   if (!CALL_OFF_PO_STATES.includes(po.status)) return 'poNotOpen';
   const line = po.lineItems.find((li) => li.id === lineId);
   if (!line) return 'lineNotFound';
+  if (isLineClosed(line)) return 'lineClosed';
   if (!isLineOpen(line)) return 'lineRejected';
   return null;
 }
@@ -328,28 +398,25 @@ export function proposedDeliveries(callOff, kind, input) {
 }
 
 /**
- * What the tolerance rule found in one confirmation (BR-03, CR-05 as revised on
- * 2026-09-21). Each finding names the rule that applied and whether it sends
- * the confirmation to the planner, so both call-off screens can show the rule
- * AND its reason from the same derivation the verb uses.
+ * What the confirmation rule found (CLO-4 BR-05, BL-463a — CR-05 and its
+ * tolerance are retired). Each finding names the difference and whether it
+ * sends the confirmation to the planner, so both call-off screens can show the
+ * rule AND its reason from the same derivation the verb uses.
  *
- * · `asRequested` — the released quantity on the need date.
- * · `overWithin`  — over the released quantity, within the 5% allowance.
- * · `overBeyond`  — more than 5% over: waits for the planner.
- * · `short`       — less than released: a partial delivery, accepted and kept
- *                   visible, never a reason to wait.
- * · `late`        — a delivery after the need date: always waits for the planner.
- * · `early`       — a delivery before the need date, beyond the early allowance
- *                   (0 days, decided with BL-56): waits for the planner.
+ * · `asRequested` — exactly the released quantity on the need date.
+ * · `over`        — more than the released quantity: waits for the planner.
+ * · `short`       — less than the released quantity: waits for the planner.
+ * · `late`        — a delivery after the need date: waits for the planner.
+ * · `early`       — a delivery before the need date: waits for the planner.
+ * · `split`       — an answer in several deliveries: always waits for the planner.
  */
-/** @typedef {'asRequested' | 'overWithin' | 'overBeyond' | 'short' | 'late' | 'early'} ToleranceFindingKind */
+/** @typedef {'asRequested' | 'over' | 'short' | 'late' | 'early' | 'split'} ToleranceFindingKind */
 
 /**
  * `qty`:  Quantity over or short of the released quantity.
  * `pct`:  That quantity as a percentage of the released quantity (display only; the decision is exact).
  * `days`:  For `late` / `early`: the largest number of days off the need date.
  * `date`:  For `late` / `early`: the delivery date furthest from the need date.
- * `limit`:  The limit the finding was measured against (percent, or days for `early`).
  *
  * @typedef {{
  *   readonly kind: ToleranceFindingKind;
@@ -358,14 +425,13 @@ export function proposedDeliveries(callOff, kind, input) {
  *   readonly pct?: number;
  *   readonly days?: number;
  *   readonly date?: string;
- *   readonly limit?: number;
  * }} ToleranceFinding
  */
 
-/** Where a confirmation falls against the tolerances (BR-03). */
+/** Where a confirmation falls against the rule (CLO-4 BR-05). */
 /**
- * `within`:  Accepted automatically — nothing needs the planner.
- * `short`:  A shortfall: a visible partial delivery, which does NOT make `within` false.
+ * `within`:  Accepted automatically — exactly the requested quantity on the need date, one delivery.
+ * `short`:  A shortfall: waits for the planner like any other difference.
  *
  * @typedef {{
  *   readonly within: boolean;
@@ -385,22 +451,19 @@ export function proposedDeliveries(callOff, kind, input) {
 const pctOf = (part, whole) => Math.round((part / whole) * 10_000) / 100;
 
 /**
+ * CLO-4 BR-05 (BL-463a) — no tolerance. Exactly the requested quantity on the
+ * need date, in one delivery, is accepted at once. Any other quantity or date,
+ * higher or lower, earlier or later, waits for the planner; an answer in
+ * several deliveries always waits (task 13A changes how several deliveries are
+ * answered).
  * @param {Pick<CallOff, 'quantity' | 'needDate'>} callOff
  * @param {readonly CallOffDelivery[]} deliveries
- * @param {CallOffTolerance} [tol]
  * @returns {ToleranceCheck}
  */
-export function checkTolerance(
-  callOff,
-  deliveries,
-  // Read at every call (BL-32): a default parameter is evaluated per call, so
-  // the administrator's value in force decides, never a copy taken at load.
-  tol = callOffTolerance()
-) {
+export function checkTolerance(callOff, deliveries) {
   const total = deliveries.reduce((s, d) => s + d.quantity, 0);
   const over = total - callOff.quantity;
-  // Exact comparison, no floating-point multiply: over / quantity > pct / 100.
-  const overQty = over > 0 && over * 100 > tol.overPct * callOff.quantity;
+  const overQty = over > 0;
   const short = over < 0;
   const byDate = [...deliveries].sort((a, b) => a.date.localeCompare(b.date));
   const latest = byDate[byDate.length - 1]?.date ?? callOff.needDate;
@@ -408,42 +471,34 @@ export function checkTolerance(
   const lateBy = Math.max(0, daysBetween(callOff.needDate, latest));
   const earlyBy = Math.max(0, daysBetween(earliest, callOff.needDate));
   const late = lateBy > 0;
-  const early = earlyBy > tol.earlyDays;
+  const early = earlyBy > 0;
+  const split = deliveries.length > 1;
 
   /** @type {ToleranceFinding[]} */
   const findings = [];
   if (over > 0) {
     findings.push({
-      kind: overQty ? 'overBeyond' : 'overWithin',
-      needsApproval: overQty,
+      kind: 'over',
+      needsApproval: true,
       qty: over,
-      pct: pctOf(over, callOff.quantity),
-      limit: tol.overPct
+      pct: pctOf(over, callOff.quantity)
     });
   }
   if (short) {
     findings.push({
       kind: 'short',
-      needsApproval: false,
+      needsApproval: true,
       qty: -over,
       pct: pctOf(-over, callOff.quantity)
     });
   }
   if (late) findings.push({ kind: 'late', needsApproval: true, days: lateBy, date: latest });
-  if (earlyBy > 0) {
-    // An earlier date inside the allowance is accepted and says so; with the
-    // placeholder at 0 days (BL-56) every earlier date needs approval.
-    findings.push({
-      kind: 'early',
-      needsApproval: early,
-      days: earlyBy,
-      date: earliest,
-      limit: tol.earlyDays
-    });
-  }
+  if (early) findings.push({ kind: 'early', needsApproval: true, days: earlyBy, date: earliest });
+  if (split) findings.push({ kind: 'split', needsApproval: true });
   if (findings.length === 0) findings.push({ kind: 'asRequested', needsApproval: false });
 
-  return { within: !overQty && !late && !early, overQty, short, early, late, findings };
+  const within = !findings.some((f) => f.needsApproval);
+  return { within, overQty, short, early, late, findings };
 }
 
 /**
@@ -733,25 +788,19 @@ function earlierAsns(callOffId, asns, asn) {
  * · Quantity, per material: the call-off's shipped total (its earlier shipped
  *   ASNs plus this one) against the agreed total — the approved deliveries,
  *   so a call-off confirmed with changes or re-agreed is compared with what
- *   was agreed, not the original release (edge case 5). Over by more than
- *   `callOff.overPct` warns; under warns only once the ASN is marked final.
+ *   was agreed, not the original release (edge case 5). Any quantity over the
+ *   agreed total warns; under warns only once the ASN is marked final
+ *   (CLO-4 BR-06, BL-463a — no tolerance).
  * · Date: the ETA against the agreed delivery this ASN fills (deliveries fill
- *   in date order, as `isAtRisk` reads them). Earlier than the agreed date
- *   minus `callOff.earlyAllowanceDays` warns; any day later warns.
+ *   in date order, as `isAtRisk` reads them). Any date that differs, earlier
+ *   or later, warns.
  * · Material: an ASN line whose material is not the call-off's.
  * @param {CallOff} callOff
  * @param {readonly ASN[]} asns
  * @param {AsnForCallOffCheck} asn
- * @param {CallOffTolerance} [tol]
  * @returns {CallOffWarning[]}
  */
-export function callOffWarnings(
-  callOff,
-  asns,
-  asn,
-  // Read at every call (BL-32), as `checkTolerance` does.
-  tol = callOffTolerance()
-) {
+export function callOffWarnings(callOff, asns, asn) {
   /** @type {CallOffWarning[]} */
   const out = [];
   const callOffNumber = callOff.callOffNumber;
@@ -775,11 +824,11 @@ export function callOffWarnings(
   const slots = [...approvedDeliveries(callOff)].sort((a, b) => a.date.localeCompare(b.date));
   const agreed = slots.reduce((s, d) => s + d.quantity, 0);
   const diff = shipped - agreed;
-  // Exact comparison, as CR-05's: diff / agreed > pct / 100.
-  if (diff > 0 && diff * 100 > tol.overPct * agreed) {
+  // CLO-4 BR-06 — any quantity above the agreed total warns (no tolerance).
+  if (diff > 0) {
     out.push({
       kind: 'qtyOver',
-      detail: { callOffNumber, shipped, agreed, pct: pctOf(diff, agreed), limit: tol.overPct }
+      detail: { callOffNumber, shipped, agreed, pct: pctOf(diff, agreed) }
     });
   }
   if (diff < 0 && asn.callOffFinal === true) {
@@ -795,10 +844,10 @@ export function callOffWarnings(
     const days = daysBetween(slot.date, eta);
     if (days > 0) {
       out.push({ kind: 'late', detail: { callOffNumber, eta, agreedDate: slot.date, days } });
-    } else if (-days > tol.earlyDays) {
+    } else if (days < 0) {
       out.push({
         kind: 'early',
-        detail: { callOffNumber, eta, agreedDate: slot.date, days: -days, limit: tol.earlyDays }
+        detail: { callOffNumber, eta, agreedDate: slot.date, days: -days }
       });
     }
   }
@@ -833,9 +882,11 @@ export function unlinkedCallOffWarning(poLine, callOffs, asn) {
   if (shippedOf(asn, poLine.materialCode) <= 0) return null;
   const open = callOffs.filter(
     (c) =>
-      c.poLineId === poLine.id &&
-      (asn.poReference === undefined || c.poNumber === asn.poReference) &&
-      isConfirmedAndAccepted(c)
+      callOffLines(c).some(
+        (l) =>
+          l.poLineId === poLine.id &&
+          (asn.poReference === undefined || l.poNumber === asn.poReference)
+      ) && isConfirmedAndAccepted(c)
   );
   if (open.length === 0) return null;
   return {
@@ -853,19 +904,20 @@ export function unlinkedCallOffWarning(poLine, callOffs, asn) {
  * @param {AsnForCallOffCheck} asn
  * @param {readonly Pick<CallOffView, 'callOff' | 'delivery'>[]} views
  * @param {readonly ASN[]} asns
- * @param {CallOffTolerance} [tol]
  * @returns {CallOffWarning[]}
  */
-export function asnCallOffWarnings(asn, views, asns, tol = callOffTolerance()) {
+export function asnCallOffWarnings(asn, views, asns) {
   if (asn.callOffId) {
     const c = views.find((v) => v.callOff.id === asn.callOffId)?.callOff;
-    return c ? callOffWarnings(c, asns, asn, tol) : [];
+    return c ? callOffWarnings(c, asns, asn) : [];
   }
   const open = views.filter(isOpenCallOff).map((v) => v.callOff);
   const lines = /** @type {Map<string, Pick<POLineItem, 'id' | 'materialCode'>>} */ (new Map());
   for (const c of open) {
-    if (c.poNumber === asn.poReference && !lines.has(c.poLineId))
-      lines.set(c.poLineId, { id: c.poLineId, materialCode: c.materialCode });
+    for (const l of callOffLines(c)) {
+      if (l.poNumber === asn.poReference && !lines.has(l.poLineId))
+        lines.set(l.poLineId, { id: l.poLineId, materialCode: l.materialCode });
+    }
   }
   return [...lines.values()]
     .map((l) => unlinkedCallOffWarning(l, open, asn))

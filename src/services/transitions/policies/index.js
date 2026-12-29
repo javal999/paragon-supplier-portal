@@ -12,6 +12,8 @@
 
 /** @typedef {import('./purchaseOrder').CounterOfferRefusal} CounterOfferRefusal */
 /** @typedef {import('./purchaseOrder').LineRejectionRefusal} LineRejectionRefusal */
+/** @typedef {import('./purchaseOrder').LineDecisionRefusal} LineDecisionRefusal */
+/** @typedef {import('./purchaseOrder').LineAnswerRefusal} LineAnswerRefusal */
 
 export { bindPolicyHook, resolvePolicyHook } from './bindings';
 export {
@@ -19,7 +21,11 @@ export {
   isIsoDate,
   counterOfferRefusal,
   lineRejectionRefusal,
-  rejectedLinesRefusal
+  rejectedLinesRefusal,
+  LINE_REJECTION_REASON_MIN,
+  lineRejectionApproveRefusal,
+  lineRejectionRefuseRefusal,
+  lineAnswerRefusal
 } from './purchaseOrder';
 import './rollups';
 import './sourcing';

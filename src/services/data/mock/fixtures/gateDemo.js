@@ -41,6 +41,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { DECLARED_PRESENT } from '../../fixturePresent';
+import { callOffLineOf, withCallOffLines } from '../../../transitions/callOffLines';
 /** @import { RFQ } from '@data/mockRfqs' */
 /** @import { Quotation } from '@data/mockQuotations' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
@@ -203,33 +204,31 @@ const callOff = (n, poId, lineId, quantity, needOffset) => {
   const line = /** @type {import('../../types').POLineItem} */ (
     po.lineItems.find((l) => l.id === lineId)
   );
-  return {
-    id: `co-${String(n).padStart(4, '0')}`,
-    callOffNumber: `CO-2026-${String(n).padStart(4, '0')}`,
-    poId,
-    poNumber: po.poNumber,
-    poLineId: lineId,
-    supplierId: po.supplierId,
-    supplierName: po.supplierName,
-    materialCode: line.materialCode,
-    description: line.description,
-    uom: line.uom,
-    unitPrice: line.unitPrice,
-    currency: 'IDR',
-    quantity,
-    needDate: day(needOffset),
-    type: 'forecast',
-    status: 'Confirmed',
-    releasedAt: at(needOffset - 10, 2),
-    confirmation: {
-      kind: 'confirm',
-      deliveries: [{ quantity, date: day(needOffset) }],
-      confirmedAt: at(needOffset - 9, 4),
-      approval: 'auto'
+  return withCallOffLines(
+    {
+      id: `co-${String(n).padStart(4, '0')}`,
+      callOffNumber: `CO-2026-${String(n).padStart(4, '0')}`,
+      supplierId: po.supplierId,
+      supplierName: po.supplierName,
+      description: line.description,
+      uom: line.uom,
+      unitPrice: line.unitPrice,
+      currency: 'IDR',
+      needDate: day(needOffset),
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: at(needOffset - 10, 2),
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: day(needOffset) }],
+        confirmedAt: at(needOffset - 9, 4),
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
     },
-    dispatches: [],
-    notes: []
-  };
+    [callOffLineOf(po, line, quantity)]
+  );
 };
 
 /**

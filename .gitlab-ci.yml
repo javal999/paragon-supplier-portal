@@ -32,7 +32,19 @@ workflow:
   auto_cancel:
     on_new_commit: interruptible
 
-gates:
+# ── The parts ───────────────────────────────────────────────────────────────
+# Since 2026-12-29 the gate runs in parallel jobs. One job took 57 of the 60
+# minutes it may take (pipeline 3260146086), and each merge request adds tests.
+#   checks     build, spec typecheck, test:gate, lint, Prettier, provenance
+#   vitest n/4 one quarter of the suite each
+#   gates      adds up the 4 reports and asserts the floor in scripts/floor.json
+# All three call the same `scripts/gates.mjs`. `npm run gates` without a flag
+# still runs everything in one go, and stays the command to run locally.
+stages:
+  - test
+  - verify
+
+.gate-job:
   # Node 24, pinned to `.nvmrc` and the GitHub job: CI must run the runtime the
   # gates are green on locally (Node 26 breaks the jsdom localStorage specs).
   image: node:24
@@ -41,37 +53,25 @@ gates:
     # shallow clone. A full clone of this repository costs seconds; the gate it
     # can save costs tens of minutes.
     GIT_DEPTH: "0"
-  # 60 minutes (raised from 35 on 2026-10-22). On GitLab's small shared runner
-  # (saas-linux-small-amd64, 2 vCPU) the suite outgrew 35: pipeline #2974445313
-  # at ~9,900 tests was stopped at 35:02 with "exceeded the maximum execution
-  # time"; a week earlier, at ~9,300 tests, it passed in 28:58. 60 is also
-  # GitLab's default project ceiling, so a larger value would be capped anyway.
+  # 60 minutes is GitLab's default project ceiling, so a larger value would be
+  # capped anyway. Each part should stay far below it. When one does not, add a
+  # shard (change `parallel` and `--shards` together).
   timeout: 60m
   interruptible: true
-  cache:
-    key:
-      files:
-        - package-lock.json
-    paths:
-      - .npm/
-  artifacts:
-    # The mode marker is evidence of what the green check means: a skipped gate
-    # is not a passed gate, and the check list alone cannot say which.
-    when: always
-    paths:
-      - gate-mode.txt
-    expire_in: 1 week
+
+# Fast path: a diff that stays entirely inside `docs/supplier-hub/` AND
+# touches no file a gate parses cannot affect the suite, lint or the
+# contract pins, so skip the app gate. `--no-renames` is load-bearing:
+# without it a rename from src/ into the docs tree prints only the
+# destination. The extension guard is load-bearing too: `eslint .` parses
+# the .cjs files under docs/supplier-hub/user-guide/build/. A mixed MR, an
+# empty diff, a missing base SHA, or any path outside that tree runs the
+# full gate. Probe both ways when editing this: a docs-only diff must skip,
+# and a docs+src diff must NOT skip. Every part asks the same question, so
+# either all of them skip or none does.
+.fast-path:
   script:
     - 'echo "gate mode: full" > gate-mode.txt'
-    # Fast path: a diff that stays entirely inside `docs/supplier-hub/` AND
-    # touches no file a gate parses cannot affect the suite, lint or the
-    # contract pins, so skip the app gate. `--no-renames` is load-bearing:
-    # without it a rename from src/ into the docs tree prints only the
-    # destination. The extension guard is load-bearing too: `eslint .` parses
-    # the .cjs files under docs/supplier-hub/user-guide/build/. A mixed MR, an
-    # empty diff, a missing base SHA, or any path outside that tree runs the
-    # full gate. Probe both ways when editing this: a docs-only diff must skip,
-    # and a docs+src diff must NOT skip.
     - |
       if [ "$CI_PIPELINE_SOURCE" = "merge_request_event" ] && [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
         changed=$(git diff --name-only --no-renames "${CI_MERGE_REQUEST_DIFF_BASE_SHA}...HEAD" 2>/dev/null || true)
@@ -87,12 +87,62 @@ gates:
           exit 0
         fi
       fi
+
+.install:
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  script:
     # `npm ci`, not `npm install`: it fails on a lockfile that drifted from
     # package.json instead of quietly resolving something else.
     - npm ci --cache .npm --prefer-offline
-    # The same command run locally: build, spec typecheck, vitest against the
-    # floor in scripts/floor.json, test:gate, lint ceiling, Prettier.
-    - npm run gates
+
+checks:
+  extends: .gate-job
+  stage: test
+  cache: !reference [.install, cache]
+  script:
+    - !reference [.fast-path, script]
+    - !reference [.install, script]
+    - npm run gates -- --only=checks
     # The clock drift reader runs on the schedule only: in an MR it would go red
     # on a calendar day for a change that did not cause it.
     - if [ "$CI_PIPELINE_SOURCE" = "schedule" ]; then npm run drift; fi
+
+vitest:
+  extends: .gate-job
+  stage: test
+  parallel: 4
+  cache: !reference [.install, cache]
+  script:
+    - !reference [.fast-path, script]
+    - !reference [.install, script]
+    - npm run gates -- --only=vitest --shard=$CI_NODE_INDEX/$CI_NODE_TOTAL
+  artifacts:
+    when: always
+    paths:
+      - node_modules/.cache/gates/vitest-*.json
+    expire_in: 1 week
+
+# Runs only when every part passed. A shard without a report is a failure here,
+# so a part that never ran cannot pass.
+gates:
+  extends: .gate-job
+  stage: verify
+  needs:
+    - job: checks
+    - job: vitest
+      artifacts: true
+  script:
+    - !reference [.fast-path, script]
+    - npm run gates -- --only=floor --shards=4
+  artifacts:
+    # The mode marker is evidence of what the green check means: a skipped gate
+    # is not a passed gate, and the check list alone cannot say which.
+    when: always
+    paths:
+      - gate-mode.txt
+    expire_in: 1 week

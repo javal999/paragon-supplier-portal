@@ -74,6 +74,25 @@ export const orderCollaborationEn = {
   'oc.lineReject.toggle': 'Cannot supply',
   'oc.lineReject.allLines': 'All lines are marked Cannot supply. Use Reject order instead.',
   'oc.lineReject.waiting': 'Rejection sent, waiting for Procurement',
+  // BL-479 — Procurement decides on a rejected line and the supplier answers back.
+  'oc.lineReject.closed': 'Closed, no further action',
+  'oc.lineReject.refused': 'Rejection refused, waiting for the supplier',
+  'oc.lineReject.history': 'Earlier rejections',
+  'oc.lineReject.procurementComment': 'Procurement: {{comment}}',
+  'oc.lineDecision.field': 'Reason to approve, or comment to refuse',
+  'oc.lineDecision.approve': 'Approve rejection',
+  'oc.lineDecision.refuse': 'Refuse rejection',
+  'oc.lineDecision.hint':
+    'Approval needs a reason of at least 15 characters. Refusal needs a comment for the supplier.',
+  'oc.lineDecision.approvedWith': 'Approved: {{comment}}',
+  'oc.lineDecision.refusedWith': 'Refused: {{comment}}',
+  'oc.lineAnswer.returned': 'Procurement refused the rejection. Answer the line again.',
+  'oc.lineAnswer.qty': 'Quantity you can supply',
+  'oc.lineAnswer.date': 'Date you can deliver',
+  'oc.lineAnswer.confirm': 'Confirm line',
+  'oc.lineAnswer.answered': 'Answered: {{qty}} {{uom}} on {{date}}',
+  'oc.lineAnswer.rejectAgain': 'Cannot supply again',
+  'oc.lineAnswer.sendRejection': 'Send rejection',
 
   'oc.reject.title': 'Reject the order',
   'oc.reject.hint': 'What can you not meet? Choose at least one.',
@@ -120,6 +139,9 @@ export const orderCollaborationEn = {
   'oc.toast.accepted.title': '{{poNumber}} confirmed at the counter-offer',
   'oc.toast.reopened.title': '{{poNumber}} sent back to the supplier',
   'oc.toast.reviewFailed.title': 'Your review of {{poNumber}} was not recorded',
+  'oc.toast.lineClosed.title': 'Line {{material}} on {{poNumber}} closed',
+  'oc.toast.lineRefused.title': 'Rejection of line {{material}} on {{poNumber}} sent back',
+  'oc.toast.lineAnswered.title': 'Line {{material}} on {{poNumber}} answered',
 
   // Order summary (REQ-E07-03)
   'oc.summary.title': 'Order summary',
@@ -319,6 +341,25 @@ export const orderCollaborationId = {
   'oc.lineReject.toggle': 'Tidak dapat memasok',
   'oc.lineReject.allLines': 'Semua baris ditandai Tidak dapat memasok. Gunakan Tolak pesanan.',
   'oc.lineReject.waiting': 'Penolakan terkirim, menunggu Pengadaan',
+  // BL-479 — Pengadaan memutuskan baris yang ditolak dan pemasok menanggapi lagi.
+  'oc.lineReject.closed': 'Ditutup, tidak ada tindakan lanjut',
+  'oc.lineReject.refused': 'Penolakan ditolak, menunggu pemasok',
+  'oc.lineReject.history': 'Penolakan sebelumnya',
+  'oc.lineReject.procurementComment': 'Pengadaan: {{comment}}',
+  'oc.lineDecision.field': 'Alasan untuk menyetujui, atau komentar untuk menolak',
+  'oc.lineDecision.approve': 'Setujui penolakan',
+  'oc.lineDecision.refuse': 'Tolak penolakan',
+  'oc.lineDecision.hint':
+    'Persetujuan memerlukan alasan minimal 15 karakter. Penolakan memerlukan komentar untuk pemasok.',
+  'oc.lineDecision.approvedWith': 'Disetujui: {{comment}}',
+  'oc.lineDecision.refusedWith': 'Ditolak: {{comment}}',
+  'oc.lineAnswer.returned': 'Pengadaan menolak penolakan tersebut. Tanggapi baris ini lagi.',
+  'oc.lineAnswer.qty': 'Jumlah yang sanggup dipasok',
+  'oc.lineAnswer.date': 'Tanggal yang sanggup dikirim',
+  'oc.lineAnswer.confirm': 'Konfirmasi baris',
+  'oc.lineAnswer.answered': 'Ditanggapi: {{qty}} {{uom}} pada {{date}}',
+  'oc.lineAnswer.rejectAgain': 'Tidak dapat memasok lagi',
+  'oc.lineAnswer.sendRejection': 'Kirim penolakan',
 
   'oc.reject.title': 'Tolak pesanan',
   'oc.reject.hint': 'Apa yang tidak dapat dipenuhi? Pilih minimal satu.',
@@ -361,6 +402,9 @@ export const orderCollaborationId = {
   'oc.toast.accepted.title': '{{poNumber}} dikonfirmasi sesuai penawaran balik',
   'oc.toast.reopened.title': '{{poNumber}} dikembalikan ke pemasok',
   'oc.toast.reviewFailed.title': 'Tinjauan Anda untuk {{poNumber}} tidak tercatat',
+  'oc.toast.lineClosed.title': 'Baris {{material}} pada {{poNumber}} ditutup',
+  'oc.toast.lineRefused.title': 'Penolakan baris {{material}} pada {{poNumber}} dikembalikan',
+  'oc.toast.lineAnswered.title': 'Baris {{material}} pada {{poNumber}} ditanggapi',
 
   'oc.summary.title': 'Ringkasan pesanan',
   'oc.summary.subtitle.pti':

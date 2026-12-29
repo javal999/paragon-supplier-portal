@@ -47,7 +47,13 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { DemandAnticipationRow, DemandAnticipationWeekView } from './demandAnticipationRules' */
 import { oldestFirst } from './blanketPoRules';
-import { CALL_OFF_PO_STATES, isReleased, umbrellaRemaining } from './callOffRules';
+import {
+  CALL_OFF_PO_STATES,
+  countsAsSupply,
+  isLineOpen,
+  isReleased,
+  umbrellaRemaining
+} from './callOffRules';
 import { poRefusesCallOffs, singleDeliveryFinished } from './poDeliveryRoute';
 import { dayOf, mondayOf } from './inventoryRules';
 
@@ -119,6 +125,7 @@ export function carryForward(weeks) {
  *   readonly orderDate: string;
  *   readonly lineId: string;
  *   readonly balance: number;
+ *   readonly open?: boolean;
  * }} BlanketBalance
  */
 
@@ -139,24 +146,31 @@ export function blanketBalances(pos, callOffs, supplierId, materialCode, receipt
     .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
     .flatMap((po) => {
       const finished = singleDeliveryFinished(po, callOffs, receipts);
-      return po.lineItems
-        .filter((l) => l.materialCode === materialCode)
-        .map((line) => {
-          const r = umbrellaRemaining(line, callOffs);
-          const units =
-            r.basis === 'quantity'
-              ? (r.remainingQty ?? 0)
-              : line.unitPrice > 0
-                ? Math.floor(r.remainingValue / line.unitPrice)
-                : 0;
-          return {
-            poId: po.id,
-            poNumber: po.poNumber,
-            orderDate: po.orderDate,
-            lineId: line.id,
-            balance: finished ? 0 : Math.max(0, units)
-          };
-        });
+      return (
+        po.lineItems
+          // BL-479 — a rejected line that waits for Procurement, or is closed,
+          // does not count as supply; a refusal counts again.
+          .filter((l) => l.materialCode === materialCode && countsAsSupply(l))
+          .map((line) => {
+            const r = umbrellaRemaining(line, callOffs);
+            const units =
+              r.basis === 'quantity'
+                ? (r.remainingQty ?? 0)
+                : line.unitPrice > 0
+                  ? Math.floor(r.remainingValue / line.unitPrice)
+                  : 0;
+            return {
+              poId: po.id,
+              poNumber: po.poNumber,
+              orderDate: po.orderDate,
+              lineId: line.id,
+              balance: finished ? 0 : Math.max(0, units),
+              // BL-479 — after a refusal the line is supply again, but it waits
+              // for the supplier's new answer and no call-off may pick it.
+              open: isLineOpen(line)
+            };
+          })
+      );
     })
     .sort(oldestFirst);
 }
@@ -200,6 +214,8 @@ export function proposeForGaps(gaps, lines) {
     const callOffs = [];
     lines.forEach((line, i) => {
       const balance = left[i] ?? 0;
+      // BL-479 — a line that is not open is never picked for a call-off.
+      if (line.open === false) return;
       if (rest <= 0 || balance <= 0) return;
       const qty = Math.min(rest, balance);
       callOffs.push({

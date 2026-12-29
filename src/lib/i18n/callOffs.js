@@ -32,7 +32,7 @@ export const callOffsEn = {
   'co.bulk.open': 'Confirm as requested…',
   'co.bulk.dialog.title': 'Confirm {{count}} call-offs as requested',
   'co.bulk.dialog.intro':
-    'Each call-off is confirmed exactly as released, so its own tolerance still decides whether PTI must approve it.',
+    'Each call-off is confirmed exactly as released: an exact match is accepted automatically. Any other quantity or date waits for PTI approval.',
   'co.bulk.confirm': 'Confirm {{count}} call-offs',
   'co.bulk.needBy': 'needed {{date}}',
   'co.bulk.reason.delayPending':
@@ -102,9 +102,9 @@ export const callOffsEn = {
   'co.type.jit': 'JIT',
   'co.type.forecast': 'Forecast-based',
   'co.type.hint.jit':
-    'A firm call-off for a fixed delivery. Up to {{pct}}% over the requested quantity is accepted automatically.',
+    'A firm call-off for a fixed delivery. Exactly the requested quantity on the need date is accepted automatically; any other quantity or date waits for PTI approval.',
   'co.type.hint.forecast':
-    'Released from a forecast-driven schedule. Up to {{pct}}% over the requested quantity is accepted automatically.',
+    'Released from a forecast-driven schedule. Exactly the requested quantity on the need date is accepted automatically; any other quantity or date waits for PTI approval.',
   'co.cadence.weekly': 'Weekly',
   'co.cadence.monthly': 'Monthly',
   'co.cadence.quarterly': 'Quarterly',
@@ -125,36 +125,33 @@ export const callOffsEn = {
   'co.delivery.deliveredOnTime': 'Delivered on time',
   'co.delivery.late': 'Late',
   'co.delivery.missed': 'Missed',
-  'co.approval.auto': 'Within tolerance: accepted automatically.',
-  'co.approval.awaiting': 'Outside tolerance: waiting for PTI approval.',
-  'co.approval.approved': 'Outside tolerance: approved by PTI.',
-  'co.tol.title': 'Tolerance rule applied',
-  'co.tol.asRequested': 'The requested quantity on the need date: accepted automatically.',
-  'co.tol.overWithin':
-    '{{qty}} over the requested quantity ({{pct}}%). Up to {{limit}}% over is accepted automatically.',
-  'co.tol.overBeyond':
-    '{{qty}} over the requested quantity ({{pct}}%). More than {{limit}}% over needs PTI approval.',
+  'co.approval.auto': 'Accepted automatically.',
+  'co.approval.awaiting': 'Waiting for PTI approval.',
+  'co.approval.approved': 'Approved by PTI.',
+  'co.tol.title': 'Rule applied to this confirmation',
+  'co.tol.asRequested': 'Exactly the requested quantity on the need date: accepted automatically.',
+  'co.tol.over':
+    '{{qty}} over the requested quantity ({{pct}}%). Any difference from the request waits for PTI approval.',
   'co.tol.short':
-    '{{qty}} short of the requested quantity ({{pct}}%). Accepted as a partial delivery, and the shortfall stays visible.',
+    '{{qty}} short of the requested quantity ({{pct}}%). A shortfall waits for PTI approval.',
   'co.tol.late':
-    'Delivery on {{date}}, after the need date {{needDate}}. A later date always needs PTI approval.',
+    'Delivery on {{date}}, after the need date {{needDate}}. A later date waits for PTI approval.',
   'co.tol.early':
-    'Delivery on {{date}}, before the need date {{needDate}}. An earlier date needs PTI approval until the warehouse sets how early it can receive.',
-  'co.tol.earlyWithin':
-    'Delivery on {{date}}, before the need date {{needDate}}, within the {{limit}}-day early allowance: accepted automatically.',
+    'Delivery on {{date}}, before the need date {{needDate}}. An earlier date waits for PTI approval.',
+  'co.tol.split': 'An answer in several deliveries waits for PTI approval.',
   'co.tol.tagLine': '{{finding}}, {{verdict}}',
-  'co.tol.tag.overWithin': '{{qty}} over ({{pct}}%)',
-  'co.tol.tag.overBeyond': '{{qty}} over ({{pct}}%)',
+  'co.tol.tag.over': '{{qty}} over ({{pct}}%)',
   'co.tol.tag.short': 'Partial: {{qty}} short',
   'co.tol.tag.late': 'Later date',
   'co.tol.tag.early': 'Earlier date',
+  'co.tol.tag.split': 'Several deliveries',
   'co.tol.verdict.accepted': 'accepted',
   'co.tol.verdict.needsApproval': 'needs approval',
   'co.tol.verdict.approved': 'approved by PTI',
   'co.tol.changedSince.nowAccepted':
-    'Recorded as needing approval when it was sent. Under the tolerance in force now it would be accepted; it stays with the planner until approved or rejected.',
+    'Recorded as needing approval when it was sent. An exact match is accepted automatically now; it stays with the planner until approved or rejected.',
   'co.tol.changedSince.nowNeedsApproval':
-    'Accepted automatically when it was sent. Under the tolerance in force now it would need approval; the recorded acceptance stands.',
+    'Accepted automatically when it was sent. Any difference from the request waits for PTI approval now; the recorded acceptance stands.',
   'co.otif.met': 'Yes',
   'co.otif.missed': 'No',
   'co.panel.title': 'Call-off {{number}}',
@@ -311,7 +308,7 @@ export const callOffsEn = {
   'co.delay.sup.reject': 'Reject the delay, keep {{from}}',
   'co.toast.delayApproved': '{{number}}: delay approved',
   'co.toast.delayRejected': '{{number}}: delay rejected, the date stays',
-  'co.review.title': 'Confirmation outside tolerance',
+  'co.review.title': 'Confirmation waiting for PTI approval',
   'co.review.intro':
     'Approve to accept the date and quantity the supplier confirmed, or reject with a comment to ask the supplier again.',
   'co.review.comment': 'Comment for the supplier (required to reject)',
@@ -340,7 +337,7 @@ export const callOffsEn = {
   'co.sup.banner.dueSoon':
     'Confirmed call-offs due within 7 days with no ASN or dispatch notice: {{count}}',
   'co.sup.awaitingApproval':
-    'Your confirmation is outside tolerance and is waiting for PTI approval. You can ship once PTI approves it.',
+    'Your confirmation differs from the request and is waiting for PTI approval. You can ship once PTI approves it.',
   'co.sup.fromPti': 'Message from PTI',
   'co.respond.title': 'Your response',
   'co.respond.answer': 'Answer',
@@ -354,8 +351,8 @@ export const callOffsEn = {
   'co.respond.deliveryQty': 'Delivery {{n}} quantity',
   'co.respond.deliveryDate': 'Delivery {{n}} date',
   'co.respond.comment': 'Comment (optional)',
-  'co.respond.within': 'Within tolerance: this will be accepted immediately.',
-  'co.respond.outside': 'Outside tolerance: PTI must approve this before you ship.',
+  'co.respond.within': 'Matches the request: this will be accepted immediately.',
+  'co.respond.outside': 'Differs from the request: PTI must approve this before you ship.',
   'co.respond.send': 'Send confirmation',
   'co.respond.sendReject': 'Send rejection',
   // UCX-P3 (BL-364) — ONE step replaces the dispatch notice and the ASN link:
@@ -396,22 +393,18 @@ export const callOffsEn = {
   'co.asn.final.label': 'This is the last ASN for this call-off',
   'co.asn.final.hint':
     'Tick it when nothing more will ship for the call-off, so a shortfall is shown.',
-  'co.asn.warn.qtyOver':
-    'Quantity {{shipped}} vs {{agreed}} called off on {{callOff}} (+{{pct}}%; allowance {{limit}}%)',
+  'co.asn.warn.qtyOver': 'Quantity {{shipped}} vs {{agreed}} called off on {{callOff}} (+{{pct}}%)',
   'co.asn.warn.qtyUnder':
     'Quantity {{shipped}} vs {{agreed}} called off on {{callOff}} (−{{pct}}%) on the last ASN',
-  // BL-159 — real plurals: `count` is the days late or early; the allowance
-  // is worded by `co.asn.warn.days` and passed in as `limit`.
+  // BL-159 — real plurals: `count` is the days late or early.
   'co.asn.warn.late_one':
     'ETA {{eta}} is after the agreed date {{date}} on {{callOff}}: late by {{count}} day',
   'co.asn.warn.late_other':
     'ETA {{eta}} is after the agreed date {{date}} on {{callOff}}: late by {{count}} days',
   'co.asn.warn.early_one':
-    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} day, allowance {{limit}}',
+    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} day',
   'co.asn.warn.early_other':
-    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} days, allowance {{limit}}',
-  'co.asn.warn.days_one': '{{count}} day',
-  'co.asn.warn.days_other': '{{count}} days',
+    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} days',
   'co.asn.warn.material':
     'Material {{material}} is not the call-off material {{expected}} ({{callOff}})',
   'co.asn.warn.unlinked':
@@ -481,7 +474,7 @@ export const callOffsId = {
   'co.bulk.open': 'Konfirmasi sesuai permintaan…',
   'co.bulk.dialog.title': 'Konfirmasi {{count}} call-off sesuai permintaan',
   'co.bulk.dialog.intro':
-    'Setiap call-off dikonfirmasi persis sesuai rilis, sehingga toleransinya sendiri tetap menentukan apakah PTI harus menyetujuinya.',
+    'Setiap call-off dikonfirmasi persis sesuai rilis: kecocokan persis diterima otomatis. Kuantitas atau tanggal lain menunggu persetujuan PTI.',
   'co.bulk.confirm': 'Konfirmasi {{count}} call-off',
   'co.bulk.needBy': 'dibutuhkan {{date}}',
   'co.bulk.reason.delayPending':
@@ -550,9 +543,9 @@ export const callOffsId = {
   'co.type.jit': 'JIT',
   'co.type.forecast': 'Berbasis prakiraan',
   'co.type.hint.jit':
-    'Call-off pasti untuk pengiriman tetap. Kelebihan hingga {{pct}}% dari kuantitas yang diminta diterima otomatis.',
+    'Call-off pasti untuk pengiriman tetap. Kuantitas yang diminta persis pada tanggal kebutuhan diterima otomatis; kuantitas atau tanggal lain menunggu persetujuan PTI.',
   'co.type.hint.forecast':
-    'Dirilis dari jadwal berbasis prakiraan. Kelebihan hingga {{pct}}% dari kuantitas yang diminta diterima otomatis.',
+    'Dirilis dari jadwal berbasis prakiraan. Kuantitas yang diminta persis pada tanggal kebutuhan diterima otomatis; kuantitas atau tanggal lain menunggu persetujuan PTI.',
   'co.cadence.weekly': 'Mingguan',
   'co.cadence.monthly': 'Bulanan',
   'co.cadence.quarterly': 'Triwulanan',
@@ -573,36 +566,33 @@ export const callOffsId = {
   'co.delivery.deliveredOnTime': 'Diterima tepat waktu',
   'co.delivery.late': 'Terlambat',
   'co.delivery.missed': 'Tidak dikirim',
-  'co.approval.auto': 'Dalam toleransi: diterima otomatis.',
-  'co.approval.awaiting': 'Di luar toleransi: menunggu persetujuan PTI.',
-  'co.approval.approved': 'Di luar toleransi: disetujui PTI.',
-  'co.tol.title': 'Aturan toleransi yang berlaku',
-  'co.tol.asRequested': 'Kuantitas yang diminta pada tanggal kebutuhan: diterima otomatis.',
-  'co.tol.overWithin':
-    'Kelebihan {{qty}} dari kuantitas yang diminta ({{pct}}%). Kelebihan hingga {{limit}}% diterima otomatis.',
-  'co.tol.overBeyond':
-    'Kelebihan {{qty}} dari kuantitas yang diminta ({{pct}}%). Kelebihan di atas {{limit}}% memerlukan persetujuan PTI.',
+  'co.approval.auto': 'Diterima otomatis.',
+  'co.approval.awaiting': 'Menunggu persetujuan PTI.',
+  'co.approval.approved': 'Disetujui PTI.',
+  'co.tol.title': 'Aturan untuk konfirmasi ini',
+  'co.tol.asRequested': 'Kuantitas yang diminta persis pada tanggal kebutuhan: diterima otomatis.',
+  'co.tol.over':
+    'Kelebihan {{qty}} dari kuantitas yang diminta ({{pct}}%). Setiap perbedaan dari permintaan menunggu persetujuan PTI.',
   'co.tol.short':
-    'Kurang {{qty}} dari kuantitas yang diminta ({{pct}}%). Diterima sebagai pengiriman sebagian, dan kekurangannya tetap terlihat.',
+    'Kurang {{qty}} dari kuantitas yang diminta ({{pct}}%). Kekurangan menunggu persetujuan PTI.',
   'co.tol.late':
-    'Pengiriman pada {{date}}, setelah tanggal kebutuhan {{needDate}}. Tanggal yang lebih lambat selalu memerlukan persetujuan PTI.',
+    'Pengiriman pada {{date}}, setelah tanggal kebutuhan {{needDate}}. Tanggal yang lebih lambat menunggu persetujuan PTI.',
   'co.tol.early':
-    'Pengiriman pada {{date}}, sebelum tanggal kebutuhan {{needDate}}. Tanggal yang lebih awal memerlukan persetujuan PTI sampai gudang menetapkan berapa hari lebih awal yang dapat diterima.',
-  'co.tol.earlyWithin':
-    'Pengiriman pada {{date}}, sebelum tanggal kebutuhan {{needDate}}, masih dalam kelonggaran {{limit}} hari lebih awal: diterima otomatis.',
+    'Pengiriman pada {{date}}, sebelum tanggal kebutuhan {{needDate}}. Tanggal yang lebih awal menunggu persetujuan PTI.',
+  'co.tol.split': 'Jawaban dalam beberapa pengiriman menunggu persetujuan PTI.',
   'co.tol.tagLine': '{{finding}}, {{verdict}}',
-  'co.tol.tag.overWithin': 'Lebih {{qty}} ({{pct}}%)',
-  'co.tol.tag.overBeyond': 'Lebih {{qty}} ({{pct}}%)',
+  'co.tol.tag.over': 'Lebih {{qty}} ({{pct}}%)',
   'co.tol.tag.short': 'Sebagian: kurang {{qty}}',
   'co.tol.tag.late': 'Tanggal lebih lambat',
   'co.tol.tag.early': 'Tanggal lebih awal',
+  'co.tol.tag.split': 'Beberapa pengiriman',
   'co.tol.verdict.accepted': 'diterima',
   'co.tol.verdict.needsApproval': 'perlu persetujuan',
   'co.tol.verdict.approved': 'disetujui PTI',
   'co.tol.changedSince.nowAccepted':
-    'Tercatat perlu persetujuan saat dikirim. Dengan toleransi yang berlaku sekarang jawaban ini akan diterima; tetap di perencana sampai disetujui atau ditolak.',
+    'Tercatat perlu persetujuan saat dikirim. Kecocokan persis kini diterima otomatis; tetap di perencana sampai disetujui atau ditolak.',
   'co.tol.changedSince.nowNeedsApproval':
-    'Diterima otomatis saat dikirim. Dengan toleransi yang berlaku sekarang jawaban ini akan perlu persetujuan; penerimaan yang tercatat tetap berlaku.',
+    'Diterima otomatis saat dikirim. Setiap perbedaan dari permintaan kini menunggu persetujuan PTI; penerimaan yang tercatat tetap berlaku.',
   'co.otif.met': 'Ya',
   'co.otif.missed': 'Tidak',
   'co.panel.title': 'Call-off {{number}}',
@@ -753,7 +743,7 @@ export const callOffsId = {
   'co.delay.sup.reject': 'Tolak penundaan, tetap {{from}}',
   'co.toast.delayApproved': '{{number}}: penundaan disetujui',
   'co.toast.delayRejected': '{{number}}: penundaan ditolak, tanggal tetap',
-  'co.review.title': 'Konfirmasi di luar toleransi',
+  'co.review.title': 'Konfirmasi menunggu persetujuan PTI',
   'co.review.intro':
     'Setujui untuk menerima tanggal dan kuantitas yang dikonfirmasi pemasok, atau tolak dengan komentar untuk meminta ulang.',
   'co.review.comment': 'Komentar untuk pemasok (wajib untuk menolak)',
@@ -783,7 +773,7 @@ export const callOffsId = {
   'co.sup.banner.dueSoon':
     'Call-off terkonfirmasi yang jatuh tempo dalam 7 hari tanpa ASN atau pemberitahuan pengiriman: {{count}}',
   'co.sup.awaitingApproval':
-    'Konfirmasi Anda di luar toleransi dan menunggu persetujuan PTI. Anda dapat mengirim setelah PTI menyetujuinya.',
+    'Konfirmasi Anda berbeda dari permintaan dan menunggu persetujuan PTI. Anda dapat mengirim setelah PTI menyetujuinya.',
   'co.sup.fromPti': 'Pesan dari PTI',
   'co.respond.title': 'Tanggapan Anda',
   'co.respond.answer': 'Jawaban',
@@ -797,8 +787,8 @@ export const callOffsId = {
   'co.respond.deliveryQty': 'Kuantitas pengiriman {{n}}',
   'co.respond.deliveryDate': 'Tanggal pengiriman {{n}}',
   'co.respond.comment': 'Komentar (opsional)',
-  'co.respond.within': 'Dalam toleransi: akan langsung diterima.',
-  'co.respond.outside': 'Di luar toleransi: PTI harus menyetujuinya sebelum Anda mengirim.',
+  'co.respond.within': 'Sesuai permintaan: akan langsung diterima.',
+  'co.respond.outside': 'Berbeda dari permintaan: PTI harus menyetujuinya sebelum Anda mengirim.',
   'co.respond.send': 'Kirim konfirmasi',
   'co.respond.sendReject': 'Kirim penolakan',
   // UCX-P3 (BL-364) — satu langkah menggantikan pemberitahuan pengiriman dan
@@ -836,14 +826,13 @@ export const callOffsId = {
   'co.asn.final.hint':
     'Centang bila tidak ada lagi yang akan dikirim untuk call-off ini, agar kekurangan terlihat.',
   'co.asn.warn.qtyOver':
-    'Kuantitas {{shipped}} vs {{agreed}} yang diminta pada {{callOff}} (+{{pct}}%; toleransi {{limit}}%)',
+    'Kuantitas {{shipped}} vs {{agreed}} yang diminta pada {{callOff}} (+{{pct}}%)',
   'co.asn.warn.qtyUnder':
     'Kuantitas {{shipped}} vs {{agreed}} yang diminta pada {{callOff}} (−{{pct}}%) pada ASN terakhir',
   'co.asn.warn.late_other':
     'ETA {{eta}} setelah tanggal yang disepakati {{date}} pada {{callOff}}: terlambat {{count}} hari',
   'co.asn.warn.early_other':
-    'ETA {{eta}} sebelum tanggal yang disepakati {{date}} pada {{callOff}}: lebih awal {{count}} hari, toleransi {{limit}}',
-  'co.asn.warn.days_other': '{{count}} hari',
+    'ETA {{eta}} sebelum tanggal yang disepakati {{date}} pada {{callOff}}: lebih awal {{count}} hari',
   'co.asn.warn.material':
     'Material {{material}} bukan material call-off {{expected}} ({{callOff}})',
   'co.asn.warn.unlinked':

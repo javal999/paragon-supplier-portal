@@ -15,7 +15,7 @@ import { shelfLifeRuleFor } from '../fulfilmentConfig';
 import { compareReceipt } from './goodsReceipt';
 import { isCalendarDate, isNonBlank } from './shared';
 import { shelfLifeMet } from './shelfLife';
-import { isLineOpen } from '../callOffRules';
+import { isLineClosed, isLineOpen } from '../callOffRules';
 
 // ── ASN (REQ-E07-04) ────────────────────────────────────────────────────────
 
@@ -217,7 +217,8 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  *   | 'valueLimitNoCallOff'
  *   | 'overCallOff'
  *   | 'overValueLimit'
- *   | 'lineRejected'} AsnLineRefusal
+ *   | 'lineRejected'
+ *   | 'lineClosed'} AsnLineRefusal
  */
 
 // ── BL-140 · the value-limit line (BL-49, CR-04) ────────────────────────────
@@ -320,10 +321,14 @@ export function asnLineRefusal(line, po, asns, opts) {
       ? shelfLifeRuleFor(line.materialCode)
       : null;
   if (rule?.relevant && !isNonBlank(line.expiryDate)) return 'expiryRequired';
-  const item = po.lineItems.find((li) => li.materialCode === line.materialCode);
+  const candidates = po.lineItems.filter((li) => li.materialCode === line.materialCode);
+  // BL-479 — a PO with the same material on 2 lines takes the open line first.
+  const item = candidates.find(isLineOpen) ?? candidates[0];
   if (!item) return 'unknownMaterial';
-  // BL-478 — a rejected line cannot be shipped while it waits for Procurement;
-  // checked before the open bound so an over-ship reason cannot waive it.
+  // BL-478/479 — a rejected line cannot be shipped while it waits for
+  // Procurement, nor when Procurement closed it; checked before the open bound
+  // so an over-ship reason cannot waive it.
+  if (isLineClosed(item)) return 'lineClosed';
   if (!isLineOpen(item)) return 'lineRejected';
   // BL-140 — a value-limit line carries no quantity, so the open-quantity check
   // would refuse every shipment (its open is 0) and would never bound one

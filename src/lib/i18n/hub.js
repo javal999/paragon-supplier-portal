@@ -156,6 +156,9 @@ export const hubEn = {
 
   'hub.home.task.escalatedPo': 'Escalated purchase orders',
   'hub.home.task.rejectedPo': 'Rejected purchase orders',
+  // BL-479 — Procurement decides on a rejected PO line; the planner is told when one closes.
+  'hub.home.task.rejectedLineDecisions': 'Rejected order lines to decide',
+  'hub.home.task.closedPoLines': 'Order lines closed',
   'hub.home.task.counterOffers': 'Supplier counter-offers to review',
   'hub.home.task.completionMoved': 'Orders whose expected completion moved later',
   'hub.home.task.receipts': 'Goods receipts to review',
@@ -390,6 +393,9 @@ export const hubId = {
 
   'hub.home.task.escalatedPo': 'Pesanan pembelian yang dieskalasi',
   'hub.home.task.rejectedPo': 'Pesanan pembelian yang ditolak',
+  // BL-479 — Pengadaan memutuskan baris PO yang ditolak; planner diberi tahu saat ditutup.
+  'hub.home.task.rejectedLineDecisions': 'Baris pesanan yang ditolak untuk diputuskan',
+  'hub.home.task.closedPoLines': 'Baris pesanan ditutup',
   'hub.home.task.counterOffers': 'Penawaran balik pemasok untuk ditinjau',
   'hub.home.task.completionMoved': 'Pesanan yang perkiraan selesainya mundur',
   'hub.home.task.receipts': 'Penerimaan barang untuk ditinjau',

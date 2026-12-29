@@ -258,7 +258,15 @@ export class DataError extends Error {
  * @property {PoLineRejection} [rejection] BL-478 — the supplier answered this line
  *   Cannot supply; the line waits for Procurement to decide (unit 8). While it
  *   waits the line is not open for call-offs or ASNs. Cleared when PTI sends the
- *   supplier's counter-offer back.
+ *   supplier's counter-offer back. BL-479 — Procurement's decision is stored on
+ *   it (`rejection.decision`); an approved rejection is a closed line.
+ * @property {PoLineRejection[]} [rejectionHistory] BL-479 — earlier rejections of
+ *   this line, each with Procurement's decision when one was made. When the
+ *   supplier answers a refused rejection (confirm or reject again) the old
+ *   `rejection` moves here and `rejection` starts clean.
+ * @property {PoLineAnswer} [lineAnswer] BL-479 — the supplier's new answer to a
+ *   line Procurement refused: the quantity and date it will supply, kept on the
+ *   line. The PO-wide delivery date is not moved by it.
  */
 
 /**
@@ -312,13 +320,40 @@ export class DataError extends Error {
  */
 /** @typedef {string} PoReasonCode */
 
+/** BL-479 — Procurement's decision on a supplier's line rejection. */
+/**
+ * `result`:  `approved` closes the line (`isLineClosed`); `refused` sends it
+ *   back to the supplier for a new answer.
+ * `comment`:  The approval reason (at least 15 characters) or the refusal comment.
+ * `decidedAt`:  ISO timestamp the decision was recorded.
+ * @typedef {{
+ *   readonly result: 'approved' | 'refused';
+ *   readonly comment: string;
+ *   readonly decidedAt: string;
+ * }} PoLineDecision
+ */
+
+/** BL-479 — the supplier's new answer to a refused rejection, stored on the line. */
+/**
+ * `quantity`:  The confirmed quantity for this line.
+ * `date`:  The confirmed delivery date for this line (`YYYY-MM-DD`).
+ * `answeredAt`:  ISO timestamp the answer was recorded.
+ * @typedef {{
+ *   readonly quantity: number;
+ *   readonly date: string;
+ *   readonly answeredAt: string;
+ * }} PoLineAnswer
+ */
+
 /** BL-478 — a supplier's line-level Cannot supply answer, stored on the line. */
 /**
  * `rejectedAt`:  ISO timestamp the answer was recorded.
+ * `decision`:  BL-479 — Procurement's decision on this rejection; absent while it waits.
  * @typedef {{
  *   readonly reasonCode: PoReasonCode;
  *   readonly note?: string;
  *   readonly rejectedAt: string;
+ *   readonly decision?: PoLineDecision;
  * }} PoLineRejection
  */
 
@@ -518,8 +553,22 @@ export class DataError extends Error {
  */
 
 /**
- * `poId`:  The umbrella PO and its line (supplier and material come from it).
- * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01).
+ * BL-461a (CLO-2 BR-01) — one PO line a call-off covers: the PO and its line,
+ * the material and the quantity taken from that line.
+ *
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poNumber: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly quantity: number;
+ * }} CallOffLine
+ */
+
+/**
+ * `poId`, `poNumber`, `poLineId`, `materialCode`:  The first line's PO and line (supplier and material come from it); written from `lines`.
+ * `lines`:  BL-461a (CLO-2 BR-01) — the PO lines the call-off covers. Every new and sample call-off holds exactly 1 line today; an old record without `lines` is read as its 1 line from the single fields (`callOffLines`). When `lines` is present it wins over the single fields.
+ * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01). Written as the sum of the lines.
  * `releasedAt`:  When the supplier was last asked to confirm; the 1-working-day deadline counts from here.
  * `agreedDeliveries`: The deliveries last agreed by BOTH sides (BL-66 (2); REQ-E10-01 edge case "measure against the latest date agreed by both sides"). Kept when the planner changes a call-off the supplier had confirmed and that confirmation was accepted; OTIF measures against these until the supplier confirms the change and it is accepted. Absent when nothing was ever agreed.
  * `rejectionReason`:  The supplier's reason when it rejected the call-off.
@@ -536,6 +585,7 @@ export class DataError extends Error {
  *   readonly poId: string;
  *   readonly poNumber: string;
  *   readonly poLineId: string;
+ *   readonly lines?: readonly CallOffLine[];
  *   readonly supplierId: string;
  *   readonly supplierName: string;
  *   readonly materialCode: string;
@@ -2112,7 +2162,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `callOffNumber`:  The call-off the ASN ships.
  * `shipped`:  qtyOver / qtyUnder — the call-off's shipped total (earlier ASNs plus this one) and agreed total.
  * `pct`:  qtyOver / qtyUnder — the difference as a percentage of the agreed total.
- * `limit`:  qtyOver — `callOff.overPct`; early — `callOff.earlyAllowanceDays`.
  * `eta`:  early / late — the ASN's ETA and the agreed date it was compared with.
  * `materialCode`:  material / unlinked — the ASN line's material.
  * `expectedMaterial`:  material — the call-off's material.
@@ -2123,7 +2172,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   readonly shipped?: number;
  *   readonly agreed?: number;
  *   readonly pct?: number;
- *   readonly limit?: number;
  *   readonly eta?: string;
  *   readonly agreedDate?: string;
  *   readonly days?: number;

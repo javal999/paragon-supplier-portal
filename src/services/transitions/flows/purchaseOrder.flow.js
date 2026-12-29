@@ -227,11 +227,58 @@ export const purchaseOrderFlow = {
       from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
       to: POStatus.CONFIRMED,
       statePreserving: true,
+      onException: true,
       trigger: 'user',
       requiredRole: 'po:review-response',
       // The reason is checked for substance by the policy hook (`payload.reason`).
       requiredFields: [],
       policyHooks: [POLICY_HOOKS.PO_DELIVERY_ROUTE_SWITCH_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-479 — Procurement approves a supplier's line rejection. The line is
+      // closed (no further action); the decision is stored on the rejection.
+      id: 't_po_line_rejection_approve',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:review-response',
+      requiredFields: ['lineId'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_REJECTION_APPROVE_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-479 — Procurement refuses a supplier's line rejection, with a
+      // comment: the line goes back to the supplier for a new answer.
+      id: 't_po_line_rejection_refuse',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:review-response',
+      requiredFields: ['lineId'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_REJECTION_REFUSE_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-479 — the supplier answers a line Procurement refused: confirm a
+      // quantity and a date, or reject it again. The earlier rejection moves to
+      // the line's history.
+      id: 't_po_line_answer',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:adjust',
+      requiredFields: ['lineId'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_ANSWER_VALID],
       surfaceable: { surfaced: true },
       version: 1
     },

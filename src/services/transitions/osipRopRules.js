@@ -385,6 +385,7 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
  *   readonly status: string;
  *   readonly quantity: number;
  *   readonly valueOnly: boolean;
+ *   readonly closed?: boolean;
  * }} NpdPoLine
  */
 
@@ -438,8 +439,11 @@ export const NPD_FULFILLED_PO_STATES = Object.freeze(['Delivered', 'Closed']);
  * @returns {FirstOrder}
  */
 export function firstOrder(poLines, receipts) {
+  // BL-479 — a closed line (Procurement approved the rejection) leaves the
+  // PO's totals and does not keep the first order open: when the other lines
+  // are all received, the order counts as complete.
   const standing = poLines
-    .filter((l) => l.status !== 'Rejected')
+    .filter((l) => l.status !== 'Rejected' && !l.closed)
     .sort((a, b) => a.orderDate.localeCompare(b.orderDate) || a.poNumber.localeCompare(b.poNumber));
   if (standing.length === 0)
     return { firstPo: null, ordered: 0, received: 0, fulfilledOn: null, valueOnly: false };

@@ -12,7 +12,7 @@ export const adminSettingsEn = {
   'adminSet.tolerances.crumb': 'Tolerances and rule values',
   'adminSet.tolerances.title': 'Tolerances and rule values',
   'adminSet.tolerances.subtitle':
-    'The numbers the hub’s rules compare against: what a call-off, an invoice, a goods receipt or a forecast commitment may differ by before a person decides, the deadlines, and the compliance gate at award.',
+    'The numbers the hub’s rules compare against: what an invoice, a goods receipt or a forecast commitment may differ by before a person decides, the deadlines, and the compliance gate at award. A call-off has no tolerance: any difference from the request waits for PTI.',
   'adminSet.alerts.crumb': 'Alert thresholds and stale periods',
   'adminSet.alerts.title': 'Alert thresholds and stale periods',
   'adminSet.alerts.subtitle':
@@ -105,7 +105,6 @@ export const adminSettingsEn = {
     'Saved changes are checked again when they are read, in order, by the same rules that checked them when they were made. These were refused:',
 
   // ── Rule groups ─────────────────────────────────────────────────────────
-  'adminSet.rule.CR-05': 'CR-05 · Call-off quantity and date tolerance',
   'adminSet.rule.REQ-E09-03': 'REQ-E09-03 · Call-off confirmation deadline',
   'adminSet.rule.CR-12': 'CR-12 · Invoice price match',
   'adminSet.rule.CR-25': 'CR-25 · Goods receipt quantity tolerance (every material)',
@@ -131,12 +130,6 @@ export const adminSettingsEn = {
   'adminSet.rule.MR-6': 'MR-6 · Shelf life on an ASN',
 
   // ── One label and hint per value ────────────────────────────────────────
-  'adminSet.key.callOff.overPct.label': 'Over the released quantity, accepted without the planner',
-  'adminSet.key.callOff.overPct.hint':
-    'A confirmation further over than this waits for the planner. Every call-off type. A shortfall never waits: it is shown as a partial.',
-  'adminSet.key.callOff.earlyAllowanceDays.label': 'Days early, accepted without the planner',
-  'adminSet.key.callOff.earlyAllowanceDays.hint':
-    'A delivery date up to this many days before the need date is accepted. 0: every earlier date waits for the planner. A later date always does.',
   'adminSet.key.callOff.confirmWorkingDays.label': 'Supplier confirms a released call-off within',
   'adminSet.key.callOff.confirmWorkingDays.hint':
     'Counted on the hub working calendar from release; after it the call-off shows as escalated.',
@@ -365,7 +358,7 @@ export const adminSettingsId = {
   'adminSet.tolerances.crumb': 'Toleransi dan nilai aturan',
   'adminSet.tolerances.title': 'Toleransi dan nilai aturan',
   'adminSet.tolerances.subtitle':
-    'Angka yang menjadi pembanding aturan hub: seberapa besar perbedaan call-off, faktur, penerimaan barang, atau komitmen prakiraan sebelum seseorang memutuskan, tenggat, dan gerbang kepatuhan saat pemenang ditetapkan.',
+    'Angka yang menjadi pembanding aturan hub: seberapa besar perbedaan faktur, penerimaan barang, atau komitmen prakiraan sebelum seseorang memutuskan, tenggat, dan gerbang kepatuhan saat pemenang ditetapkan. Call-off tidak memiliki toleransi: setiap perbedaan dari permintaan menunggu PTI.',
   'adminSet.alerts.crumb': 'Ambang peringatan dan periode data usang',
   'adminSet.alerts.title': 'Ambang peringatan dan periode data usang',
   'adminSet.alerts.subtitle':
@@ -453,7 +446,6 @@ export const adminSettingsId = {
   'adminSet.store.rejectedBody':
     'Perubahan tersimpan diperiksa ulang saat dibaca, berurutan, dengan aturan yang sama yang memeriksanya saat dibuat. Yang berikut ditolak:',
 
-  'adminSet.rule.CR-05': 'CR-05 · Toleransi kuantitas dan tanggal call-off',
   'adminSet.rule.REQ-E09-03': 'REQ-E09-03 · Tenggat konfirmasi call-off',
   'adminSet.rule.CR-12': 'CR-12 · Pencocokan harga faktur',
   'adminSet.rule.CR-25': 'CR-25 · Toleransi kuantitas penerimaan barang (setiap material)',
@@ -478,13 +470,6 @@ export const adminSettingsId = {
   'adminSet.rule.MR-2': 'MR-2 · Kepatuhan pembaruan stok',
   'adminSet.rule.MR-6': 'MR-6 · Umur simpan pada ASN',
 
-  'adminSet.key.callOff.overPct.label':
-    'Kelebihan dari kuantitas yang dirilis, diterima tanpa perencana',
-  'adminSet.key.callOff.overPct.hint':
-    'Konfirmasi yang melebihi batas ini menunggu perencana. Berlaku untuk setiap jenis call-off. Kekurangan tidak pernah menunggu: ditampilkan sebagai pengiriman sebagian.',
-  'adminSet.key.callOff.earlyAllowanceDays.label': 'Hari lebih awal, diterima tanpa perencana',
-  'adminSet.key.callOff.earlyAllowanceDays.hint':
-    'Tanggal pengiriman sampai sekian hari sebelum tanggal kebutuhan diterima. 0: setiap tanggal lebih awal menunggu perencana. Tanggal lebih lambat selalu menunggu.',
   'adminSet.key.callOff.confirmWorkingDays.label':
     'Pemasok mengonfirmasi call-off yang dirilis dalam',
   'adminSet.key.callOff.confirmWorkingDays.hint':

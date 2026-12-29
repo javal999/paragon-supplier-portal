@@ -17,6 +17,7 @@ import Data from '@components/ui-v2/Data';
 import { useTranslation } from 'react-i18next';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { useVerbAvailability, useNextAct } from '@hooks/useVerbAvailability';
+import { waitingLineVerbs } from '@services/transitions/callOffRules';
 import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import { POStatus } from '@services/data/types';
 import { formatNumber } from '@lib/format';
@@ -286,10 +287,8 @@ const SupplierOrdersList = () => {
   // "Rendered more hooks than during the previous render", which is how this was
   // caught. `selectedLive` is computed after those returns and cannot move; the
   // STATE STRING is all the hook needs, so it is derived here instead.
-  const liveStatus = selected
-    ? (MY_POS.find((p) => p.id === selected.id) ?? selected).status
-    : undefined;
-  const nextAct = useNextAct('purchaseOrder', liveStatus);
+  const nextActPO = selected ? (MY_POS.find((p) => p.id === selected.id) ?? selected) : undefined;
+  const nextAct = useNextAct('purchaseOrder', nextActPO?.status, waitingLineVerbs(nextActPO));
 
   // A link from the order summary opens that PO (`?po=<id>`). Above the early
   // returns for the same reason as the hook above.

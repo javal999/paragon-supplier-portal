@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
 import { poRoute } from '@services/transitions/poDeliveryRoute';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { AsnForm } from '../const' */
@@ -63,7 +64,10 @@ const WizardSelectStep = ({
               {t('co.asn.noCallOff')}
             </option>
             {callOffs
-              .filter((c) => c.poId === selectedPO.id && isConfirmedAndAccepted(c))
+              .filter(
+                (c) =>
+                  callOffLines(c).some((l) => l.poId === selectedPO.id) && isConfirmedAndAccepted(c)
+              )
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {`${c.callOffNumber} · ${qty(c.quantity)} ${c.uom} · ${fmtDate(c.needDate)}`}

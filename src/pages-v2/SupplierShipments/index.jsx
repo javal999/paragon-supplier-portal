@@ -32,6 +32,7 @@ import {
   singleDeliveryFinished
 } from '@services/transitions/poDeliveryRoute';
 import { goToCallOffsHref } from '../orders/poRouteControls';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { CALL_OFF_PARAM, DRAFT_PARAM, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
 import { poSelection, readWizard } from './utils';
 import { useShipmentsData } from './hooks/useShipmentsData';
@@ -161,7 +162,10 @@ const SupplierShipments = () => {
     if (!po) return;
     startedFor.current = key;
     const callOff = (callOffsQuery.data?.items ?? []).find(
-      (c) => c.id === startCallOffId && c.poId === po.id && isConfirmedAndAccepted(c)
+      (c) =>
+        c.id === startCallOffId &&
+        callOffLines(c).some((l) => l.poId === po.id) &&
+        isConfirmedAndAccepted(c)
     );
     wizard.updateForm({
       ...poSelection(po, asns, receipts),

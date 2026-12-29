@@ -95,17 +95,14 @@ describe('BuyerOrders — four honest states', () => {
 // and this is what proves the arm is wired rather than merely declared.
 // ─────────────────────────────────────────────────────────────────────────────
 describe('BuyerOrders — who acts next', () => {
-  // ⚠️ PREMISE CHANGED BY REQ-E07-05 and BL-475: a Confirmed PO still waits on
-  // the supplier's shipping notice, but Procurement also holds its own verb on
-  // it — switching the delivery route to one delivery (`t_po_switch_delivery_route`)
-  // — so a buyer seat holding `po:review-response` reads `mine`. The S/4HANA
-  // wait moved to Delivered (PO-2025-00101), where every exit is still an
-  // S/4HANA fact.
-  it('a PO in Confirmed is the buyer’s own move (switch delivery route) as well as the supplier’s', async () => {
+  // ⚠️ PREMISE CHANGED BY REQ-E07-05: a Confirmed PO now waits on the supplier's
+  // shipping notice, so the buyer reads `theirs` there; the S/4HANA wait moved
+  // to Delivered (PO-2025-00101), where every exit is still an S/4HANA fact.
+  it('a PO in Confirmed now waits on the supplier — the shipping notice is theirs', async () => {
     renderWithProviders(<BuyerOrders />, { route: '/buyer/orders?view=list' });
     fireEvent.click(await screen.findByText('PO-2025-00102'));
     const line = await screen.findByTestId('next-act-buyer-po');
-    expect(line).toHaveAttribute('data-next-act', 'mine');
+    expect(line).toHaveAttribute('data-next-act', 'theirs');
   });
 
   it('a PO in Delivered names S/4HANA to the buyer — the wait is SAP’s, not the supplier’s', async () => {

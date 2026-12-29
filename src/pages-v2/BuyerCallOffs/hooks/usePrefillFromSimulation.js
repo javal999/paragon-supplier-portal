@@ -1,6 +1,7 @@
 /** @import { CallOffForm, Panel, UmbrellaLine } from '../utils' */
 /** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 import { useEffect, useState } from 'react';
+import { isLineOpen } from '@services/transitions/callOffRules';
 import { useSearchParams } from 'react-router-dom';
 import { poRefusesCallOffs } from '@services/transitions/poDeliveryRoute';
 
@@ -44,6 +45,8 @@ export function usePrefillFromSimulation(
           s.po.supplierId === prefillSupplier &&
           s.line.materialCode === prefillMaterial &&
           !poRefusesCallOffs(s.po) &&
+          // BL-479 — a line that is not open is never picked for a call-off.
+          isLineOpen(s.line) &&
           (prefillLine === null || s.line.id === prefillLine)
       )
       .sort((a, b) => (b.remaining.remainingQty ?? 0) - (a.remaining.remainingQty ?? 0));

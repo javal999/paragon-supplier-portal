@@ -196,6 +196,7 @@
  * `sapBoundary`: True when this transition crosses the SAP integration boundary (e.g. GR "Posted to SAP"). Such commands settle asynchronously: the dispatcher returns `submitted` (not `done`) and the real system reference lands on settlement (Step 3.5). Optional; absent ⇒ synchronous (`done`).
  * `settlesTo`: WHERE SETTLEMENT LANDS THE ENTITY — **required exactly when `sapBoundary` is set, and forbidden otherwise** (PF-0 · D-2, operator ruling). Validated ∈ the flow's states.  ⚠️ **WHY THIS IS DECLARED DATA AND NOT A COMMENT.** An Option-B verb parks the entity in an INTERIM state (`Posting to SAP`, `Releasing Payment`) and `settle()`'s finalize advances it to the settled one — inside the adapter, **outside the declared machine**. So the declaration was TRUE AND INCOMPLETE: a graph derived from it renders `Posted to SAP` unreachable and `Posting to SAP` exit-less, and **both readings are correct about the declaration** while being wrong about the system. The fix is to make the declaration honest, not to exempt the reader.  It does not change dispatch. The dispatcher still returns `submitted`, the adapter still owns the finalize; this field states, in data a build can check, where that finalize is contracted to land.
  * `statePreserving`: True when this transition RECORDS A FACT without moving the entity (2e-c-3). The dispatcher applies it with the entity's CURRENT state, so `to` is never written; validation requires `to ∈ from` so the declaration stays truthful about where the entity ends up.  Why the flag rather than `to: <the same state>`: such a verb is legal from SEVERAL resting states (an FX pin may be recorded on an Open or a Closed RFQ) and `to` is a single value, so any concrete choice would move the entity for the other from-states. Declaring `from: ['Open','Closed'], to: 'Open'` would quietly reopen a Closed RFQ every time a buyer pinned a rate.  The alternative — routing metadata around the dispatcher — was rejected: it is the only path to the DR-10 audit trail, and a governed fact recorded outside the trail is exactly what the trail exists to prevent.  Optional; absent ⇒ an ordinary state-moving transition.
+ * `onException`: True when the state alone does not say that this act waits (BL-479: a decision on a rejected PO line is legal on every Confirmed PO, but waits only when a line is rejected). `nextActFor` counts such a verb only when the caller says that the document carries the exception. It changes nothing in dispatch. Optional.
  * `version`:  Schema version of this transition definition. Positive integer.
  *
  * @typedef {{
@@ -210,6 +211,7 @@
  *   readonly sapBoundary?: boolean;
  *   readonly settlesTo?: string;
  *   readonly statePreserving?: boolean;
+ *   readonly onException?: boolean;
  *   readonly version: number;
  * }} TransitionDef
  */

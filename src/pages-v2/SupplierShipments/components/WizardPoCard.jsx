@@ -5,6 +5,7 @@ import Data from '@components/ui-v2/Data';
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { AsnForm } from '../const' */
 import { openLinesFor } from '../../shipments/asnLines';
+import { isLineOpen } from '@services/transitions/callOffRules';
 import { poLineQuantityText } from '../../orders/poLineQuantity';
 import { fmtDate, poSelection } from '../utils';
 import { qty } from '../../callOffs/callOffDisplay';
@@ -18,7 +19,8 @@ import { qty } from '../../callOffs/callOffDisplay';
  */
 const WizardPoCard = ({ po, asns, receipts = [], selected, updateForm }) => {
   const { t } = useTranslation();
-  const mat = po.lineItems[0];
+  // BL-479 — the card names a line that is still open.
+  const mat = po.lineItems.find(isLineOpen) ?? po.lineItems[0];
   const openTotal = openLinesFor(po, asns, undefined, receipts).reduce((a, l) => a + l.open, 0);
   return (
     <button

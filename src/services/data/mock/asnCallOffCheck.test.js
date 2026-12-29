@@ -89,7 +89,7 @@ const plannerView = (asnNumber) =>
     asnStore.all()
   );
 
-describe('AC-05 — an ASN 10% over the call-off with a 5% tolerance submits, and shows the mismatch with figures', () => {
+describe('AC-05 — an ASN 10% over the call-off submits and shows the mismatch with figures (no tolerance, CLO-4 BR-06)', () => {
   it('fires: 11,000 against 10,000 is submitted, and the warning is stored and recomputed for the planner', async () => {
     const created = await createAsn({ callOffId: CO, lines: lines(11000) });
     expect(created.status).toBe('done');
@@ -104,7 +104,7 @@ describe('AC-05 — an ASN 10% over the call-off with a 5% tolerance submits, an
     expect(stored.status).toBe('Submitted');
     const qtyOver = {
       kind: 'qtyOver',
-      detail: { callOffNumber: 'CO-2026-0006', shipped: 11000, agreed: 10000, pct: 10, limit: 5 }
+      detail: { callOffNumber: 'CO-2026-0006', shipped: 11000, agreed: 10000, pct: 10 }
     };
     expect(stored.callOffWarnings).toEqual([qtyOver]);
     expect(
@@ -145,7 +145,7 @@ describe('AC-05 — an ASN 10% over the call-off with a 5% tolerance submits, an
       plannerView(/** @type {NonNullable<typeof created.entityId>} */ (created.entityId)).map(
         (w) => w.detail
       )
-    ).toEqual([{ callOffNumber: 'CO-2026-0006', shipped: 10000, agreed: 8000, pct: 25, limit: 5 }]);
+    ).toEqual([{ callOffNumber: 'CO-2026-0006', shipped: 10000, agreed: 8000, pct: 25 }]);
   });
 });
 
@@ -258,6 +258,15 @@ describe('AC-07 — callOffNotCovered: 1,000 due inside the lead time against SO
     poId: 'po-002',
     poNumber: 'PO-T-STEAR',
     poLineId: 'li-t-stear',
+    lines: [
+      {
+        poId: 'po-002',
+        poNumber: 'PO-T-STEAR',
+        poLineId: 'li-t-stear',
+        materialCode: 'RM-STEAR-7300',
+        quantity
+      }
+    ],
     supplierId: 'sup-002',
     supplierName: 'PT Sample Specialty Fats',
     materialCode: 'RM-STEAR-7300',

@@ -39,6 +39,7 @@ import { engineDataset } from './fixtures/engineDataset';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { osipLevelStore } from './stores/osipLevelStore';
+import { isLineClosed } from '../../transitions/callOffRules';
 import { npdTagStore } from './stores/npdTagStore';
 
 /**
@@ -55,7 +56,9 @@ function firstOrderOf(materialCode) {
         orderDate: po.orderDate,
         status: po.status,
         quantity: l.quantity,
-        valueOnly: l.valueLimit !== undefined
+        valueOnly: l.valueLimit !== undefined,
+        // BL-479 — a closed line leaves the PO's totals and fulfilment status.
+        closed: isLineClosed(l)
       }))
   );
   const receipts = goodsReceiptStore.all().flatMap((gr) =>

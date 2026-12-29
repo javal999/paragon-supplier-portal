@@ -36,7 +36,6 @@ export function callOffWarningText(t, w) {
         shipped: n(d.shipped),
         agreed: n(d.agreed),
         pct: n(d.pct),
-        limit: n(d.limit),
         callOff
       });
     case 'qtyUnder':
@@ -59,7 +58,6 @@ export function callOffWarningText(t, w) {
         count: d.days ?? 0,
         eta: formatDate(d.eta),
         date: formatDate(d.agreedDate),
-        limit: t('co.asn.warn.days', { count: d.limit ?? 0 }),
         callOff
       });
     case 'material':

@@ -12,9 +12,9 @@ import { qty } from '../../callOffs/callOffDisplay';
  * a picker showing batch, available quantity and expiry, and picking one fills
  * the expiry; the supplier may still type a batch instead (edge case 4).
  * Without any, it is free text, marked as not in declared stock.
- * @type {React.FC<{ materialCode: string; entry: LineEntry; options: readonly AvailableBatch[]; onChange: (patch: Partial<LineEntry>) => void; }>}
+ * @type {React.FC<{ materialCode: string; entry: LineEntry; options: readonly AvailableBatch[]; onChange: (patch: Partial<LineEntry>) => void; disabled?: boolean; }>}
  */
-const BatchCell = ({ materialCode, entry, options, onChange }) => {
+const BatchCell = ({ materialCode, entry, options, onChange, disabled = false }) => {
   const { t } = useTranslation();
   const mode = batchModeOf(entry, options);
   const typed = (
@@ -27,6 +27,7 @@ const BatchCell = ({ materialCode, entry, options, onChange }) => {
             : t('fc.asn.batchFor', { material: materialCode })
         }
         value={entry.batch}
+        disabled={disabled}
         onChange={(ev) => onChange({ batch: ev.target.value, batchSource: 'typed' })}
         placeholder={t('supplierShipments.placeholder.batch')}
         className={`${inputClass} min-w-[110px] ${options.length > 0 ? 'mt-1' : ''}`}
@@ -51,6 +52,7 @@ const BatchCell = ({ materialCode, entry, options, onChange }) => {
       <select
         aria-label={t('fc.asn.batchFor', { material: materialCode })}
         value={mode === 'declared' ? entry.batch.trim() : TYPE_BATCH}
+        disabled={disabled}
         onChange={(ev) => pick(ev.target.value)}
         className={`${inputClass} min-w-[160px]`}
       >
