@@ -10,6 +10,7 @@
 //   · `materialBufferSwitchFor` — BR-07's switch for one hub week: the
 //     planner's override when one is set (it persists until cleared), else the
 //     event calendar's window.
+//   · `protectionBufferOnFor` — PEX-13's protection buffer switch, on by default.
 //   · `bufferModelAFor` — the four figures for one supplier × material.
 //
 // No clock is read here; the caller passes the planning week.
@@ -23,7 +24,7 @@ import {
   bufferModelA
 } from '../../transitions/bufferModelA';
 /** @import { BufferModelA } from '../../transitions/bufferModelA' */
-import { osipParamKey } from '../../transitions/osipParams';
+import { osipParamKey, switchIsOn } from '../../transitions/osipParams';
 import { osipParamStore } from './stores/osipParamStore';
 import { eventCalendarStore } from '../../transitions/eventCalendarStore';
 
@@ -46,6 +47,14 @@ export function coverageWeeksFor(materialCode) {
   const v = osipParamStore.valueOf(osipParamKey('coverageWeeks', { materialCode }));
   return typeof v === 'number' ? v : COVERAGE_WEEKS_DEFAULT;
 }
+
+/**
+ * PEX-13 BR-05 — the material's protection buffer switch; on when never set.
+ * @param {string} materialCode
+ * @returns {boolean}
+ */
+export const protectionBufferOnFor = (materialCode) =>
+  switchIsOn(osipParamStore.valueOf(osipParamKey('protectionBufferOn', { materialCode })));
 
 /**
  * BR-07 — the Material Buffer switch for one hub week (a Monday). The
@@ -93,6 +102,7 @@ export function bufferModelAFor({ materialCode, week, ltpA, ltpB, ltpFestive, le
     leadTimeWeeks,
     coverWeeks: coverWeeksFor(materialCode),
     coverageWeeks: coverageWeeksFor(materialCode),
-    materialOn: materialBufferSwitchFor(materialCode, week).on
+    materialOn: materialBufferSwitchFor(materialCode, week).on,
+    protectionOn: protectionBufferOnFor(materialCode)
   });
 }
