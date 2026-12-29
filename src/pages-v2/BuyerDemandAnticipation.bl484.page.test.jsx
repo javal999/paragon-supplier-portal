@@ -39,6 +39,7 @@ beforeEach(() => {
   demandAnticipationStore.all();
 });
 afterEach(async () => {
+  sdcClock.reset();
   resetAll();
   await i18n.changeLanguage('en');
 });
