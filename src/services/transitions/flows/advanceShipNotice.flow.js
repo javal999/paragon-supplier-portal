@@ -72,6 +72,10 @@ export const advanceShipNoticeFlow = {
         POLICY_HOOKS.ASN_CREATE_PO_APPROVED,
         POLICY_HOOKS.ASN_CALLOFF_CONFIRMED,
         POLICY_HOOKS.ASN_LINES_WITHIN_OPEN,
+        // BL-475 — the PO's delivery route: a callOffs PO takes an ASN only
+        // from a confirmed call-off; a single PO one active ASN, not after
+        // its first goods receipt.
+        POLICY_HOOKS.ASN_ROUTE_VALID,
         // BL-51 — a 3PL the draft names is on the list and still offered.
         POLICY_HOOKS.ASN_THREE_PL_LISTED
       ],
@@ -110,8 +114,10 @@ export const advanceShipNoticeFlow = {
       to: 'Cancelled',
       trigger: 'user',
       requiredRole: 'asn:cancel',
-      requiredFields: [],
-      policyHooks: [POLICY_HOOKS.ASN_CANCEL_NOT_RECEIVED],
+      // BL-476 — a reason from the `asnCancel` list is required; `other` also
+      // needs a note (`ASN_CANCEL_REASON_VALID`).
+      requiredFields: ['cancelReason'],
+      policyHooks: [POLICY_HOOKS.ASN_CANCEL_NOT_RECEIVED, POLICY_HOOKS.ASN_CANCEL_REASON_VALID],
       surfaceable: { surfaced: true },
       version: 1
     },

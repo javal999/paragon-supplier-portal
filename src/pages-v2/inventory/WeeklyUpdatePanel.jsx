@@ -8,7 +8,7 @@ import LivenessPill from '@components/ui-v2/LivenessPill';
 import { formatDateTime, formatDeadlineShort } from '@lib/format';
 /** @import { CapacityPlan, InventoryPosition } from '@services/data/types' */
 import { useCapacityPlans } from '@services/query/hooks';
-import { planStatus } from '@services/transitions/capacityRules';
+import { isCapacityConfirmationDue } from '@services/transitions/capacityRules';
 import { feedstockCycleStatus } from '@services/transitions/feedstockRules';
 import { stockSyncIntervalHours, updateCycleSettings } from '@services/transitions/inventoryConfig';
 import { stockFreshness } from '@services/transitions/inventoryRules';
@@ -167,9 +167,7 @@ export function useWeeklyStatusText() {
  */
 export function alsoDue(supplierId, plans, positions, nowIso) {
   const own = plans.filter((p) => p.supplierId === supplierId);
-  const toConfirm = own.filter(
-    (p) => planStatus(p) === 'notStarted' || planStatus(p) === 'outdated'
-  );
+  const toConfirm = own.filter(isCapacityConfirmationDue);
   const daily = positions.some((p) => p.pullAgreement === true);
   const fs = feedstockCycleStatus(
     supplierId,

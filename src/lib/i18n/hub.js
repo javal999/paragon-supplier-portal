@@ -163,6 +163,7 @@ export const hubEn = {
   'hub.home.task.completionMoved': 'Orders whose expected completion moved later',
   'hub.home.task.receipts': 'Goods receipts to review',
   'hub.home.task.inboundAsn': 'Inbound shipments to receive',
+  'hub.home.task.cancelledAsns': 'Cancelled ASNs',
   // AIB-2 BR-05 (BL-350) — the Expeditor's missing acknowledgment.
   'hub.home.task.inboundAcknowledgment': 'Inbounds awaiting acknowledgment',
   'hub.home.task.chase': 'Suppliers to follow up on forecasts or deliveries',
@@ -212,6 +213,7 @@ export const hubEn = {
   'hub.home.task.sup.confirmOrders': 'Purchase orders to respond to',
   'hub.home.task.sup.shippingNotice': 'Confirmed orders without an expected completion date',
   'hub.home.task.sup.createAsn': 'Confirmed orders ready to ship: create the ASN',
+  'hub.home.task.sup.goToCallOffs': 'Go to call-offs: confirmed orders delivered by call-off',
   // RFx UX X-01 (owner ruling Q8, 2026-10-19) — one name per module: the
   // acronym the menu uses, in the To do rows too.
   'hub.home.task.sup.rfq': 'RFQ invitations to answer',
@@ -399,6 +401,7 @@ export const hubId = {
   'hub.home.task.completionMoved': 'Pesanan yang perkiraan selesainya mundur',
   'hub.home.task.receipts': 'Penerimaan barang untuk ditinjau',
   'hub.home.task.inboundAsn': 'Pengiriman masuk untuk diterima',
+  'hub.home.task.cancelledAsns': 'ASN dibatalkan',
   'hub.home.task.inboundAcknowledgment': 'Inbound menunggu konfirmasi',
   'hub.home.task.chase': 'Pemasok yang perlu ditindaklanjuti untuk prakiraan atau pengiriman',
   'hub.home.task.rfqAward': 'RFQ siap ditetapkan pemenangnya',
@@ -443,6 +446,8 @@ export const hubId = {
   'hub.home.task.sup.confirmOrders': 'Pesanan pembelian yang perlu ditanggapi',
   'hub.home.task.sup.shippingNotice': 'Pesanan terkonfirmasi tanpa perkiraan tanggal selesai',
   'hub.home.task.sup.createAsn': 'Pesanan terkonfirmasi siap dikirim: buat ASN',
+  'hub.home.task.sup.goToCallOffs':
+    'Buka call-off: pesanan terkonfirmasi yang dikirim lewat call-off',
   'hub.home.task.sup.rfq': 'Undangan RFQ untuk dijawab',
   'hub.home.task.sup.certs': 'Sertifikat kedaluwarsa atau akan kedaluwarsa',
   'hub.home.task.sup.docsRequested': 'Dokumen yang diminta PTI',

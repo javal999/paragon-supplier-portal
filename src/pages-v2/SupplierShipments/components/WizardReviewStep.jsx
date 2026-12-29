@@ -1,21 +1,29 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
 import FormSection from '@components/ui-v2/FormSection';
-/** @import { CallOffWarning, PurchaseOrder } from '@services/data/types' */
+/** @import { CallOff, CallOffWarning, PurchaseOrder } from '@services/data/types' */
 /** @import { AsnLinesRead } from '../../shipments/asnLines' */
 /** @import { AsnForm } from '../const' */
 import { AsnSubmitWarnings } from '../../shipments/CallOffWarnings';
 import { ShelfLifeRequestBox } from '../../shipments/ShelfLifeParts';
 import { fmtDate } from '../utils';
 import { qty } from '../../callOffs/callOffDisplay';
+import SingleDeliveryShortfallNotice from './SingleDeliveryShortfallNotice';
 
 /**
  * Wizard step 3 — the summary of what will be sent, the warnings (never a
  * block), the shelf-life exception request when shelf life is the one thing
  * wrong, and the confirmation tick.
- * @type {React.FC<{ form: AsnForm; updateForm: (patch: Partial<AsnForm>) => void; selectedPO: PurchaseOrder | undefined; wizardRead: AsnLinesRead; wizardWarnings: CallOffWarning[] }>}
+ * @type {React.FC<{ form: AsnForm; updateForm: (patch: Partial<AsnForm>) => void; selectedPO: PurchaseOrder | undefined; wizardRead: AsnLinesRead; wizardWarnings: CallOffWarning[]; callOffs?: readonly CallOff[] }>}
  */
-const WizardReviewStep = ({ form, updateForm, selectedPO, wizardRead, wizardWarnings }) => {
+const WizardReviewStep = ({
+  form,
+  updateForm,
+  selectedPO,
+  wizardRead,
+  wizardWarnings,
+  callOffs = []
+}) => {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-5">
@@ -60,6 +68,9 @@ const WizardReviewStep = ({ form, updateForm, selectedPO, wizardRead, wizardWarn
           ))}
         </div>
       </FormSection>
+
+      {/* BL-475 — a short ASN on a one-delivery PO says what will not be used. */}
+      <SingleDeliveryShortfallNotice po={selectedPO} callOffs={callOffs} read={wizardRead} />
 
       {/* MR-6 BR-03, BR-10, BR-11 — warnings, never a block. */}
       <AsnSubmitWarnings

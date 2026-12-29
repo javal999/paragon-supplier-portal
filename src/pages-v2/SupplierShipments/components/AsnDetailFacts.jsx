@@ -6,6 +6,7 @@ import { callOffWarningText } from '../../shipments/CallOffWarnings';
 import { fmtDate } from '../utils';
 import { formatDateTime } from '@lib/format';
 import { qty } from '../../callOffs/callOffDisplay';
+import { useReasonLabel } from '../../admin/reasonCodeDisplay';
 
 /**
  * The expanded ASN's shipment-details card: origin, warehouse, cartons,
@@ -15,6 +16,7 @@ import { qty } from '../../callOffs/callOffDisplay';
  */
 const AsnDetailFacts = ({ asn }) => {
   const { t } = useTranslation();
+  const reasonLabel = useReasonLabel();
   return (
     <div className="bg-bg-surface border border-border-subtle rounded-md p-4">
       <div className="text-label text-text-tertiary uppercase mb-3">
@@ -68,6 +70,20 @@ const AsnDetailFacts = ({ asn }) => {
           <>
             <dt className="text-text-tertiary">{t('fc.asn.detail.overShipReason')}</dt>
             <dd className="text-text-primary">{asn.overShipReason}</dd>
+          </>
+        )}
+        {/* BL-476 — why and when the supplier cancelled it. */}
+        {asn.cancelReason && (
+          <>
+            <dt className="text-text-tertiary">{t('fc.asn.detail.cancelReason')}</dt>
+            <dd className="text-text-primary" data-testid={`asn-cancel-reason-${asn.asnNumber}`}>
+              {reasonLabel('asnCancel', asn.cancelReason, 'record')}
+              {asn.cancelNote ? ` — ${asn.cancelNote}` : ''}
+            </dd>
+            <dt className="text-text-tertiary">{t('fc.asn.detail.cancelledAt')}</dt>
+            <dd className="text-text-primary">
+              <Data>{formatDateTime(asn.cancelledAt)}</Data>
+            </dd>
           </>
         )}
         {/* MR-6 BR-12 — the warnings shown at submit, as recorded. */}

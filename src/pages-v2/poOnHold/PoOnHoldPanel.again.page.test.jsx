@@ -8,6 +8,7 @@ import { poOnHoldStore } from '@services/data/mock/stores/poOnHoldStore';
 import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
 import { ptiMaxStockStore } from '@services/data/mock/stores/ptiMaxStockStore';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
+import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { maxStockStore } from '@services/transitions/maxStock';
 import { sdcClock } from '@services/sdc';
 import { NO_PERSON } from '@context/noPerson';
@@ -28,6 +29,10 @@ const svc = new MockCommandService();
 const reads = new MockProcurementService();
 
 beforeEach(() => {
+  // BL-475 — PO-2025-00103 is a one-delivery PO in the sample data; this walk
+  // keeps it on the call-off route (mrp) so its balance stays as the PO On Hold
+  // mechanics expect.
+  purchaseOrderStore.update('po-003', (p) => ({ ...p, documentType: 'mrp' }));
   poOnHoldStore.reset();
   osipParamStore.reset();
   callOffStore.reset();

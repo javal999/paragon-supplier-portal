@@ -51,11 +51,15 @@ describe('UCX-P4 · the publication identity carries no demand figure', () => {
     expect(publication?.confirmedAt).toBe(null);
   });
 
-  it('the object has exactly the identity keys — no qty, ltp, safety or totalDa', () => {
+  it('the object has exactly the identity and deadline keys — no qty, ltp, safety or totalDa', () => {
     const publication = supplierWeeklyPublication('sup-007');
     expect(Object.keys(publication ?? {}).sort()).toEqual([
+      'carriedFromWeek',
       'confirmedAt',
+      'dueAt',
       'materialCodes',
+      'overdueWeek',
+      'planUpdatedAt',
       'publicationId',
       'publishedAt',
       'week'

@@ -27,6 +27,7 @@ import { formatDate } from '@lib/format';
 import {
   useBlanketPoRunOuts,
   useCallOffChase,
+  useGoodsReceipts,
   useInventory,
   usePurchaseOrders,
   useSafetyStock,
@@ -106,6 +107,8 @@ const BuyerCallOffs = () => {
     status: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED]
   });
   const { views, nowIso, isPending, error, refetch, asns } = useCallOffViews();
+  const receiptsQuery = useGoodsReceipts();
+  const receipts = receiptsQuery.data?.items ?? [];
   const inventoryQuery = useInventory();
   const safetyStockQuery = useSafetyStock();
   const suppliersQuery = useSuppliers();
@@ -118,6 +121,15 @@ const BuyerCallOffs = () => {
   // MR-6 BR-12 (edge case 6) — each call-off's ASNs with the CURRENT comparison,
   // recomputed on read: the planner's "Mismatch" marker.
   const linkedAsns = useLinkedAsns(views, asns);
+  // BL-476 — the cancelled ASNs of each call-off, for the panel's record of why and when.
+  const cancelledAsns = useMemo(() => {
+    const out = /** @type {Map<string, import('@services/data/types').ASN[]>} */ (new Map());
+    for (const a of asns) {
+      if (a.status !== 'Cancelled' || !a.callOffId) continue;
+      out.set(a.callOffId, [...(out.get(a.callOffId) ?? []), a]);
+    }
+    return out;
+  }, [asns]);
   const command = useCallOffCommand();
   const chaseCommand = useCallOffChaseCommand();
   const planAvailability = useVerbAvailability('calloff:plan');
@@ -179,7 +191,8 @@ const BuyerCallOffs = () => {
     posData: posQuery.data,
     drilledPo,
     onToAct,
-    statusFilter
+    statusFilter,
+    receipts
   });
 
   // IA-B13 — a link naming one call-off opens its panel once, on arrival.
@@ -545,6 +558,7 @@ const BuyerCallOffs = () => {
             numberOf={numberOf}
             checkRelease={checkForSelected}
             linkedAsns={linkedAsns.get(selectedView.callOff.id) ?? []}
+            cancelledAsns={cancelledAsns.get(selectedView.callOff.id) ?? []}
           />
         )}
       </SidePanel>

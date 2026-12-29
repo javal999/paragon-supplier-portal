@@ -118,6 +118,9 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
       entity: 'advanceShipNotice',
       payload: {
         poReference: 'PO-2025-00108',
+        // BL-475 — directMaterial PO-2025-00108 is on the call-off route: an
+        // ASN names a confirmed call-off on it (CO-2026-0013).
+        callOffId: 'co-0013',
         carrier: 'Sample Courier',
         trackingNumber: 'SMPL123',
         eta: '2026-05-10',
@@ -189,10 +192,9 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
     expect(done[0].actor).toBe('supplier:sup-007');
   });
 
-  it('UI: "Create ASN" on a value-limit PO opens the wizard, not a blind draft (BL-140)', async () => {
-    // The value-limit fixture is PO-2026-00128 (sup-003): one line, quantity 0
-    // meaning "no quantity", valueLimit 500,000,000. Its ASN must name a
-    // released call-off, which only the wizard's first step can do.
+  it('UI: a value-limit callOffs PO sends the supplier to its call-offs, not a blind draft (BL-475)', async () => {
+    // The value-limit fixture is PO-2026-00128 (sup-003), an mrp PO (BL-475):
+    // the awaiting-ASN row offers Go to call-offs, and no ASN is drafted from it.
     const fragrance = {
       ...SUPPLIER,
       supplierId: 'sup-003',
@@ -203,11 +205,8 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
     const panel = /** @type {HTMLElement} */ (heading.closest('section'));
     const cell = within(panel).getByText('PO-2026-00128');
     const row = /** @type {HTMLElement} */ (cell.closest('div') ?? cell.parentElement);
-    fireEvent.click(within(row).getByRole('button', { name: 'Create ASN' }));
-
-    // The wizard opens for that PO and offers the call-off selector.
-    expect(await screen.findByText('Call-off (optional)')).toBeInTheDocument();
-    // No blind ASN was drafted for the PO.
+    expect(within(row).getByRole('button', { name: 'Go to call-offs' })).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Create ASN' })).toBeNull();
     expect(asnStore.all().some((a) => a.poReference === 'PO-2026-00128')).toBe(false);
     expect(commandAuditSink.byEvent('t_asn_create')).toHaveLength(0);
   });
@@ -363,6 +362,7 @@ describe('deep link — the seed waits for every read it derives from', () => {
       entity: 'advanceShipNotice',
       payload: {
         poReference: 'PO-2025-00107',
+        callOffId: 'co-0006',
         lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 80_000 }]
       }
     });
@@ -440,7 +440,7 @@ describe('deep link — the seed waits for every read it derives from', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderWithProviders(<SupplierShipments />, {
       identity: SUPPLIER,
-      route: '/supplier/shipments?tab=create&po=po-007',
+      route: '/supplier/shipments?tab=create&po=po-007&callOff=co-0006',
       service,
       queryClient
     });

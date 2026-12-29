@@ -158,6 +158,7 @@ export const callOffsEn = {
   'co.panel.confirmation': 'Supplier confirmation',
   'co.panel.rejection': 'Rejection reason',
   'co.panel.headsUps': 'Dispatch notices',
+  'co.panel.cancelledAsns': 'Cancelled ASNs',
   'co.panel.notes': 'History',
   'co.note.edit': 'Draft edited',
   'co.note.dismiss': 'Draft dismissed',
@@ -388,6 +389,8 @@ export const callOffsEn = {
   'co.asn.callOff': 'Call-off (optional)',
   'co.asn.noCallOff': 'Not for a call-off',
   'co.asn.callOffHint': 'Only confirmed call-offs can be shipped with an ASN.',
+  'co.asn.callOffRequired':
+    'This PO is delivered by call-offs: choose a confirmed call-off to continue.',
   // MR-6 BR-10 to BR-12 — the ASN against its call-off (warnings, never a block).
   'co.asn.final.label': 'This is the last ASN for this call-off',
   'co.asn.final.hint':
@@ -598,6 +601,7 @@ export const callOffsId = {
   'co.panel.confirmation': 'Konfirmasi pemasok',
   'co.panel.rejection': 'Alasan penolakan',
   'co.panel.headsUps': 'Pemberitahuan pengiriman',
+  'co.panel.cancelledAsns': 'ASN dibatalkan',
   'co.panel.notes': 'Riwayat',
   'co.note.edit': 'Draf diubah',
   'co.note.dismiss': 'Draf dibatalkan',
@@ -820,6 +824,8 @@ export const callOffsId = {
   'co.asn.callOff': 'Call-off (opsional)',
   'co.asn.noCallOff': 'Bukan untuk call-off',
   'co.asn.callOffHint': 'Hanya call-off yang sudah dikonfirmasi yang dapat dikirim dengan ASN.',
+  'co.asn.callOffRequired':
+    'PO ini dikirim lewat call-off: pilih call-off yang sudah dikonfirmasi untuk melanjutkan.',
   'co.asn.final.label': 'Ini ASN terakhir untuk call-off ini',
   'co.asn.final.hint':
     'Centang bila tidak ada lagi yang akan dikirim untuk call-off ini, agar kekurangan terlihat.',

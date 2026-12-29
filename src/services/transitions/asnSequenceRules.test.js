@@ -184,6 +184,8 @@ describe('submit — the hub assigns the sequence while the SJ and line rules st
       entity: 'advanceShipNotice',
       payload: {
         poReference: PO,
+        // BL-475 — PO-2025-00108 is a directMaterial PO on the call-off route.
+        callOffId: 'co-0013',
         carrier: 'Sample Courier',
         trackingNumber: 'SMPL-1',
         eta: ETA,

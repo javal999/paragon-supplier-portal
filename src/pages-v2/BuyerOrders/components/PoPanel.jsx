@@ -1,7 +1,8 @@
 /** @import React from 'react' */
 import { useState } from 'react';
 /** @import { TFunction } from 'i18next' */
-/** @import { PurchaseOrder } from '@services/data/types' */
+/** @import { CallOff, PurchaseOrder } from '@services/data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { useNextAct, useVerbAvailability } from '@hooks/useVerbAvailability' */
 /** @import { usePurchaseOrderAcceptCounter, usePurchaseOrderRejectCounter } from '@services/query/commandHooks' */
 import SidePanel from '@components/ui-v2/SidePanel';
@@ -21,6 +22,8 @@ import PoKeyFacts from './PoKeyFacts';
 import PoCounterReview from './PoCounterReview';
 import PoLineItems from './PoLineItems';
 import PoComms from './PoComms';
+import PoDeliveryRouteSwitch from './PoDeliveryRouteSwitch';
+import SingleDeliveryFacts from '../../orders/SingleDeliveryFacts';
 
 /**
  * @typedef {object} PoPanelProps
@@ -44,6 +47,8 @@ import PoComms from './PoComms';
  * }} reviewOutcome  The toast + reset callbacks for a review command.
  * @property {boolean} commsOpen
  * @property {(update: (v: boolean) => boolean) => void} setCommsOpen
+ * @property {readonly CallOff[]} [callOffs] BL-475 — the PO's call-offs: the route, the switch and the finished facts.
+ * @property {readonly Pick<GoodsReceipt, 'poNumber' | 'status' | 'inspectionResults'>[]} [receipts] BL-475 — receipts for a finished one-delivery PO.
  * @property {TFunction} t
  */
 
@@ -73,6 +78,8 @@ const PoPanel = ({
   reviewOutcome,
   commsOpen,
   setCommsOpen,
+  callOffs = [],
+  receipts = [],
   t
 }) => {
   // UCX-P7 · UCX-D16 — after an accepted counter-offer the order is Confirmed
@@ -95,7 +102,16 @@ const PoPanel = ({
             livePO={livePO}
             nowIso={nowIso}
             nextAct={nextAct}
+            callOffs={callOffs}
             t={t}
+          />
+
+          <SingleDeliveryFacts po={livePO ?? selectedPO} callOffs={callOffs} receipts={receipts} />
+
+          <PoDeliveryRouteSwitch
+            po={livePO ?? selectedPO}
+            callOffs={callOffs}
+            availability={reviewAvailability}
           />
 
           <RespondByLine po={livePO ?? selectedPO} nowIso={nowIso} />

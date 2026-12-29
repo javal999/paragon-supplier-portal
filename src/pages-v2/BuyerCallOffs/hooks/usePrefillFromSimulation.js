@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { isLineOpen } from '@services/transitions/callOffRules';
 import { useSearchParams } from 'react-router-dom';
+import { poRefusesCallOffs } from '@services/transitions/poDeliveryRoute';
 
 /**
  * Material E2 (MR-7 step 6) — "Create call-off" from the stock simulation
@@ -43,6 +44,7 @@ export function usePrefillFromSimulation(
         (s) =>
           s.po.supplierId === prefillSupplier &&
           s.line.materialCode === prefillMaterial &&
+          !poRefusesCallOffs(s.po) &&
           // BL-479 — a line that is not open is never picked for a call-off.
           isLineOpen(s.line) &&
           (prefillLine === null || s.line.id === prefillLine)

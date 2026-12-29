@@ -137,6 +137,9 @@ const oneDatedOneNot = async (balance) => {
 
 // BL-482d: enter PTI's max stock 1,400 for RM-STEAR-7300 (the planner's verb).
 beforeEach(async () => {
+  // BL-475 — the sample PO-2025-00116 is a one-delivery PO with a receipt; this
+  // spec walks the call-off trigger on it, so it stands as an mrp call-offs PO.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
   const res = await svc.dispatch(
     {
       personaType: 'buyer',

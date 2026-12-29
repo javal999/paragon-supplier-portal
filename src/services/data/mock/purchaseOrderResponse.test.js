@@ -290,7 +290,7 @@ describe('shipping notice (REQ-E07-05)', () => {
     const created = await svc.dispatch(supplier, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
-      payload: { poReference: 'PO-2025-00107' }
+      payload: { poReference: 'PO-2025-00107', callOffId: 'co-0006' }
     });
     expect(created.status).not.toBe('failed');
     const asnNumber = /** @type {NonNullable<typeof created.entityId>} */ (created.entityId);

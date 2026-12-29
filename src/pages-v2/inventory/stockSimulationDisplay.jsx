@@ -11,12 +11,10 @@ import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { formatDate, formatDateTime, formatIDR } from '@lib/format';
 import { useSimulationOverrideSet } from '@services/query/commandHooks';
 /** @import { CallOff, PurchaseOrder, SimulationOverrideField, StockSimulationRow } from '@services/data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { UmbrellaRemaining } from '@services/transitions/callOffRules' */
-import {
-  CALL_OFF_PO_STATES,
-  isLineOpen,
-  umbrellaRemaining
-} from '@services/transitions/callOffRules';
+import { CALL_OFF_PO_STATES, isLineOpen } from '@services/transitions/callOffRules';
+import { poRefusesCallOffs, umbrellaRemainingFor } from '@services/transitions/poDeliveryRoute';
 /** @import { PlannerInputRef, SimulationComponent, SimulationFlag, SimulationOverrideRefusal, StockSimulation } from '@services/transitions/simulateSupplierStock' */
 import {
   SIMULATION_OVERRIDE_FIELDS,
@@ -66,16 +64,22 @@ export const FLAG_INPUT = {
  * @param {readonly CallOff[]} callOffs
  * @param {string} supplierId
  * @param {string} materialCode
+ * @param {readonly Pick<GoodsReceipt, 'poNumber' | 'status'>[]} [receipts]
  * @returns {AgreementLine}
  */
-export function agreementLineFor(pos, callOffs, supplierId, materialCode) {
+export function agreementLineFor(pos, callOffs, supplierId, materialCode, receipts = []) {
   const lines = pos
-    .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
+    .filter(
+      (po) =>
+        po.supplierId === supplierId &&
+        CALL_OFF_PO_STATES.includes(po.status) &&
+        !poRefusesCallOffs(po)
+    )
     .flatMap((po) =>
       po.lineItems
         // BL-479 — a line that is not open is never picked for a call-off.
         .filter((line) => line.materialCode === materialCode && isLineOpen(line))
-        .map((line) => ({ po, remaining: umbrellaRemaining(line, callOffs) }))
+        .map((line) => ({ po, remaining: umbrellaRemainingFor(po, line, callOffs, receipts) }))
     )
     .sort((a, b) => (b.remaining.remainingQty ?? 0) - (a.remaining.remainingQty ?? 0));
   const first = lines[0];

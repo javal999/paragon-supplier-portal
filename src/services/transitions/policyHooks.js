@@ -75,6 +75,15 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   PO_ESCALATION_TARGET_AWAITING: 'po_escalation_target_awaiting',
   /** Shipping notice: the expected completion date is a real `YYYY-MM-DD` date. */
   PO_SHIPPING_NOTICE_DATE_VALID: 'po_shipping_notice_date_valid',
+  /** BL-475 — Procurement's switch of a callOffs PO to one delivery: a reason
+   *  of substance, an mrp/directMaterial PO not already single, no released
+   *  call-off and no open draft call-off on it. */
+  PO_DELIVERY_ROUTE_SWITCH_VALID: 'po_delivery_route_switch_valid',
+  /** BL-475 — the PO's delivery route on ASN create: a callOffs PO takes an
+   *  ASN only from a confirmed call-off; a single PO takes at most one active
+   *  ASN and none after its first goods receipt (unless the whole receipt was
+   *  rejected). */
+  ASN_ROUTE_VALID: 'asn_route_valid',
   /** BL-479 — Procurement approves a line rejection: a waiting rejection and a
    *  reason of at least 15 characters. */
   PO_LINE_REJECTION_APPROVE_VALID: 'po_line_rejection_approve_valid',
@@ -113,6 +122,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   ASN_ETA_NEEDS_REAPPROVAL: 'asn_eta_needs_reapproval',
   /** ASN cancel: nothing has been received against the ASN yet. */
   ASN_CANCEL_NOT_RECEIVED: 'asn_cancel_not_received',
+  /** BL-476 — ASN cancel names an active reason from `asnCancel`; `other` needs a note. */
+  ASN_CANCEL_REASON_VALID: 'asn_cancel_reason_valid',
   /** ASN create / submit (BL-51, BR-05): a 3PL the ASN names is on the 3PL list
    *  and still offered. An ASN naming no 3PL is untouched. */
   ASN_THREE_PL_LISTED: 'asn_three_pl_listed',

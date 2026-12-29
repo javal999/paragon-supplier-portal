@@ -7,6 +7,7 @@
 
 /** @import { LucideIcon } from 'lucide-react' */
 /** @import { ShipmentStatus, ShipmentMode } from '@data/mockShipments' */
+/** @import { AsnStatus } from '@services/data/types' */
 /** @import { ShipmentDisplayState } from '@services/data/shipmentDisplayState' */
 import { Truck, Ship, Plane } from 'lucide-react';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
@@ -57,6 +58,29 @@ export const MODE_ICON = {
   Sea: Ship,
   Air: Plane,
   Road: Truck
+};
+
+// BL-476 — the hub ASNs (from the ASN store) PTI's Shipments & ASN page lists:
+// those a supplier submitted or cancelled. Drafts and Awaiting exception are
+// not submitted shipments and stay off this list.
+/** @type {readonly AsnStatus[]} */
+export const HUB_ASN_STATUSES = [
+  'Submitted',
+  'In Transit',
+  'Delivered',
+  'Discrepancy',
+  'Cancelled'
+];
+
+/** @type {Record<AsnStatus, 'success' | 'warning' | 'danger' | 'neutral'>} */
+export const HUB_ASN_STATUS_VARIANT = {
+  Draft: 'neutral',
+  Submitted: 'neutral',
+  'In Transit': 'warning',
+  Delivered: 'success',
+  Discrepancy: 'danger',
+  Cancelled: 'neutral',
+  'Awaiting exception': 'warning'
 };
 
 /** @type {ShipmentStatus[]} */

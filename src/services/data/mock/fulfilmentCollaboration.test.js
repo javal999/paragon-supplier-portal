@@ -79,7 +79,7 @@ const createAsn = (payload, scope = sup007) =>
   svc.dispatch(scope, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
-    payload: { poReference: PO, ...payload }
+    payload: { poReference: PO, callOffId: 'co-0006', ...payload }
   });
 
 /**
@@ -180,7 +180,8 @@ describe('ASN — shipped quantity within open quantity (BR-02)', () => {
 
     const cancelled = await asnVerb(
       't_asn_cancel',
-      /** @type {NonNullable<typeof first.entityId>} */ (first.entityId)
+      /** @type {NonNullable<typeof first.entityId>} */ (first.entityId),
+      { cancelReason: 'quantity' }
     );
     expect(cancelled.status).toBe('done');
     expect(
@@ -373,18 +374,20 @@ describe('ASN — cancel before receipt', () => {
       payload: { asnReference: id, receivedDate: '2026-09-20' }
     });
     expect(received.status).toBe('done');
-    const refused = await asnVerb('t_asn_cancel', id);
+    const refused = await asnVerb('t_asn_cancel', id, { cancelReason: 'transport' });
     expect(refused.reason).toMatch(/POLICY_REJECTED:asn_cancel_not_received/);
 
     asnStore.update(id, (a) => ({ ...a, status: 'In Transit' }));
-    expect((await asnVerb('t_asn_cancel', id)).reason).toMatch(/ILLEGAL_TRANSITION/);
+    expect((await asnVerb('t_asn_cancel', id, { cancelReason: 'transport' })).reason).toMatch(
+      /ILLEGAL_TRANSITION/
+    );
   });
 
   it('a buyer seat cannot cancel a supplier ASN', async () => {
     const id = /** @type {NonNullable<(Awaited<ReturnType<typeof createAsn>>)['entityId']>} */ (
       (await createAsn({})).entityId
     );
-    const res = await asnVerb('t_asn_cancel', id, {}, buyer);
+    const res = await asnVerb('t_asn_cancel', id, { cancelReason: 'transport' }, buyer);
     expect(res.reason).toMatch(/ROLE_NOT_PERMITTED/);
   });
 });
