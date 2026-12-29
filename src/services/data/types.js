@@ -345,15 +345,34 @@ export class DataError extends Error {
  * }} PoLineAnswer
  */
 
+/** BL-480 (OAG-3 BR-02) — the planner's follow-up on a closed PO line. */
+/** @typedef {'newPo' | 'moveDemand' | 'noAction'} PoLineFollowUpChoice */
+
+/** BL-480 — one follow-up the planner recorded on a closed PO line. */
+/**
+ * `choice`:  New PO, Move demand or No action. "New PO" only links to the PR
+ *   from ROP Order; the page creates no PO and moves no demand.
+ * `note`:  Optional plain text the planner added.
+ * `decidedAt`:  ISO timestamp the follow-up was recorded.
+ * @typedef {{
+ *   readonly choice: PoLineFollowUpChoice;
+ *   readonly note?: string;
+ *   readonly decidedAt: string;
+ * }} PoLineFollowUp
+ */
+
 /** BL-478 — a supplier's line-level Cannot supply answer, stored on the line. */
 /**
  * `rejectedAt`:  ISO timestamp the answer was recorded.
  * `decision`:  BL-479 — Procurement's decision on this rejection; absent while it waits.
+ * `followUps`:  BL-480 — the planner's follow-ups on a closed line, appended in
+ *   order; the last one counts and the earlier ones stay with their own time.
  * @typedef {{
  *   readonly reasonCode: PoReasonCode;
  *   readonly note?: string;
  *   readonly rejectedAt: string;
  *   readonly decision?: PoLineDecision;
+ *   readonly followUps?: PoLineFollowUp[];
  * }} PoLineRejection
  */
 

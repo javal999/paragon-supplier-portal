@@ -121,6 +121,8 @@ export const TRANSITION_PURPOSE = Object.freeze({
     purposeKey: 'processFlows.purpose.t_po_line_rejection_refuse'
   },
   t_po_line_answer: { purposeKey: 'processFlows.purpose.t_po_line_answer' },
+  // BL-480 — the planner records the follow-up on a closed PO line.
+  t_po_line_followup: { purposeKey: 'processFlows.purpose.t_po_line_followup' },
   t_po_partial_deliver: { purposeKey: 'processFlows.purpose.t_po_partial_deliver' },
   t_po_deliver: { purposeKey: 'processFlows.purpose.t_po_deliver' },
   t_po_close: { purposeKey: 'processFlows.purpose.t_po_close' },

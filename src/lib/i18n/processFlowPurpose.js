@@ -64,6 +64,8 @@ export const processFlowPurposeEn = {
     'Procurement does not accept the supplier’s refusal and sends the line back with an explanation, so the supplier can say what it can supply or decline it again.',
   'processFlows.purpose.t_po_line_answer':
     'The supplier replies to a line Procurement returned: it names the quantity and date it will supply, or declines it again with a new explanation.',
+  'processFlows.purpose.t_po_line_followup':
+    'The planner records how the missing material will be covered: with a new purchase order, by moving the demand, or with no follow-up. Only the decision is kept here; nothing is ordered or moved.',
   'processFlows.purpose.t_po_partial_deliver':
     'Part of the order has physically arrived. Worth recording because a partly served order still owes something, and the shortfall is what buying chases.',
   'processFlows.purpose.t_po_deliver':
@@ -782,6 +784,8 @@ export const processFlowPurposeId = {
     'Pengadaan tidak menerima penolakan pemasok dan mengembalikan baris dengan penjelasan, agar pemasok dapat menyebutkan yang sanggup dipasok atau menolaknya lagi.',
   'processFlows.purpose.t_po_line_answer':
     'Pemasok membalas baris yang dikembalikan Pengadaan: menyebut jumlah dan tanggal yang akan dipasok, atau menolaknya lagi dengan penjelasan baru.',
+  'processFlows.purpose.t_po_line_followup':
+    'Perencana mencatat cara menutup kekurangan material: dengan pesanan pembelian baru, memindahkan kebutuhan, atau tanpa tindak lanjut. Hanya keputusannya yang disimpan di sini; tidak ada pesanan yang dibuat atau kebutuhan yang dipindahkan.',
   'processFlows.purpose.t_po_partial_deliver':
     'Sebagian pesanan sudah tiba secara fisik. Perlu dicatat karena pesanan yang baru terpenuhi sebagian masih menyisakan kewajiban, dan sisa itulah yang dikejar tim pembelian.',
   'processFlows.purpose.t_po_deliver':

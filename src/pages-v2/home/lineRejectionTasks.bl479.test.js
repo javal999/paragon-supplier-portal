@@ -115,9 +115,11 @@ describe('BL-479 · My tasks — rejected and closed PO lines (AC-5)', () => {
     const closedRow = rowOf(planner, 'closed-po-lines');
     expect(closedRow).toMatchObject({
       count: 1,
-      label: 'hub.home.task.closedPoLines'
+      label: 'hub.home.task.closedPoLines',
+      to: '/buyer/po-changes'
     });
-    expect(closedRow?.act).toBeUndefined();
+    // BL-480 — the row now asks for the planner's follow-up on PO changes.
+    expect(closedRow?.act).toBe('pochange:decide');
     const shown = withSeverity([/** @type {any} */ (closedRow)], NOW, t)[0];
     expect(shown.detail).toContain('PO-2026-00129');
     expect(shown.detail).toContain('PK-PETB-8802');

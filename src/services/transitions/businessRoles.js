@@ -434,6 +434,10 @@ const LANE_BUNDLES = Object.freeze({
     'poonhold:suggest',
     // PEX-12 [Proposed] — the planner asks to cancel a PO (a request only, not sent to SAP).
     'pocancel:request',
+    // BL-480 (OAG-3 BR-02) — the Material Planner records the follow-up on a
+    // closed PO line on the PO changes page: New PO, Move demand or No action.
+    // The planner owns the missing material; Procurement owns the line decision.
+    'pochange:decide',
     // ── BL-70 · OWNER RULING 2026-11-20 ─────────────────────────────────────
     // The super admin (`admin`) and the planner set the working calendar and
     // the 3PL list. Both atoms stay in `compliance`; this ADDS the planner and

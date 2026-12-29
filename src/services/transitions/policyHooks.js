@@ -94,6 +94,10 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    *  and a date (CR-10 bound), or reject again with an active `poAdjust` reason
    *  (`other` needs a note). */
   PO_LINE_ANSWER_VALID: 'po_line_answer_valid',
+  /** BL-480 — the planner records a follow-up on a closed PO line: the line is
+   *  closed (Procurement approved the rejection) and the choice is New PO, Move
+   *  demand or No action. A note, when given, is text. */
+  PO_LINE_FOLLOWUP_VALID: 'po_line_followup_valid',
   /** BL-479 — a goods receipt cannot inspect a material whose PO lines are all
    *  closed (Procurement approved the rejection): closed, no further action. */
   GR_LINES_NOT_CLOSED: 'gr_lines_not_closed',

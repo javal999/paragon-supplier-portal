@@ -18,7 +18,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { scopeKey } from './useServiceQuery';
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
 /** @import { FxPinSource } from '@lib/fxPin' */
-/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
+/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoLineFollowUpChoice, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
 /** @import { AsnLineInput } from '../transitions/fulfilmentRules' */
 /** @import { DelayAnswer } from '../transitions/callOffRules' */
 /** @import { SourcingType, SourcingTypeKey } from '../sourcing/sourcingType' */
@@ -425,6 +425,22 @@ export function usePurchaseOrderLineAnswer() {
       ...(reasonCode ? { reasonCode } : {}),
       ...(note ? { note } : {})
     })
+  );
+}
+
+/**
+ * @typedef {object} PoLineFollowupVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {PoLineFollowUpChoice} choice
+ * @property {string} [note]
+ */
+
+/** BL-480 — the planner records a follow-up on a closed PO line (fires `t_po_line_followup`). */
+export function usePurchaseOrderLineFollowup() {
+  return /** @type {typeof usePoCommand<PoLineFollowupVars>} */ (usePoCommand)(
+    't_po_line_followup',
+    ({ lineId, choice, note }) => ({ lineId, choice, ...(note ? { note } : {}) })
   );
 }
 
