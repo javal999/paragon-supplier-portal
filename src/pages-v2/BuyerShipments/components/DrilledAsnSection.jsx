@@ -22,6 +22,16 @@ import { asnLinesForPo } from '@services/transitions/fulfilmentRules';
  */
 
 /**
+ * Whether a drilled ASN shows its lines: the one open record, or (BL-462c) an
+ * ASN that covers several POs, where the drilled PO's own lines are the answer.
+ * @param {ASN} a
+ * @param {number} count
+ * @param {string | undefined} poNumber
+ */
+const showsLines = (a, count, poNumber) =>
+  count === 1 || (poNumber !== undefined && a.lineItems.some((li) => li.poReference));
+
+/**
  * The drilled PO's ASN list (REQ-E07-03), shown only while the page is
  * filtered to one PO. A single ASN arrives OPEN with its lines (AC-03). Moved
  * out of `BuyerShipments.jsx` by the Phase 5 page split (no behaviour change).
@@ -63,15 +73,14 @@ const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, test
             />
             <Data className="text-text-secondary">{a.eta}</Data>
             {/* MR-6 BR-12 / FU-7 — Mismatch and "not in declared stock" on every row;
-                the one open record shows the batch marker on its lines instead. */}
+                a record that shows its lines has the batch marker on them instead. */}
             <div className="w-full">
               <AsnPlannerMarkers
-                asn={drilledAsns.length === 1 ? { ...a, lineItems: [] } : a}
+                asn={showsLines(a, drilledAsns.length, poNumber) ? { ...a, lineItems: [] } : a}
                 warnings={asnByNumber.get(a.asnNumber)?.warnings ?? []}
               />
             </div>
-            {(drilledAsns.length === 1 ||
-              (poNumber !== undefined && a.lineItems.some((li) => li.poReference))) && (
+            {showsLines(a, drilledAsns.length, poNumber) && (
               <DrilledAsnLines a={a} t={t} poNumber={poNumber} />
             )}
           </li>
