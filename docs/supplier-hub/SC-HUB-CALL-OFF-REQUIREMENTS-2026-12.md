@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.3, 2026-12-29 (later answers of the same day. The suppliers of one material share PTI's max stock: CLO-8 BR-03. PTI's part of event stock raises ROP Fisik: CLO-8 BR-04. The run-out of a blanket PO recommends no new PO: CLO-7 BR-03). Previous: 1.2, 2026-12-29 (the owner's answers of that day: CLO-7 BR-03 and BR-04, CLO-8 BR-03 and BR-04. CLO-Q5 is closed). Previous: 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. A quantity that no open PO covers recommends no PR: CLO-2 BR-04. The stock update moves from Thursday to Tuesday: CLO-6. New: CLO-7 and CLO-8). Previous: 1.0, 2026-12-28 |
+| Version | 1.3, 2026-12-29 (later answers of the same day. The suppliers of one material share PTI's max stock: CLO-8 BR-03. PTI's part of event stock raises ROP Fisik: CLO-8 BR-04. The run-out of a blanket PO recommends no new PO: CLO-7 BR-03. A second publication does not move the Wednesday deadline: CLO-6 BR-01). Previous: 1.2, 2026-12-29 (the owner's answers of that day: CLO-7 BR-03 and BR-04, CLO-8 BR-03 and BR-04. CLO-Q5 is closed). Previous: 1.1, 2026-12-28 (batch data moves from the confirmation to before the ASN: CLO-4 and CLO-5 BR-03. A quantity that no open PO covers recommends no PR: CLO-2 BR-04. The stock update moves from Thursday to Tuesday: CLO-6. New: CLO-7 and CLO-8). Previous: 1.0, 2026-12-28 |
 | Status | Rules marked [Owner, 2026-12-28] or [Owner, 2026-12-29] are confirmed by the owner. Rules marked [Proposed] are not. Not built |
 | Sources | The owner's 8 call-off notes (2026-12-28, in Indonesian, section 1) and the owner's answers of the same day to 9 points. Version 1.1: the owner's later answers of the same day. Versions 1.2 and 1.3: the owner's answers of 2026-12-29 |
 | Covers | CLO-1 to CLO-8. Amends REQ-E09-01, REQ-E09-03, REQ-E07-04, REQ-E08-02, REQ-E08-04, REQ-E08-08, CR-05, MR-1, MR-7, DRC-2, DRC-4, DRC-8, DRC-9c, DRC-10, DRC-13, AIB-1, CAP-9, CAP-12, DRF-33, MFU-3, PEX-5, PEX-7, PEX-8, PSC-1, PSC-4, PSC-6 and SMD-4 |
@@ -90,7 +90,7 @@
 
 ### CLO-6 Weekly deadlines for stock and capacity
 
-- BR-01. The weekly capacity confirmation is due on Wednesday 23:59 WIB with the plan (PSC-1 BR-02), because the Foresight commitment needs it (REQ-E08-04 BR-11). [Owner, 2026-12-28]
+- BR-01. The weekly capacity confirmation is due on Wednesday 23:59 WIB with the plan (PSC-1 BR-02), because the Foresight commitment needs it (REQ-E08-04 BR-11). [Owner, 2026-12-28] A second publication in the same week does not move this deadline (PSC-1 BR-02). [Owner, 2026-12-29]
 - BR-02. The stock update, with feedstock, is due on Tuesday 23:59 WIB, so the Wednesday confirmation uses new stock. This replaces Thursday (REQ-E08-02 BR-14). [Owner, 2026-12-28]
 - AC-01. The supplier home page shows Tuesday for stock and Wednesday for capacity. [BR-01, BR-02]
 
