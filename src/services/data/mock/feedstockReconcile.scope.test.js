@@ -37,29 +37,31 @@ describe('getFixedStockReconcile (the feedstock reconcile) — scoping and sampl
     // CO-2026-0012, -0018 and -0019 are left out of called off.
     expect(rows.find((r) => r.key === 'sup-007|PK-PETB-8801')).toMatchObject({
       asOf: '2026-08-31',
-      poOrdered: 520_000,
+      poOrdered: 530_000,
       poNumbers: [
         'PO-2025-00107',
         'PO-2026-00122',
         'PO-2026-00124',
         'PO-2026-00125',
         'PO-2026-00127',
+        'PO-2026-00129',
         'PO-2026-01930'
       ],
       calledOff: 220_000,
       asnRequested: 12_000,
-      notYetCalledOff: 300_000,
+      notYetCalledOff: 310_000,
       calledOffNotShipped: 208_000,
       maxStock: null,
       maxStockSettable: true
     });
     expect(rows.find((r) => r.key === 'sup-007|PK-PETB-8802')).toMatchObject({
-      poOrdered: 370_000,
+      poOrdered: 380_000,
       poNumbers: [
         'PO-2025-00108',
         'PO-2026-00121',
         'PO-2026-00125',
         'PO-2026-00126',
+        'PO-2026-00129',
         'PO-2026-01931'
       ],
       // Released call-offs on the 100ml line: 0013, the BL-94 history, the

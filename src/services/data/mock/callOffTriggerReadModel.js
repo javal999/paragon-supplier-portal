@@ -37,7 +37,7 @@ import { RULES_VERSION, maxRoundingUnit, stamp, supplyAreaOf } from '../../trans
 import { cycleDaysOf } from '../../transitions/osipParams';
 import { OSIP_ROP_READ, osipRops } from '../../transitions/osipRopRules';
 import { osipSafety } from '../../transitions/osipSafetyRules';
-import { deliveryResults, receiptEvents } from '../../transitions/callOffRules';
+import { deliveryResults, isLineOpen, receiptEvents } from '../../transitions/callOffRules';
 import { blanketBalances } from '../../transitions/supplyBelowDemandRules';
 import {
   CALL_OFF_TRIGGER_RULES,
@@ -180,14 +180,19 @@ function triggerLines(materialCode, rops) {
     const r = rops.find((x) => x.supplierId === supplierId);
     const mpq = r?.mpq ?? null;
     const f = r ? r.f : areaCycleDays(supplierId);
-    return blanketBalances(pos, callOffStore.all(), supplierId, materialCode).map((b) => ({
-      ...b,
-      supplierId,
-      mpq,
-      f,
-      mdq: r?.mdq ?? null,
-      roundTo: r?.roundTo ?? 0
-    }));
+    return blanketBalances(pos, callOffStore.all(), supplierId, materialCode)
+      .filter((b) => {
+        const line = pos.find((po) => po.id === b.poId)?.lineItems.find((l) => l.id === b.lineId);
+        return line !== undefined && isLineOpen(line);
+      })
+      .map((b) => ({
+        ...b,
+        supplierId,
+        mpq,
+        f,
+        mdq: r?.mdq ?? null,
+        roundTo: r?.roundTo ?? 0
+      }));
   });
 }
 

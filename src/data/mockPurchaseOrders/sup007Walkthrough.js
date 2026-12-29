@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Purchase-order fixtures · the sup-007 walkthrough set, po-021 to po-027 (demo data, Phase 7).
+// Purchase-order fixtures · the sup-007 walkthrough set, po-021 to po-027 plus po-029 (demo data, Phase 7).
 // Separate so each authored group reads alone; `retimed.js` concatenates the
 // groups in this file order, so the exported array order is unchanged.
 // Rows are RAW 2025 literals; a comment below that says "the foot of this
@@ -35,6 +35,8 @@ export const sup007WalkthroughRaw = [
   //                                              dispute, one already disputed
   //   po-026  delivered, receipt approved      → the invoice-from-receipts start
   //   po-027  confirmed, nothing shipped       → the create-an-ASN start point
+  //   po-029  sent, 2 lines, past the window   → BL-478 the supplier rejects one
+  //                                              line and answers the other
   //
   // ── ⚠️ TWO FIXTURE INVARIANTS THESE ROWS ARE HELD TO, BOTH MEASURED ────────
   //
@@ -333,5 +335,47 @@ export const sup007WalkthroughRaw = [
       respondedAt: '2025-04-08T03:20:00.000Z',
       confirmedDeliveryDate: '2025-05-06'
     }
+  },
+  // ══ BL-478 — the 2-line PO awaiting an answer, for rejecting one line ========
+  // Two lines in the two materials sup-007 already carries (invariant above);
+  // its orderDate is after every dated sup-007 ASN's eta and before the anchor
+  // (so the anchor stays po-021), and totalValue is the sum of the lines (so
+  // asnRefIntegrity's header-vs-lines disagreement set is unchanged).
+  {
+    id: 'po-029',
+    poNumber: 'PO-2026-00129',
+    prReference: 'PR-2026-00429',
+    sourceOfSupply: 'Outline Agreement: OA-4600001234',
+    supplierId: 'sup-007',
+    supplierName: 'PT Sample Packaging Indonesia',
+    status: POStatus.SENT,
+    channel: ChannelType.WEB,
+    currency: 'IDR',
+    totalValue: 28_330_000,
+    orderDate: '2025-04-15',
+    requestedDeliveryDate: '2025-05-13',
+    confirmedDeliveryDate: '',
+    daysOverdue: 0,
+    acknowledgmentTimeHours: 18,
+    lineItems: [
+      /** @satisfies {POLineItem} */ ({
+        id: 'li-029a',
+        materialCode: 'PK-PETB-8801',
+        description: 'PET Bottle 200ml Frosted — Wardah Series',
+        quantity: 10000,
+        uom: 'PCS',
+        unitPrice: 1600,
+        confirmedQty: 0
+      }),
+      /** @satisfies {POLineItem} */ ({
+        id: 'li-029b',
+        materialCode: 'PK-PETB-8802',
+        description: 'PET Bottle 100ml Clear — Emina Series',
+        quantity: 10000,
+        uom: 'PCS',
+        unitPrice: 1233,
+        confirmedQty: 0
+      })
+    ]
   }
 ];
