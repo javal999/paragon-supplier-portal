@@ -64,6 +64,7 @@ const setParam = (param, value) =>
   });
 
 beforeEach(() => {
+  sdcClock.reset();
   // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; these walks
   // keep it on the call-off route (mrp) so its balance stays as the PO On Hold
   // mechanics expect.
@@ -73,7 +74,6 @@ beforeEach(() => {
   callOffStore.reset();
   osipParamStore.reset();
   commandAuditSink.clear();
-  sdcClock.reset();
 });
 
 describe('the read (PEX-7)', () => {

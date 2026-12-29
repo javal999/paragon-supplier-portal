@@ -70,6 +70,7 @@ const setParam = (param, p, value) =>
 const made = () => callOffStore.all().filter((c) => c.origin === 'poOnHold');
 
 beforeEach(() => {
+  sdcClock.reset();
   // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; these walks
   // keep it on the call-off route (mrp) so its balance stays as the PO On Hold
   // mechanics expect.
@@ -81,7 +82,6 @@ beforeEach(() => {
   consumptionStore.reset();
   maxStockStore.reset();
   commandAuditSink.clear();
-  sdcClock.reset();
 });
 
 const L1 = { poId: 'po1', poNumber: 'PO-1', lineId: 'l1', balance: 300 };

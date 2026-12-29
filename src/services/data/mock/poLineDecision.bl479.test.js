@@ -130,6 +130,8 @@ beforeEach(() => {
   poOnHoldStore.reset();
   ptiStockStore.reset();
   callOffTriggerStore.reset();
+  // BL-475 — the sample PO is delivered once; these walks need the call-off route.
+  purchaseOrderStore.update(PO_ID, (p) => ({ ...p, documentType: 'mrp' }));
 });
 
 describe('BL-479 · Procurement decides on a rejected PO line', () => {
@@ -310,6 +312,8 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
     });
     expect(callOff.status).not.toBe('failed');
 
+    // BL-475 — an ASN without a call-off is the one-delivery route.
+    purchaseOrderStore.update(PO_ID, (p) => ({ ...p, documentType: 'generalGoods' }));
     const asn = await svc.dispatch(supplier, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
@@ -525,6 +529,8 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
   it('AC-16 · a PO with the same material on 2 lines and the first rejected: the command layer accepts an ASN for the second', async () => {
     purchaseOrderStore.update(PO_ID, (p) => ({
       ...p,
+      // BL-475 — an ASN without a call-off is the one-delivery route.
+      documentType: 'generalGoods',
       status: POStatus.CONFIRMED,
       response: { option: 'approve', respondedAt: sdcClock.now() },
       lineItems: [
