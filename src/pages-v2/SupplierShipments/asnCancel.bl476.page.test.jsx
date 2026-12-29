@@ -76,6 +76,8 @@ describe('BL-476 · AC-2 — no cancel once the ASN is in transit', () => {
 
 describe('BL-476 · req. 4 — a submitted ASN is changed by cancelling and creating a new one', () => {
   it('the cancel panel says so on a submitted ASN', async () => {
+    // BL-475 — an ASN without a call-off needs a PO that is delivered once.
+    purchaseOrderStore.update('po-027', (po) => ({ ...po, documentType: 'capex' }));
     const supScope = {
       personaType: /** @type {const} */ ('supplier'),
       supplierId: 'sup-007',
@@ -85,7 +87,7 @@ describe('BL-476 · req. 4 — a submitted ASN is changed by cancelling and crea
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
       payload: {
-        poReference: 'PO-2025-00107',
+        poReference: 'PO-2026-00127',
         lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 100, batchNumber: 'B-1' }]
       }
     });

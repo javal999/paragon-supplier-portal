@@ -48,8 +48,8 @@ const buyer = {
   actor: NO_PERSON
 };
 
-// PO-2025-00107 (po-007) — sup-007, Confirmed, one line PK-PETB-8801 × 200,000.
-const PO = 'PO-2025-00107';
+// PO-2026-00127 (po-027) — sup-007, one line PK-PETB-8801, delivered once (BL-475).
+const PO = 'PO-2026-00127';
 const MAT = 'PK-PETB-8801';
 const CALL_OFF = 'co-0006';
 const SUBMIT = {
@@ -66,6 +66,8 @@ beforeEach(() => {
   goodsReceiptStore.reset();
   callOffStore.reset();
   reasonCodeStore.reset();
+  // BL-475 — an ASN without a call-off needs a PO that is delivered once.
+  purchaseOrderStore.update('po-027', (po) => ({ ...po, documentType: 'capex' }));
 });
 
 /** @param {Record<string, unknown>} [payload] */
@@ -188,6 +190,7 @@ describe('BL-476 · AC-1 — cancelling needs a reason from the asnCancel list',
 describe('BL-476 · AC-2 — no cancel once the ASN is in transit', () => {
   it('AC-2 — cancelling an In Transit, Delivered or Discrepancy ASN is refused', async () => {
     for (const status of /** @type {const} */ (['In Transit', 'Delivered', 'Discrepancy'])) {
+      asnStore.reset(); // one active ASN per one-delivery PO (BL-475)
       const created = await createAsn();
       const id = /** @type {string} */ (created.entityId);
       asnStore.update(id, (a) => ({ ...a, status }));
@@ -231,7 +234,7 @@ describe('BL-476 · AC-3 — mark as shipped, submit, cancel frees the call-off'
 
 describe('BL-476 · AC-4 — the quantity is open again after a cancellation', () => {
   it('AC-4 — a new ASN for the full quantity is accepted without an over-shipment reason', async () => {
-    const po = /** @type {import('../types').PurchaseOrder} */ (purchaseOrderStore.get('po-007'));
+    const po = /** @type {import('../types').PurchaseOrder} */ (purchaseOrderStore.get('po-027'));
     const line = /** @type {import('../types').POLineItem} */ (
       po.lineItems.find((li) => li.materialCode === MAT)
     );
