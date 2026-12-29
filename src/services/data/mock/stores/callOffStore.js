@@ -82,6 +82,15 @@ export const callOffStore = {
     rows = rows.map((c) => (c.id === id ? next(c) : c));
   },
   /**
+   * BL-461b — drop a draft that was combined into another draft. Only the
+   * combine verb removes a row; nothing else deletes a call-off.
+   * @param {string} id
+   * @returns {void}
+   */
+  remove(id) {
+    rows = rows.filter((c) => c.id !== id);
+  },
+  /**
    * Store-assigned id and number for a new call-off.
    * @returns {{ id: string; callOffNumber: string }}
    */

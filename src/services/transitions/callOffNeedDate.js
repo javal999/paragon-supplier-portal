@@ -11,6 +11,7 @@
 /** @import { MaterialRopInputs } from './osipRopRules' */
 import { addDays } from '../engine/dates';
 import { approvedDeliveries, isReleased } from './callOffRules';
+import { callOffLines } from './callOffLines';
 import { cycleDaysOf } from './osipParams';
 import { OSIP_ROP_READ, minimumDeliveryOf, osipRops } from './osipRopRules';
 import { osipSafety } from './osipSafetyRules';
@@ -31,6 +32,8 @@ import { osipSafety } from './osipSafetyRules';
  *   readonly koli: number | null;
  *   readonly moq: number;
  *   readonly cycleStock: number | null;
+ *   readonly ropFisikBase: number | null;
+ *   readonly eventStock: import('./eventStockSplitRules').EventStockEffect;
  * }} SupplierRopInput
  */
 
@@ -56,7 +59,9 @@ export function supplierRopInputs(osipInputs, ropInputs) {
       supplyArea: s.supplyArea,
       koli: s.koli,
       moq: s.moq,
-      cycleStock: figs.ropFisik.cycle ?? null
+      cycleStock: figs.ropFisik.cycle ?? null,
+      ropFisikBase: figs.ropFisik.base ?? null,
+      eventStock: figs.eventStock
     };
   });
 }
@@ -79,13 +84,22 @@ export function incomingCallOffDeliveries(callOffs, results, materialCode) {
   /** @type {NeedDateIncoming[]} */
   const out = [];
   for (const c of callOffs) {
-    if (c.materialCode !== materialCode || !isReleased(c)) continue;
+    if (!isReleased(c)) continue;
+    // BL-461b — the call-off's lines per material: 2 lines of the same material
+    // count once for the full quantity; another material has its own share.
+    const lines = callOffLines(c);
+    const mineQty = lines
+      .filter((l) => l.materialCode === materialCode)
+      .reduce((s, l) => s + l.quantity, 0);
+    if (mineQty <= 0) continue;
+    const totalQty = lines.reduce((s, l) => s + l.quantity, 0);
+    const share = totalQty > 0 ? mineQty / totalQty : 0;
     const deliveries = approvedDeliveries(c);
     deliveries.forEach((d, seq) => {
       if (!d || typeof d.date !== 'string' || !d.date || !(d.quantity > 0)) return;
       const result = results.find((r) => r.callOffId === c.id && r.seq === seq);
       const received = result && result.basis === 'receipt' ? (result.quantity ?? 0) : 0;
-      const quantity = Math.max(0, d.quantity - received);
+      const quantity = Math.max(0, d.quantity - received) * share;
       if (quantity > 0) out.push({ date: d.date.slice(0, 10), quantity });
     });
   }

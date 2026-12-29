@@ -44,7 +44,7 @@ export const buyerOrdersEn = {
   'buyerOrders.range.90d': 'Last 90 days',
   'buyerOrders.range.all': 'All time',
   // — Search —
-  'buyerOrders.search.placeholder': 'Search by PO number, supplier, or material…',
+  'buyerOrders.search.placeholder': 'Search by PO number, supplier, material or trade name…',
   // — Table —
   'buyerOrders.table.col.po': 'PO #',
   'buyerOrders.table.col.supplier': 'Supplier',
@@ -181,7 +181,8 @@ export const buyerOrdersId = {
   'buyerOrders.range.90d': '90 hari terakhir',
   'buyerOrders.range.all': 'Sepanjang waktu',
   // — Search —
-  'buyerOrders.search.placeholder': 'Cari berdasarkan nomor PO, pemasok, atau material…',
+  'buyerOrders.search.placeholder':
+    'Cari berdasarkan nomor PO, pemasok, material, atau nama dagang…',
   // — Table —
   'buyerOrders.table.col.po': 'No. PO',
   'buyerOrders.table.col.supplier': 'Pemasok',

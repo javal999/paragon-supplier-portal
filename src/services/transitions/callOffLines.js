@@ -91,3 +91,23 @@ export function withCallOffLines(c, lines) {
     quantity: lines.reduce((sum, l) => sum + l.quantity, 0)
   };
 }
+
+/**
+ * BL-461b (AC-6) — merge the lines of several call-offs into one list, one
+ * line per PO line: a PO line named twice sums its quantity. The order is the
+ * first occurrence's.
+ * @param {readonly CallOffLineSource[]} callOffs
+ * @returns {CallOffLine[]}
+ */
+export function mergeCallOffLines(callOffs) {
+  /** @type {Map<string, CallOffLine>} */
+  const out = new Map();
+  for (const c of callOffs) {
+    for (const l of callOffLines(c)) {
+      const key = `${l.poId}|${l.poLineId}`;
+      const prev = out.get(key);
+      out.set(key, prev ? { ...prev, quantity: prev.quantity + l.quantity } : { ...l });
+    }
+  }
+  return [...out.values()];
+}

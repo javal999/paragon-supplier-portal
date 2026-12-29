@@ -1,10 +1,11 @@
 /** @import React from 'react' */
-/** @import { CallOffType, POLineItem } from '@services/data/types' */
-/** @import { ReleaseCheck } from '@services/transitions/callOffRules' */
+/** @import { CallOffLine, CallOffType } from '@services/data/types' */
 /** @import { CallOffForm, Panel, SeriesForm, SeriesRow, UmbrellaLine } from '../utils' */
 /** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
+/** @import { RollingDaFigure } from '@services/transitions/demandAnticipationRules' */
 import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
+import Data from '@components/ui-v2/Data';
 import SidePanel from '@components/ui-v2/SidePanel';
 import { formatIDR } from '@lib/format';
 import { CALL_OFF_TYPES } from '@services/transitions/callOffRules';
@@ -17,7 +18,7 @@ import {
   refusedField,
   typedQuantityRefusal
 } from '../../callOffs/callOffDisplay';
-import ExceedsNotice from './ExceedsNotice';
+import NewPoSuggestion from './NewPoSuggestion';
 import SeriesFields from './SeriesFields';
 import { needDateBasisText } from '../../callOffs/needDateDefaults';
 
@@ -38,7 +39,8 @@ import { needDateBasisText } from '../../callOffs/needDateDefaults';
  * @property {() => void} previewSeries
  * @property {() => Promise<void>} createSeries Drafts every previewed row, in order.
  * @property {(verb: 'release' | 'draft') => void} createOne Saves the new call-off as a draft or releases it.
- * @property {(line: POLineItem, excludeId?: string) => ReleaseCheck | null} formRelease The release check at the form's quantity (CR-04 / BL-49).
+ * @property {{ lines: readonly CallOffLine[]; covered: number; missing: number }} allocation BL-461b — where the typed quantity goes over the open PO lines, oldest first.
+ * @property {RollingDaFigure | null} daPlan BL-461b — the Demand anticipation figure in force for the supplier and material, or null.
  * @property {CallOffNeedDateDefault | null} needDateInfo The default need-date explanation (BL-460).
  */
 
@@ -65,7 +67,8 @@ const NewCallOffPanel = ({
   previewSeries,
   createSeries,
   createOne,
-  formRelease,
+  allocation,
+  daPlan,
   needDateInfo
 }) => {
   const { t } = useTranslation();
@@ -98,16 +101,14 @@ const NewCallOffPanel = ({
             <>
               <Button
                 variant="secondary"
-                disabled={busy || qtyRefusal !== null}
+                disabled={busy || qtyRefusal !== null || allocation.lines.length === 0}
                 onClick={() => createOne('draft')}
               >
                 {t('co.new.saveDraft')}
               </Button>
               <Button
                 variant="outline"
-                disabled={
-                  busy || qtyRefusal !== null || (formRelease(panelLine.line)?.exceeds ?? false)
-                }
+                disabled={busy || qtyRefusal !== null || allocation.lines.length === 0}
                 onClick={() => createOne('release')}
               >
                 {t('co.new.release')}
@@ -167,11 +168,37 @@ const NewCallOffPanel = ({
                   {...refusedField('co-qty-refusal', qtyRefusal)}
                 />
                 <FieldRefusal id="co-qty-refusal" refusal={qtyRefusal} />
-                <ExceedsNotice
-                  check={formRelease(panelLine.line)}
-                  uom={panelLine.line.uom}
-                  testId="calloff-exceeds-remaining"
-                />
+                {form.quantity.trim() !== '' && qtyRefusal === null && (
+                  <div className="mt-2 space-y-2" data-testid="calloff-new-allocation">
+                    {allocation.lines.length > 0 && (
+                      <div data-testid="calloff-new-lines">
+                        <p className={labelClass}>{t('co.new.lines')}</p>
+                        <ul className="text-sm space-y-0.5">
+                          {allocation.lines.map((l, i) => (
+                            <li
+                              key={`${l.poId}|${l.poLineId}`}
+                              data-testid={`calloff-new-line-${i}`}
+                            >
+                              <Data>
+                                {t('co.new.line', {
+                                  poNumber: l.poNumber,
+                                  quantity: qty(l.quantity),
+                                  uom: panelLine.line.uom
+                                })}
+                              </Data>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    <NewPoSuggestion
+                      missing={allocation.missing}
+                      supplierId={panelLine.po.supplierId}
+                      materialCode={panelLine.line.materialCode}
+                      plan={daPlan}
+                    />
+                  </div>
+                )}
               </div>
               <div>
                 <label htmlFor="co-date" className={labelClass}>

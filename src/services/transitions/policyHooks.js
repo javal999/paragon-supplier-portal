@@ -193,6 +193,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** Draft edit / call-off change: a reason is given, and a new quantity or
    *  need date is valid. */
   CALLOFF_EDIT_VALID: 'calloff_edit_valid',
+  /** BL-461b (CLO-2 BR-07) — combining drafts of one supplier checks the supplier and the merged lines' limit. */
+  CALLOFF_COMBINE_VALID: 'calloff_combine_valid',
   /** Call-off change: nothing has been dispatched yet and no confirmation is
    *  waiting for the planner. */
   CALLOFF_CHANGEABLE: 'calloff_changeable',
@@ -265,6 +267,12 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    * non-empty reason. The rule is `ptiMaxStockRefusal`.
    */
   PTI_MAX_STOCK_VALID: 'ptimaxstock_valid',
+  /**
+   * Event stock split per kind of event, supplier and material (BL-482c,
+   * CLO-8 BR-04): a percentage from 0 to 100 and a non-empty reason. The rule
+   * is `eventStockSplitRefusal`.
+   */
+  EVENT_STOCK_SPLIT_VALID: 'eventstocksplit_valid',
   /**
    * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
    * week, supplier and material, a number from 0, a whole number for a

@@ -361,13 +361,16 @@ function callOffCfotRow(c, nowIso) {
   const requestedDate = c.needDate.slice(0, 10);
   const result = cfotForRequest(c.quantity, requestedDate, confirmed);
   if (!result) return null;
-  const line = callOffLines(c)[0];
+  const lines = callOffLines(c);
+  const line = lines[0];
+  // BL-461b — every PO the call-off covers is named on its CFOT row.
+  const poNumbers = [...new Set(lines.map((l) => l.poNumber).filter(Boolean))];
   return {
     kind: 'callOff',
     id: c.id,
     ref: c.callOffNumber,
     poId: line?.poId ?? '',
-    poNumber: line?.poNumber ?? '',
+    poNumber: poNumbers.join(', '),
     supplierId: c.supplierId,
     materialCode: c.materialCode,
     uom: c.uom,

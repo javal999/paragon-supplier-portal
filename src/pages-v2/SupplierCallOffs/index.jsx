@@ -201,8 +201,11 @@ const SupplierCallOffs = () => {
 
   /** @param {CallOffView} v */
   const eligibleCallOff = (v) => callOffBulkEligible(v);
-  const tickedViews = rows.filter((v) => bulkTicked.has(v.callOff.id) && eligibleCallOff(v));
-  const eligibleViews = rows.filter(eligibleCallOff);
+  // Only the rows on the screen: a call-off that the search or the PIC filter
+  // hides is never confirmed in bulk (BL-473 AC-5, the same rule as Orders).
+  const shown = listed.map(({ item }) => item);
+  const tickedViews = shown.filter((v) => bulkTicked.has(v.callOff.id) && eligibleCallOff(v));
+  const eligibleViews = shown.filter(eligibleCallOff);
   const allTicked =
     eligibleViews.length > 0 && eligibleViews.every((v) => bulkTicked.has(v.callOff.id));
   /** @param {CallOffView} v */

@@ -163,7 +163,8 @@ describe('BL-460 · the default need date on the screens', () => {
           needDate: i.needDate,
           type: 'forecast',
           reason: '',
-          comment: ''
+          comment: '',
+          lines: null
         })
       );
       const panelLine = {
@@ -200,7 +201,20 @@ describe('BL-460 · the default need date on the screens', () => {
           previewSeries={() => {}}
           createSeries={async () => {}}
           createOne={(verb) => release({ needDate: form.needDate, verb })}
-          formRelease={() => null}
+          allocation={{
+            lines: [
+              {
+                poId: 'po-test',
+                poNumber: 'PO-TEST',
+                poLineId: 'li-test',
+                materialCode: MAT,
+                quantity: 100
+              }
+            ],
+            covered: 100,
+            missing: 0
+          }}
+          daPlan={null}
           needDateInfo={i}
         />
       );

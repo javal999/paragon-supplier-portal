@@ -55,6 +55,7 @@ import {
   umbrellaRemaining
 } from './callOffRules';
 import { poRefusesCallOffs, singleDeliveryFinished } from './poDeliveryRoute';
+import { callOffLines } from './callOffLines';
 import { dayOf, mondayOf } from './inventoryRules';
 
 /**
@@ -66,8 +67,9 @@ const supplyKey = (supplierId, materialCode, week) => `${supplierId}|${materialC
 
 /**
  * Open supply per supplier × material × week (the Monday of each released
- * call-off's need date).
- * @param {readonly Pick<CallOff, 'supplierId' | 'materialCode' | 'needDate' | 'quantity' | 'status'>[]} callOffs
+ * call-off's need date). BL-461b — summed from the call-off's LINES, so 2 lines
+ * of one material add both lines once, and 2 materials each get their own.
+ * @param {readonly (Pick<CallOff, 'supplierId' | 'needDate' | 'status'> & import('./callOffLines').CallOffLineSource)[]} callOffs
  * @returns {Map<string, number>} keyed `supplierId|materialCode|monday`
  */
 export function openSupplyIndex(callOffs) {
@@ -75,8 +77,11 @@ export function openSupplyIndex(callOffs) {
   const out = new Map();
   for (const c of callOffs) {
     if (!isReleased(c)) continue;
-    const key = supplyKey(c.supplierId, c.materialCode, mondayOf(dayOf(c.needDate)));
-    out.set(key, (out.get(key) ?? 0) + c.quantity);
+    const week = mondayOf(dayOf(c.needDate));
+    for (const l of callOffLines(c)) {
+      const key = supplyKey(c.supplierId, l.materialCode, week);
+      out.set(key, (out.get(key) ?? 0) + l.quantity);
+    }
   }
   return out;
 }

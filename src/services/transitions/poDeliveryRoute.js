@@ -29,6 +29,7 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { UmbrellaLine, UmbrellaRemaining } from './callOffRules' */
 import { isReleased, umbrellaRemaining } from './callOffRules';
+import { callOffLines } from './callOffLines';
 import { isActiveAsn } from './fulfilmentRules/asn';
 
 /** The document types a PO may carry (BL-475 — the hub's own names). */
@@ -50,14 +51,27 @@ export const DOCUMENT_TYPES = [
 /** The route values. */
 /** @typedef {'callOffs' | 'single'} DeliveryRoute */
 
+/** A call-off as the route reads it: its status and its lines (or single fields). */
+/** @typedef {Pick<CallOff, 'status'> & import('./callOffLines').CallOffLineSource} RouteCallOff */
+
 /** @param {Pick<PurchaseOrder, 'documentType'>} po */
 const isCallOffRouteType = (po) =>
   po.documentType === 'mrp' || po.documentType === 'directMaterial';
 
 /**
+ * BL-461b — whether a call-off has a line on this PO. It reads the lines (the
+ * single `poId` falls back to the first line through `callOffLines`), so a
+ * call-off whose second line covers PO B counts for PO B.
+ * @param {RouteCallOff} c
+ * @param {string} poId
+ * @returns {boolean}
+ */
+const coversPo = (c, poId) => callOffLines(c).some((l) => l.poId === poId);
+
+/**
  * The PO's route: `callOffs` or `single`.
  * @param {Pick<PurchaseOrder, 'id' | 'documentType' | 'deliveryRoute'> | null | undefined} po
- * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} [callOffs]
+ * @param {readonly RouteCallOff[]} [callOffs]
  * @returns {DeliveryRoute}
  */
 export function poRoute(po, callOffs = []) {
@@ -66,7 +80,7 @@ export function poRoute(po, callOffs = []) {
   if (po.documentType !== undefined) {
     return isCallOffRouteType(po) ? 'callOffs' : 'single';
   }
-  return callOffs.some((c) => c.poId === po.id && isReleased(c)) ? 'callOffs' : 'single';
+  return callOffs.some((c) => coversPo(c, po.id) && isReleased(c)) ? 'callOffs' : 'single';
 }
 
 /**
@@ -96,15 +110,15 @@ export function deliveredOnceCallOffReason(po) {
 
 /**
  * @param {Pick<PurchaseOrder, 'id' | 'poNumber' | 'documentType' | 'deliveryRoute'> | null | undefined} po
- * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} [callOffs]
+ * @param {readonly RouteCallOff[]} [callOffs]
  * @returns {SwitchToSingleRefusal | null}
  */
 export function switchToSingleRefusal(po, callOffs = []) {
   if (!po) return 'notFound';
   if (po.deliveryRoute === 'single') return 'alreadySingle';
   if (!isCallOffRouteType(po)) return 'notSwitchable';
-  if (callOffs.some((c) => c.poId === po.id && (isReleased(c) || c.status === 'Draft'))) {
-    const released = callOffs.some((c) => c.poId === po.id && isReleased(c));
+  if (callOffs.some((c) => coversPo(c, po.id) && (isReleased(c) || c.status === 'Draft'))) {
+    const released = callOffs.some((c) => coversPo(c, po.id) && isReleased(c));
     return released ? 'callOffsReleased' : 'draftOpen';
   }
   return null;
@@ -119,7 +133,7 @@ export function switchToSingleRefusal(po, callOffs = []) {
  * still waits for QC counts; a receipt PTI rejected as a whole (status
  * `Rejected`) does not. A route `callOffs` PO is never finished this way.
  * @param {Pick<PurchaseOrder, 'id' | 'poNumber' | 'documentType' | 'deliveryRoute'>} po
- * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} [callOffs]
+ * @param {readonly RouteCallOff[]} [callOffs]
  * @param {readonly RouteReceipt[]} [receipts]
  * @returns {boolean}
  */
@@ -145,7 +159,7 @@ export function singleDeliveryFinished(po, callOffs = [], receipts = []) {
 
 /**
  * @param {Pick<PurchaseOrder, 'id' | 'poNumber' | 'documentType' | 'deliveryRoute' | 'lineItems'>} po
- * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} [callOffs]
+ * @param {readonly RouteCallOff[]} [callOffs]
  * @param {readonly NotUsedReceipt[]} [receipts]
  * @returns {NotUsedLine[]}
  */
@@ -194,7 +208,7 @@ const asnNamesPoMaterial = (po, asn) => {
  * cancelled ASN does not count; neither does an ASN whose receipt PTI rejected
  * as a whole (the supplier can send the goods again).
  * @param {Pick<PurchaseOrder, 'id' | 'poNumber' | 'documentType' | 'deliveryRoute' | 'lineItems'>} po
- * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} [callOffs]
+ * @param {readonly RouteCallOff[]} [callOffs]
  * @param {readonly Pick<ASN, 'asnNumber' | 'poReference' | 'status' | 'lineItems'>[]} [asns]
  * @param {readonly ActiveReceipt[]} [receipts]
  * @returns {Pick<ASN, 'asnNumber' | 'poReference' | 'status' | 'lineItems'> | null}
@@ -232,7 +246,7 @@ export function singleDeliveryActiveAsn(po, callOffs = [], asns = [], receipts =
 
 /**
  * @param {Pick<PurchaseOrder, 'id' | 'poNumber' | 'documentType' | 'deliveryRoute' | 'lineItems'> | undefined} po
- * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} [callOffs]
+ * @param {readonly RouteCallOff[]} [callOffs]
  * @param {readonly { readonly materialCode: string; readonly shippedQty?: number }[]} [lines]
  * @returns {ShortfallLine[]}
  */

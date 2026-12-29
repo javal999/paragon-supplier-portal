@@ -43,6 +43,12 @@ import SingleDeliveryFacts from '../orders/SingleDeliveryFacts';
 import { ACTION_STATUSES, COMPLETED_STATUSES, PROGRESS_STATUSES } from './const';
 import { filterByTab, fmtDate, readPanelDrafts } from './utils';
 import { usePoCommands } from './hooks/usePoCommands';
+import MaterialSearch, {
+  bestLineMatch,
+  documentNumberMatches,
+  useMaterialMatcher
+} from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import BulkReviewDialog from '../orders/BulkReviewDialog';
 import { asRequestedConfirm, poBulkEligible, poNeedsDecision } from './bulkConfirm';
 import OrdersKpis from './components/OrdersKpis';
@@ -95,6 +101,9 @@ const SupplierOrdersList = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(/** @type {TabKey} */ ('all'));
+  // BL-473 — one search box finds a PO number or an item of its lines
+  // (material code, material name, or the supplier's own trade name).
+  const [search, setSearch] = useState('');
   // Deep-link read: `?tab=action` lands "purchase orders to respond to" on
   // the Action tab.
   useUrlEnumParam(
@@ -189,6 +198,7 @@ const SupplierOrdersList = () => {
   const asnsQuery = useASNs();
   const callOffsQuery = useCallOffs();
   const receiptsQuery = useGoodsReceipts();
+  const matchOf = useMaterialMatcher();
   const nowIso = ordersNow();
 
   const mySupplier = supplierQuery.data ?? null;
@@ -220,7 +230,7 @@ const SupplierOrdersList = () => {
     [MY_POS]
   );
 
-  const displayPOs = useMemo(() => filterByTab(activeTab, MY_POS), [activeTab, MY_POS]);
+  const tabPOs = useMemo(() => filterByTab(activeTab, MY_POS), [activeTab, MY_POS]);
 
   // UCX-P2 v2 (BL-363) — the bulk "confirm as requested" selection. Nothing
   // starts ticked; only records a bulk confirm may take are tickable.
@@ -230,6 +240,41 @@ const SupplierOrdersList = () => {
   const [bulkResult, setBulkResult] = useState(
     /** @type {import('../orders/BulkReviewDialog').BulkReviewResult | null} */ (null)
   );
+
+  /**
+   * BL-473 — the POs of a tab that a query finds, with the line match when an
+   * item is what found them. A PO number match is visible in the row itself;
+   * an empty query keeps every PO of the tab.
+   * @param {string} query
+   * @param {readonly PurchaseOrder[]} pos
+   * @returns {Array<{ po: PurchaseOrder; match: LineMatch | null }>}
+   */
+  const searchTabPOs = (query, pos) => {
+    const q = query.trim();
+    if (q === '') return pos.map((po) => ({ po, match: null }));
+    /** @type {Array<{ po: PurchaseOrder; match: LineMatch | null }>} */
+    const hits = [];
+    for (const po of pos) {
+      if (documentNumberMatches(q, [po.poNumber])) {
+        hits.push({ po, match: null });
+        continue;
+      }
+      const hit = bestLineMatch(
+        q,
+        po.lineItems.map((li) => ({ code: li.materialCode, description: li.description })),
+        po.supplierId,
+        matchOf
+      );
+      if (hit !== null) hits.push({ po, match: hit });
+    }
+    return hits;
+  };
+  const searchHits = searchTabPOs(search, tabPOs);
+  const displayPOs = searchHits.map((h) => h.po);
+  /** @type {Map<string, LineMatch>} */
+  const itemMatchByPoId = new Map();
+  for (const hit of searchHits) if (hit.match !== null) itemMatchByPoId.set(hit.po.id, hit.match);
+
   /** @param {PurchaseOrder} po */
   const eligiblePo = (po) => poBulkEligible(po, nowIso);
   const tickedPOs = displayPOs.filter((po) => bulkTicked.has(po.id) && eligiblePo(po));
@@ -247,6 +292,19 @@ const SupplierOrdersList = () => {
   };
   const toggleAll = () =>
     setBulkTicked(allTicked ? new Set() : new Set(eligiblePOs.map((po) => po.id)));
+  // BL-473 AC-5 — a ticked order that the search hides is no longer ticked:
+  // nothing the supplier cannot see is confirmed by the bulk action.
+  /** @param {string} next */
+  const changeSearch = (next) => {
+    setSearch(next);
+    const visible = new Set(searchTabPOs(next, tabPOs).map((h) => h.po.id));
+    const inTab = new Set(tabPOs.map((po) => po.id));
+    setBulkTicked((prev) =>
+      [...prev].some((id) => inTab.has(id) && !visible.has(id))
+        ? new Set([...prev].filter((id) => !inTab.has(id) || visible.has(id)))
+        : prev
+    );
+  };
   /** Why a row cannot be ticked, for its checkbox title ('' when it can). */
   /** @param {PurchaseOrder} po */
   const bulkReasonOf = (po) => {
@@ -606,6 +664,20 @@ const SupplierOrdersList = () => {
         </div>
       )}
 
+      {/* BL-473 — one search box finds a PO number and its items. */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex-1 min-w-[240px]">
+          <MaterialSearch
+            mode="filter"
+            query={search}
+            onQueryChange={changeSearch}
+            placeholder={t('supplierOrders.search.placeholder')}
+            ariaLabel={t('supplierOrders.search.label')}
+            testId="supplier-orders-search"
+          />
+        </div>
+      </div>
+
       {canConfirmHere && counts.action > 0 && (
         <div className="flex flex-wrap items-center gap-3 mb-3" data-testid="orders-bulk-bar">
           <label className="flex items-center gap-2 text-sm text-text-primary">
@@ -637,6 +709,7 @@ const SupplierOrdersList = () => {
 
       <OrdersTable
         displayPOs={displayPOs}
+        itemMatchByPoId={itemMatchByPoId}
         nowIso={nowIso}
         canConfirmHere={canConfirmHere}
         asnWizard={asnWizard}

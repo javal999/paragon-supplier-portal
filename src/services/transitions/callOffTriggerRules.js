@@ -199,6 +199,8 @@ export function sohCheck(records, ropFisik, rules = CALL_OFF_TRIGGER_RULES) {
  *   readonly koli?: number | null;
  *   readonly moq?: number;
  *   readonly cycleStock?: number | null;
+ *   readonly ropFisikBase?: number | null;
+ *   readonly eventStock?: import('./eventStockSplitRules').EventStockEffect | null;
  * }} SupplierRop
  */
 
@@ -222,7 +224,8 @@ export function materialRop(suppliers, rules = OSIP_RULES) {
   const max = calculatedMaxStock(
     held.map((s) => ({
       supplierId: s.supplierId,
-      rop: s.ropFisik,
+      // BL-482c — PTI's event stock part is left out of the calculated max.
+      rop: s.ropFisikBase ?? s.ropFisik,
       minDelivery: s.minimumDelivery ?? null,
       area: s.supplyArea ?? null,
       koli: s.koli ?? null,
@@ -357,6 +360,26 @@ export function allocateCallOffs(input, rules = CALL_OFF_TRIGGER_RULES) {
   return rules.quantityRule === 'fillToMax'
     ? fillToMax(input, rules)
     : minimumDelivery(input, rules);
+}
+
+/**
+ * BL-461b (CLO-2 BR-05) — the allocation's lines grouped into the drafts the
+ * trigger creates: lines of one supplier become ONE call-off with several
+ * lines, and a rest on another supplier stays a separate call-off. Groups keep
+ * the allocation's order (the supplier's first line decides where it sits);
+ * within a group the lines keep the oldest-first order the allocation gave.
+ * @param {readonly TriggerCallOff[]} rows
+ * @returns {{ readonly supplierId: string; readonly lines: readonly TriggerCallOff[] }[]}
+ */
+export function triggerDraftGroups(rows) {
+  /** @type {Map<string, { supplierId: string; lines: TriggerCallOff[] }>} */
+  const groups = new Map();
+  for (const row of rows) {
+    const g = groups.get(row.supplierId);
+    if (g) g.lines.push(row);
+    else groups.set(row.supplierId, { supplierId: row.supplierId, lines: [row] });
+  }
+  return [...groups.values()];
 }
 
 /**
@@ -549,8 +572,19 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   readonly demandPerDay: number | null;
  *   readonly leadTimeDays: number | null;
  *   readonly minDelivery?: number | null;
+ *   readonly eventStock?: readonly EventStockTriggerPart[];
  *   readonly flags: readonly TriggerFlag[];
  * }} TriggerFigures
+ */
+
+/**
+ * BL-482c — PTI's event stock part inside a trigger's ROP Fisik, per supplier
+ * and kind of event, stored with the figure of its own moment.
+ * @typedef {{
+ *   readonly supplierId: string;
+ *   readonly kind: import('./eventStockSplitRules').EventStockEventKind;
+ *   readonly pti: number;
+ * }} EventStockTriggerPart
  */
 
 /**

@@ -22,6 +22,8 @@ import { laterOfRopAndWeek, useNeedDates } from './useNeedDates';
  *
  * @param {boolean} releaseWithheld X-03: the success toast says release will refuse the draft.
  * @param {NeedDateFor} needDateFor The default need date from ROP Fisik for a supplier × material.
+ * @param {(supplierId: string, materialCode: string, quantity: number) => { lines: readonly import('@services/data/types').CallOffLine[]; covered: number; missing: number }} allocate
+ *   BL-461b — the open PO lines the quantity goes to, oldest PO first.
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
@@ -30,7 +32,7 @@ import { laterOfRopAndWeek, useNeedDates } from './useNeedDates';
  *   createDraft: (r: Recommendation, line: UmbrellaLine) => Promise<void>;
  * }}
  */
-export const useDraftCallOff = (releaseWithheld, needDateFor) => {
+export const useDraftCallOff = (releaseWithheld, needDateFor, allocate) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const refusalText = useRefusalText();
@@ -51,15 +53,31 @@ export const useDraftCallOff = (releaseWithheld, needDateFor) => {
    */
   const createDraft = async (r, line) => {
     try {
-      const res = await command.mutateAsync({
-        verb: 'draft',
-        poId: line.po.id,
-        poLineId: line.line.id,
-        quantity: r.quantity,
-        needDate: needDateOf(r).value,
-        type: 'forecast',
-        origin: 'engine'
-      });
+      const allocation = allocate(r.supplierId ?? line.po.supplierId, r.materialCode, r.quantity);
+      const res = await command.mutateAsync(
+        allocation.lines.length > 0
+          ? {
+              verb: 'draft',
+              lines: allocation.lines.map((l) => ({
+                poId: l.poId,
+                poLineId: l.poLineId,
+                quantity: l.quantity
+              })),
+              quantity: allocation.covered,
+              needDate: needDateOf(r).value,
+              type: 'forecast',
+              origin: 'engine'
+            }
+          : {
+              verb: 'draft',
+              poId: line.po.id,
+              poLineId: line.line.id,
+              quantity: r.quantity,
+              needDate: needDateOf(r).value,
+              type: 'forecast',
+              origin: 'engine'
+            }
+      );
       if (res.status === 'failed') {
         toast({
           variant: 'warning',

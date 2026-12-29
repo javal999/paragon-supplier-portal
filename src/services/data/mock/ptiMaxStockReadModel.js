@@ -70,7 +70,8 @@ export function calculatedPtiMaxStockByMaterial(nowIso = sdcClock.now()) {
       const figs = osipRops(s, safety, level);
       return {
         supplierId: s.supplierId,
-        rop: figs.ropFisik.value,
+        // BL-482c — the calculated max stock leaves PTI's event stock part out.
+        rop: figs.ropFisik.base ?? figs.ropFisik.value,
         minDelivery: minimumDeliveryOf(s),
         area: s.supplyArea,
         koli: s.koli,
