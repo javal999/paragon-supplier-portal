@@ -35,7 +35,7 @@ import {
 } from '@services/query/commandHooks';
 import { isAwaitingResponse } from '@services/data/poResponseProjection';
 import { parseWorkbook } from '@services/sdc/parseWorkbook';
-import { planStatus } from '@services/transitions/capacityRules';
+import { isCapacityConfirmationDue, planStatus } from '@services/transitions/capacityRules';
 import {
   FEEDSTOCK_RULES,
   feedstockCycleStatus,
@@ -583,7 +583,9 @@ const SupplierWeekly = () => {
   };
 
   const plans = (capacity.data?.items ?? []).filter((p) => p.supplierId === supplierId);
-  const groupsToConfirm = plans.filter((p) => planStatus(p) !== 'confirmed').length;
+  // BL-488 — the same rule Supplier home counts: only the groups that wait
+  // (Not started or Update needed); a Gap group was already answered.
+  const groupsToConfirm = plans.filter(isCapacityConfirmationDue).length;
 
   const duePos = (pos.data?.items ?? []).filter(
     (/** @type {PurchaseOrder} */ po) => po.supplierId === supplierId && isAwaitingResponse(po)
