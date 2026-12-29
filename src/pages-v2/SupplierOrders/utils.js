@@ -95,9 +95,12 @@ export function readPanelDrafts(
   rejectDrafts = {}
 ) {
   // ── CP-0 · W1 · 2f-c — THE ONE READ of the confirm quantities ──────────────
-  // Per-line reads so each cell reports ITSELF; one composite for the dispatch.
-  // All go through the same `normalizeQty` on the same strings, so a cell's
-  // message, the button state and the dispatched payload cannot disagree.
+  // Per-line reads so each cell reports ITSELF, and each non-rejected line is
+  // dispatched from its own read (BL-478: a rejected line's unreadable cell has
+  // no effect on the others). The composite is kept for readers that want the
+  // first refusal. All go through the same `normalizeQty` on the same strings,
+  // so a cell's message, the button state and the dispatched payload cannot
+  // disagree.
   const lineReads = confirmedQtyRaws.map(readConfirmedQty);
   const qtysRead = readConfirmedQuantities(confirmedQtyRaws);
 
@@ -145,9 +148,11 @@ export function readPanelDrafts(
     selected && rejectedIds.has(selected.lineItems[i]?.id ?? '') ? true : r.ok
   );
   const confirmQuantities = selected
-    ? selected.lineItems.map((li, i) =>
-        rejectedIds.has(li.id) ? 0 : qtysRead.ok ? qtysRead.quantities[i] : 0
-      )
+    ? selected.lineItems.map((li, i) => {
+        if (rejectedIds.has(li.id)) return 0;
+        const read = lineReads[i];
+        return read?.ok ? read.value : 0;
+      })
     : [];
   const allQtysOk = nonRejectedReadsOk && allBoundsOk && rejectsValid;
 
