@@ -63,6 +63,26 @@ export const openBatches = (callOff, deliveryId) =>
   deliveryBatches(callOff, deliveryId).filter((b) => !b.asnNumber);
 
 /**
+ * BL-462b — the batches an ASN is filled from: one row per material and batch
+ * number, with the quantities added. The same batch can be stored twice, for 2
+ * lines of a delivery with the same material, and an ASN names a batch once.
+ * @param {readonly CallOffBatch[]} batches
+ * @returns {CallOffBatch[]}
+ */
+export function oneRowPerBatch(batches) {
+  /** @type {CallOffBatch[]} */
+  const out = [];
+  for (const b of batches) {
+    const i = out.findIndex(
+      (o) => o.materialCode === b.materialCode && o.batchNumber.trim() === b.batchNumber.trim()
+    );
+    if (i >= 0) out[i] = { ...out[i], quantity: out[i].quantity + b.quantity };
+    else out.push(b);
+  }
+  return out;
+}
+
+/**
  * One line of a delivery with its batch position.
  * `batches`:  Every stored batch of the line (open and shipped).
  * `open`:  The open batches of the line.
@@ -136,46 +156,169 @@ export function deliveryHasBatchData(callOff, delivery, deliveryId) {
 }
 
 /**
+ * A shipped slice's batch fields: the ASN's batch when the ASN changed it,
+ * the stored batch's own otherwise.
+ * @typedef {{
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate?: string;
+ *   readonly expiryDate?: string;
+ *   readonly source: 'declared' | 'typed';
+ * }} BatchSliceLabel
+ */
+
+/**
+ * @param {BatchSliceLabel} a
+ * @param {BatchSliceLabel} b
+ * @returns {boolean}
+ */
+const sameSliceLabel = (a, b) =>
+  a.batchNumber === b.batchNumber &&
+  (a.manufacturingDate ?? '') === (b.manufacturingDate ?? '') &&
+  (a.expiryDate ?? '') === (b.expiryDate ?? '') &&
+  a.source === b.source;
+
+/**
  * The batches of a call-off after an ASN of one delivery is submitted: the
  * quantity the ASN ships leaves with it, the rest of a batch stays open. The
  * ASN names materials, not PO lines, so its quantity is taken from the open
  * batches of that material: the batch the ASN names first, then in stored
  * order. When the ASN ships more than was batched, its last batch carries the
  * difference, so what left always equals what the ASN shipped.
+ *
+ * BL-462b — a batch the ASN changed against the stored batch data (a new
+ * batch number, with a reason on the ASN) ships under the ASN's batch number
+ * and dates: the shipped slice takes the ASN's batch fields, so the call-off
+ * shows what left. A batch the ASN kept keeps its stored number and dates (a
+ * date the ASN gives for the same number replaces the stored one). On cancel
+ * `batchesBackFrom` clears the link, and the batch data is filled again from
+ * those same values (AC-4).
  * @param {readonly CallOffBatch[]} batches
  * @param {string} deliveryId
- * @param {{ readonly asnNumber: string; readonly lineItems: readonly { readonly materialCode: string; readonly shippedQty: number; readonly lotNumber?: string }[] }} asn
+ * @param {{ readonly asnNumber: string; readonly lineItems: readonly { readonly materialCode: string; readonly shippedQty: number; readonly lotNumber?: string; readonly manufacturingDate?: string; readonly expiryDate?: string; readonly batchSource?: 'declared' | 'typed' }[] }} asn
  * @returns {CallOffBatch[]}
  */
 export function batchesShippedOn(batches, deliveryId, asn) {
-  /** @type {Map<CallOffBatch, number>} */
-  const taken = new Map();
-  for (const item of asn.lineItems) {
-    let need = Number.isFinite(item.shippedQty) ? Math.max(0, item.shippedQty) : 0;
-    const mine = batches.filter(
-      (b) => b.deliveryId === deliveryId && !b.asnNumber && b.materialCode === item.materialCode
-    );
+  /** @type {Map<number, { quantity: number; label: BatchSliceLabel }[]>} */
+  const slices = new Map();
+  /** @param {number} i */
+  const takenQty = (i) => (slices.get(i) ?? []).reduce((sum, s) => sum + s.quantity, 0);
+  /** @param {string} materialCode */
+  const openFor = (materialCode) =>
+    batches
+      .map((_b, i) => i)
+      .filter(
+        (i) =>
+          batches[i].deliveryId === deliveryId &&
+          !batches[i].asnNumber &&
+          batches[i].materialCode === materialCode
+      );
+  /** @param {{ readonly materialCode: string; readonly lotNumber?: string }} item */
+  const namesStored = (item) => {
     const lot = (item.lotNumber ?? '').trim();
+    return (
+      lot !== '' && openFor(item.materialCode).some((i) => batches[i].batchNumber.trim() === lot)
+    );
+  };
+  // A line that names a stored batch takes it first, whatever the line order,
+  // so a changed batch only takes what no other line of the ASN names.
+  const items = [
+    ...asn.lineItems.filter(namesStored),
+    ...asn.lineItems.filter((item) => !namesStored(item))
+  ];
+  for (const item of items) {
+    let need = Number.isFinite(item.shippedQty) ? Math.max(0, item.shippedQty) : 0;
+    if (need <= 0) continue;
+    const lot = (item.lotNumber ?? '').trim();
+    const mine = openFor(item.materialCode);
+    // A batch number the stored data does not have for this material is the
+    // changed batch: the slices it takes ship under the ASN's batch fields.
+    const changed = lot !== '' && !mine.some((i) => batches[i].batchNumber.trim() === lot);
     const ordered = [
-      ...mine.filter((b) => b.batchNumber === lot),
-      ...mine.filter((b) => b.batchNumber !== lot)
+      ...mine.filter((i) => lot !== '' && batches[i].batchNumber.trim() === lot),
+      ...mine.filter((i) => lot === '' || batches[i].batchNumber.trim() !== lot)
     ];
-    /** @type {CallOffBatch | null} */
+    /** @param {number} i @returns {BatchSliceLabel} */
+    const labelFor = (i) => {
+      const b = batches[i];
+      if (lot === '') {
+        return {
+          batchNumber: b.batchNumber,
+          ...(b.manufacturingDate ? { manufacturingDate: b.manufacturingDate } : {}),
+          ...(b.expiryDate ? { expiryDate: b.expiryDate } : {}),
+          source: b.source
+        };
+      }
+      if (changed) {
+        return {
+          batchNumber: lot,
+          ...(item.manufacturingDate ? { manufacturingDate: item.manufacturingDate } : {}),
+          ...(item.expiryDate ? { expiryDate: item.expiryDate } : {}),
+          source: item.batchSource ?? b.source
+        };
+      }
+      if (b.batchNumber.trim() !== lot) {
+        return {
+          batchNumber: b.batchNumber,
+          ...(b.manufacturingDate ? { manufacturingDate: b.manufacturingDate } : {}),
+          ...(b.expiryDate ? { expiryDate: b.expiryDate } : {}),
+          source: b.source
+        };
+      }
+      const mfg = item.manufacturingDate || b.manufacturingDate;
+      const expiry = item.expiryDate || b.expiryDate;
+      return {
+        batchNumber: b.batchNumber,
+        ...(mfg ? { manufacturingDate: mfg } : {}),
+        ...(expiry ? { expiryDate: expiry } : {}),
+        source: item.batchSource ?? b.source
+      };
+    };
+    /** @param {number} i @param {number} quantity */
+    const take = (i, quantity) => {
+      const list = slices.get(i) ?? [];
+      const label = labelFor(i);
+      const prev = list[list.length - 1];
+      if (prev && sameSliceLabel(prev.label, label)) prev.quantity += quantity;
+      else list.push({ quantity, label });
+      slices.set(i, list);
+    };
+    /** @type {number | null} */
     let last = null;
-    for (const b of ordered) {
-      const take = Math.min(need, Math.max(0, b.quantity - (taken.get(b) ?? 0)));
-      if (take <= 0) continue;
-      taken.set(b, (taken.get(b) ?? 0) + take);
-      need -= take;
-      last = b;
+    for (const i of ordered) {
+      const room = batches[i].quantity - takenQty(i);
+      const qty = Math.min(need, Math.max(0, room));
+      if (qty <= 0) continue;
+      take(i, qty);
+      need -= qty;
+      last = i;
     }
-    if (need > 0 && last) taken.set(last, (taken.get(last) ?? 0) + need);
+    if (need > 0 && last !== null) take(last, need);
   }
-  return batches.flatMap((b) => {
-    const left = taken.get(b) ?? 0;
-    if (left <= 0) return [b];
-    const shipped = { ...b, quantity: left, asnNumber: asn.asnNumber };
-    return left < b.quantity ? [shipped, { ...b, quantity: b.quantity - left }] : [shipped];
+  return batches.flatMap((b, i) => {
+    const list = slices.get(i);
+    if (!list || list.length === 0) return [b];
+    const shippedTotal = list.reduce((sum, s) => sum + s.quantity, 0);
+    const shipped = list.map(({ quantity, label }) => {
+      const {
+        batchNumber: _batchNumber,
+        manufacturingDate: _manufacturingDate,
+        expiryDate: _expiryDate,
+        source: _source,
+        ...rest
+      } = b;
+      return {
+        ...rest,
+        batchNumber: label.batchNumber,
+        // A changed batch with no date keeps none: the old batch's date is not its own.
+        ...(label.manufacturingDate ? { manufacturingDate: label.manufacturingDate } : {}),
+        ...(label.expiryDate ? { expiryDate: label.expiryDate } : {}),
+        source: label.source,
+        quantity,
+        asnNumber: asn.asnNumber
+      };
+    });
+    const remainder = b.quantity - shippedTotal;
+    return remainder > 0 ? [...shipped, { ...b, quantity: remainder }] : shipped;
   });
 }
 

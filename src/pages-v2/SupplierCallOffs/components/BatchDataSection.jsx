@@ -53,7 +53,7 @@ const rowOfStored = (b, line) => ({
   materialCode: line.materialCode,
   batchNumber: b.batchNumber,
   batchSource: b.source,
-  manufacturingDate: b.manufacturingDate,
+  manufacturingDate: b.manufacturingDate ?? '',
   expiryDate: b.expiryDate ?? '',
   qty: Number.isFinite(b.quantity) ? String(b.quantity) : ''
 });
@@ -212,15 +212,16 @@ const BatchDataSection = ({ selected }) => {
       </p>
       {mine.map(({ row, index }, rowIndex) => {
         const n = rowIndex + 1;
-        const mode = batchModeOf(
-          {
-            qty: row.qty,
-            batch: row.batchNumber,
-            expiry: row.expiryDate,
-            batchSource: row.batchSource
-          },
-          options
-        );
+        /** @type {import('../../shipments/asnLines').LineEntry} */
+        const asEntry = {
+          qty: row.qty,
+          batch: row.batchNumber,
+          manufacturingDate: '',
+          expiry: row.expiryDate,
+          batchSource: row.batchSource,
+          changeReason: ''
+        };
+        const mode = batchModeOf(asEntry, options);
         const batchId = `batch-${d.id}-${index}-number`;
         const mfgId = `batch-${d.id}-${index}-mfg`;
         const expiryId = `batch-${d.id}-${index}-expiry`;
@@ -438,7 +439,9 @@ const BatchDataSection = ({ selected }) => {
                             </span>
                           )}
                           <Data>{b.batchNumber}</Data> ·{' '}
-                          {t('co.batch.made', { date: formatDate(b.manufacturingDate) })} ·{' '}
+                          {b.manufacturingDate && (
+                            <>{t('co.batch.made', { date: formatDate(b.manufacturingDate) })} · </>
+                          )}
                           {b.expiryDate
                             ? t('co.batch.expires', { date: formatDate(b.expiryDate) })
                             : t('co.batch.noExpiry')}{' '}

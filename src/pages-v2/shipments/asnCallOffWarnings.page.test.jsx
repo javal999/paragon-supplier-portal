@@ -187,7 +187,14 @@ describe('planner — "Mismatch" with the current figures, and "not in declared 
         callOffId: 'co-0006',
         shipDate: needDate(),
         lines: [
-          { materialCode: MAT, shippedQty: 11000, batchNumber: 'LOT-TYPED', batchSource: 'typed' }
+          {
+            materialCode: MAT,
+            shippedQty: 11000,
+            batchNumber: 'LOT-TYPED',
+            batchSource: 'typed',
+            // BL-462b — another batch than the batch data's LOT-9: a reason.
+            batchChangeReason: 'Typed from the delivery note'
+          }
         ]
       }
     });

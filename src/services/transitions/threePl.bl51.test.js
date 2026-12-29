@@ -367,7 +367,7 @@ describe('BL-51 · the ASN names its 3PL through the ASN verbs', () => {
         ).lineItems.map((l) => ({
           materialCode: l.materialCode,
           shippedQty: l.shippedQty,
-          batchNumber: 'B-1'
+          batchNumber: 'LOT-13'
         }))
       }
     });

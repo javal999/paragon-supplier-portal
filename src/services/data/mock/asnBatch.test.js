@@ -62,10 +62,13 @@ const declare = () =>
 
 /**
  * BL-463b — save batch data for a call-off delivery (one batch per line)
- * through the new verb, when the delivery has none open yet.
+ * through the new verb, when the delivery has none open yet. BL-462b — the
+ * batch data carries the batch the test's own ASN line names (the ASN is filled
+ * from the batch data, so a different batch would be a changed batch).
  * @param {string} callOffId
+ * @param {{ batchNumber?: string; manufacturingDate?: string; expiryDate?: string }} [batch]
  */
-const ensureBatchFor = async (callOffId) => {
+const ensureBatchFor = async (callOffId, batch = {}) => {
   const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
   if (!c) return;
   if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
@@ -81,8 +84,9 @@ const ensureBatchFor = async (callOffId) => {
       batches: lines.map((line, i) => ({
         poId: line.poId,
         poLineId: line.poLineId,
-        batchNumber: `LOT-SEED-${i + 1}`,
-        manufacturingDate: '2026-08-01',
+        batchNumber: batch.batchNumber ?? `LOT-SEED-${i + 1}`,
+        manufacturingDate: batch.manufacturingDate ?? '2026-08-01',
+        ...(batch.expiryDate ? { expiryDate: batch.expiryDate } : {}),
         quantity: line.quantity
       }))
     }
@@ -96,7 +100,12 @@ const createAsn = async (payload) => {
     typeof payload.callOffId === 'string' && payload.callOffId !== ''
       ? payload.callOffId
       : 'co-0006';
-  await ensureBatchFor(callOffId);
+  const firstLine = Array.isArray(payload.lines)
+    ? /** @type {{ batchNumber?: string; manufacturingDate?: string; expiryDate?: string }[]} */ (
+        payload.lines
+      ).find((l) => l && l.batchNumber)
+    : undefined;
+  await ensureBatchFor(callOffId, firstLine ?? {});
   return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
@@ -131,7 +140,19 @@ const batchesNow = () => ({
 /** @param {Partial<LineEntry>} entry */
 const formRead = (entry, overShipReason = '') =>
   readLines(
-    { [MAT]: { qty: '', batch: '', expiry: '', batchSource: 'declared', ...entry } },
+    {
+      [MAT]: [
+        {
+          qty: '',
+          batch: '',
+          manufacturingDate: '',
+          expiry: '',
+          batchSource: 'declared',
+          changeReason: '',
+          ...entry
+        }
+      ]
+    },
     openLinesFor(po(), asnStore.all()),
     { po: po(), asns: asnStore.all(), eta: SUBMIT.eta, overShipReason, batches: batchesNow() }
   );
@@ -157,7 +178,7 @@ describe('the submit hook reads each line through asnLineRefusal (AR-11)', () =>
     expect(/** @type {import('../types').ASN} */ (asnStore.get(draft)).status).toBe('Draft');
 
     const ok = await submitAsn(draft, {
-      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'B-1' }]
+      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'LOT-SEED-1' }]
     });
     expect(ok.status).toBe('done');
   });
@@ -168,13 +189,23 @@ describe('the submit hook reads each line through asnLineRefusal (AR-11)', () =>
     );
     const bad = await submitAsn(draft, {
       lines: [
-        { materialCode: MAT, shippedQty: 1_000, batchNumber: 'B-1', expiryDate: '2027-02-30' }
+        {
+          materialCode: MAT,
+          shippedQty: 1_000,
+          batchNumber: 'LOT-SEED-1',
+          expiryDate: '2027-02-30'
+        }
       ]
     });
     expect(bad.reason).toMatch(/asn_lines_within_open:line 1: expiry/);
     const good = await submitAsn(draft, {
       lines: [
-        { materialCode: MAT, shippedQty: 1_000, batchNumber: 'B-1', expiryDate: '2027-02-28' }
+        {
+          materialCode: MAT,
+          shippedQty: 1_000,
+          batchNumber: 'LOT-SEED-1',
+          expiryDate: '2027-02-28'
+        }
       ]
     });
     expect(good.status).toBe('done');
@@ -306,7 +337,9 @@ describe('batch from declared stock (MR-6 BR-01 to BR-04)', () => {
                 materialCode: MAT,
                 shippedQty: 10,
                 batchNumber: 'NOT-DECLARED',
-                batchSource: 'declared'
+                batchSource: 'declared',
+                // BL-462b — another batch than the batch data's PET-B: a reason.
+                batchChangeReason: 'The sampled batch is not in the stock record'
               }
             ]
           })
@@ -385,7 +418,7 @@ describe('GR-1 / BL-71 — the wizard seeds the reopened quantity', () => {
     });
 
     const selection = poSelection(po(), asnStore.all(), goodsReceiptStore.all());
-    expect(selection.lines?.[MAT]?.qty).toBe('4000');
+    expect(selection.lines?.[MAT]?.[0]?.qty).toBe('4000');
 
     const read = readWizard({
       form: /** @type {any} */ ({ ...selection, poId: po().id }),

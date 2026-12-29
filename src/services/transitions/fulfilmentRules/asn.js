@@ -217,6 +217,8 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  * @property {number} shippedQty
  * @property {string} [batchNumber]
  * @property {string} [expiryDate]
+ * @property {string} [manufacturingDate] -  BL-462b — the batch's manufacturing date, filled from the call-off's batch data.
+ * @property {string} [batchChangeReason] -  BL-462b — why the supplier changed the batch from the call-off's batch data.
  * @property {AsnBatchSource} [batchSource] -  MR-6 BR-04 — picked from declared stock, or typed.
  */
 
@@ -232,6 +234,7 @@ export function openQtyForLine(po, line, asns, excludeAsn, receipts = []) {
  * @property {number} shippedQty
  * @property {string} [lotNumber]
  * @property {string} [expiryDate]
+ * @property {string} [manufacturingDate]
  * @property {string} [eta]
  */
 
@@ -321,7 +324,7 @@ export function openValueForLine(po, line, asns, excludeAsn) {
 
 /**
  * A stored ASN line as the rule reads it, carrying the ASN's ETA.
- * @param {Pick<AsnLineItem, 'materialCode' | 'shippedQty' | 'lotNumber' | 'expiryDate'>} line
+ * @param {Pick<AsnLineItem, 'materialCode' | 'shippedQty' | 'lotNumber' | 'expiryDate' | 'manufacturingDate'>} line
  * @param {string | undefined} eta
  * @returns {AsnLineCheck}
  */
@@ -330,8 +333,20 @@ export const asnLineCheckOf = (line, eta) => ({
   shippedQty: line.shippedQty,
   lotNumber: line.lotNumber,
   ...(line.expiryDate !== undefined ? { expiryDate: line.expiryDate } : {}),
+  ...(line.manufacturingDate !== undefined ? { manufacturingDate: line.manufacturingDate } : {}),
   ...(eta !== undefined ? { eta } : {})
 });
+
+/**
+ * BL-462b — what one ASN ships of a material over all its lines (one per batch).
+ * @param {readonly Pick<AsnLineCheck, 'materialCode' | 'shippedQty'>[]} lines
+ * @param {string} materialCode
+ * @returns {number}
+ */
+export const asnMaterialQty = (lines, materialCode) =>
+  lines
+    .filter((l) => l.materialCode === materialCode)
+    .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
 
 /**
  * Why one ASN line would be refused, or null. `requireBatch` is off at draft
@@ -349,10 +364,15 @@ export const asnLineCheckOf = (line, eta) => ({
  *   A value-limit line is bounded by that call-off's released quantity and by
  *   the value the line has left; the open-quantity check is not asked of it,
  *   because its open quantity is 0 by definition.
+ * `materialQty`:  BL-462b — what the ASN ships of this material over all its
+ *   batches. The open quantity, the call-off and the value limit bound that
+ *   total, so 2 batches that each fit cannot ship more together. It is not read
+ *   for a material on 2 open PO lines, where one line's open quantity does not
+ *   bound the total.
  * @param {Partial<AsnLineCheck> | null | undefined} line
  * @param {Pick<PurchaseOrder, 'poNumber' | 'lineItems'>} po
  * @param {readonly ASN[]} asns
- * @param {{ excludeAsn?: string; overShipReason?: unknown; requireBatch: boolean; waiveShelfLife?: boolean; receipts?: readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]; callOff?: Pick<CallOff, 'materialCode' | 'quantity'>; }} opts
+ * @param {{ materialQty?: number; excludeAsn?: string; overShipReason?: unknown; requireBatch: boolean; waiveShelfLife?: boolean; receipts?: readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]; callOff?: Pick<CallOff, 'materialCode' | 'quantity'>; }} opts
  * @returns {AsnLineRefusal | null}
  */
 export function asnLineRefusal(line, po, asns, opts) {
@@ -375,6 +395,10 @@ export function asnLineRefusal(line, po, asns, opts) {
   // so an over-ship reason cannot waive it.
   if (isLineClosed(item)) return 'lineClosed';
   if (!isLineOpen(item)) return 'lineRejected';
+  const total =
+    opts.materialQty !== undefined && candidates.filter(isLineOpen).length === 1
+      ? Math.max(q, opts.materialQty)
+      : q;
   // BL-140 — a value-limit line carries no quantity, so the open-quantity check
   // would refuse every shipment (its open is 0) and would never bound one
   // either. It is raised against the released call-off instead: the quantity
@@ -384,19 +408,19 @@ export function asnLineRefusal(line, po, asns, opts) {
   if (item.valueLimit !== undefined) {
     if (valueLimitLocked(item, opts.callOff?.materialCode)) return 'valueLimitNoCallOff';
     const released = opts.callOff?.quantity;
-    if (typeof released === 'number' && Number.isFinite(released) && q > released) {
+    if (typeof released === 'number' && Number.isFinite(released) && total > released) {
       return 'overCallOff';
     }
     if (
       typeof item.unitPrice === 'number' &&
       Number.isFinite(item.unitPrice) &&
       item.unitPrice > 0 &&
-      q * item.unitPrice > openValueForLine(po, item, asns, opts.excludeAsn)
+      total * item.unitPrice > openValueForLine(po, item, asns, opts.excludeAsn)
     ) {
       return 'overValueLimit';
     }
   } else if (
-    q > openQtyForLine(po, item, asns, opts.excludeAsn, opts.receipts) &&
+    total > openQtyForLine(po, item, asns, opts.excludeAsn, opts.receipts) &&
     !isNonBlank(opts.overShipReason)
   ) {
     return 'overOpen';

@@ -88,7 +88,14 @@ const createAsn = (callOffId) =>
     payload: {
       poReference: callOffId ? PO : SINGLE_PO,
       ...(callOffId ? { callOffId } : {}),
-      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'B-476' }]
+      // BL-462b — on co-0006 the ASN keeps the batch data's lot (LOT-476-B).
+      lines: [
+        {
+          materialCode: MAT,
+          shippedQty: 1_000,
+          batchNumber: callOffId ? 'LOT-476-B' : 'B-476'
+        }
+      ]
     }
   });
 
@@ -191,7 +198,7 @@ describe('BL-476 · AC-6 — "Cancelled ASNs" on My tasks', () => {
             eta: expectedArrival,
             shipDate: shippedDate,
             externalId: 'SJ-CALL-OFF-476',
-            lines: [{ materialCode: MAT, shippedQty: quantity, batchNumber: 'LOT-476' }]
+            lines: [{ materialCode: MAT, shippedQty: quantity, batchNumber: 'LOT-476-B' }]
           }
         })
       ).status

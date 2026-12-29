@@ -332,7 +332,9 @@ describe('shipping notice (REQ-E07-05)', () => {
           (l) => ({
             materialCode: l.materialCode,
             shippedQty: l.shippedQty,
-            batchNumber: 'BATCH-1'
+            // BL-462b — the ASN keeps the batch data's lot (LOT-36); another lot
+            // would be a changed batch and need a reason.
+            batchNumber: 'LOT-36'
           })
         )
       }

@@ -192,23 +192,34 @@ const SubmitAsnPanel = ({
           </div>
           <div>
             <div className={labelClass}>{t('fc.asn.lines.title')}</div>
+            {/* BL-462b — the call-off's batch data changed under this draft: the
+                lines were filled from the latest batch data, and the drawer says so. */}
+            {submitForm.batchDataNotice && (
+              <p
+                role="status"
+                data-testid="asn-submit-batch-data-notice"
+                className="mb-2 bg-warning-soft border-l-2 border-warning rounded px-3 py-2 text-xs text-warning-hover"
+              >
+                {t('fc.asn.batch.dataRefreshed')}
+              </p>
+            )}
             <AsnLinesEditor
               open={submitLinesFor(submitTarget)}
               entries={submitForm.lines}
               read={submitRead ?? readSubmitLines(submitTarget)}
               batches={declaredBatches}
-              onChange={(code, patch) =>
-                setSubmitForm((f) => ({
-                  ...f,
-                  lines: {
-                    ...f.lines,
-                    [code]: { ...(f.lines[code] ?? EMPTY_LINE), ...patch }
-                  }
-                }))
+              onChange={(code, patch, index = 0) =>
+                setSubmitForm((f) => {
+                  const list = f.lines[code] ?? [EMPTY_LINE];
+                  const nextList = list.length === 0 ? [EMPTY_LINE] : [...list];
+                  nextList[index] = { ...(nextList[index] ?? EMPTY_LINE), ...patch };
+                  return { ...f, lines: { ...f.lines, [code]: nextList } };
+                })
               }
               overShipReason={submitForm.overShipReason}
               onReasonChange={(v) => setSubmitForm((f) => ({ ...f, overShipReason: v }))}
               callOff={submitCallOff}
+              showMfgDate={!!submitTarget.callOffId}
             />
             <p className="mt-2 text-xs text-text-tertiary">{t('fc.asn.submit.required')}</p>
           </div>

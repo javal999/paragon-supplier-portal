@@ -7,6 +7,7 @@ import { fmtDate } from '../utils';
 import { formatDateTime } from '@lib/format';
 import { qty } from '../../callOffs/callOffDisplay';
 import { useReasonLabel } from '../../admin/reasonCodeDisplay';
+import { batchLabelText } from '../../shipments/batchChangeText';
 
 /**
  * The expanded ASN's shipment-details card: origin, warehouse, cartons,
@@ -95,6 +96,28 @@ const AsnDetailFacts = ({ asn }) => {
               data-testid={`asn-recorded-warnings-${asn.asnNumber}`}
             >
               {asn.callOffWarnings.map((w) => callOffWarningText(t, w)).join(' · ')}
+            </dd>
+          </>
+        ) : null}
+        {/* BL-462b (CLO-4 BR-04) — every batch the supplier changed against the
+            call-off's batch data: the old batch, the new batch and the reason.
+            Visible to this supplier and to PTI only (the ASN is scoped). */}
+        {asn.batchChanges && asn.batchChanges.length > 0 ? (
+          <>
+            <dt className="text-text-tertiary">{t('fc.asn.batchChanges.title')}</dt>
+            <dd className="text-text-primary" data-testid={`asn-batch-changes-${asn.asnNumber}`}>
+              {asn.batchChanges.map((c) => (
+                <div
+                  key={`${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
+                >
+                  {t('fc.asn.batchChanges.entry', {
+                    material: c.materialCode,
+                    old: c.oldBatch ? batchLabelText(t, c.oldBatch) : t('fc.asn.batch.noStored'),
+                    next: batchLabelText(t, c.newBatch),
+                    reason: c.reason
+                  })}
+                </div>
+              ))}
             </dd>
           </>
         ) : null}

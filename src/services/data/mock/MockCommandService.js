@@ -10,7 +10,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { POStatus } from '../types';
-/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffBatch, CallOffConfirmationKind, CallOffStatus, CallOffType, CallOffLine, CallOffDelivery } from '../types' */
+/** @import { PurchaseOrder, PoLineResponse, PoLineRejection, PoRejectionCause, ICommandService, QueryScope, CommandInput, CommandResult, CommandStatus, ASN, AsnBatchChange, AsnLineItem, AsnShelfLifeEvent, AsnStatus, Invoice, InvoiceLine, InvoiceStatus, PurchaseRequisition, PRStatus, PRPriority, PrSource, CertType, CertificateDeclaration, SupplierDocumentCategory, SupplierDocumentStatus, SupplierApplicationStatus, SupplierApplicationDeclaration, CallOff, CallOffBatch, CallOffConfirmationKind, CallOffStatus, CallOffType, CallOffLine, CallOffDelivery } from '../types' */
 /** @import { GoodsReceipt, GRStatus, Disposition, InspectionResult, ReceiptDiscrepancyStatus } from '@data/mockGoodsReceipts' */
 import { receiptDiscrepancyStore } from './stores/receiptDiscrepancyStore';
 import { inboundAcknowledgmentStore } from './stores/inboundAcknowledgmentStore';
@@ -66,6 +66,7 @@ import {
   INVOICEABLE_PO_STATES,
   asnLineCheckOf,
   asnLineRefusal,
+  asnMaterialQty,
   asnCancelRefusal,
   asnSequenceRead,
   asnSequenceRefusalText,
@@ -95,6 +96,12 @@ import {
   batchRefusalMessage,
   batchesBackFrom,
   batchesShippedOn,
+  asnBatchChanges,
+  batchChangeRefusalMessage,
+  batchReasonsOnLines,
+  inheritBatchDates,
+  storedBatchRefs,
+  openBatches,
   deliveryAsnRefusal,
   deliveryBatches,
   shortfallDecisionFor,
@@ -693,46 +700,149 @@ const batchSourceOf = (supplierId, materialCode, lot, claimed) => {
 };
 
 /**
- * Merge entered lines onto an ASN's stored lines by material. A material the
- * draft does not carry yet is added from its PO line. Stored lines the payload
- * does not mention are kept as they are.
+ * Merge entered lines onto an ASN's stored lines. A material can carry several
+ * lines, one per batch (BL-462b: e.g. 1,200 and 800 of one delivery line). An
+ * entered line pairs with the stored line of the same material and batch
+ * number first, then a stored line of that material with no batch yet (the
+ * placeholder an older draft opened), then the next unused stored line of that
+ * material in stored order — a changed batch replaces the line it was built
+ * from. A material the payload mentions carries in the payload the lines it
+ * keeps; stored lines of a material the payload does not mention are kept as
+ * they are. `manufacturingDate` (BL-462b) is stored on the line when given.
  * @param {readonly AsnLineItem[]} stored
  * @param {readonly AsnLineInput[]} entered
  * @param {PurchaseOrder | undefined} po
  * @returns {AsnLineItem[]}
  */
 const mergeAsnLines = (stored, entered, po) => {
-  const out = stored.map((l) => ({ ...l }));
-  for (const e of entered) {
-    const i = out.findIndex((l) => l.materialCode === e.materialCode);
+  const mentioned = new Set(entered.map((e) => e.materialCode));
+  /** @type {Set<number>} */
+  const usedStored = new Set();
+  /** @type {Map<number, number>} */
+  const storedOf = new Map();
+  entered.forEach((e, ei) => {
+    const lot = nonBlank(e.batchNumber) ?? '';
+    let si = -1;
+    if (lot !== '') {
+      si = stored.findIndex(
+        (l, k) =>
+          !usedStored.has(k) && l.materialCode === e.materialCode && l.lotNumber.trim() === lot
+      );
+    }
+    if (si < 0) {
+      si = stored.findIndex(
+        (l, k) =>
+          !usedStored.has(k) && l.materialCode === e.materialCode && l.lotNumber.trim() === ''
+      );
+    }
+    if (si < 0) {
+      si = stored.findIndex((l, k) => !usedStored.has(k) && l.materialCode === e.materialCode);
+    }
+    if (si >= 0) {
+      usedStored.add(si);
+      storedOf.set(ei, si);
+    }
+  });
+  /** @type {Map<number, AsnLineItem>} */
+  const merged = new Map();
+  /** @type {AsnLineItem[]} */
+  const appended = [];
+  entered.forEach((e, ei) => {
+    const si = storedOf.get(ei);
+    const base = si !== undefined ? stored[si] : undefined;
     const poLine = po?.lineItems.find((li) => li.materialCode === e.materialCode);
-    /** @type {AsnLineItem} */
-    const base =
-      i >= 0
-        ? out[i]
-        : {
-            materialCode: e.materialCode,
-            description: poLine?.description ?? e.materialCode,
-            orderedQty: poLine?.quantity ?? 0,
-            shippedQty: 0,
-            lotNumber: '',
-            ...(poLine?.uom ? { uom: poLine.uom } : {})
-          };
     const lot = nonBlank(e.batchNumber);
+    const mfg = nonBlank(e.manufacturingDate);
+    const expiry = nonBlank(e.expiryDate);
+    // A new batch number starts from clean batch fields: the stored line's
+    // expiry, manufacturing date and source belong to the batch it named.
+    /** @type {AsnLineItem} */
+    let cleanBase;
+    if (base === undefined) {
+      cleanBase = {
+        materialCode: e.materialCode,
+        description: poLine?.description ?? e.materialCode,
+        orderedQty: poLine?.quantity ?? 0,
+        shippedQty: 0,
+        lotNumber: '',
+        ...(poLine?.uom ? { uom: poLine.uom } : {})
+      };
+    } else if (lot !== undefined && lot !== base.lotNumber.trim()) {
+      const {
+        expiryDate: _expiryDate,
+        manufacturingDate: _manufacturingDate,
+        batchSource: _batchSource,
+        ...rest
+      } = base;
+      cleanBase = rest;
+    } else {
+      cleanBase = base;
+    }
     /** @type {AsnLineItem} */
     const next = {
-      ...base,
-      shippedQty: typeof e.shippedQty === 'number' ? e.shippedQty : base.shippedQty,
-      lotNumber: lot ?? base.lotNumber,
-      ...(nonBlank(e.expiryDate) ? { expiryDate: nonBlank(e.expiryDate) } : {}),
+      ...cleanBase,
+      shippedQty: typeof e.shippedQty === 'number' ? e.shippedQty : cleanBase.shippedQty,
+      lotNumber: lot ?? cleanBase.lotNumber,
+      ...(mfg ? { manufacturingDate: mfg } : {}),
+      ...(expiry ? { expiryDate: expiry } : {}),
       ...(lot
         ? { batchSource: batchSourceOf(po?.supplierId, e.materialCode, lot, e.batchSource) }
         : {})
     };
-    if (i >= 0) out[i] = next;
-    else out.push(next);
-  }
-  return out;
+    if (si !== undefined) merged.set(si, next);
+    else appended.push(next);
+  });
+  /** @type {AsnLineItem[]} */
+  const out = [];
+  stored.forEach((l, si) => {
+    if (merged.has(si)) out.push(/** @type {AsnLineItem} */ (merged.get(si)));
+    else if (!mentioned.has(l.materialCode)) out.push({ ...l });
+  });
+  return [...out, ...appended];
+};
+
+/**
+ * BL-462b — the open batch data of the call-off delivery an ASN ships: the
+ * source the ASN is filled from, and the old batch of a changed batch.
+ * @param {CallOff | undefined} callOff
+ * @param {string | undefined} deliveryId
+ * @returns {readonly CallOffBatch[]}
+ */
+const deliveryOpenBatches = (callOff, deliveryId) => {
+  if (!callOff) return [];
+  const approved = approvedDeliveriesWithIds(callOff);
+  const named = nonBlank(deliveryId);
+  const entry = named ? approved.find((d) => d.id === named) : approved[0];
+  return entry ? openBatches(callOff, entry.id) : [];
+};
+
+/**
+ * BL-462b — ASN lines with missing batch dates filled from the call-off's
+ * batch data (same material and batch number).
+ * @param {readonly AsnLineItem[]} lines
+ * @param {readonly CallOffBatch[]} stored
+ * @returns {AsnLineItem[]}
+ */
+const withBatchDataDates = (lines, stored) =>
+  stored.length === 0 ? [...lines] : inheritBatchDates(lines, storedBatchRefs(stored));
+
+/**
+ * BL-462b — the batch changes of an ASN's lines against the stored batch data,
+ * as recorded on the ASN (no line index).
+ * @param {readonly AsnLineItem[]} lines
+ * @param {readonly CallOffBatch[]} stored
+ * @param {readonly AsnLineInput[]} entered
+ * @param {readonly AsnBatchChange[]} [recorded]
+ * @returns {AsnBatchChange[]}
+ */
+const batchChangesOf = (lines, stored, entered, recorded = []) => {
+  if (stored.length === 0) return [];
+  const { changes } = asnBatchChanges(
+    batchReasonsOnLines(lines, entered),
+    storedBatchRefs(stored),
+    recorded
+  );
+  return changes.map(({ lineIndex: _lineIndex, ...change }) => change);
 };
 
 /**
@@ -866,26 +976,51 @@ const advanceShipNoticeTarget = {
       recordShipmentStarted(current.asnNumber, current.poReference, shipDate);
     }
     const entered = payloadAsnLines(payload);
+    // BL-462b — the call-off's open batch data is the source the ASN is filled
+    // from: a date the payload leaves blank is taken from its batch, and a
+    // change against it is recorded on the ASN (the old batch always from the
+    // stored batch data, never from the payload).
+    // Only a draft is read against the open batch data: once the ASN is sent, its
+    // batches have left the call-off, and what is open belongs to the rest.
+    const readsBatchData = current?.status === 'Draft' && toState !== 'Cancelled';
+    const linkedCallOff = current?.callOffId ? callOffStore.get(current.callOffId) : undefined;
+    const storedBatches = readsBatchData
+      ? deliveryOpenBatches(linkedCallOff, asnDeliveryId(current))
+      : [];
+    const poForMerge = current ? findPoByNumber(current.poReference) : undefined;
+    const mergedLines = current
+      ? withBatchDataDates(
+          mergeAsnLines(current.lineItems, entered ?? [], poForMerge),
+          storedBatches
+        )
+      : [];
     // MR-6 BR-09 — appended, never edited (MAT-R3).
     const event = current
       ? shelfLifeEventFor(
           transitionId,
           current,
-          entered
-            ? mergeAsnLines(current.lineItems, entered, findPoByNumber(current.poReference))
-            : current.lineItems,
+          mergedLines,
           typeof payload.eta === 'string' && payload.eta ? payload.eta : current.eta,
           payload,
           scope
         )
       : null;
+    const batchChanges = readsBatchData
+      ? batchChangesOf(mergedLines, storedBatches, entered ?? [], current.batchChanges ?? [])
+      : (current?.batchChanges ?? []);
     // BL-51 — a submission that names the 3PL replaces it; one that sends an
     // empty value (the carrier typed by name instead) clears it; one that says
     // nothing keeps the draft's.
     const threePlId = threePlFromPayload(payload, current?.threePlId);
     asnStore.update(
       id,
-      ({ threePlId: _stored, callOffFinal: storedFinal, sequence: _storedSeq, ...a }) => ({
+      ({
+        threePlId: _stored,
+        callOffFinal: storedFinal,
+        sequence: _storedSeq,
+        batchChanges: _storedChanges,
+        ...a
+      }) => ({
         ...a,
         ...(threePlId ? { threePlId } : {}),
         ...(assignedSequence !== undefined ? { sequence: assignedSequence } : {}),
@@ -918,9 +1053,8 @@ const advanceShipNoticeTarget = {
           ? { overShipReason: nonBlank(payload.overShipReason) }
           : {}),
         ...callOffFinalFrom(payload, storedFinal),
-        lineItems: entered
-          ? mergeAsnLines(a.lineItems, entered, findPoByNumber(a.poReference))
-          : a.lineItems,
+        lineItems: mergedLines,
+        ...(batchChanges.length > 0 ? { batchChanges } : {}),
         ...(event ? { shelfLifeException: [...(a.shelfLifeException ?? []), event] } : {})
       })
     );
@@ -974,7 +1108,7 @@ const advanceShipNoticeTarget = {
     // missing quantity of any kept-open receipt — GR-1 / BL-71), never the
     // full ordered quantity: a second, partial ASN must not double-count.
     /** @type {AsnLineItem[]} */
-    const lineItems = !po
+    const rawLineItems = !po
       ? []
       : entered
         ? mergeAsnLines([], entered, po)
@@ -995,6 +1129,12 @@ const advanceShipNoticeTarget = {
               uom: li.uom
             }))
             .filter((l) => l.shippedQty > 0);
+    // BL-462b — the call-off's open batch data of the delivery: its dates fill
+    // a line that leaves them blank, and a batch changed against it is recorded
+    // with the reason the entered line gave.
+    const storedBatches = callOff ? deliveryOpenBatches(callOff, nonBlank(payload.deliveryId)) : [];
+    const lineItems = withBatchDataDates(rawLineItems, storedBatches);
+    const batchChanges = batchChangesOf(lineItems, storedBatches, entered ?? []);
     /** @type {ASN} */
     const asn = {
       asnNumber,
@@ -1017,6 +1157,7 @@ const advanceShipNoticeTarget = {
         temperatureRequirement: 'Ambient'
       },
       lineItems,
+      ...(batchChanges.length > 0 ? { batchChanges } : {}),
       ...(nonBlank(payload.shipDate) ? { shipDate: nonBlank(payload.shipDate) } : {}),
       ...(nonBlank(payload.packingListFile)
         ? { packingListFile: nonBlank(payload.packingListFile) }
@@ -1187,17 +1328,21 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
     return { ok: false, reason: 'an ASN needs at least one line' };
   }
   // AR-11 — the full line (batch, expiry) with the ETA the ASN will carry.
+  // BL-462b — a material with several batches is several lines; a date the
+  // payload leaves blank comes from the call-off's batch data.
   const eta = nonBlank(payload.eta) ?? asn?.eta;
+  const storedBatches = deliveryOpenBatches(
+    callOff,
+    nonBlank(payload.deliveryId) ?? (asn ? asnDeliveryId(asn) : undefined)
+  );
+  /** @type {AsnLineItem[]} */
+  const mergedLines = asn
+    ? withBatchDataDates(mergeAsnLines(asn.lineItems, entered ?? [], po), storedBatches)
+    : entered
+      ? withBatchDataDates(mergeAsnLines([], entered, po), storedBatches)
+      : [];
   /** @type {AsnLineCheck[]} */
-  const lines = asn
-    ? mergeAsnLines(asn.lineItems, entered ?? [], po).map((l) => asnLineCheckOf(l, eta))
-    : /** @type {NonNullable<typeof entered>} */ (entered).map((e) => ({
-        materialCode: e?.materialCode,
-        shippedQty: e?.shippedQty,
-        ...(e?.batchNumber !== undefined ? { lotNumber: e.batchNumber } : {}),
-        ...(e?.expiryDate !== undefined ? { expiryDate: e.expiryDate } : {}),
-        ...(eta !== undefined ? { eta } : {})
-      }));
+  const lines = mergedLines.map((l) => asnLineCheckOf(l, eta));
   const seen = /** @type {Set<string>} */ (new Set());
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -1212,7 +1357,9 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       // GR-1 / BL-71 — a kept-open receipt's missing quantity is open again.
       receipts: goodsReceiptStore.all(),
       // BL-140 — a value-limit line is bounded by this call-off (CR-04).
-      callOff
+      callOff,
+      // BL-462b — several batches of one material ship together against its bound.
+      materialQty: asnMaterialQty(lines, line.materialCode)
     });
     if (refusal === 'lineRejected' || refusal === 'lineClosed') {
       const candidates = po.lineItems.filter((li) => li.materialCode === line.materialCode);
@@ -1254,9 +1401,47 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       };
     }
     if (refusal) return { ok: false, reason: `line ${i + 1}: ${refusal}` };
-    if (seen.has(line.materialCode))
-      return { ok: false, reason: `line ${i + 1}: material given twice` };
-    seen.add(line.materialCode);
+    // BL-462b — several lines of one material are allowed when each names its
+    // own batch; the same material and batch twice is refused.
+    const batchKey = `${line.materialCode}\u0000${(line.lotNumber ?? '').trim()}`;
+    if (seen.has(batchKey))
+      return { ok: false, reason: `line ${i + 1}: batch given twice (${line.materialCode})` };
+    seen.add(batchKey);
+  }
+  return { ok: true };
+});
+
+// BL-462b (CLO-4 BR-04) — the ASN is filled from the call-off's batch data; a
+// batch the supplier changes against it needs a reason (`asnBatchChanges`, the
+// one rule the ASN form calls too). The old batch is read from the call-off's
+// stored open batches, never from the payload. A PO-level ASN names no
+// call-off and is unaffected (AC-6).
+bindPolicyHook(POLICY_HOOKS.ASN_BATCH_CHANGE_REASON, ({ entityId, payload }) => {
+  const asn = entityId ? asnStore.get(entityId) : undefined;
+  if (entityId && !asn) return { ok: true };
+  const po = findPoByNumber(asn ? asn.poReference : String(payload.poReference ?? ''));
+  if (!po) return { ok: true };
+  const callOffId = nonBlank(payload.callOffId) ?? asn?.callOffId;
+  const callOff = callOffId ? callOffStore.get(callOffId) : undefined;
+  if (!callOff) return { ok: true };
+  const stored = deliveryOpenBatches(
+    callOff,
+    nonBlank(payload.deliveryId) ?? (asn ? asnDeliveryId(asn) : undefined)
+  );
+  if (stored.length === 0) return { ok: true };
+  const enteredRaw = payloadAsnLines(payload);
+  if (!asn && enteredRaw === null) return { ok: true };
+  const entered = enteredRaw ?? [];
+  const lines = asn
+    ? withBatchDataDates(mergeAsnLines(asn.lineItems, entered, po), stored)
+    : withBatchDataDates(mergeAsnLines([], entered, po), stored);
+  const { missingReason } = asnBatchChanges(
+    batchReasonsOnLines(lines, entered),
+    storedBatchRefs(stored),
+    asn?.batchChanges ?? []
+  );
+  if (missingReason.length > 0) {
+    return { ok: false, reason: batchChangeRefusalMessage(missingReason[0]) };
   }
   return { ok: true };
 });
@@ -1271,10 +1456,14 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
  * @param {boolean} waive
  */
 const asnSubmissionRead = (asn, payload, waive) => {
-  const lines = mergeAsnLines(
-    asn.lineItems,
-    payloadAsnLines(payload) ?? [],
-    findPoByNumber(asn.poReference)
+  // BL-140 — the released call-off the record names, so the form and the verbs
+  // read the value-limit line's bound the same way (AR-11).
+  const callOff = asn.callOffId ? callOffStore.get(asn.callOffId) : undefined;
+  // BL-462b — a date the submission leaves blank is the batch data's date.
+  const storedBatches = deliveryOpenBatches(callOff, asnDeliveryId(asn));
+  const lines = withBatchDataDates(
+    mergeAsnLines(asn.lineItems, payloadAsnLines(payload) ?? [], findPoByNumber(asn.poReference)),
+    storedBatches
   );
   const eta = nonBlank(payload.eta) ?? asn.eta;
   const incomplete = asnSubmitRefusal({
@@ -1283,11 +1472,9 @@ const asnSubmissionRead = (asn, payload, waive) => {
     eta
   });
   const po = findPoByNumber(asn.poReference) ?? { poNumber: asn.poReference, lineItems: [] };
-  // BL-140 — the released call-off the record names, so the form and the verbs
-  // read the value-limit line's bound the same way (AR-11).
-  const callOff = asn.callOffId ? callOffStore.get(asn.callOffId) : undefined;
   /** @type {(AsnLineRefusal | null)[]} */
   const refusals = lines.map((l) => {
+    const materialQty = asnMaterialQty(lines, l.materialCode);
     const check = asnLineCheckOf(l, eta);
     return asnLineRefusal(check, po, asnStore.all(), {
       excludeAsn: asn.asnNumber,
@@ -1296,7 +1483,8 @@ const asnSubmissionRead = (asn, payload, waive) => {
       waiveShelfLife: waive && shelfLifeWaivedFor(asn, check),
       // GR-1 / BL-71 — a kept-open receipt's missing quantity is open again.
       receipts: goodsReceiptStore.all(),
-      callOff
+      callOff,
+      materialQty
     });
   });
   return { lines, eta, incomplete, refusals };

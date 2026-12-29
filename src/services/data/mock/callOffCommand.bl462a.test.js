@@ -98,10 +98,11 @@ const ensureBatch = async (callOffId, deliveryId, qty) => {
   const entry = approvedDeliveriesWithIds(c).find((d) => d.id === deliveryId);
   if (!entry) return;
   const lines = deliveryLinesOf(c, entry);
-  const batches = lines.map((line, i) => ({
+  const batches = lines.map((line) => ({
     poId: line.poId,
     poLineId: line.poLineId,
-    batchNumber: `LOT-462A-${deliveryId}-${i + 1}`,
+    // BL-462b — the lot the ASN lines submit below (LOT-462A-1 on every delivery).
+    batchNumber: 'LOT-462A-1',
     manufacturingDate: '2026-08-01',
     quantity: lines.length === 1 ? qty : line.quantity
   }));

@@ -29,7 +29,7 @@ const quantityFieldWith = (typed) => {
   const open = openLinesFor(po, []);
   const code = open[0].materialCode;
   const seeded = seedLines(open);
-  const entries = { ...seeded, [code]: { ...seeded[code], qty: typed } };
+  const entries = { ...seeded, [code]: [{ ...seeded[code][0], qty: typed }] };
   renderWithProviders(
     <AsnLinesEditor
       open={open}

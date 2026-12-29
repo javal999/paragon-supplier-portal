@@ -507,7 +507,9 @@ export class DataError extends Error {
  * `deliveryId`:  The delivery the batch belongs to (`d1`, `d2`, …).
  * `poId` / `poLineId`:  The delivery line the batch is for; two lines of a
  *   delivery can carry the same material, so the pair is the line key.
- * `manufacturingDate`:  `YYYY-MM-DD`, not after the hub's today.
+ * `manufacturingDate`:  `YYYY-MM-DD`, not after the hub's today. Batch data
+ *   always has it; it is absent only for a batch changed on the ASN (BL-462b)
+ *   whose manufacturing date the supplier did not give.
  * `expiryDate`:  `YYYY-MM-DD`; required for a shelf-life material.
  * `source`:  `declared` — the batch number is in the supplier's latest
  *   declared stock for the material; `typed` — not in declared stock.
@@ -521,7 +523,7 @@ export class DataError extends Error {
  *   readonly poLineId: string;
  *   readonly materialCode: string;
  *   readonly batchNumber: string;
- *   readonly manufacturingDate: string;
+ *   readonly manufacturingDate?: string;
  *   readonly expiryDate?: string;
  *   readonly quantity: number;
  *   readonly source: 'declared' | 'typed';
@@ -2220,8 +2222,15 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `lotNumber`:  The batch number (REQ-E07-04 BR-04). Kept under its original field name.
  * `uom`:  Unit of the shipped quantity, from the PO line.
  * `expiryDate`:  Optional expiry date of the batch (`YYYY-MM-DD`).
+ * `manufacturingDate`:  BL-462b (CLO-4, task 13B) — optional manufacturing date of
+ *   the batch (`YYYY-MM-DD`), filled from the call-off's batch data. Absent on a
+ *   line that carries no batch data (a PO-level ASN) and on lines stored before
+ *   the rule existed.
  * `mrpController`:  Material C4 — the line material's MRP controller, projected at read (never stored).
  * `batchSource`: MR-6 BR-04 — `declared` when the batch was picked from the supplier's declared stock, `typed` when it was typed ("not in declared stock", shown to PTI). Absent on a line with no batch yet, and on lines stored before the rule existed.
+ * BL-462b — a material with several batches (e.g. 1,200 and 800 of one
+ * delivery line) is carried as SEVERAL lines of that material, one per batch,
+ * each with its own shipped quantity, batch, manufacturing date and expiry.
  *
  * @typedef {{
  *   materialCode: string;
@@ -2231,9 +2240,34 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   lotNumber: string;
  *   uom?: string;
  *   expiryDate?: string;
+ *   manufacturingDate?: string;
  *   readonly mrpController?: MrpControllerRef;
  *   batchSource?: 'declared' | 'typed';
  * }} AsnLineItem
+ */
+
+/**
+ * BL-462b (CLO-4 BR-04, task 13B) — one batch as the batch data and the ASN
+ * line record it: the batch number and the dates that belong to it.
+ * @typedef {{
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate?: string;
+ *   readonly expiryDate?: string;
+ * }} AsnBatchSnapshot
+ */
+
+/**
+ * BL-462b (CLO-4 BR-04, task 13B) — a batch the supplier changed on the ASN,
+ * with the reason. `oldBatch` is the batch of the call-off's stored batch data
+ * (null when the ASN adds a batch the batch data did not have); `newBatch` is
+ * what the ASN carries. The old batch is always read from the stored batch
+ * data, never from the payload.
+ * @typedef {{
+ *   readonly materialCode: string;
+ *   readonly oldBatch: AsnBatchSnapshot | null;
+ *   readonly newBatch: AsnBatchSnapshot;
+ *   readonly reason: string;
+ * }} AsnBatchChange
  */
 
 /**
@@ -2303,6 +2337,10 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   list, set when the supplier cancels the ASN, and its note, if one was given.
  * @property {string} [cancelNote] BL-476 — the note stored with the cancel reason.
  * @property {string} [cancelledAt] BL-476 — when the supplier cancelled the ASN (hub clock ISO).
+ * @property {readonly AsnBatchChange[]} [batchChanges] BL-462b (CLO-4 BR-04) — the
+ *   batches the supplier changed against the call-off's batch data, each with the
+ *   old batch (from the stored batch data), the new batch and the supplier's
+ *   reason. Absent when no batch changed. Both PTI and the ASN's own supplier read it.
  */
 
 /** MR-6 BR-10 / BR-11 — how an ASN differs from its call-off. */

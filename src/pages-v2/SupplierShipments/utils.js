@@ -3,7 +3,7 @@
 
 /** @import { AsnForCallOffCheck, CallOffView } from '@services/transitions/callOffRules' */
 /** @import { AvailableBatch } from '@services/transitions/fulfilmentRules' */
-/** @import { ASN, CallOff, CallOffWarning, PurchaseOrder } from '@services/data/types' */
+/** @import { ASN, AsnBatchChange, CallOff, CallOffBatch, CallOffWarning, PurchaseOrder } from '@services/data/types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { AsnLinesRead, LineEntry, OpenLine } from '../shipments/asnLines' */
 /** @import { AsnForm } from './const' */
@@ -13,14 +13,24 @@ import {
   approvedDeliveriesWithIds,
   asnCallOffWarnings,
   deliveryAsns,
+  deliveryBatchesByLine,
   deliveryShippedQty,
   isConfirmedAndAccepted,
   shortfallDecisionFor
 } from '@services/transitions/callOffRules';
 import { deliveryMaterialQty, deliveryQuantity } from '@services/transitions/callOffLines';
+import { oneRowPerBatch, openBatches } from '@services/transitions/callOffBatches';
+import { storedBatchRefs } from '@services/transitions/asnBatchChange';
 import { poRoute } from '@services/transitions/poDeliveryRoute';
 import { carrierFor, defaultCarrier } from '../shipments/CarrierPicker';
-import { openLinesFor, readLines, seedLines } from '../shipments/asnLines';
+import {
+  EMPTY_LINE,
+  batchLineEntry,
+  filledBatch,
+  openLinesFor,
+  readLines,
+  seedLines
+} from '../shipments/asnLines';
 import { EMPTY_FORM } from './const';
 
 /**
@@ -94,12 +104,14 @@ export const newAsnForm = () => ({ ...EMPTY_FORM, ...defaultCarrier() });
 /**
  * UCX-P3 (BL-364) / UCX-F8, UCX-F32 — EVERY field the details step still
  * needs, in the order the form shows them, as ONE list: the logistics fields,
- * the Surat Jalan (External ID) and the batch of each line the form carries.
+ * the Surat Jalan (External ID), the batch of each line the form carries, and
+ * BL-462b the reason of each changed batch.
  * (BL-474: the sequence is assigned by the hub at submit, not asked here.)
  * The step rule and the one message read this list, so the screen never blocks
  * **Next** without naming every gap (the two messages this replaces named one
  * group each).
- * `batch:<material>` entries name a line whose batch is blank.
+ * `batch:<material>` entries name a line whose batch is blank;
+ * `batchReason:<material>` entries a changed batch with no reason.
  * @param {Pick<AsnForm, 'carrier' | 'trackingNumber' | 'shipDate' | 'eta' | 'externalId'>} form
  * @param {Pick<AsnLinesRead, 'lines'>} read
  * @returns {readonly string[]}
@@ -109,7 +121,10 @@ export const missingDeliveryFields = (form, read) => [
   ...missingInboundRefs(form),
   ...read.lines
     .filter((l) => Number.isFinite(l.input.shippedQty) && !l.input.batchNumber)
-    .map((l) => `batch:${l.line.materialCode}`)
+    .map((l) => `batch:${l.line.materialCode}`),
+  ...read.lines
+    .filter((l) => l.batchChangeMissing === true)
+    .map((l) => `batchReason:${l.line.materialCode}`)
 ];
 
 /**
@@ -117,6 +132,9 @@ export const missingDeliveryFields = (form, read) => [
  * the values the draft stored (carrier, tracking, dates, Surat Jalan, lines)
  * with the fixture's em-dash placeholders read as empty. A draft carries no
  * sequence (BL-474); the hub assigns it at submit.
+ * BL-462b — a material holds a list of entries (one per stored line/batch),
+ * each with its manufacturing date and the reason recorded for a changed
+ * batch.
  * @param {ASN} asn
  * @param {PurchaseOrder | undefined} po  The draft's PO, when the page can see it.
  * @returns {Partial<AsnForm>}
@@ -124,20 +142,27 @@ export const missingDeliveryFields = (form, read) => [
 export function draftForm(asn, po) {
   /** @param {string} v */
   const real = (v) => (v && v !== '—' ? v : '');
-  /** @type {Record<string, LineEntry>} */
-  const lines = Object.fromEntries(
-    asn.lineItems.map((li) => [
-      li.materialCode,
-      {
-        qty: String(li.shippedQty),
-        batch: real(li.lotNumber),
-        expiry: li.expiryDate ?? '',
-        // MR-6 BR-04 — a stored batch keeps how it was entered; a line stored
-        // before the rule existed, with a batch, reads as typed.
-        batchSource: li.batchSource ?? (real(li.lotNumber) ? 'typed' : 'declared')
-      }
-    ])
-  );
+  /** @type {Record<string, LineEntry[]>} */
+  const lines = {};
+  for (const li of asn.lineItems) {
+    const batch = real(li.lotNumber);
+    const change = (asn.batchChanges ?? []).find(
+      (c) => c.materialCode === li.materialCode && c.newBatch.batchNumber === batch
+    );
+    /** @type {LineEntry} */
+    const entry = {
+      qty: String(li.shippedQty),
+      batch,
+      manufacturingDate: li.manufacturingDate ?? '',
+      expiry: li.expiryDate ?? '',
+      // MR-6 BR-04 — a stored batch keeps how it was entered; a line stored
+      // before the rule existed, with a batch, reads as typed.
+      batchSource: li.batchSource ?? (batch ? 'typed' : 'declared'),
+      changeReason: change?.reason ?? '',
+      ...filledBatch(batch, li.manufacturingDate, li.expiryDate)
+    };
+    lines[li.materialCode] = [...(lines[li.materialCode] ?? []), entry];
+  }
   return {
     ...carrierFor(asn),
     ...(po ? { poId: po.id } : {}),
@@ -179,28 +204,63 @@ export function firstOpenDeliveryId(callOff, asns) {
  * BL-462a — the form patch for picking one delivery of a call-off: its date
  * becomes the arrival and each open line takes what the delivery still has to
  * ship of its material.
+ * BL-462b — with batch data on the delivery the lines are filled from it: one
+ * entry per open batch with its quantity, batch number, manufacturing date and
+ * expiry date. Without batch data the quantity is the delivery's as before.
+ * A blank `deliveryId` is the first delivery (a call-off with one delivery
+ * names none on its ASN).
  * @param {CallOff} callOff
  * @param {string} deliveryId
- * @param {{ lines?: Record<string, LineEntry> }} form
+ * @param {{ lines?: Record<string, readonly LineEntry[]> }} form
  * @param {readonly ASN[]} asns
  * @returns {Partial<AsnForm>}
  */
 export function deliveryPatch(callOff, deliveryId, form, asns) {
-  const seq = Number(String(deliveryId).replace(/^d/, '')) - 1;
+  const did = String(deliveryId ?? '').trim() || 'd1';
+  const seq = Number(did.replace(/^d/, '')) - 1;
   const delivery = approvedDeliveries(callOff)[seq];
   if (!delivery) return { deliveryId };
-  /** @type {Record<string, LineEntry>} */
-  const lines = Object.fromEntries(
-    Object.entries(form.lines ?? {}).map(([code, entry]) => {
-      const sent = deliveryAsns(callOff.id, deliveryId, asns)
-        .filter((a) => a.status !== 'Draft')
-        .flatMap((a) => a.lineItems)
-        .filter((l) => l.materialCode === code)
-        .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
-      const q = deliveryMaterialQty(callOff, delivery, code) - sent;
-      return [code, { ...entry, qty: q > 0 ? String(q) : '' }];
-    })
-  );
+  // BL-462b — a call-off with one delivery keeps the lines the PO seed gave it
+  // when the delivery has no batch data yet; with batch data, or with several
+  // deliveries (BL-462a), the delivery fills them.
+  const single = approvedDeliveries(callOff).length <= 1;
+  /** @type {Map<string, CallOffBatch[]>} */
+  const batchesByMaterial = new Map();
+  const open = (deliveryBatchesByLine(callOff, did) ?? []).flatMap((line) => line.batches);
+  for (const b of oneRowPerBatch(open)) {
+    batchesByMaterial.set(b.materialCode, [...(batchesByMaterial.get(b.materialCode) ?? []), b]);
+  }
+  /** @type {Record<string, LineEntry[]>} */
+  const lines = {};
+  for (const [code, entries] of Object.entries(form.lines ?? {})) {
+    const batches = batchesByMaterial.get(code);
+    if (batches && batches.length > 0) {
+      lines[code] = batches.map(batchLineEntry);
+      continue;
+    }
+    if (single) {
+      lines[code] = entries.length > 0 ? [...entries] : [EMPTY_LINE];
+      continue;
+    }
+    const sent = deliveryAsns(callOff.id, did, asns)
+      .filter((a) => a.status !== 'Draft')
+      .flatMap((a) => a.lineItems)
+      .filter((l) => l.materialCode === code)
+      .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
+    const q = deliveryMaterialQty(callOff, delivery, code) - sent;
+    const base = entries?.[0] ?? {
+      qty: '',
+      batch: '',
+      manufacturingDate: '',
+      expiry: '',
+      batchSource: /** @type {const} */ ('declared'),
+      changeReason: ''
+    };
+    lines[code] = [{ ...base, qty: q > 0 ? String(q) : '' }];
+  }
+  for (const [code, batches] of batchesByMaterial) {
+    if (!lines[code]) lines[code] = batches.map(batchLineEntry);
+  }
   return { deliveryId, eta: delivery.date, lines };
 }
 
@@ -268,6 +328,7 @@ export function submitLinesFor(asn, shippablePos, asns, receipts = []) {
  * @param {readonly Pick<CallOffView, 'callOff' | 'delivery'>[]} args.callOffViewList  The call-off projection.
  * @param {readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]} [args.receipts]  GR-1 / BL-71 — kept-open receipts.
  * @param {string} [args.excludeAsn]  UCX-P3 — the draft the wizard completes.
+ * @param {readonly AsnBatchChange[]} [args.recordedChanges]  BL-462b — the changes already recorded on that draft.
  * @returns {WizardRead}
  */
 export function readWizard({
@@ -277,7 +338,8 @@ export function readWizard({
   declaredBatches,
   callOffViewList,
   receipts = [],
-  excludeAsn
+  excludeAsn,
+  recordedChanges = []
 }) {
   const selectedPO = shippablePos.find((p) => p.id === form.poId);
   // BL-140 — the released call-off the form names. A value-limit line is raised
@@ -286,6 +348,11 @@ export function readWizard({
     ? callOffViewList.find((v) => v.callOff.id === form.callOffId)?.callOff
     : undefined;
   const wizardOpenLines = selectedPO ? openLinesFor(selectedPO, asns, excludeAsn, receipts) : [];
+  // BL-462b — the open batch data of the delivery: the old batch a changed
+  // batch is compared with, through the one rule the command layer calls.
+  const storedBatches = selectedCallOff
+    ? storedBatchRefs(openBatches(selectedCallOff, form.deliveryId || 'd1'))
+    : [];
   // AR-11 — every line through the one line rule the verbs call.
   const wizardRead = readLines(form.lines, wizardOpenLines, {
     po: selectedPO,
@@ -296,7 +363,9 @@ export function readWizard({
     overShipReason: form.overShipReason,
     batches: declaredBatches,
     receipts,
-    callOff: selectedCallOff
+    callOff: selectedCallOff,
+    storedBatches,
+    recordedChanges
   });
   // MR-6 BR-10 / BR-11 — what the confirm step warns about; never a block.
   const wizardWarnings = selectedPO

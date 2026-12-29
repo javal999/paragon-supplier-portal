@@ -146,8 +146,9 @@ const createAsn = (callOffId, deliveryId, qty) =>
  * @param {string} asnNumber
  * @param {number} qty
  * @param {number} n
+ * @param {Record<string, unknown>[]} [lines]  BL-462b — the lines submitted (default: LOT-1).
  */
-const submitAsn = (asnNumber, qty, n) =>
+const submitAsn = (asnNumber, qty, n, lines) =>
   svc.dispatch(sup007, {
     transitionId: 't_asn_submit',
     entity: 'advanceShipNotice',
@@ -158,7 +159,7 @@ const submitAsn = (asnNumber, qty, n) =>
       eta: '2026-09-10',
       shipDate: '2026-08-31',
       externalId: `SJ-463B-${n}`,
-      lines: [{ materialCode: MAT, shippedQty: qty, batchNumber: 'LOT-1' }]
+      lines: lines ?? [{ materialCode: MAT, shippedQty: qty, batchNumber: 'LOT-1' }]
     }
   });
 
@@ -453,7 +454,11 @@ describe('BL-463b — the rest after a short shipment, and a cancelled ASN', () 
     const created = await createAsn(id, 'd1', 1900);
     expect(created.status, created.reason).toBe('done');
     const asnNumber = /** @type {string} */ (created.entityId);
-    const submitted = await submitAsn(asnNumber, 1900, 1);
+    // BL-462b — the ASN names the batches of the delivery's batch data (B-A, B-B).
+    const submitted = await submitAsn(asnNumber, 1900, 1, [
+      { materialCode: MAT, shippedQty: 1200, batchNumber: 'B-A' },
+      { materialCode: MAT, shippedQty: 700, batchNumber: 'B-B' }
+    ]);
     expect(submitted.status, submitted.reason).toBe('done');
     expect(viewOf(id)?.deliveries[0]).toMatchObject({
       state: 'shortfall',
@@ -522,7 +527,11 @@ describe('BL-463b — the rest after a short shipment, and a cancelled ASN', () 
     });
     expect(edited.status, edited.reason).toBe('done');
     const asnNumber = /** @type {string} */ (draft.entityId);
-    const submitted = await submitAsn(asnNumber, 1000, 2);
+    // BL-462b — the draft submits the edited batch data (B-A 600, B-B 400).
+    const submitted = await submitAsn(asnNumber, 1000, 2, [
+      { materialCode: MAT, shippedQty: 600, batchNumber: 'B-A' },
+      { materialCode: MAT, shippedQty: 400, batchNumber: 'B-B' }
+    ]);
     expect(submitted.status, submitted.reason).toBe('done');
     expect(viewOf(id)?.deliveries[0].state).toBe('shipped');
     const locked = await act(id, {

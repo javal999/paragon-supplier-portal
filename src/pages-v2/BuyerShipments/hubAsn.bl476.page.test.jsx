@@ -102,7 +102,7 @@ const markSubmitCancelOnCallOff = async (reason) => {
       eta: expectedArrival,
       shipDate: shippedDate,
       externalId: 'SJ-HUB-476',
-      lines: [{ materialCode: 'PK-PETB-8801', shippedQty: quantity, batchNumber: 'LOT-476' }]
+      lines: [{ materialCode: 'PK-PETB-8801', shippedQty: quantity, batchNumber: 'LOT-476-B' }]
     }
   });
   expect(submitted.status, submitted.reason).toBe('done');

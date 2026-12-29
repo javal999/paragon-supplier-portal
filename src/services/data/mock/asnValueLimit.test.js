@@ -64,10 +64,10 @@ const ensureBatch = async (requestedQty) => {
   const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
   if (!entry) return;
   const lines = deliveryLinesOf(c, entry);
-  const batches = lines.map((line, i) => ({
+  const batches = lines.map((line) => ({
     poId: line.poId,
     poLineId: line.poLineId,
-    batchNumber: `LOT-SEED-${i + 1}`,
+    batchNumber: 'LOT-1',
     manufacturingDate: '2026-08-01',
     expiryDate: '2027-08-31',
     quantity:

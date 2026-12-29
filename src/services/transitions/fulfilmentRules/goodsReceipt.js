@@ -88,10 +88,36 @@ export const RECEIPT_INSPECTED_STATES = [
  */
 export function compareReceipt(gr, asn) {
   const inspected = RECEIPT_INSPECTED_STATES.includes(gr.status);
+  // BL-462b — an ASN can carry several lines of one material (one per batch).
+  // A receipt with several lines of a material (the GR wizard seeds one line
+  // per ASN line) compares each with the ASN line of the same ordinal; a
+  // receipt holding one line of a material compares it with the material's
+  // shipped total.
+  /** @type {Map<string, number>} */
+  const receiptLinesOf = new Map();
+  for (const r of gr.inspectionResults) {
+    receiptLinesOf.set(r.materialCode, (receiptLinesOf.get(r.materialCode) ?? 0) + 1);
+  }
+  /** @type {Map<string, number>} */
+  const seenOf = new Map();
   return gr.inspectionResults.map((r) => {
-    const asnLine = asn?.lineItems.find((l) => l.materialCode === r.materialCode);
+    const asnLines = asn ? asn.lineItems.filter((l) => l.materialCode === r.materialCode) : [];
+    const k = seenOf.get(r.materialCode) ?? 0;
+    seenOf.set(r.materialCode, k + 1);
+    /** @type {number | undefined} */
+    let shippedRaw;
+    if (asnLines.length === 0) {
+      shippedRaw = r.qtyExpected;
+    } else if (asnLines.length === 1 || (receiptLinesOf.get(r.materialCode) ?? 0) === 1) {
+      shippedRaw = asnLines.reduce(
+        (sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0),
+        0
+      );
+    } else {
+      const asnLine = asnLines[Math.min(k, asnLines.length - 1)];
+      shippedRaw = asnLine.shippedQty;
+    }
     // BL-325 — coerce at the boundary so no downstream sum can be NaN.
-    const shippedRaw = asnLine ? asnLine.shippedQty : r.qtyExpected;
     const shipped = Number.isFinite(shippedRaw) ? shippedRaw : 0;
     const received = Number.isFinite(r.qtyReceived) ? r.qtyReceived : 0;
     const difference = received - shipped;
