@@ -109,7 +109,7 @@
 | ID | Item | Waits on |
 |---|---|---|
 | OAG-Q1 | How the hub knows the route of a PO (OAG-1 BR-02 to BR-04) | Owner |
-| OAG-Q2 | SAP sends the PO document type to the hub. The PO interface (MMI002) does not carry it today | IT |
+| OAG-Q2 | SAP sends the PO document type to the hub. The PO interface (MMI002) does not carry it today. **Answered 2026-12-29 (owner):** SAP can send it. IT still adds the field and gives the type codes | IT |
 | OAG-Q3 | SAP receives "delivery completed" for a closed line, and sends deleted PO lines | IT |
 | OAG-Q4 | How a cancelled ASN removes the inbound delivery in SAP | IT |
 | OAG-Q5 | The Reliability page has its own CFOT, by PO line. It needs the new definition or another name | Owner |
