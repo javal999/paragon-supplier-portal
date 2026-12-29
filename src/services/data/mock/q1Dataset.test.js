@@ -55,6 +55,42 @@ describe('Q1 2027 data set in the portal', () => {
     expect(isNew).toEqual(['PK-PIPO-7702']);
   });
 
+  it.each([1, 7, 12])(
+    'week %i: follows the call-off, batch, PO route and max stock rules',
+    async (week) => {
+      const tracks = await open(week);
+      const { callOffStore } = await import('./stores/callOffStore');
+      const { asnStore } = await import('./stores/asnStore');
+      const { purchaseOrderStore } = await import('./stores/purchaseOrderStore');
+      const { ptiMaxStockStore } = await import('./stores/ptiMaxStockStore');
+      const { deliveryShippedQty } = await import('../../transitions/callOffRules');
+      const { poRoute } = await import('../../transitions/poDeliveryRoute');
+
+      for (const po of purchaseOrderStore.all()) expect(poRoute(po, [])).toBe('callOffs');
+      for (const { material: m, callOffs } of tracks) {
+        expect(ptiMaxStockStore.forMaterial(m.code).map((r) => r.quantity)).toEqual([m.maxStock]);
+        for (const c of callOffs.filter((x) => x.releaseWeek <= week)) {
+          const row = /** @type {import('../types').CallOff} */ (
+            callOffStore.get(`co-q1-${c.number}`)
+          );
+          expect(row.lines).toHaveLength(1);
+          expect(row.quantity).toBe(c.quantity);
+          const asns = asnStore.all().filter((a) => a.callOffId === row.id);
+          // Each ASN counts for its own delivery, and its batch data left with it.
+          asns.forEach((a) => {
+            const n = Number(a.deliveryId?.slice(1));
+            const { shipped } = c.parts[n - 1];
+            expect(deliveryShippedQty(row, `d${n}`, asns)).toBe(shipped);
+          });
+          expect((row.batches ?? []).map((b) => [b.asnNumber, b.deliveryId, b.quantity])).toEqual(
+            asns.map((a) => [a.asnNumber, a.deliveryId, a.lineItems[0].shippedQty])
+          );
+        }
+      }
+    },
+    30_000
+  );
+
   it('leaves the normal sample data alone when the link is not open', async () => {
     localStorage.clear();
     vi.resetModules();

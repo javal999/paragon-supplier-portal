@@ -17,6 +17,7 @@ import { q1Rows } from './fixtures/q1/rows';
 import { ltpA, ltpFestive, q1Tracks } from './fixtures/q1/timeline';
 import { consumptionStore } from './stores/consumptionStore';
 import { feedstockConfirmationStore } from './stores/feedstockConfirmationStore';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 
 /** @type {QueryScope} */
 const PLANNER = {
@@ -46,7 +47,7 @@ export async function seedQ1(week = Q1_WEEK, commands = new MockCommandService()
 
   /**
    * @param {string} transitionId
-   * @param {'ltpInput' | 'osipParam'} entity
+   * @param {'ltpInput' | 'osipParam' | 'ptiMaxStock'} entity
    * @param {string} entityId
    * @param {Record<string, unknown>} payload
    */
@@ -70,9 +71,13 @@ export async function seedQ1(week = Q1_WEEK, commands = new MockCommandService()
         weeks: byWeek(ltpA(m, week).map((q, i) => festive[i + 1] ?? q)),
         sourceFile: 'Q1 2027 data set, LTP Festive'
       });
-    await run('t_osipparam_set', 'osipParam', `maxPti|${m.supplierId}|${m.code}`, {
-      osipParamValue: m.maxStock
-    });
+    // BL-482d — one value per material, in force before the first week.
+    if (ptiMaxStockStore.forMaterial(m.code).length === 0)
+      await run('t_ptimaxstock_set', 'ptiMaxStock', m.code, {
+        quantity: m.maxStock,
+        startDate: '2026-12-21',
+        reason: 'Q1 2027 data set, maximum stock'
+      });
   }
   for (const code of [PIPO.oldCode, PIPO.newCode])
     await run('t_osipparam_set', 'osipParam', `pipo|${code}`, { osipParamValue: true });

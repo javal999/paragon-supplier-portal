@@ -16,7 +16,9 @@
 /** @import { Q1CallOff, Q1Part, Q1Po, Q1Track } from './timeline' */
 import { NO_PERSON } from '@context/noPerson';
 import { Q1_WEEK, q1Monday } from '@lib/datasetMode';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
 import { ChannelType, POStatus } from '../../../types';
+import { withShippedBatchData } from '../shippedBatchData';
 import { CLOSED_WEEKS, q1ByPair, q1PlanningGroupId } from './inputs';
 import { ltpA, plusDays, q1Tracks } from './timeline';
 
@@ -44,6 +46,8 @@ const poRow = ({ material: m, callOffs }, po) => {
   return {
     id: po.id,
     poNumber: po.poNumber,
+    // BL-475 — delivered through call-offs, also before its first call-off.
+    documentType: 'mrp',
     sourceOfSupply: 'Outline Agreement (Q1 2027 sample)',
     supplierId: m.supplierId,
     supplierName: m.supplierName,
@@ -76,54 +80,6 @@ const ANSWER = /** @type {const} */ ({
 });
 
 /**
- * @param {Q1Track} track @param {Q1CallOff} c @param {number} asOf
- * @returns {CallOff}
- */
-function callOffRow({ material: m, pos }, c, asOf) {
-  const po = /** @type {Q1Po} */ (pos.find((p) => p.id === c.poId));
-  const released = q1Monday(c.releaseWeek);
-  const answer =
-    c.exception === 'newDate' || c.exception === 'partial' ? ANSWER[c.exception] : null;
-  return {
-    id: `co-q1-${c.number}`,
-    callOffNumber: `CO-2027-${String(c.number).padStart(4, '0')}`,
-    poId: po.id,
-    poNumber: po.poNumber,
-    poLineId: po.lineId,
-    supplierId: m.supplierId,
-    supplierName: m.supplierName,
-    materialCode: m.code,
-    description: m.label,
-    uom: UOM,
-    unitPrice: m.unitPrice,
-    currency: 'IDR',
-    quantity: c.quantity,
-    needDate: c.needDate,
-    type: 'forecast',
-    releasedAt: at(released, 9),
-    ...(c.releaseWeek === asOf
-      ? { status: 'Awaiting Confirmation' }
-      : {
-          status: answer?.status ?? 'Confirmed',
-          confirmation: {
-            kind: answer?.kind ?? 'confirm',
-            deliveries: c.parts.map((p) => ({ quantity: p.confirmed, date: p.date })),
-            confirmedAt: at(plusDays(released, 1), 11),
-            ...(answer
-              ? {
-                  comment: c.comment,
-                  approval: 'approved',
-                  reviewedAt: at(plusDays(released, 2), 10)
-                }
-              : { approval: 'auto' })
-          }
-        }),
-    dispatches: [],
-    notes: []
-  };
-}
-
-/**
  * The day a delivery leaves the supplier: two days before, never before Monday.
  * @param {Q1Part} p
  */
@@ -144,6 +100,8 @@ const asnRow = ({ material: m, pos }, c, p, asOf) => ({
   sequence: p.docNumber,
   externalId: `SJ-2027-${p.docNumber}`,
   callOffId: `co-q1-${c.number}`,
+  // BL-462a — the delivery of the call-off this ASN is for.
+  deliveryId: `d${c.parts.indexOf(p) + 1}`,
   callOffFinal: p === c.parts[c.parts.length - 1],
   status: p.week < asOf ? 'Delivered' : 'In Transit',
   carrier: 'Own truck (sample)',
@@ -168,6 +126,67 @@ const asnRow = ({ material: m, pos }, c, p, asOf) => ({
     }
   ]
 });
+
+/**
+ * @param {Q1Track} track @param {Q1CallOff} c @param {number} asOf
+ * @returns {CallOff}
+ */
+function callOffRow(track, c, asOf) {
+  const { material: m, pos } = track;
+  const po = /** @type {Q1Po} */ (pos.find((p) => p.id === c.poId));
+  const released = q1Monday(c.releaseWeek);
+  const answer =
+    c.exception === 'newDate' || c.exception === 'partial' ? ANSWER[c.exception] : null;
+  /** @type {Omit<CallOff, 'poId' | 'poNumber' | 'poLineId' | 'materialCode' | 'quantity'>} */
+  const fields = {
+    id: `co-q1-${c.number}`,
+    callOffNumber: `CO-2027-${String(c.number).padStart(4, '0')}`,
+    supplierId: m.supplierId,
+    supplierName: m.supplierName,
+    description: m.label,
+    uom: UOM,
+    unitPrice: m.unitPrice,
+    currency: 'IDR',
+    needDate: c.needDate,
+    type: 'forecast',
+    releasedAt: at(released, 9),
+    ...(c.releaseWeek === asOf
+      ? { status: 'Awaiting Confirmation' }
+      : {
+          status: answer?.status ?? 'Confirmed',
+          confirmation: {
+            kind: answer?.kind ?? 'confirm',
+            deliveries: c.parts.map((p) => ({ quantity: p.confirmed, date: p.date })),
+            confirmedAt: at(plusDays(released, 1), 11),
+            ...(answer
+              ? {
+                  comment: c.comment,
+                  approval: 'approved',
+                  reviewedAt: at(plusDays(released, 2), 10)
+                }
+              : { approval: 'auto' })
+          }
+        }),
+    dispatches: [],
+    notes: []
+  };
+  /** @type {CallOff} */
+  const row = withCallOffLines(fields, [
+    callOffLineOf(po, { id: po.lineId, materialCode: m.code }, c.quantity)
+  ]);
+  if (c.releaseWeek === asOf) return row;
+  // BL-463b — each delivery that has left keeps the batch data of its ASN.
+  // [Assumed] made 14 days before it left, one year of shelf life.
+  const monday = q1Monday(asOf);
+  const batches = c.parts
+    .filter((p) => shipDate(p) <= monday)
+    .flatMap((p) => {
+      const made = plusDays(shipDate(p), -14);
+      const dates = { manufacturingDate: made, expiryDate: plusDays(made, 365) };
+      return withShippedBatchData(row, asnRow(track, c, p, asOf), dates).batches ?? [];
+    });
+  return batches.length > 0 ? { ...row, batches } : row;
+}
 
 /**
  * PTI's shipment row of one ASN: the same numbers, dates and quantity.
