@@ -8,7 +8,7 @@ import Data from '@components/ui-v2/Data';
  * @typedef {object} AgingRowProps
  * @property {{ bucket: string; amount: number; count: number; risk: 'success' | 'warning' | 'danger'; riskLabel: string }} row
  *   One aging bucket (`AGING_DATA` in `AgingTab`).
- * @property {string} pct  The bucket's share of total AP, formatted by `AgingTab`.
+ * @property {string} pct  The bucket's share of total AP with its %, formatted by `AgingTab`.
  * @property {(bucket: string) => string} agingBucketLabel  The bucket's display label.
  */
 
@@ -32,7 +32,7 @@ const AgingRow = ({ row, pct, agingBucketLabel }) => (
       </Data>
     </TableCell>
     <TableCell className="text-right text-text-secondary">
-      <Data>{row.amount > 0 ? `${pct}%` : '—'}</Data>
+      <Data>{row.amount > 0 ? pct : '—'}</Data>
     </TableCell>
     <TableCell>
       {row.amount > 0 && <StatusPill variant={row.risk}>{row.riskLabel}</StatusPill>}

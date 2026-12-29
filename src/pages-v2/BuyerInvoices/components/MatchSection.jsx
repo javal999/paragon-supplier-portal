@@ -5,6 +5,7 @@ import { invoicePriceTolerance } from '@services/transitions';
 import { statusLabelKey } from '@lib/statusLabel';
 import { fmtIdr } from '../../invoices/InvoiceCollaboration';
 import { MATCH_DESC_KEY, MATCH_VARIANT } from '../const';
+import { formatNumber } from '@lib/format';
 
 /**
  * @typedef {object} MatchSectionProps
@@ -41,8 +42,8 @@ const MatchSection = ({ selected, t }) => (
       </div>
       <div className="text-text-secondary mt-1">
         {t(MATCH_DESC_KEY[selected.matchStatus], {
-          contractPct: invoicePriceTolerance().contractPricePct,
-          pct: invoicePriceTolerance().standardPct,
+          contractPct: formatNumber(invoicePriceTolerance().contractPricePct),
+          pct: formatNumber(invoicePriceTolerance().standardPct),
           cap: fmtIdr(invoicePriceTolerance().standardCapIdr)
         })}
       </div>

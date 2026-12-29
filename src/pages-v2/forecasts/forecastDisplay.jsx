@@ -5,7 +5,7 @@ import Data from '@components/ui-v2/Data';
 import TermTip from '@components/forecast/TermTip';
 import { useToast } from '@hooks/useToast';
 import { useRefusalText } from '@hooks/useRefusalText';
-import { formatDate, formatDateTime, formatNumber } from '@lib/format';
+import { formatDate, formatDateTime, formatNumber, formatPercent } from '@lib/format';
 /** @import { StatusTone } from '@lib/statusTone' */
 import { sdcClock } from '@services/sdc';
 /** @import { ForecastCommitmentLine, ForecastZone } from '@services/data/types' */
@@ -41,7 +41,7 @@ export const forecastNow = () => sdcClock.now();
 export const qtyText = (n) => formatNumber(n, { maximumFractionDigits: 2 });
 
 /** @param {number} n */
-export const pctText = (n) => `${n > 0 ? '+' : ''}${(n * 100).toFixed(1)}%`;
+export const pctText = (n) => `${n > 0 ? '+' : ''}${formatPercent(n * 100, 1)}`;
 
 /** A week reads "Week of 31 Aug 2026"; a month "Sep 2026". */
 export function usePeriodLabel() {

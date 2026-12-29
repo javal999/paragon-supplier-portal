@@ -15,6 +15,7 @@ import { CHART_AXIS, CHART_GRID, CHART_SEMANTIC, CHART_SERIES } from '@lib/chart
 /** @import { WarehousePlanView } from '@services/data/types' */
 import { STANDARD } from '../const';
 import { weekLabel } from '../utils';
+import { formatPercent } from '@lib/format';
 
 // Chart paint, from the palette (DP2-PALETTE-01).
 const TOKEN_PLAN = CHART_SERIES[0];
@@ -49,7 +50,7 @@ const FillChart = ({ w }) => {
             tick={{ fontSize: 10, fill: CHART_AXIS }}
             unit="%"
           />
-          <Tooltip formatter={(v) => `${String(v)}%`} />
+          <Tooltip formatter={(v) => formatPercent(Number(v))} />
           <Legend wrapperStyle={{ fontSize: 11 }} />
           <ReferenceLine
             y={100}

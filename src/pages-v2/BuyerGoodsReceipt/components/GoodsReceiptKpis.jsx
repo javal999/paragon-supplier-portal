@@ -3,6 +3,7 @@
 /** @import { useGoodsReceiptList } from '../hooks/useGoodsReceiptList' */
 import { ClipboardCheck, AlertTriangle, CheckCircle2, TrendingDown } from 'lucide-react';
 import KpiCard from '@components/ui-v2/KpiCard';
+import { formatPercent } from '@lib/format';
 import { TODAY } from '../const';
 import { formatDate, formatNumber } from '../utils';
 
@@ -42,7 +43,7 @@ const GoodsReceiptKpis = ({ counts, approvedToday, rejectionRate, t }) => (
     />
     <KpiCard
       term="grRejectionRate"
-      value={`${rejectionRate.toFixed(1)}%`}
+      value={formatPercent(rejectionRate, 1)}
       icon={TrendingDown}
       subtitle={t('goodsReceipt.kpi.rejectionRate.subtitle')}
     />

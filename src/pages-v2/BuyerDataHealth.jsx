@@ -13,7 +13,13 @@ import TableCell from '@components/ui-v2/TableCell';
 import Data from '@components/ui-v2/Data';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
-import { formatDate, formatDateTime, formatNumber } from '@lib/format';
+import {
+  formatDate,
+  formatDateTime,
+  formatNumber,
+  formatPercent,
+  formatPercentText
+} from '@lib/format';
 import PurposeHeader from '@components/forecast/PurposeHeader';
 import SimulatedDataBanner from '@components/forecast/SimulatedDataBanner';
 import AboutThisPage from '@components/forecast/AboutThisPage';
@@ -147,7 +153,7 @@ const CheckDetail = ({ feed, tolerance }) => {
                       <Data>{f.key}</Data>
                     </TableCell>
                     <TableCell>
-                      <Data>{f.detail}</Data>
+                      <Data>{formatPercentText(f.detail)}</Data>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -221,7 +227,7 @@ const BuyerDataHealth = () => {
   if (query.isError)
     return <ErrorState breadcrumb={crumb} error={query.error} onRetry={() => query.refetch()} />;
 
-  const tolerance = `${Math.round((report?.stockAccuracyTolerance ?? 0) * 1000) / 10}%`;
+  const tolerance = formatPercent(Math.round((report?.stockAccuracyTolerance ?? 0) * 1000) / 10);
   /** @param {number | null} n */
   const days = (n) => (n === null ? '—' : t('dh.days', { count: n }));
   const checks = feeds.flatMap((f) => f.checks);

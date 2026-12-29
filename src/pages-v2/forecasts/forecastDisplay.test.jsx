@@ -30,9 +30,9 @@ describe('BL-260 — qtyText groups the way the UI language does', () => {
     expect(qtyText(1234.567)).toBe('1.234,57');
   });
 
-  it('pctText is not in scope: a fixed one-decimal percent in both languages', async () => {
+  it('BL-138 — pctText keeps one decimal, and its separator follows the UI language', async () => {
     expect(pctText(0.1234)).toBe('+12.3%');
     await i18n.changeLanguage('id');
-    expect(pctText(-0.05)).toBe('-5.0%');
+    expect(pctText(-0.05)).toBe('-5,0%');
   });
 });
