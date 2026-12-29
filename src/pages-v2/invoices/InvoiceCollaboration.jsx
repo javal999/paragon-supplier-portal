@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
 import Data from '@components/ui-v2/Data';
 import StatusPill from '@components/ui-v2/StatusPill';
-import { formatDate, formatNumber } from '@lib/format';
+import { formatDate, formatNumber, formatPercent } from '@lib/format';
 /** @import { StatusTone } from '@lib/statusTone' */
 /** @import { Invoice, InvoiceLine, InvoiceMatchStatus } from '@services/data/types' */
 import { normalizeQty } from '@lib/localeNumber';
@@ -57,8 +57,8 @@ export const MatchResult = ({ status }) => {
       <MatchPill status={status} />
       <p className="mt-1 text-xs text-text-secondary">
         {t(`fc.inv.match.explain.${explain}`, {
-          contractPct: invoicePriceTolerance().contractPricePct,
-          pct: invoicePriceTolerance().standardPct,
+          contractPct: formatNumber(invoicePriceTolerance().contractPricePct),
+          pct: formatNumber(invoicePriceTolerance().standardPct),
           cap: fmtIdr(invoicePriceTolerance().standardCapIdr)
         })}
       </p>
@@ -82,12 +82,6 @@ export function fmtIdr(n) {
 const fmtSignedIdr = (n) => (n > 0 ? `+${fmtIdr(n)}` : `-${fmtIdr(Math.abs(n))}`);
 
 /**
- * @param {number} n
- * @returns {string}
- */
-const fmtPct = (n) => `${n.toFixed(2)}%`;
-
-/**
  * CR-12 (BL-44) — which rule applied to one price, and what it decided. The
  * tolerances are read from `fulfilmentConfig.js`, never written here, so the
  * screen cannot disagree with the rule.
@@ -99,10 +93,10 @@ export const PriceCheckCell = ({ check, contractNumber, testId }) => {
     check.rule === 'contract'
       ? t('fc.inv.price.rule.contract', {
           contract: contractNumber ?? '',
-          pct: invoicePriceTolerance().contractPricePct
+          pct: formatNumber(invoicePriceTolerance().contractPricePct)
         })
       : t('fc.inv.price.rule.standard', {
-          pct: invoicePriceTolerance().standardPct,
+          pct: formatNumber(invoicePriceTolerance().standardPct),
           cap: fmtIdr(invoicePriceTolerance().standardCapIdr)
         });
   return (
@@ -111,11 +105,12 @@ export const PriceCheckCell = ({ check, contractNumber, testId }) => {
       <div className={check.held ? 'text-danger font-semibold' : 'text-success'}>
         {t(`fc.inv.price.outcome.${check.outcome}`, {
           diff: fmtSignedIdr(check.difference),
-          percent: check.percent === null ? '' : fmtPct(check.percent),
-          pct:
+          percent: check.percent === null ? '' : formatPercent(check.percent, 2),
+          pct: formatNumber(
             check.rule === 'contract'
               ? invoicePriceTolerance().contractPricePct
-              : invoicePriceTolerance().standardPct,
+              : invoicePriceTolerance().standardPct
+          ),
           cap: fmtIdr(invoicePriceTolerance().standardCapIdr)
         })}
       </div>

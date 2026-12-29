@@ -6,18 +6,18 @@ import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { proposedDeliveries } from '@services/transitions/callOffRules';
 import { numberOf } from '../../callOffs/callOffDisplay';
-import { EMPTY } from '../const';
+/** @import { EMPTY } from '../const' */
 
 /**
  * The call-off command and the handlers that send it: `run` sends one command
- * and toasts its outcome (resetting the form on success), `proposal` reads the
+ * and toasts its outcome (dropping what was typed on success), `proposal` reads the
  * chosen answer the way the verb reads it, and `sendAnswer` sends the respond
  * form's answer. Moved out of `SupplierCallOffs.jsx` by the Phase 5 page split
  * (no behaviour change); the form state stays owned by the page.
  * @param {typeof EMPTY} form  The page's response-and-dispatch form.
- * @param {(f: typeof EMPTY) => void} setForm  Its setter.
+ * @param {() => void} resetForm  Drops what was typed; the panel reads the call-off again (BL-467).
  */
-export function useCallOffResponse(form, setForm) {
+export function useCallOffResponse(form, resetForm) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const refusalText = useRefusalText();
@@ -39,7 +39,7 @@ export function useCallOffResponse(form, setForm) {
         return;
       }
       toast({ variant: 'success', title: success });
-      setForm(EMPTY);
+      resetForm();
     } catch {
       toast({ variant: 'error', title: t('co.toast.refused') });
     }

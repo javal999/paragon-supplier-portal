@@ -111,14 +111,18 @@ const SupplierCallOffs = () => {
     ? (views.find((v) => v.callOff.id === linkedCallOffId) ?? null)
     : null;
   const effectiveSelectedId = selectedId ?? linkedView?.callOff.id ?? null;
-  const panelForm =
-    formForId === effectiveSelectedId ? form : linkedView ? formFor(linkedView) : EMPTY;
+  // BL-467 — until the supplier types, the panel reads the open call-off itself.
+  // So the mark step is also filled right after an answer, with what was agreed.
+  const openView = views.find((v) => v.callOff.id === effectiveSelectedId) ?? null;
+  const panelForm = formForId === effectiveSelectedId ? form : openView ? formFor(openView) : EMPTY;
   /** @param {typeof EMPTY} next */
   const setPanelForm = (next) => {
     setFormForId(effectiveSelectedId);
     setForm(next);
   };
-  const { command, run, proposal, sendAnswer } = useCallOffResponse(panelForm, setPanelForm);
+  const { command, run, proposal, sendAnswer } = useCallOffResponse(panelForm, () =>
+    setFormForId(null)
+  );
   // UCX-P3 (BL-364) — the one-step shipment notice: notice + draft ASN.
   const mark = useMarkShipped({ createAsnMutation });
   const crumb = [t('hub.nav.section.supplierOrders'), t('co.sup.title')];
@@ -250,9 +254,7 @@ const SupplierCallOffs = () => {
   /** @param {string} id */
   const open = (id) => {
     setSelectedId(id);
-    setFormForId(id);
-    const v = rows.find((x) => x.callOff.id === id);
-    setForm(v ? formFor(v) : { ...EMPTY });
+    setFormForId(null);
   };
   /** Close the panel and drop the `?callOff=` link that opened it. */
   const close = () => {

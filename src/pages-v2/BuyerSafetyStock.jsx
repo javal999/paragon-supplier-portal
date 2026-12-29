@@ -14,7 +14,7 @@ import TableCell from '@components/ui-v2/TableCell';
 import Data from '@components/ui-v2/Data';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
-import { formatDate, formatNumber } from '@lib/format';
+import { formatDate, formatNumber, formatPercent } from '@lib/format';
 import { useInventory, useSafetyStock } from '@services/query/hooks';
 /** @import { MaterialSafetyStockView } from '@services/data/types' */
 import { qtyOf } from './materialPlan/planDisplay';
@@ -83,7 +83,7 @@ import { PtiMaxStockPanel } from './safetyStock/ptiMaxStock';
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @param {number | null} x */
-const pct = (x) => (x === null ? '—' : `${Math.round(x * 1000) / 10}%`);
+const pct = (x) => formatPercent(x === null ? null : Math.round(x * 1000) / 10);
 /** @param {number} x */
 const pallets = (x) => formatNumber(Math.round(x));
 /**

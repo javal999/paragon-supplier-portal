@@ -57,6 +57,7 @@ import { useCategoryLabel } from '@hooks/useCategoryLabel';
 import { useChannelLabel } from '@hooks/useChannelLabel';
 import { useSupplierScorecards } from '@services/query/hooks';
 import { isLive } from '@services/liveness';
+import { formatPercentText } from '@lib/format';
 /** @import { ScorecardKpi, ScorecardGradeLetter, CommLogEntry, KpiTrend } from '@services/data/types' */
 
 /** @typedef {ScorecardGradeLetter} Grade */
@@ -193,7 +194,7 @@ const KpiProgressTile = ({ k }) => {
         <TrendIcon trend={k.trend} />
       </div>
       <Data as="div" className="text-kpi">
-        {k.value}
+        {formatPercentText(k.value)}
       </Data>
       <div className="text-label text-text-tertiary mb-2" data-testid="kpi-tile-no-target">
         {t('perf.kpi.target.baseline')}

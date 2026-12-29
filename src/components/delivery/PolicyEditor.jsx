@@ -21,6 +21,7 @@ import Button from '../ui-v2/Button';
 import { readTolerancePct, seedTolerancePct } from './tolerancePctModel';
 // GL-1 - the glossary destination for this surface's refusals.
 import GlossaryTermChip from '../ui-v2/GlossaryTermChip';
+import { formatPercent } from '@lib/format';
 
 /** @type {readonly DrawdownEnforcement[]} */
 const ENFORCEMENTS = ['flag', 'ignore', 'block'];
@@ -89,7 +90,7 @@ const PolicyEditor = ({
   const fmtPolicy = (p) =>
     // 2f-d: percent via the seeding helper, so the preset labels carry neither a
     // float artefact nor a rounded-away decimal (see `seedTolerancePct`).
-    `${p.tolerancePct === null ? t('delivery.policy.edit.unlimited') : `${seedTolerancePct(p.tolerancePct)}%`} · ${t(
+    `${p.tolerancePct === null ? t('delivery.policy.edit.unlimited') : formatPercent(Number(seedTolerancePct(p.tolerancePct)))} · ${t(
       `delivery.policy.edit.enforcement.${p.enforcement}`
     )}`;
 

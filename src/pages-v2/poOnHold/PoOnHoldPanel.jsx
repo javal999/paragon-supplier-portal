@@ -608,8 +608,8 @@ const PoOnHoldPanel = ({ persona }) => {
           {t(`poh.rec.action.${rec.action}`)}
           {': '}
           {t(`poh.rec.reason.${rec.reason}`, {
-            pct: rec.sharePct === null ? '' : Math.round(rec.sharePct * 10) / 10,
-            limit: limit ?? ''
+            pct: rec.sharePct === null ? '' : formatNumber(Math.round(rec.sharePct * 10) / 10),
+            limit: limit == null ? '' : formatNumber(limit)
           })}
         </span>
         <span className={note}>{t(isPti ? 'poh.rec.proposed' : 'poh.rec.proposedSupplier')}</span>

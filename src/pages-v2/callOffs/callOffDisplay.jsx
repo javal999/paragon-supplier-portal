@@ -142,7 +142,11 @@ export const ToleranceFindings = ({ check, uom, needDate, approval, testId }) =>
             key={f.kind}
             className={f.needsApproval ? 'text-warning-hover' : 'text-text-secondary'}
           >
-            {t(findingKey(f), findingParams(f, uom, needDate))}
+            {t(findingKey(f), {
+              ...findingParams(f, uom, needDate),
+              // BL-138 — the percentage in the UI language, as the quantity beside it.
+              pct: qty(f.pct ?? 0)
+            })}
           </li>
         ))}
       </ul>
@@ -193,7 +197,7 @@ export const ToleranceTags = ({ check, uom, approval, testId }) => {
           {t('co.tol.tagLine', {
             finding: t(`co.tol.tag.${f.kind}`, {
               qty: f.qty === undefined ? '' : `${qty(f.qty)} ${uom}`,
-              pct: f.pct ?? 0
+              pct: qty(f.pct ?? 0)
             }),
             verdict: t(`co.tol.verdict.${verdictOf(f)}`)
           })}

@@ -80,7 +80,7 @@ import { formatNumber, formatDate } from '@lib/format';
  * @returns {string}
  */
 function formatPct(fraction) {
-  return String(parseFloat((fraction * 100).toFixed(4)));
+  return formatNumber(parseFloat((fraction * 100).toFixed(4)), { maximumFractionDigits: 4 });
 }
 
 /**
