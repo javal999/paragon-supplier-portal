@@ -24,6 +24,7 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '../transitions/callOffRules' */
 import { callOffViews, confirmationDeadline, pendingDelay } from '../transitions/callOffRules';
+import { callOffLines } from '../transitions/callOffLines';
 import { responseDeadline } from './poResponseProjection';
 import { complianceScoreWeight } from '../transitions/inventoryConfig';
 /** @import { UpdateCompliance } from '../transitions/updateCompliance' */
@@ -357,12 +358,13 @@ function callOffCfotRow(c, nowIso) {
   const requestedDate = c.needDate.slice(0, 10);
   const result = cfotForRequest(c.quantity, requestedDate, confirmed);
   if (!result) return null;
+  const line = callOffLines(c)[0];
   return {
     kind: 'callOff',
     id: c.id,
     ref: c.callOffNumber,
-    poId: c.poId,
-    poNumber: c.poNumber,
+    poId: line?.poId ?? '',
+    poNumber: line?.poNumber ?? '',
     supplierId: c.supplierId,
     materialCode: c.materialCode,
     uom: c.uom,
@@ -458,8 +460,10 @@ export function cfotAggregate(callOffs, pos, period, nowIso) {
   const releasedPoNumbers = new Set();
   for (const c of callOffs) {
     if (!isCfotCallOff(c)) continue;
-    releasedPoIds.add(c.poId);
-    releasedPoNumbers.add(c.poNumber);
+    for (const line of callOffLines(c)) {
+      releasedPoIds.add(line.poId);
+      releasedPoNumbers.add(line.poNumber);
+    }
   }
   for (const po of pos) {
     if (!inPeriod(po.requestedDeliveryDate, period, nowIso)) continue;

@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import { formatDate, formatDateTime } from '@lib/format';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { ConfirmationPill, DeliveryPill, qty } from '../../callOffs/callOffDisplay';
 
 /**
@@ -15,13 +16,14 @@ import { ConfirmationPill, DeliveryPill, qty } from '../../callOffs/callOffDispl
 const CallOffFacts = ({ view }) => {
   const { t } = useTranslation();
   const c = view.callOff;
+  const line = callOffLines(c)[0];
   return (
     <dl className="grid grid-cols-[150px_1fr] gap-y-2 text-sm">
       <dt className="text-text-tertiary">{t('co.col.supplier')}</dt>
       <dd className="text-text-primary">{c.supplierName}</dd>
       <dt className="text-text-tertiary">{t('co.col.po')}</dt>
       <dd>
-        <Data>{c.poNumber}</Data>
+        <Data>{line?.poNumber ?? ''}</Data>
       </dd>
       <dt className="text-text-tertiary">{t('co.col.material')}</dt>
       <dd>

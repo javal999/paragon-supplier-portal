@@ -24,6 +24,7 @@
 
 /** @import { ASN, CallOff } from '../data/types' */
 import { approvedDeliveries } from './callOffRules';
+import { callOffLines } from './callOffLines';
 
 /**
  * A sequence number as an integer, or null when it is not one. A non-numeric
@@ -100,12 +101,13 @@ export function callOffShipment(callOff, notBefore = '') {
  * }}
  */
 export function markShippedDraft({ callOff, shippedDate, expectedArrival, quantity }) {
+  const line = callOffLines(callOff)[0];
   return {
-    poReference: callOff.poNumber,
+    poReference: line?.poNumber ?? '',
     callOffId: callOff.id,
     ...(shippedDate ? { shipDate: shippedDate } : {}),
     eta: expectedArrival,
-    lines: [{ materialCode: callOff.materialCode, shippedQty: quantity }]
+    lines: [{ materialCode: line?.materialCode ?? '', shippedQty: quantity }]
   };
 }
 

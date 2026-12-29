@@ -39,6 +39,7 @@ import { RULES_VERSION, maxRoundingUnit, stamp, supplyAreaOf } from '../../trans
 import { cycleDaysOf } from '../../transitions/osipParams';
 import { OSIP_ROP_READ } from '../../transitions/osipRopRules';
 import { deliveryResults, isLineOpen, receiptEvents } from '../../transitions/callOffRules';
+import { callOffLines } from '../../transitions/callOffLines';
 import {
   defaultCallOffNeedDate,
   incomingCallOffDeliveries,
@@ -229,7 +230,9 @@ const withoutNeedDate = (dated, callOffs) =>
             supplierId: c.supplierId,
             quantity: c.qty,
             reason: gap,
-            callOffIdsAtCheck: callOffs.filter((o) => o.poLineId === c.lineId).map((o) => o.id)
+            callOffIdsAtCheck: callOffs
+              .filter((o) => callOffLines(o).some((l) => l.poLineId === c.lineId))
+              .map((o) => o.id)
           }
         ]
   );

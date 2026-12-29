@@ -17,6 +17,7 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { NO_PERSON } from '@context/noPerson';
 import { SSTP, SSTP_FIGURES, SSTP_PURCHASE_ORDER, SSTP_UNIT_PRICE_IDR } from '../walkthroughSstp';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
 
 /** The pack's planning week. */
 const PACK_WEEK = '2026-12-07';
@@ -30,33 +31,32 @@ const PACK_WEEK = '2026-12-07';
  * @param {string} releasedAt
  * @returns {CallOff}
  */
-const callOff = (id, number, quantity, needDate, releasedAt) => ({
-  id,
-  callOffNumber: number,
-  poId: SSTP_PURCHASE_ORDER.id,
-  poNumber: SSTP_PURCHASE_ORDER.poNumber,
-  poLineId: 'li-1910a',
-  supplierId: SSTP.supplierId,
-  supplierName: SSTP.supplierName,
-  materialCode: SSTP.materialCode,
-  description: SSTP.label,
-  uom: SSTP.uom,
-  unitPrice: SSTP_UNIT_PRICE_IDR,
-  currency: 'IDR',
-  quantity,
-  needDate,
-  type: 'forecast',
-  status: 'Confirmed',
-  releasedAt,
-  confirmation: {
-    kind: 'confirm',
-    deliveries: [{ quantity, date: needDate }],
-    confirmedAt: releasedAt,
-    approval: 'auto'
-  },
-  dispatches: [],
-  notes: []
-});
+const callOff = (id, number, quantity, needDate, releasedAt) =>
+  withCallOffLines(
+    {
+      id,
+      callOffNumber: number,
+      supplierId: SSTP.supplierId,
+      supplierName: SSTP.supplierName,
+      description: SSTP.label,
+      uom: SSTP.uom,
+      unitPrice: SSTP_UNIT_PRICE_IDR,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: releasedAt,
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
+    },
+    [callOffLineOf(SSTP_PURCHASE_ORDER, SSTP_PURCHASE_ORDER.lineItems[0], quantity)]
+  );
 
 /** 30,096 per week, the sheet's call-off row for the December weeks. */
 const WEEKLY = SSTP_FIGURES.moq;
