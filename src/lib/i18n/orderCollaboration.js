@@ -70,6 +70,11 @@ export const orderCollaborationEn = {
   'oc.adjust.refusal.quantity': 'Enter a quantity above 0 and not more than {{ordered}} {{uom}}.',
   'oc.adjust.refusal.date': 'Enter the date you can deliver.',
 
+  // BL-478 — a line answered Cannot supply.
+  'oc.lineReject.toggle': 'Cannot supply',
+  'oc.lineReject.allLines': 'All lines are marked Cannot supply. Use Reject order instead.',
+  'oc.lineReject.waiting': 'Rejection sent, waiting for Procurement',
+
   'oc.reject.title': 'Reject the order',
   'oc.reject.hint': 'What can you not meet? Choose at least one.',
   'oc.reject.needCause': 'Choose date, quantity or quality.',
@@ -305,6 +310,11 @@ export const orderCollaborationId = {
   'oc.adjust.refusal.quantity':
     'Masukkan jumlah di atas 0 dan tidak lebih dari {{ordered}} {{uom}}.',
   'oc.adjust.refusal.date': 'Masukkan tanggal yang sanggup dikirim.',
+
+  // BL-478 — baris yang dijawab Tidak dapat memasok.
+  'oc.lineReject.toggle': 'Tidak dapat memasok',
+  'oc.lineReject.allLines': 'Semua baris ditandai Tidak dapat memasok. Gunakan Tolak pesanan.',
+  'oc.lineReject.waiting': 'Penolakan terkirim, menunggu Pengadaan',
 
   'oc.reject.title': 'Tolak pesanan',
   'oc.reject.hint': 'Apa yang tidak dapat dipenuhi? Pilih minimal satu.',

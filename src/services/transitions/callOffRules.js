@@ -62,6 +62,16 @@ const RELEASED_STATES = ['Awaiting Confirmation', ...CALL_OFF_CONFIRMED_STATES];
 export const isReleased = (c) => RELEASED_STATES.includes(c.status);
 
 /**
+ * BL-478 — the ONE open-line predicate: a PO line stays open until a supplier's
+ * Cannot supply answer is decided by Procurement. A rejected line cannot be
+ * called off, shipped, or picked for a draft; call-off, ASN and ordering reads
+ * all ask this function.
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const isLineOpen = (line) => line.rejection === undefined;
+
+/**
  * X-03 (owner decision 2026-09-23) — a draft the Order plan created from an
  * engine recommendation is not released to a supplier while the engine runs on
  * simulated data. `engineLive` is the liveness registry's own answer for
@@ -208,7 +218,7 @@ export function exceedsRemaining(quantity, line, callOffs, excludeId) {
 }
 
 /** Why a call-off could not be placed on this PO line, or null. */
-/** @typedef {'poNotFound' | 'poNotOpen' | 'lineNotFound'} UmbrellaRefusal */
+/** @typedef {'poNotFound' | 'poNotOpen' | 'lineNotFound' | 'lineRejected'} UmbrellaRefusal */
 
 /**
  * @param {PurchaseOrder | undefined} po
@@ -218,7 +228,9 @@ export function exceedsRemaining(quantity, line, callOffs, excludeId) {
 export function umbrellaRefusal(po, lineId) {
   if (!po) return 'poNotFound';
   if (!CALL_OFF_PO_STATES.includes(po.status)) return 'poNotOpen';
-  if (!po.lineItems.some((li) => li.id === lineId)) return 'lineNotFound';
+  const line = po.lineItems.find((li) => li.id === lineId);
+  if (!line) return 'lineNotFound';
+  if (!isLineOpen(line)) return 'lineRejected';
   return null;
 }
 

@@ -37,6 +37,65 @@ import { bindPolicyHook } from './bindings';
  */
 export const confirmedQtyWithinBounds = (q, ordered) => Number.isFinite(q) && q > 0 && q <= ordered;
 
+/**
+ * @param {unknown} v
+ * @returns {boolean}
+ */
+const isNonBlank = (v) => typeof v === 'string' && v.trim().length > 0;
+/** BL-478 — why one rejectedLines entry is refused, or null. */
+/** @typedef {'unknownLine' | 'reason' | 'note'} LineRejectionRefusal */
+
+/**
+ * The ONE expression of a line-rejection answer — the policy hooks and the
+ * supplier form (a courtesy mirror) both read it. A rejected line needs an
+ * active `poAdjust` reason, and `other` needs a note; the line must exist.
+ * @param {unknown} entry
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @returns {LineRejectionRefusal | null}
+ */
+export function lineRejectionRefusal(entry, po) {
+  const e =
+    entry !== null && typeof entry === 'object'
+      ? /** @type {Record<string, unknown>} */ (entry)
+      : null;
+  const lineId = e && typeof e.lineId === 'string' ? e.lineId : null;
+  const item = po.lineItems.find((li) => li.id === lineId);
+  if (!e || !item) return 'unknownLine';
+  const reasonCode = typeof e.reasonCode === 'string' ? e.reasonCode : '';
+  if (!isActiveReasonCode('poAdjust', reasonCode)) return 'reason';
+  if (reasonCode === 'other' && !isNonBlank(e.note)) return 'note';
+  return null;
+}
+
+/**
+ * Validate the optional `rejectedLines` list of `t_po_confirm` / `t_po_adjust`.
+ * A supplier cannot reject every line (use Reject order), a line may be named
+ * once, and a line cannot also carry a counter-offer in the same answer.
+ * @param {unknown} rejectedLines
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @param {readonly string[]} [adjustedLineIds]
+ * @returns {string | null}
+ */
+export function rejectedLinesRefusal(rejectedLines, po, adjustedLineIds = []) {
+  if (rejectedLines === undefined || rejectedLines === null) return null;
+  if (!Array.isArray(rejectedLines)) return 'rejectedLines must be a list';
+  if (rejectedLines.length >= po.lineItems.length) {
+    return 'cannot reject every line: use Reject order instead';
+  }
+  const seen = /** @type {Set<string>} */ (new Set());
+  const adjusted = new Set(adjustedLineIds);
+  for (let i = 0; i < rejectedLines.length; i++) {
+    const entry = rejectedLines[i];
+    const refusal = lineRejectionRefusal(entry, po);
+    if (refusal) return `rejected line ${i + 1}: ${refusal}`;
+    const lineId = String(/** @type {Record<string, unknown>} */ (entry).lineId);
+    if (seen.has(lineId)) return `rejected line ${i + 1}: line given twice`;
+    if (adjusted.has(lineId)) return `rejected line ${i + 1}: line also adjusted`;
+    seen.add(lineId);
+  }
+  return null;
+}
+
 /** @type {PolicyHookFn} */
 const poConfirmQtyWithinOrdered = ({ entityId, payload, target }) => {
   const po = /** @type {PurchaseOrder | null} */ (target.readEntity(entityId));
@@ -45,7 +104,19 @@ const poConfirmQtyWithinOrdered = ({ entityId, payload, target }) => {
   if (!Array.isArray(qtys) || qtys.length !== po.lineItems.length) {
     return { ok: false, reason: 'confirmedQuantities must cover every line' };
   }
+  const rejectedProblem = rejectedLinesRefusal(payload.rejectedLines, po);
+  if (rejectedProblem) return { ok: false, reason: rejectedProblem };
+  const rejectedIds = new Set(
+    Array.isArray(payload.rejectedLines)
+      ? payload.rejectedLines.map((entry) =>
+          String(/** @type {Record<string, unknown>} */ (entry).lineId)
+        )
+      : []
+  );
   for (let i = 0; i < qtys.length; i++) {
+    // BL-478 — a rejected line is the only exception to the positive bound:
+    // its confirmed quantity is 0 and the target writes qty 0 + the rejection.
+    if (rejectedIds.has(po.lineItems[i].id)) continue;
     const q = qtys[i];
     const ordered = po.lineItems[i].quantity;
     if (typeof q !== 'number' || !confirmedQtyWithinBounds(q, ordered)) {
@@ -74,7 +145,6 @@ bindPolicyHook(POLICY_HOOKS.PO_CONFIRM_QTY_WITHIN_ORDERED, poConfirmQtyWithinOrd
  * @param {unknown} v
  * @returns {v is string}
  */
-const isNonBlank = (v) => typeof v === 'string' && v.trim().length > 0;
 
 /**
  * A real calendar date written `YYYY-MM-DD` (2026-02-30 is refused).
@@ -128,6 +198,8 @@ const poAdjustCounterOfferValid = ({ entityId, payload, target }) => {
       return { ok: false, reason: `counter-offer ${i + 1}: line given twice` };
     seen.add(String(line?.lineId));
   }
+  const rejectedProblem = rejectedLinesRefusal(payload.rejectedLines, po, [...seen]);
+  if (rejectedProblem) return { ok: false, reason: rejectedProblem };
   return { ok: true };
 };
 

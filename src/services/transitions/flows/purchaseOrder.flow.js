@@ -89,6 +89,9 @@ export const purchaseOrderFlow = {
       trigger: 'user',
       requiredRole: 'po:confirm',
       requiredFields: ['confirmedQuantities'],
+      // BL-478 — optional payload `rejectedLines: [{ lineId, reasonCode, note? }]`
+      // marks lines Cannot supply; the policy allows their qty 0 and refuses
+      // marking every line.
       policyHooks: [POLICY_HOOKS.PO_CONFIRM_QTY_WITHIN_ORDERED],
       surfaceable: { surfaced: true },
       version: 1
@@ -102,6 +105,8 @@ export const purchaseOrderFlow = {
       trigger: 'user',
       requiredRole: 'po:adjust',
       requiredFields: ['lineResponses'],
+      // BL-478 — optional payload `rejectedLines: [{ lineId, reasonCode, note? }]`
+      // alongside the counter-offer lines; never all lines.
       policyHooks: [POLICY_HOOKS.PO_ADJUST_COUNTER_OFFER_VALID],
       surfaceable: { surfaced: true },
       version: 1

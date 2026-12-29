@@ -282,6 +282,8 @@ describe('BL32-RSN-READ · every reader reads the list in force', () => {
       'src/pages-v2/BuyerCapacity.jsx',
       'src/pages-v2/BuyerCommitments/index.jsx',
       'src/pages-v2/BuyerForecastBias.jsx',
+      // BL-478 — the rejected line's reason on PTI's order panel.
+      'src/pages-v2/BuyerOrders/components/PoLineItems.jsx',
       'src/pages-v2/SupplierCapacity.jsx',
       'src/pages-v2/SupplierForecastCommitments/index.jsx',
       'src/pages-v2/SupplierForecasts/components/ConfirmPanel.jsx',

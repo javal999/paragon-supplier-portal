@@ -2045,8 +2045,8 @@ export const TERM_LABEL_GLOSSARY =
       en: 'The supplier’s assessment score, 0 to 100, with its grade: A at 90 or more, B at 80, C at 70, else D.',
       id: 'Skor penilaian pemasok, 0 sampai 100, dengan grade-nya: A pada 90 atau lebih, B pada 80, C pada 70, selain itu D.',
       formula: {
-        en: 'Average of the two delivery measures − 5 points per rejection.',
-        id: 'Rata-rata kedua ukuran pengiriman − 5 poin per penolakan.'
+        en: 'Average of OTIF and CFOT − 5 points per rejection.',
+        id: 'Rata-rata OTIF dan CFOT − 5 poin per penolakan.'
       }
     },
     stockAccess: {
