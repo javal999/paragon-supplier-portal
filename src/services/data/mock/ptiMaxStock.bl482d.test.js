@@ -71,7 +71,10 @@ const resetAll = () => {
   sdcClock.reset();
 };
 beforeEach(resetAll);
-afterEach(resetAll);
+afterEach(() => {
+  resetAll();
+  sdcClock.reset();
+});
 
 /**
  * Enter PTI's max stock for a material through the real verb.
@@ -80,7 +83,12 @@ afterEach(resetAll);
  * @param {string} [startDate]
  * @param {string} [reason]
  */
-const setMax = (materialCode, quantity, startDate = dayOf(sdcClock.now()), reason = 'Monthly check') =>
+const setMax = (
+  materialCode,
+  quantity,
+  startDate = dayOf(sdcClock.now()),
+  reason = 'Monthly check'
+) =>
   svc.dispatch(planner, {
     transitionId: 't_ptimaxstock_set',
     entity: 'ptiMaxStock',
