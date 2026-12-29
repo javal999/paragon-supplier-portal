@@ -54,6 +54,7 @@ import { addDays } from '../../transitions/inventoryRules';
 import { groupWeekLtp } from '../../transitions/capacityRules';
 import { ltpWeeks, materialLtpInputs } from '../../transitions/ltpInputRules';
 import { bufferModelAFor } from './bufferModelARead';
+import { protectionAdder } from '../../transitions/bufferModelA';
 import { ltpInputStore } from './stores/ltpInputStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { safetyOrderChoiceStore } from './stores/safetyOrderChoiceStore';
@@ -202,7 +203,8 @@ function pairInputs(publications, nowIso, agreed) {
     const size = sizes.get(pairKey(p.supplierId, p.materialCode));
     // PSC-4 (BL-339) — model A's buffers: Protection and the Strategic total,
     // each added to ROP Order once (BR-06); a buffer whose input is missing
-    // adds nothing (BR-08). LTP A is the baseline (BR-01, BR-02).
+    // adds nothing (BR-08), and so does a protection buffer the planner switched
+    // off (PEX-13 BR-05). LTP A is the baseline (BR-01, BR-02).
     const lw = ltpWeeksOf(p, p.weeks, lines);
     const leadTimeWeeks = src ? leadTimeBreakdown(src).totalWeeks : null;
     const choice = safetyOrderChoiceFor(
@@ -219,6 +221,7 @@ function pairInputs(publications, nowIso, agreed) {
       ltpFestive: lw.hasUpload ? lw.festive : null,
       leadTimeWeeks
     });
+    const protection = protectionAdder(buffers);
     return {
       ...p,
       inputs: {
@@ -243,9 +246,7 @@ function pairInputs(publications, nowIso, agreed) {
         // The hub's PRs carry no material code: no open PR quantity per pair.
         ospr: null,
         // PSC-4 BR-06 — the two model A quantities ROP Order adds, once each.
-        ...(buffers.protection.value !== null && buffers.protection.value > 0
-          ? { protectionBuffer: buffers.protection.value }
-          : {}),
+        ...(protection !== null && protection > 0 ? { protectionBuffer: protection } : {}),
         ...(buffers.strategic.value !== null && buffers.strategic.value > 0
           ? { strategicBuffer: buffers.strategic.value }
           : {}),

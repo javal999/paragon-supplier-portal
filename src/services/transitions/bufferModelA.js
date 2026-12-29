@@ -13,6 +13,10 @@
 //   ROP Order         = LTP A × lead time + safety order
 //                       + Protection + Strategic total             (BR-06)
 //
+// PEX-13 BR-05 (BL-484): with the planner's protection buffer switch off, ROP
+// Order adds 0 for Protection. The figure itself is still computed, and "off"
+// (`protectionOn`) stays apart from "not available" (a null value, BR-08).
+//
 // ⚠️ **TWO PER-MATERIAL SETTINGS (owner ruling 2026-11-19).** The Protection
 // Buffer keeps its cover setting `P`, default 4 weeks. The Material Buffer has
 // ITS OWN coverage weeks, default 2. This restores PEX-5 AC-01 exactly: with
@@ -176,10 +180,12 @@ export function strategicTotal(festive, material, materialOn) {
  * The four figures of one supplier × material at one week, as the page and the
  * ROP Order read them. `coverWeeks` is the Protection setting P; `coverageWeeks`
  * is the Material Buffer's own coverage (owner ruling 2026-11-19).
+ * `protectionOn`: the planner's switch (PEX-13); `protection` keeps its size when it is off.
  * @typedef {{
  *   readonly coverWeeks: number;
  *   readonly coverageWeeks: number;
  *   readonly protection: ProtectionBuffer;
+ *   readonly protectionOn: boolean;
  *   readonly festive: FestiveBuffer;
  *   readonly material: MaterialBuffer;
  *   readonly materialOn: boolean;
@@ -198,6 +204,7 @@ export function strategicTotal(festive, material, materialOn) {
  *   readonly coverWeeks?: number | null;
  *   readonly coverageWeeks?: number | null;
  *   readonly materialOn?: boolean;
+ *   readonly protectionOn?: boolean;
  * }} input
  * @returns {BufferModelA}
  */
@@ -225,6 +232,8 @@ export function bufferModelA(input) {
     coverWeeks,
     coverageWeeks,
     protection,
+    // On by default: only an explicit false switches it off (PEX-13).
+    protectionOn: input.protectionOn !== false,
     festive,
     material,
     materialOn,
@@ -233,10 +242,19 @@ export function bufferModelA(input) {
 }
 
 /**
+ * PEX-13 BR-05 (BL-484) — the protection quantity ROP Order adds: 0 when the
+ * planner switched the buffer off, else the buffer, null when its inputs cannot
+ * support it (BR-08).
+ * @param {BufferModelA} buffers
+ * @returns {number | null}
+ */
+export const protectionAdder = (buffers) => (buffers.protectionOn ? buffers.protection.value : 0);
+
+/**
  * BR-06 — the quantity ROP Order adds: Protection + the Strategic total, each
- * once, and 0 for a buffer the inputs cannot support (BR-08).
+ * once, and 0 for a buffer the inputs cannot support (BR-08) or that is off.
  * @param {BufferModelA} buffers
  * @returns {number}
  */
 export const ropOrderAdders = (buffers) =>
-  (buffers.protection.value ?? 0) + (buffers.strategic.value ?? 0);
+  (protectionAdder(buffers) ?? 0) + (buffers.strategic.value ?? 0);

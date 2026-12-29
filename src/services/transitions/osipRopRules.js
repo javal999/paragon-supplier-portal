@@ -37,7 +37,7 @@
 /** @import { OsipSafetyFigures, OsipSafetyInput } from './osipSafetyRules' */
 /** @import { LeadTimeStep, LeadTimeStepId } from '../engine/types' */
 import { OSIP_RULES, ceilingTo, cycleStock, maxStock, ropFisik, ropOrder } from './osipRules';
-import { bufferModelA } from './bufferModelA';
+import { bufferModelA, protectionAdder } from './bufferModelA';
 /** @import { BufferModelA } from './bufferModelA' */
 
 /** @typedef {'firstOrderFulfilled' | 'oneYearAfterLaunch' | '52WeeksHistory'} NpdRule */
@@ -182,7 +182,8 @@ export function osipLevelInForce(rows, rules = OSIP_RULES) {
  * `level`: the level the formula used (`levelFallback` when the asked level has none).
  * PSC-4 (BL-339) — `buffers`: model A's three buffers, and the `protection` /
  * `strategic` quantities ROP Order added (null when its inputs cannot support
- * it: BR-08, the figure is "Not available" and nothing is added).
+ * it: BR-08, the figure is "Not available" and nothing is added). `protection`
+ * is 0 when the planner switched the buffer off (PEX-13 BR-05, BL-484).
  * @typedef {{
  *   readonly ropOrder: RopFigure & { readonly cycleStock: number | null; readonly protection: number | null; readonly strategic: number | null };
  *   readonly ropFisik: RopFigure & { readonly cycle: number | null; readonly level: number; readonly levelFallback: boolean };
@@ -248,11 +249,12 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
     leadTimeWeeks: input.leadTimeWeeks,
     coverWeeks: input.coverWeeks ?? undefined,
     coverageWeeks: input.coverageWeeks ?? undefined,
-    materialOn: input.materialBufferOn === true
+    materialOn: input.materialBufferOn === true,
+    protectionOn: input.protectionOn
   });
   const cycle = cycleStock(input.ltp, input.leadTimeWeeks);
   const so = safety.safetyOrder.value;
-  const protection = buffers.protection.value;
+  const protection = protectionAdder(buffers);
   const strategic = buffers.strategic.value;
   const ropOrderFig =
     so === null
