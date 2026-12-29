@@ -45,13 +45,16 @@ const sequenceNumber = (value) => {
  * the highest numeric sequence its ASNs have ever used, plus one; '1' when none
  * is numbered yet. A cancelled ASN still holds its number, so a number is never
  * used again; a draft carries none and does not count.
- * @param {readonly Pick<ASN, 'status' | 'sequence'>[]} asns
+ * BL-462c — a several-PO ASN holds one number per PO in `sequences`; every one
+ * of them is a used number.
+ * @param {readonly (Pick<ASN, 'status' | 'sequence'> & { readonly sequences?: readonly { readonly sequence?: string }[] })[]} asns
  * @returns {string}
  */
 export function nextFreeSequence(asns) {
   const used = asns
     .filter((a) => a.status !== 'Draft')
-    .map((a) => sequenceNumber(a.sequence))
+    .flatMap((a) => [a.sequence, ...(a.sequences ?? []).map((s) => s.sequence)])
+    .map((s) => sequenceNumber(s))
     .filter(/** @returns {n is number} */ (n) => n !== null);
   return String(used.length > 0 ? Math.max(...used) + 1 : 1);
 }
@@ -121,6 +124,7 @@ export function callOffShipment(callOff, notBefore = '', deliveryId) {
  *   eta: string;
  *   lines: {
  *     materialCode: string;
+ *     poReference?: string;
  *     shippedQty: number;
  *     batchNumber?: string;
  *     manufacturingDate?: string;
@@ -139,7 +143,23 @@ export function markShippedDraft({ callOff, deliveryId, shippedDate, expectedArr
   const batches = delivery
     ? oneRowPerBatch((deliveryBatchesByLine(callOff, did) ?? []).flatMap((p) => p.batches))
     : [];
-  /** @type {{ materialCode: string; shippedQty: number; batchNumber?: string; manufacturingDate?: string; expiryDate?: string; batchSource?: 'declared' | 'typed' }[]} */
+  // BL-462c — a delivery whose lines are on several POs carries the PO of each
+  // line; a one-PO delivery stores no line PO (as before).
+  const callOffLineList = callOffLines(callOff);
+  const poNumberByPoId = new Map(callOffLineList.map((l) => [l.poId, l.poNumber]));
+  const deliveryPos = delivery
+    ? [
+        ...new Set(
+          deliveryLinesOf(callOff, delivery)
+            .map((l) => poNumberByPoId.get(l.poId) ?? '')
+            .filter(Boolean)
+        )
+      ]
+    : [...new Set(callOffLineList.map((l) => l.poNumber).filter(Boolean))];
+  const multiPo = deliveryPos.length > 1;
+  /** @param {string} poId */
+  const poRefFor = (poId) => (multiPo ? poNumberByPoId.get(poId) : undefined);
+  /** @type {{ materialCode: string; poReference?: string; shippedQty: number; batchNumber?: string; manufacturingDate?: string; expiryDate?: string; batchSource?: 'declared' | 'typed' }[]} */
   let lines;
   if (delivery && batches.length > 0) {
     const wanted = Number.isFinite(quantity) && quantity > 0 ? quantity : null;
@@ -150,8 +170,10 @@ export function markShippedDraft({ callOff, deliveryId, shippedDate, expectedArr
       if (left <= 0) break;
       const take = Math.min(left, b.quantity);
       if (take <= 0) continue;
+      const poRef = poRefFor(b.poId);
       filled.push({
         materialCode: b.materialCode,
+        ...(poRef ? { poReference: poRef } : {}),
         shippedQty: take,
         batchNumber: b.batchNumber,
         ...(b.manufacturingDate ? { manufacturingDate: b.manufacturingDate } : {}),
@@ -164,15 +186,20 @@ export function markShippedDraft({ callOff, deliveryId, shippedDate, expectedArr
     lines = filled;
   } else {
     lines = delivery
-      ? deliveryLinesOf(callOff, delivery).map((l, i) => ({
-          materialCode: l.materialCode,
-          shippedQty:
-            deliveryLinesOf(callOff, delivery).length === 1 && i === 0 ? quantity : l.quantity
-        }))
+      ? deliveryLinesOf(callOff, delivery).map((l, i) => {
+          const poRef = poRefFor(l.poId);
+          return {
+            materialCode: l.materialCode,
+            ...(poRef ? { poReference: poRef } : {}),
+            shippedQty:
+              deliveryLinesOf(callOff, delivery).length === 1 && i === 0 ? quantity : l.quantity
+          };
+        })
       : [{ materialCode: line?.materialCode ?? '', shippedQty: quantity }];
   }
+  const firstPo = lines.find((l) => l.poReference)?.poReference;
   return {
-    poReference: line?.poNumber ?? '',
+    poReference: firstPo ?? line?.poNumber ?? '',
     callOffId: callOff.id,
     ...(deliveryId ? { deliveryId } : {}),
     ...(shippedDate ? { shipDate: shippedDate } : {}),

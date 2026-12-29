@@ -15,7 +15,6 @@ const MAT = 'PK-PETB-8801';
 const multiAsn = (over = {}) => ({
   asnNumber: 'ASN-13C-20',
   supplierId: 'sup-007',
-  supplierName: 'PT Sample Packaging Indonesia',
   poReference: PO_A,
   status: 'Submitted',
   carrier: 'Sample Courier',

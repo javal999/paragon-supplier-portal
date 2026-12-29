@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 import SidePanel from '@components/ui-v2/SidePanel';
 import { asnCallOffWarnings } from '@services/transitions/callOffRules';
+import { asnPoNumbers } from '@services/transitions/fulfilmentRules';
 /** @import { ASN } from '@services/data/types' */
 /** @import { AvailableBatch } from '@services/transitions/fulfilmentRules' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
@@ -120,7 +121,9 @@ const SubmitAsnPanel = ({
       {submitTarget && (
         <div className="space-y-4">
           <p className="text-sm text-text-secondary">
-            {t('asn.submit.form.intro', { poNumber: submitTarget.poReference })}
+            {t('asn.submit.form.intro', {
+              poNumber: asnPoNumbers(submitTarget).join(', ') || submitTarget.poReference
+            })}
           </p>
           {/* BL-51 — the 3PL from the administrator's list, or a carrier by name. */}
           <CarrierPicker

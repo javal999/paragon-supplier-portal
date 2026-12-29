@@ -54,6 +54,7 @@ describe('BL-462c AC-2 — each order reads its own part of the ASN', () => {
     const asn = multiAsn();
     expect(asnsForPo([asn], PO_A).map((a) => a.asnNumber)).toEqual(['ASN-13C-10']);
     expect(asnsForPo([asn], PO_B).map((a) => a.asnNumber)).toEqual(['ASN-13C-10']);
+    /** @param {string} po */
     const sum = (po) =>
       asnLinesForPo(asn, po)
         .filter((l) => l.materialCode === MAT)

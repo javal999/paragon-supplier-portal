@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import { useFormContext, useWatch } from 'react-hook-form';
 import Data from '../../../ui-v2/Data';
+import { asnPoNumbers } from '@services/transitions/fulfilmentRules';
 import { labelFor, inputCls } from './fieldParts';
 /** @import { ASN } from '@services/data/types' */
 /** @import { GrSource, GrDraftForm } from '../utils' */
@@ -107,8 +108,8 @@ const SourceStep = ({ sources, manualNotFound, manualAsnMatch }) => {
           )}
           {manualAsnMatch && (
             <p className="text-xs text-success">
-              {manualAsnMatch.asnNumber} · {manualAsnMatch.poReference} — {manualAsnMatch.status}.{' '}
-              {t('goodsReceipt.wizard.source.readyToReceive')}
+              {manualAsnMatch.asnNumber} · {asnPoNumbers(manualAsnMatch).join(', ')} —{' '}
+              {manualAsnMatch.status}. {t('goodsReceipt.wizard.source.readyToReceive')}
             </p>
           )}
         </div>

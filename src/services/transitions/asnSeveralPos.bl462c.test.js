@@ -133,6 +133,7 @@ describe('the sums by PO AND material', () => {
 });
 
 describe('compareReceipt — a receipt of one PO compares with that PO part of the ASN', () => {
+  /** @param {string} poNumber @param {number} received */
   const grOf = (poNumber, received) => ({
     poNumber,
     asnNumber: 'ASN-13C-1',
@@ -145,8 +146,8 @@ describe('compareReceipt — a receipt of one PO compares with that PO part of t
         qtyReceived: received,
         qtyAccepted: received,
         qtyRejected: 0,
-        visualCheck: 'Pass',
-        packagingCheck: 'Pass'
+        visualCheck: /** @type {const} */ ('Pass'),
+        packagingCheck: /** @type {const} */ ('Pass')
       }
     ]
   });
@@ -283,6 +284,7 @@ describe('asnSequenceRead — one sequence per PO, one PO per sequence', () => {
   });
 
   it('a peer on the same sequence and PO is already used; on another PO it is refused', () => {
+    /** @param {string} poReference */
     const peer = (poReference) => ({
       asnNumber: 'ASN-OLD',
       sequence: '5',

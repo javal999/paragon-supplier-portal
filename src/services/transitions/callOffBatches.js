@@ -14,7 +14,7 @@
 
 /** @import { CallOff, CallOffBatch, CallOffDelivery, CallOffDeliveryLine } from '../data/types' */
 /** @import { CallOffLineSource } from './callOffLines' */
-import { deliveryLinesOf } from './callOffLines';
+import { callOffLines, deliveryLinesOf } from './callOffLines';
 
 /** A call-off's stored batches plus the fields that read its lines. */
 /** @typedef {Pick<CallOff, 'batches'> & CallOffLineSource} BatchSource */
@@ -63,9 +63,23 @@ export const openBatches = (callOff, deliveryId) =>
   deliveryBatches(callOff, deliveryId).filter((b) => !b.asnNumber);
 
 /**
+ * BL-462c — the PO number of a batch's PO (`poId` → `poNumber` through the
+ * call-off's lines). One place, so batch pairing can compare a stored batch
+ * with an ASN line (whose PO is `poReference`).
+ * @param {import('./callOffLines').CallOffLineSource} callOff
+ * @returns {(poId: string) => string | undefined}
+ */
+export function poNumberOf(callOff) {
+  const map = new Map(callOffLines(callOff).map((l) => [l.poId, l.poNumber]));
+  return (poId) => map.get(poId);
+}
+
+/**
  * BL-462b — the batches an ASN is filled from: one row per material and batch
  * number, with the quantities added. The same batch can be stored twice, for 2
  * lines of a delivery with the same material, and an ASN names a batch once.
+ * BL-462c — the same material and batch number on 2 POs stay 2 rows: the PO
+ * (`poId`) is part of the key.
  * @param {readonly CallOffBatch[]} batches
  * @returns {CallOffBatch[]}
  */
@@ -74,7 +88,10 @@ export function oneRowPerBatch(batches) {
   const out = [];
   for (const b of batches) {
     const i = out.findIndex(
-      (o) => o.materialCode === b.materialCode && o.batchNumber.trim() === b.batchNumber.trim()
+      (o) =>
+        (o.poId ?? '') === (b.poId ?? '') &&
+        o.materialCode === b.materialCode &&
+        o.batchNumber.trim() === b.batchNumber.trim()
     );
     if (i >= 0) out[i] = { ...out[i], quantity: out[i].quantity + b.quantity };
     else out.push(b);
@@ -194,29 +211,38 @@ const sameSliceLabel = (a, b) =>
  * those same values (AC-4).
  * @param {readonly CallOffBatch[]} batches
  * @param {string} deliveryId
- * @param {{ readonly asnNumber: string; readonly lineItems: readonly { readonly materialCode: string; readonly shippedQty: number; readonly lotNumber?: string; readonly manufacturingDate?: string; readonly expiryDate?: string; readonly batchSource?: 'declared' | 'typed' }[] }} asn
+ * @param {{ readonly asnNumber: string; readonly poReference?: string; readonly lineItems: readonly { readonly materialCode: string; readonly shippedQty: number; readonly lotNumber?: string; readonly manufacturingDate?: string; readonly expiryDate?: string; readonly batchSource?: 'declared' | 'typed'; readonly poReference?: string }[] }} asn
+ * @param {(poId: string) => string | undefined} [poNumberOf] BL-462c — the PO number of a batch's PO; with it, pairing is per PO as well as per material and batch number.
  * @returns {CallOffBatch[]}
  */
-export function batchesShippedOn(batches, deliveryId, asn) {
+export function batchesShippedOn(batches, deliveryId, asn, poNumberOf) {
   /** @type {Map<number, { quantity: number; label: BatchSliceLabel }[]>} */
   const slices = new Map();
   /** @param {number} i */
   const takenQty = (i) => (slices.get(i) ?? []).reduce((sum, s) => sum + s.quantity, 0);
-  /** @param {string} materialCode */
-  const openFor = (materialCode) =>
+  /** @param {{ readonly poReference?: string }} item */
+  const linePo = (item) =>
+    poNumberOf === undefined ? '' : (item.poReference ?? asn.poReference ?? '').trim();
+  /** @param {CallOffBatch} b */
+  const batchPo = (b) =>
+    poNumberOf === undefined ? '' : String(poNumberOf(b.poId) ?? b.poId ?? '').trim();
+  /** @param {string} materialCode @param {{ readonly poReference?: string }} item */
+  const openFor = (materialCode, item) =>
     batches
       .map((_b, i) => i)
       .filter(
         (i) =>
           batches[i].deliveryId === deliveryId &&
           !batches[i].asnNumber &&
-          batches[i].materialCode === materialCode
+          batches[i].materialCode === materialCode &&
+          (poNumberOf === undefined || batchPo(batches[i]) === linePo(item))
       );
-  /** @param {{ readonly materialCode: string; readonly lotNumber?: string }} item */
+  /** @param {{ readonly materialCode: string; readonly lotNumber?: string; readonly poReference?: string }} item */
   const namesStored = (item) => {
     const lot = (item.lotNumber ?? '').trim();
     return (
-      lot !== '' && openFor(item.materialCode).some((i) => batches[i].batchNumber.trim() === lot)
+      lot !== '' &&
+      openFor(item.materialCode, item).some((i) => batches[i].batchNumber.trim() === lot)
     );
   };
   // A line that names a stored batch takes it first, whatever the line order,
@@ -229,9 +255,9 @@ export function batchesShippedOn(batches, deliveryId, asn) {
     let need = Number.isFinite(item.shippedQty) ? Math.max(0, item.shippedQty) : 0;
     if (need <= 0) continue;
     const lot = (item.lotNumber ?? '').trim();
-    const mine = openFor(item.materialCode);
-    // A batch number the stored data does not have for this material is the
-    // changed batch: the slices it takes ship under the ASN's batch fields.
+    const mine = openFor(item.materialCode, item);
+    // A batch number the stored data does not have for this material (and PO)
+    // is the changed batch: the slices it takes ship under the ASN's fields.
     const changed = lot !== '' && !mine.some((i) => batches[i].batchNumber.trim() === lot);
     const ordered = [
       ...mine.filter((i) => lot !== '' && batches[i].batchNumber.trim() === lot),

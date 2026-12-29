@@ -236,8 +236,6 @@ export const callOffsEn = {
   'co.draft.combine.option': '{{number}} · {{material}} · {{quantity}} {{uom}} · {{date}}',
   'co.draft.combine.action': 'Combine into this draft',
   'co.toast.combined': 'Draft combined',
-  'co.markShipped.multiPo':
-    'This call-off has lines on several POs ({{pos}}). Shipping it as one ASN is not built yet, so it cannot be marked as shipped.',
   'co.series.title': 'Generate call-offs on {{poNumber}}',
   'co.series.total': 'Total quantity',
   'co.series.perCallOff': 'Quantity per call-off',
@@ -802,8 +800,6 @@ export const callOffsId = {
   'co.draft.combine.option': '{{number}} · {{material}} · {{quantity}} {{uom}} · {{date}}',
   'co.draft.combine.action': 'Gabungkan ke draf ini',
   'co.toast.combined': 'Draf digabungkan',
-  'co.markShipped.multiPo':
-    'Call-off ini memiliki baris pada beberapa PO ({{pos}}). Pengiriman sebagai satu ASN belum dibuat, sehingga belum dapat ditandai dikirim.',
   'co.series.title': 'Buat rangkaian call-off pada {{poNumber}}',
   'co.series.total': 'Kuantitas total',
   'co.series.perCallOff': 'Kuantitas per call-off',

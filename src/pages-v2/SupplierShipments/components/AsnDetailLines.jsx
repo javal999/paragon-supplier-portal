@@ -52,13 +52,22 @@ const AsnDetailLines = ({ asn }) => {
               const short = li.shippedQty < li.orderedQty;
               return (
                 <tr
-                  key={`${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
+                  key={`${li.poReference ?? ''}|${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
                   className="border-t border-border-subtle"
                 >
                   <td className="py-1.5">
                     <Data as="div" className="text-[length:var(--fs-caption-1)] text-text-tertiary">
                       {li.materialCode}
                     </Data>
+                    {li.poReference ? (
+                      <Data
+                        as="div"
+                        className="text-[length:var(--fs-caption-1)] text-text-tertiary"
+                        data-testid={`asn-line-po-${asn.asnNumber}-${li.materialCode}${i > 0 ? `-${i + 1}` : ''}`}
+                      >
+                        {li.poReference}
+                      </Data>
+                    ) : null}
                     {/* i18n-defer: mock/sample data (material description) */}
                     <div className="text-text-primary">{li.description}</div>
                   </td>

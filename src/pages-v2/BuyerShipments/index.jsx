@@ -17,7 +17,7 @@ import { pendingAsns } from '../widgets/buyerDerivations';
 import { useASNs, useShipments, useSuppliers } from '@services/query/hooks';
 import { useCallOffViews } from '../callOffs/callOffDisplay';
 import { asnCallOffWarnings } from '@services/transitions/callOffRules';
-import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import { asnCoversPo, asnPoNumbers, isActiveAsn } from '@services/transitions/fulfilmentRules';
 import {
   bestLineMatch,
   documentNumberMatches,
@@ -203,7 +203,7 @@ const BuyerShipments = () => {
     for (const a of asnsQuery.data?.items ?? []) {
       if (!HUB_ASN_STATUSES.includes(a.status)) continue;
       if (sampleNumbers.has(a.asnNumber) || seen.has(a.asnNumber)) continue;
-      if (drilledPo !== null && a.poReference !== drilledPo) continue;
+      if (drilledPo !== null && !asnCoversPo(a, drilledPo)) continue;
       seen.add(a.asnNumber);
       out.push(a);
     }
@@ -221,7 +221,15 @@ const BuyerShipments = () => {
     const out = [];
     for (const a of hubAsns) {
       const supplierName = supplierById.get(a.supplierId)?.name ?? '';
-      if (documentNumberMatches(q, [a.asnNumber, a.poReference, a.trackingNumber, supplierName])) {
+      if (
+        documentNumberMatches(q, [
+          a.asnNumber,
+          a.poReference,
+          ...asnPoNumbers(a),
+          a.trackingNumber,
+          supplierName
+        ])
+      ) {
         out.push({ asn: a, match: null });
         continue;
       }
@@ -358,7 +366,12 @@ const BuyerShipments = () => {
       <PoFilterBanner drill={drill} persona="buyer" count={drilledAsns.length} />
 
       {drill.kind === 'filtered' && (
-        <DrilledAsnSection drilledAsns={drilledAsns} asnByNumber={asnByNumber} t={t} />
+        <DrilledAsnSection
+          drilledAsns={drilledAsns}
+          asnByNumber={asnByNumber}
+          t={t}
+          poNumber={drilledPo ?? undefined}
+        />
       )}
 
       {asnsToReceive !== null && (

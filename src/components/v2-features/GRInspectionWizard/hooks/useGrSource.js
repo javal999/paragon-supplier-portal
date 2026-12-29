@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 /** @import { Shipment, ASN } from '@services/data/types' */
 /** @import { GrSource, LineDraft, SourceMode } from '../utils' */
-import { sourceFromAsn, sourceFromShipment } from '../utils';
+import { sourceFromAsn, sourcesFromAsn, sourceFromShipment } from '../utils';
 import { ELIGIBLE_STATUSES, RECEIVABLE_ASN_STATUSES } from '../const';
 
 /**
@@ -32,7 +32,7 @@ const useGrSource = ({ sourceMode, selectedSourceId, manualASN, shipments, asns,
     const seen = new Set(shipmentSources.map((s) => s.asnNumber));
     const asnSources = asns
       .filter((a) => RECEIVABLE_ASN_STATUSES.includes(a.status) && !seen.has(a.asnNumber))
-      .map(sourceFromAsn);
+      .flatMap(sourcesFromAsn);
     return [...shipmentSources, ...asnSources];
   }, [shipments, asns]);
 

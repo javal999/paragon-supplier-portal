@@ -2231,6 +2231,9 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * BL-462b — a material with several batches (e.g. 1,200 and 800 of one
  * delivery line) is carried as SEVERAL lines of that material, one per batch,
  * each with its own shipped quantity, batch, manufacturing date and expiry.
+ * `poReference`:  BL-462c (CLO-3 BR-04, task 13C) — the PO this line belongs to
+ *   when the ASN covers several POs (a call-off with lines on several POs).
+ *   Absent on a one-PO ASN, where every line belongs to the header `poReference`.
  *
  * @typedef {{
  *   materialCode: string;
@@ -2241,6 +2244,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   uom?: string;
  *   expiryDate?: string;
  *   manufacturingDate?: string;
+ *   poReference?: string;
  *   readonly mrpController?: MrpControllerRef;
  *   batchSource?: 'declared' | 'typed';
  * }} AsnLineItem
@@ -2264,10 +2268,21 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * data, never from the payload.
  * @typedef {{
  *   readonly materialCode: string;
+ *   readonly poReference?: string;
  *   readonly oldBatch: AsnBatchSnapshot | null;
  *   readonly newBatch: AsnBatchSnapshot;
  *   readonly reason: string;
  * }} AsnBatchChange
+ */
+
+/**
+ * BL-462c (CLO-3 BR-05, task 13C) — one ZWME021 sequence number for one PO of
+ * an ASN. A several-PO ASN stores its list of these (`ASN.sequences`), all
+ * with the same Surat Jalan (External ID).
+ * @typedef {{
+ *   readonly poNumber: string;
+ *   readonly sequence: string;
+ * }} AsnPoSequence
  */
 
 /**
@@ -2305,7 +2320,12 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {string} carrier
  * @property {string} [sequence] AIB-1 BR-03 / BR-04 (BL-348) — the ZWME021 inbound
  *   upload sequence the hub assigns. One sequence = one ASN, all its lines
- *   share the PO, delivery date and External ID (AIB-D1).
+ *   share the PO, delivery date and External ID (AIB-D1). BL-462c — on a
+ *   several-PO ASN this is the first PO's sequence and `sequences` carries one
+ *   per PO.
+ * @property {readonly AsnPoSequence[]} [sequences] BL-462c (CLO-3 BR-05) — one
+ *   sequence number per PO when the ASN covers several POs, all with the same
+ *   Surat Jalan. Absent on a one-PO ASN (its `sequence` is the one number).
  * @property {string} [externalId] AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number,
  *   which is the inbound upload's External ID. Required to submit.
  * @property {InboundAcknowledgment} [inboundAcknowledgment] AIB-2 BR-02 (BL-350) —

@@ -10,6 +10,7 @@ import { seedQty } from '../grLineQuantities';
 import { bpomOf } from '@services/sdc/bpom';
 /** @import { BpomOutcome } from '@services/sdc/bpom' */
 import { halalOf } from '@services/sdc/halal';
+import { asnLinesForPo, asnPoNumbers } from '@services/transitions/fulfilmentRules';
 /** @import { HalalOutcome } from '@services/sdc/halal' */
 
 /** @typedef {'shipment' | 'manual'} SourceMode */
@@ -225,13 +226,17 @@ const buildDraftFromShipment = (s) =>
 
 /**
  * The line drafts for a live ASN: expected = ordered, received and accepted
- * seeded from the shipped quantity.
+ * seeded from the shipped quantity. BL-462c — with `poNumber`, that PO's
+ * lines only (a several-PO ASN is received one PO per receipt).
  * @param {ASN} a
+ * @param {string} [poNumber]
  * @returns {LineDraft[]}
  */
-const buildDraftFromAsn = (a) =>
-  a.lineItems.map((li, n) => ({
-    lineKey: `asn:${a.asnNumber}#${n + 1}`,
+const buildDraftFromAsn = (a, poNumber) => {
+  const lines = poNumber ? asnLinesForPo(a, poNumber) : a.lineItems;
+  const keyBase = poNumber ? `asn:${a.asnNumber}:${poNumber}` : `asn:${a.asnNumber}`;
+  return lines.map((li, n) => ({
+    lineKey: `${keyBase}#${n + 1}`,
     materialCode: li.materialCode,
     description: li.description,
     qtyExpected: li.orderedQty,
@@ -244,6 +249,7 @@ const buildDraftFromAsn = (a) =>
     ...seedBpom(li.materialCode),
     labSampleRequired: false
   }));
+};
 
 /**
  * A dock shipment as a GR source.
@@ -262,19 +268,37 @@ export const sourceFromShipment = (s) => ({
 });
 
 /**
- * A live ASN as a GR source.
+ * A live ASN as a GR source. BL-462c — with `poNumber`, the source of that PO
+ * of a several-PO ASN; one source per PO otherwise (`sourcesFromAsn`).
  * @param {ASN} a
+ * @param {string} [poNumber]
  * @returns {GrSource}
  */
-export const sourceFromAsn = (a) => ({
-  id: `asn:${a.asnNumber}`,
-  asnNumber: a.asnNumber,
-  poNumber: a.poReference,
-  supplierId: a.supplierId,
-  // The ASN carries no supplierName; its create stamps the supplier name into
-  // details.originCity (else fall back to the id).
-  supplierName: a.details.originCity || a.supplierId,
-  dockLabel: 'No dock appointment',
-  dockTime: 'Scheduled via TMS',
-  lines: buildDraftFromAsn(a)
-});
+export const sourceFromAsn = (a, poNumber) => {
+  const pos = asnPoNumbers(a);
+  const po = poNumber ?? pos[0] ?? a.poReference;
+  const multi = pos.length > 1;
+  return {
+    id: `asn:${a.asnNumber}${multi && po ? `:${po}` : ''}`,
+    asnNumber: a.asnNumber,
+    poNumber: po,
+    supplierId: a.supplierId,
+    // The ASN carries no supplierName; its create stamps the supplier name into
+    // details.originCity (else fall back to the id).
+    supplierName: a.details.originCity || a.supplierId,
+    dockLabel: 'No dock appointment',
+    dockTime: 'Scheduled via TMS',
+    lines: buildDraftFromAsn(a, po)
+  };
+};
+
+/**
+ * BL-462c — one GR source per PO of a live ASN: a goods receipt names 1 PO.
+ * A one-PO ASN gives its single source (id `asn:<number>`), as before.
+ * @param {ASN} a
+ * @returns {GrSource[]}
+ */
+export const sourcesFromAsn = (a) => {
+  const pos = asnPoNumbers(a);
+  return (pos.length > 0 ? pos : [a.poReference]).map((po) => sourceFromAsn(a, po));
+};

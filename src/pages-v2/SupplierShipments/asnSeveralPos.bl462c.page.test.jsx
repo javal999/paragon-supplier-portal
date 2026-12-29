@@ -50,7 +50,7 @@ const confirmedTwoLine = () => {
           batchNumber: 'LOT-A',
           manufacturingDate: '2026-08-10',
           quantity: 1200,
-          source: 'declared'
+          source: /** @type {const} */ ('declared')
         },
         {
           deliveryId: 'd1',
@@ -60,7 +60,7 @@ const confirmedTwoLine = () => {
           batchNumber: 'LOT-B',
           manufacturingDate: '2026-08-10',
           quantity: 800,
-          source: 'declared'
+          source: /** @type {const} */ ('declared')
         }
       ],
       dispatches: []
@@ -112,18 +112,12 @@ describe('BL-462c AC-1 — ship a call-off with 2 POs in 1 ASN', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     // Each PO's line is on the form, with its own batch and quantity.
-    expect(
-      await screen.findByLabelText(`Shipped quantity for ${MAT} (${PO_A}), batch 1`)
-    ).toHaveValue('1200');
-    expect(screen.getByLabelText(`Shipped quantity for ${MAT} (${PO_B}), batch 1`)).toHaveValue(
-      '800'
+    expect(await screen.findByLabelText(`Shipped quantity for ${MAT} (${PO_A})`)).toHaveValue(
+      '1200'
     );
-    expect(screen.getByLabelText(`Batch number for ${MAT} (${PO_A}), batch 1`)).toHaveValue(
-      'LOT-A'
-    );
-    expect(screen.getByLabelText(`Batch number for ${MAT} (${PO_B}), batch 1`)).toHaveValue(
-      'LOT-B'
-    );
+    expect(screen.getByLabelText(`Shipped quantity for ${MAT} (${PO_B})`)).toHaveValue('800');
+    expect(screen.getByLabelText(`Batch number for ${MAT} (${PO_A})`)).toHaveValue('LOT-A');
+    expect(screen.getByLabelText(`Batch number for ${MAT} (${PO_B})`)).toHaveValue('LOT-B');
 
     fireEvent.change(screen.getByLabelText(/^Tracking or vehicle number/), {
       target: { value: 'TRK-13C' }
@@ -171,7 +165,7 @@ describe('BL-462c AC-5 — an ASN with 1 PO still opens as before', () => {
           batchNumber: 'B-1',
           manufacturingDate: '2026-08-10',
           quantity: 1200,
-          source: 'declared'
+          source: /** @type {const} */ ('declared')
         },
         {
           deliveryId: 'd1',
@@ -181,7 +175,7 @@ describe('BL-462c AC-5 — an ASN with 1 PO still opens as before', () => {
           batchNumber: 'B-2',
           manufacturingDate: '2026-08-11',
           quantity: 800,
-          source: 'declared'
+          source: /** @type {const} */ ('declared')
         }
       ]
     }));

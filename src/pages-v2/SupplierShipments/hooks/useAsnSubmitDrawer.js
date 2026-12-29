@@ -10,7 +10,7 @@ import { refusalDetailOf } from '@services/transitions/refusalMessage';
 /** @import { LineEntry } from '../../shipments/asnLines' */
 /** @import { AsnSubmitForm } from '../const' */
 import { asnBatchChanges, storedBatchRefs } from '@services/transitions/asnBatchChange';
-import { openBatches } from '@services/transitions/callOffBatches';
+import { openBatches, poNumberOf } from '@services/transitions/callOffBatches';
 import { EMPTY_LINE, filledBatch, readLines } from '../../shipments/asnLines';
 import { carrierFor } from '../../shipments/CarrierPicker';
 import { deliveryPatch, submitLinesFor } from '../utils';
@@ -72,11 +72,15 @@ export function useAsnSubmitDrawer({
    * @param {ASN} asn
    * @param {string} materialCode
    * @param {string} batch
+   * @param {string} [poNumber]
    * @returns {string}
    */
-  const recordedReason = (asn, materialCode, batch) =>
+  const recordedReason = (asn, materialCode, batch, poNumber) =>
     (asn.batchChanges ?? []).find(
-      (c) => c.materialCode === materialCode && c.newBatch.batchNumber === batch
+      (c) =>
+        c.materialCode === materialCode &&
+        (c.poReference ?? poNumber ?? asn.poReference) === (poNumber ?? asn.poReference) &&
+        c.newBatch.batchNumber === batch
     )?.reason ?? '';
 
   // Open the submit drawer for a Draft ASN — the required fields (carrier,
@@ -96,8 +100,13 @@ export function useAsnSubmitDrawer({
     /** @type {Record<string, LineEntry[]>} */
     const entries = {};
     for (const l of submitLinesForAsn(asn)) {
-      const stored = asn.lineItems.filter((li) => li.materialCode === l.materialCode);
-      entries[l.materialCode] =
+      const key = l.key ?? l.materialCode;
+      const poNumber = l.poReference ?? asn.poReference;
+      const stored = asn.lineItems.filter(
+        (li) =>
+          li.materialCode === l.materialCode && (li.poReference ?? asn.poReference) === poNumber
+      );
+      entries[key] =
         stored.length > 0
           ? stored.map((li) => {
               const batch = real(li.lotNumber);
@@ -109,7 +118,7 @@ export function useAsnSubmitDrawer({
                 // MR-6 BR-04 — a stored batch keeps how it was entered; a line stored
                 // before the rule existed, with a batch, reads as typed.
                 batchSource: li.batchSource ?? (batch ? 'typed' : 'declared'),
-                changeReason: recordedReason(asn, li.materialCode, batch),
+                changeReason: recordedReason(asn, li.materialCode, batch, poNumber),
                 ...filledBatch(batch, li.manufacturingDate, li.expiryDate)
               };
             })
@@ -133,14 +142,20 @@ export function useAsnSubmitDrawer({
       if (storedBatches.length > 0) {
         const draftLines = asn.lineItems.map((li) => ({
           materialCode: li.materialCode,
+          ...(li.poReference ? { poReference: li.poReference } : {}),
           lotNumber: li.lotNumber,
           manufacturingDate: li.manufacturingDate,
           expiryDate: li.expiryDate,
-          batchChangeReason: recordedReason(asn, li.materialCode, real(li.lotNumber))
+          batchChangeReason: recordedReason(
+            asn,
+            li.materialCode,
+            real(li.lotNumber),
+            li.poReference ?? asn.poReference
+          )
         }));
         const { changes } = asnBatchChanges(
           draftLines,
-          storedBatchRefs(storedBatches),
+          storedBatchRefs(storedBatches, poNumberOf(callOff)),
           asn.batchChanges ?? []
         );
         if (changes.some((c) => c.reason === '')) {
@@ -173,7 +188,10 @@ export function useAsnSubmitDrawer({
       batches: declaredBatches,
       receipts,
       callOff,
-      storedBatches: callOff ? storedBatchRefs(openBatches(callOff, asn.deliveryId || 'd1')) : [],
+      storedBatches: callOff
+        ? storedBatchRefs(openBatches(callOff, asn.deliveryId || 'd1'), poNumberOf(callOff))
+        : [],
+      pos: shippablePos,
       recordedChanges: asn.batchChanges ?? []
     });
   };

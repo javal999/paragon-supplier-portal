@@ -245,8 +245,6 @@ const openQty = (poId, lineId, excludeAsn) => {
   );
 };
 
-const committedOf = (line) => (line.confirmedQty > 0 ? line.confirmedQty : line.quantity);
-
 describe('BL-462c AC-1 — one ASN for a call-off with 1,200 on PO A and 800 on PO B', () => {
   it('AC-1: create, submit: 1 ASN with 2 different sequence numbers and 1 Surat Jalan number', async () => {
     const id = await releaseMulti();
@@ -287,6 +285,8 @@ describe('BL-462c AC-2 — PO A shows 1,200 shipped and PO B shows 800', () => {
   it('AC-2: open quantity and the ASN read are per PO and material, not by material alone', async () => {
     const id = await releaseMulti();
     await saveBatch(id);
+    const beforeA = openQty(PO_ID_A, LINE_A);
+    const beforeB = openQty(PO_ID_B, LINE_B);
     const created = await createAsn(id, [lineOf(PO_A, 'LOT-A', 1200), lineOf(PO_B, 'LOT-B', 800)]);
     const asnNumber = /** @type {string} */ (created.entityId);
     const submitted = await submitAsn(asnNumber, [
@@ -295,13 +295,11 @@ describe('BL-462c AC-2 — PO A shows 1,200 shipped and PO B shows 800', () => {
     ]);
     expect(submitted.status, submitted.reason).toBe('done');
 
-    const committedA = committedOf(poLine(PO_ID_A, LINE_A));
-    const committedB = committedOf(poLine(PO_ID_B, LINE_B));
-    expect(openQty(PO_ID_A, LINE_A)).toBe(committedA - 1200);
-    expect(openQty(PO_ID_B, LINE_B)).toBe(committedB - 800);
+    expect(openQty(PO_ID_A, LINE_A)).toBe(beforeA - 1200);
+    expect(openQty(PO_ID_B, LINE_B)).toBe(beforeB - 800);
     // A sum by material alone would take 2,000 off each PO.
-    expect(openQty(PO_ID_A, LINE_A)).not.toBe(committedA - 2000);
-    expect(openQty(PO_ID_B, LINE_B)).not.toBe(committedB - 2000);
+    expect(openQty(PO_ID_A, LINE_A)).not.toBe(beforeA - 2000);
+    expect(openQty(PO_ID_B, LINE_B)).not.toBe(beforeB - 2000);
 
     // PTI's read returns each line's PO, so each order reads its own part.
     const read = await reads.getASNs(buyer);
@@ -317,6 +315,8 @@ describe('BL-462c AC-3 — cancelling opens both quantities again; neither seque
   it('AC-3: cancel opens PO A and PO B again; the next ASN gets neither old sequence', async () => {
     const id = await releaseMulti();
     await saveBatch(id);
+    const beforeA = openQty(PO_ID_A, LINE_A);
+    const beforeB = openQty(PO_ID_B, LINE_B);
     const created = await createAsn(id, [lineOf(PO_A, 'LOT-A', 1200), lineOf(PO_B, 'LOT-B', 800)]);
     const asnNumber = /** @type {string} */ (created.entityId);
     const submitted = await submitAsn(asnNumber, [
@@ -330,10 +330,8 @@ describe('BL-462c AC-3 — cancelling opens both quantities again; neither seque
 
     const cancelled = await cancelAsn(asnNumber);
     expect(cancelled.status, cancelled.reason).toBe('done');
-    const committedA = committedOf(poLine(PO_ID_A, LINE_A));
-    const committedB = committedOf(poLine(PO_ID_B, LINE_B));
-    expect(openQty(PO_ID_A, LINE_A)).toBe(committedA);
-    expect(openQty(PO_ID_B, LINE_B)).toBe(committedB);
+    expect(openQty(PO_ID_A, LINE_A)).toBe(beforeA);
+    expect(openQty(PO_ID_B, LINE_B)).toBe(beforeB);
 
     // The batch data is open again, so a second ASN can ship the same delivery.
     const callOff = /** @type {CallOff} */ (callOffStore.get(id));
@@ -361,6 +359,8 @@ describe('BL-462c AC-4 — a goods receipt of PO A closes only the 1,200', () =>
   it('AC-4: GR of PO A leaves PO B open and the ASN not complete; GR of PO B completes it', async () => {
     const id = await releaseMulti();
     await saveBatch(id);
+    const beforeA = openQty(PO_ID_A, LINE_A);
+    const beforeB = openQty(PO_ID_B, LINE_B);
     const created = await createAsn(id, [lineOf(PO_A, 'LOT-A', 1200), lineOf(PO_B, 'LOT-B', 800)]);
     const asnNumber = /** @type {string} */ (created.entityId);
     const submitted = await submitAsn(asnNumber, [
@@ -368,8 +368,6 @@ describe('BL-462c AC-4 — a goods receipt of PO A closes only the 1,200', () =>
       lineOf(PO_B, 'LOT-B', 800)
     ]);
     expect(submitted.status, submitted.reason).toBe('done');
-    const committedA = committedOf(poLine(PO_ID_A, LINE_A));
-    const committedB = committedOf(poLine(PO_ID_B, LINE_B));
 
     const grA = await createReceipt(asnNumber, PO_A, MAT, 1200);
     expect(grA.status, grA.reason).toBe('done');
@@ -385,8 +383,8 @@ describe('BL-462c AC-4 — a goods receipt of PO A closes only the 1,200', () =>
       [1200, 1200, 'exact']
     ]);
     // PO A is closed; PO B is untouched; the ASN waits for PO B's receipt.
-    expect(openQty(PO_ID_A, LINE_A)).toBe(committedA - 1200);
-    expect(openQty(PO_ID_B, LINE_B)).toBe(committedB - 800);
+    expect(openQty(PO_ID_A, LINE_A)).toBe(beforeA - 1200);
+    expect(openQty(PO_ID_B, LINE_B)).toBe(beforeB - 800);
     expect(storedAsn(asnNumber).status).toBe('Submitted');
 
     const grB = await createReceipt(asnNumber, PO_B, MAT, 800);
@@ -398,13 +396,15 @@ describe('BL-462c AC-4 — a goods receipt of PO A closes only the 1,200', () =>
     expect(compareReceipt(receiptB, storedAsn(asnNumber)).map((l) => l.shipped)).toEqual([800]);
     // Each PO has its receipt now: the ASN is complete.
     expect(storedAsn(asnNumber).status).toBe('Delivered');
-    expect(openQty(PO_ID_A, LINE_A)).toBe(committedA - 1200);
-    expect(openQty(PO_ID_B, LINE_B)).toBe(committedB - 800);
+    expect(openQty(PO_ID_A, LINE_A)).toBe(beforeA - 1200);
+    expect(openQty(PO_ID_B, LINE_B)).toBe(beforeB - 800);
   });
 
   it('AC-4: a short kept-open receipt of PO A reopens only PO A, never PO B', async () => {
     const id = await releaseMulti();
     await saveBatch(id);
+    const beforeA = openQty(PO_ID_A, LINE_A);
+    const beforeB = openQty(PO_ID_B, LINE_B);
     const created = await createAsn(id, [lineOf(PO_A, 'LOT-A', 1200), lineOf(PO_B, 'LOT-B', 800)]);
     const asnNumber = /** @type {string} */ (created.entityId);
     const submitted = await submitAsn(asnNumber, [
@@ -412,14 +412,12 @@ describe('BL-462c AC-4 — a goods receipt of PO A closes only the 1,200', () =>
       lineOf(PO_B, 'LOT-B', 800)
     ]);
     expect(submitted.status, submitted.reason).toBe('done');
-    const committedA = committedOf(poLine(PO_ID_A, LINE_A));
-    const committedB = committedOf(poLine(PO_ID_B, LINE_B));
 
     const grA = await createReceipt(asnNumber, PO_A, MAT, 1000, 1200);
     expect(grA.status, grA.reason).toBe('done');
     // 200 missing on PO A reopens there; PO B keeps its 800 shipped.
-    expect(openQty(PO_ID_A, LINE_A)).toBe(committedA - 1200 + 200);
-    expect(openQty(PO_ID_B, LINE_B)).toBe(committedB - 800);
+    expect(openQty(PO_ID_A, LINE_A)).toBe(beforeA - 1200 + 200);
+    expect(openQty(PO_ID_B, LINE_B)).toBe(beforeB - 800);
   });
 });
 
@@ -626,9 +624,8 @@ describe('BL-462c — the same material and batch number on both POs', () => {
 
     const cancelled = await cancelAsn(asnNumber);
     expect(cancelled.status, cancelled.reason).toBe('done');
-    const back = /** @type {CallOff} */ (callOffStore.get(id).batches ?? []).filter(
-      (b) => !b.asnNumber
-    );
+    const callOffAfter = /** @type {CallOff} */ (callOffStore.get(id));
+    const back = (callOffAfter.batches ?? []).filter((b) => !b.asnNumber);
     expect(back.map((b) => [b.poId, b.batchNumber, b.quantity]).sort()).toEqual([
       [PO_ID_A, 'LOT-SAME', 1200],
       [PO_ID_B, 'LOT-SAME', 800]

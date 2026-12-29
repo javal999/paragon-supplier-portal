@@ -7,6 +7,7 @@ import TrackingNumber from '@components/ui-v2/TrackingNumber';
 import { AsnPlannerMarkers } from '../../shipments/CallOffWarnings';
 import { BlockedStockMarker, approvedIntoBlockedStock } from '../../shipments/ShelfLifeParts';
 import { batchLabelText } from '../../shipments/batchChangeText';
+import { asnLinesForPo } from '@services/transitions/fulfilmentRules';
 
 /**
  * @typedef {object} DrilledAsnSectionProps
@@ -17,6 +18,7 @@ import { batchLabelText } from '../../shipments/batchChangeText';
  * @property {string} [title]  The section heading; the drilled PO's by default.
  * @property {string} [emptyText]  What an empty list says; the drilled PO's by default.
  * @property {string} [testId]  The section's test id; `drill-asn-section` by default.
+ * @property {string} [poNumber]  BL-462c — the drilled PO: a several-PO ASN shows that PO's lines only.
  */
 
 /**
@@ -25,7 +27,7 @@ import { batchLabelText } from '../../shipments/batchChangeText';
  * out of `BuyerShipments.jsx` by the Phase 5 page split (no behaviour change).
  * @type {React.FC<DrilledAsnSectionProps>}
  */
-const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, testId }) => (
+const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, testId, poNumber }) => (
   <section
     className="border border-border-subtle rounded-lg bg-bg-surface mb-6 overflow-x-auto"
     data-testid={testId ?? 'drill-asn-section'}
@@ -68,7 +70,10 @@ const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, test
                 warnings={asnByNumber.get(a.asnNumber)?.warnings ?? []}
               />
             </div>
-            {drilledAsns.length === 1 && <DrilledAsnLines a={a} t={t} />}
+            {(drilledAsns.length === 1 ||
+              (poNumber !== undefined && a.lineItems.some((li) => li.poReference))) && (
+              <DrilledAsnLines a={a} t={t} poNumber={poNumber} />
+            )}
           </li>
         ))}
       </ul>
@@ -82,12 +87,13 @@ const DrilledAsnSection = ({ drilledAsns, asnByNumber, t, title, emptyText, test
  * receipt into blocked stock (BR-09); then every batch the supplier changed
  * against the call-off's batch data, with the old batch, the new batch and the
  * reason (BL-462b, CLO-4 BR-04).
- * @type {React.FC<{ a: ASN; t: TFunction }>}
+ * BL-462c — with `poNumber`, the drilled PO's lines only.
+ * @type {React.FC<{ a: ASN; t: TFunction; poNumber?: string }>}
  */
-const DrilledAsnLines = ({ a, t }) => (
+const DrilledAsnLines = ({ a, t, poNumber }) => (
   <>
     <ul className="w-full mt-2 space-y-1">
-      {a.lineItems.map((li, i) => (
+      {(poNumber ? asnLinesForPo(a, poNumber) : a.lineItems).map((li, i) => (
         <li
           key={`${li.materialCode}|${li.lotNumber}|${li.manufacturingDate ?? ''}|${li.expiryDate ?? ''}`}
           className="text-text-secondary"
