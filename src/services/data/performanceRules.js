@@ -266,6 +266,9 @@ function returnedCounterOfferOpen(po, nowIso) {
  */
 function poLineConfirmed(po, line) {
   if (line.rejection) return [];
+  // BL-479 fix — the supplier's new answer to a line Procurement refused is
+  // kept on the line and supersedes the PO-wide response for this line.
+  if (line.lineAnswer) return [{ quantity: line.lineAnswer.quantity, date: line.lineAnswer.date }];
   const response = po.response;
   if (!response) {
     const date = (po.confirmedDeliveryDate ?? '').slice(0, 10);

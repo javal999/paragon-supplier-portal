@@ -12,6 +12,7 @@ import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { POStatus } from '@services/data/types';
 import { ordersNow } from '../orders/PoCollaboration';
+import { formatDate } from '@lib/format';
 import SupplierOrders from './index';
 
 const PO_NUMBER = 'PO-2026-00129';
@@ -114,7 +115,15 @@ describe('BL-479 · supplier PO panel — after Procurement decides', () => {
       expect(purchaseOrderStore.get(PO_ID)?.lineItems[1]).toMatchObject({ confirmedQty: 8000 })
     );
     expect(purchaseOrderStore.get(PO_ID)?.lineItems[1].rejection).toBeUndefined();
-    expect(purchaseOrderStore.get(PO_ID)?.confirmedDeliveryDate).toBe('2026-10-05');
+    // BL-479 fix — the line's answer keeps its date on the line; the PO date stays.
+    expect(purchaseOrderStore.get(PO_ID)?.lineItems[1].lineAnswer).toMatchObject({
+      quantity: 8000,
+      date: '2026-10-05'
+    });
+    expect(purchaseOrderStore.get(PO_ID)?.confirmedDeliveryDate).toBe('2026-09-25');
+    expect(await panel().findByTestId(`supplier-po-line-answer-note-${LINE_2}`)).toHaveTextContent(
+      formatDate('2026-10-05')
+    );
   });
 
   it('AC-4 · after a refusal the supplier can reject the line again', async () => {

@@ -14,6 +14,7 @@ import { MaterialMatchReason } from '@components/ui-v2/MaterialSearch';
 import Table from '@components/ui-v2/Table';
 import StatusPill from '@components/ui-v2/StatusPill';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
+import { formatDate, formatNumber } from '@lib/format';
 import { RunOutFacts } from '../../callOffs/blanketRunOutDisplay';
 import { PicCell, PicHeader, ptiPicOf } from '../../materials/picDisplay';
 import { isLineOpen, lineRejectionState } from '@services/transitions/callOffRules';
@@ -73,6 +74,19 @@ const UmbrellaSection = ({
           <div className="text-xs text-text-secondary mt-0.5">
             <Data className="text-text-tertiary">{line.materialCode}</Data> · {line.description}
           </div>
+          {/* BL-479 fix — the supplier's new answer to this line shows its own date. */}
+          {line.lineAnswer && (
+            <div
+              className="mt-1 text-xs text-text-secondary"
+              data-testid={`calloff-line-answer-${line.id}`}
+            >
+              {t('oc.lineAnswer.answered', {
+                qty: formatNumber(line.lineAnswer.quantity),
+                uom: line.uom,
+                date: formatDate(line.lineAnswer.date)
+              })}
+            </div>
+          )}
           <MaterialMatchReason match={match} testId={`calloff-match-${line.id}`} />
           <div className="text-xs text-text-secondary mt-1 flex flex-wrap items-center gap-2">
             <PicHeader />

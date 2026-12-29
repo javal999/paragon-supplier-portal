@@ -282,12 +282,19 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
     expect(isLineOpen(back)).toBe(false);
     expect(countsAsSupply(back)).toBe(true);
 
+    const requested = po().requestedDeliveryDate;
     const answered = await confirmLine(line2.id, 8000, '2026-10-05');
     expect(answered.status).toBe('done');
     const line = po().lineItems[1];
     expect(line.rejection).toBeUndefined();
     expect(line.confirmedQty).toBe(8000);
-    expect(po().confirmedDeliveryDate).toBe('2026-10-05');
+    // BL-479 fix — the answer stays on this line; the PO-wide date is untouched.
+    expect(po().confirmedDeliveryDate).toBe(requested);
+    expect(line.lineAnswer).toMatchObject({
+      quantity: 8000,
+      date: '2026-10-05',
+      answeredAt: expect.any(String)
+    });
     expect(isLineOpen(line)).toBe(true);
 
     const callOff = await svc.dispatch(buyer, {
@@ -585,6 +592,49 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
     );
     expect(both.status).toBe('failed');
     expect(String(both.reason)).toMatch(/also adjusted/i);
+  });
+});
+
+describe('BL-479 fix · the new answer of one line keeps the date of the other lines', () => {
+  /** Supplier confirms line 1 in full on the requested date; Procurement refuses line 2's rejection. */
+  const refuseLine2 = async () => {
+    const { line2 } = await confirmAndRejectLine2();
+    expect((await refuse(line2.id, COMMENT)).status).toBe('done');
+    return line2;
+  };
+
+  it('line 1 keeps its date and its CFOT after line 2 is confirmed again for a later date', async () => {
+    const line2 = await refuseLine2();
+    const requested = po().requestedDeliveryDate;
+    const later = '2026-10-09';
+    expect(later > requested).toBe(true);
+    expect((await confirmLine(line2.id, 5000, later)).status).toBe('done');
+    expect(po().confirmedDeliveryDate).toBe(requested);
+    expect(po().lineItems[0].lineAnswer).toBeUndefined();
+    expect(po().lineItems[0].confirmedQty).toBe(po().lineItems[0].quantity);
+    const cfot = poCfot(po(), sdcClock.now());
+    expect(cfot?.rows.map((r) => r.pct)).toEqual([100, 0]);
+    expect(cfot?.pct).toBe(50);
+  });
+
+  it('line 2 confirmed for less on the requested date counts only that quantity', async () => {
+    const line2 = await refuseLine2();
+    const requested = po().requestedDeliveryDate;
+    expect((await confirmLine(line2.id, 6000, requested)).status).toBe('done');
+    const cfot = poCfot(po(), sdcClock.now());
+    expect(cfot?.rows.map((r) => r.pct)).toEqual([100, 60]);
+    expect(cfot?.rows[1]?.confirmedQty).toBe(6000);
+    expect(cfot?.pct).toBe(80);
+    expect(po().confirmedDeliveryDate).toBe(requested);
+  });
+
+  it('line 2 confirmed later counts 0 and leaves line 1 at 100%', async () => {
+    const line2 = await refuseLine2();
+    expect((await confirmLine(line2.id, 6000, '2026-10-09')).status).toBe('done');
+    const cfot = poCfot(po(), sdcClock.now());
+    expect(cfot?.rows.map((r) => r.pct)).toEqual([100, 0]);
+    expect(cfot?.rows[1]?.confirmedQty).toBe(0);
+    expect(cfot?.pct).toBe(50);
   });
 });
 

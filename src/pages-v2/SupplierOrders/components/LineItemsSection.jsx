@@ -8,6 +8,7 @@
 /** @import { LineRejectionRefusal } from '@services/transitions/policies' */
 import { Fragment } from 'react';
 import Data from '@components/ui-v2/Data';
+import { formatDate, formatNumber } from '@lib/format';
 // GL-1 - the glossary destination for this surface's refusals.
 import GlossaryTermChip from '@components/ui-v2/GlossaryTermChip';
 import StatusPill from '@components/ui-v2/StatusPill';
@@ -130,6 +131,19 @@ const LineItemsSection = ({
                         {/* i18n-defer: mock/sample data (fixture line-item description) */}
                         {li.description}
                       </div>
+                      {/* BL-479 fix — the supplier's new answer to this line shows its own date. */}
+                      {li.lineAnswer && (
+                        <div
+                          className="mt-1 text-xs text-text-secondary"
+                          data-testid={`supplier-po-line-answer-note-${li.id}`}
+                        >
+                          {t('oc.lineAnswer.answered', {
+                            qty: formatNumber(li.lineAnswer.quantity),
+                            uom: li.uom,
+                            date: formatDate(li.lineAnswer.date)
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2 text-right text-text-secondary whitespace-nowrap">
                       <Data>{poLineQuantityText(t, li)}</Data>

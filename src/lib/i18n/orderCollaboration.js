@@ -90,6 +90,7 @@ export const orderCollaborationEn = {
   'oc.lineAnswer.qty': 'Quantity you can supply',
   'oc.lineAnswer.date': 'Date you can deliver',
   'oc.lineAnswer.confirm': 'Confirm line',
+  'oc.lineAnswer.answered': 'Answered: {{qty}} {{uom}} on {{date}}',
   'oc.lineAnswer.rejectAgain': 'Cannot supply again',
   'oc.lineAnswer.sendRejection': 'Send rejection',
 
@@ -352,6 +353,7 @@ export const orderCollaborationId = {
   'oc.lineAnswer.qty': 'Jumlah yang sanggup dipasok',
   'oc.lineAnswer.date': 'Tanggal yang sanggup dikirim',
   'oc.lineAnswer.confirm': 'Konfirmasi baris',
+  'oc.lineAnswer.answered': 'Ditanggapi: {{qty}} {{uom}} pada {{date}}',
   'oc.lineAnswer.rejectAgain': 'Tidak dapat memasok lagi',
   'oc.lineAnswer.sendRejection': 'Kirim penolakan',
 

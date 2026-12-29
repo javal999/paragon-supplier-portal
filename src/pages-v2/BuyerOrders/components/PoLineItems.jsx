@@ -3,7 +3,7 @@
 /** @import { PoLineRejection, PurchaseOrder } from '@services/data/types' */
 import Data from '@components/ui-v2/Data';
 import StatusPill from '@components/ui-v2/StatusPill';
-import { formatIDR } from '@lib/format';
+import { formatDate, formatIDR, formatNumber } from '@lib/format';
 import { lineRejectionState } from '@services/transitions/callOffRules';
 import { poLineQuantityText } from '../../orders/poLineQuantity';
 import { lineTotal } from '../utils';
@@ -68,6 +68,19 @@ const PoLineItems = ({ selectedPO, t }) => {
                     {li.materialCode}
                   </Data>
                   <div className="text-text-primary mt-0.5">{li.description}</div>
+                  {/* BL-479 fix — the supplier's new answer to this line shows its own date. */}
+                  {li.lineAnswer && (
+                    <div
+                      className="mt-1 text-xs text-text-secondary"
+                      data-testid={`po-line-answer-note-${li.id}`}
+                    >
+                      {t('oc.lineAnswer.answered', {
+                        qty: formatNumber(li.lineAnswer.quantity),
+                        uom: li.uom,
+                        date: formatDate(li.lineAnswer.date)
+                      })}
+                    </div>
+                  )}
                   {li.rejection && (
                     <div className="mt-2 space-y-1" data-testid={`po-line-rejection-${li.id}`}>
                       <StatusPill

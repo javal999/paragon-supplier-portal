@@ -410,7 +410,8 @@ const purchaseOrderTarget = {
       const qtys = payload.confirmedQuantities;
       if (Array.isArray(qtys)) {
         next.lineItems = po.lineItems.map((li, i) => {
-          const { rejection: _old, ...clean } = li;
+          // BL-479 fix — a new PO-wide answer clears an earlier line answer.
+          const { rejection: _old, lineAnswer: _oldAnswer, ...clean } = li;
           const rejection = rejections.get(li.id);
           if (rejection) return { ...clean, confirmedQty: 0, rejection };
           return {
@@ -435,7 +436,8 @@ const purchaseOrderTarget = {
       // counter-offer lines; earlier rejections are replaced.
       if (Array.isArray(payload.lineResponses)) {
         next.lineItems = po.lineItems.map((li) => {
-          const { rejection: _old, ...clean } = li;
+          // BL-479 fix — a new PO-wide answer clears an earlier line answer.
+          const { rejection: _old, lineAnswer: _oldAnswer, ...clean } = li;
           const rejection = rejections.get(li.id);
           return rejection ? { ...clean, confirmedQty: 0, rejection } : clean;
         });
@@ -524,11 +526,19 @@ const purchaseOrderTarget = {
         next.lineItems = po.lineItems.map((li) => {
           if (li.id !== lineId || !li.rejection) return li;
           const history = [...(li.rejectionHistory ?? []), li.rejection];
-          const { rejection: _old, ...rest } = li;
+          const { rejection: _old, lineAnswer: _oldAnswer, ...rest } = li;
           if (answer === 'confirm') {
             const qty =
               typeof payload.confirmedQty === 'number' ? payload.confirmedQty : li.confirmedQty;
-            return { ...rest, rejectionHistory: history, confirmedQty: qty };
+            // BL-479 fix — the answer belongs to THIS line; the PO-wide delivery
+            // date is left alone, so the other lines keep theirs.
+            const date = typeof payload.confirmedDate === 'string' ? payload.confirmedDate : '';
+            return {
+              ...rest,
+              rejectionHistory: history,
+              confirmedQty: qty,
+              lineAnswer: { quantity: qty, date, answeredAt: now }
+            };
           }
           const note = text(payload.note);
           const reasonCode =
@@ -540,13 +550,6 @@ const purchaseOrderTarget = {
             rejection: { reasonCode, ...(note ? { note } : {}), rejectedAt: now }
           };
         });
-        if (
-          answer === 'confirm' &&
-          typeof payload.confirmedDate === 'string' &&
-          payload.confirmedDate
-        ) {
-          next.confirmedDeliveryDate = payload.confirmedDate;
-        }
       }
 
       // Shipping notice (t_po_shipping_notice, state-preserving).

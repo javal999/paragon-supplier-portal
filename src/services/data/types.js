@@ -264,6 +264,9 @@ export class DataError extends Error {
  *   this line, each with Procurement's decision when one was made. When the
  *   supplier answers a refused rejection (confirm or reject again) the old
  *   `rejection` moves here and `rejection` starts clean.
+ * @property {PoLineAnswer} [lineAnswer] BL-479 — the supplier's new answer to a
+ *   line Procurement refused: the quantity and date it will supply, kept on the
+ *   line. The PO-wide delivery date is not moved by it.
  */
 
 /**
@@ -316,6 +319,18 @@ export class DataError extends Error {
  *   readonly comment: string;
  *   readonly decidedAt: string;
  * }} PoLineDecision
+ */
+
+/** BL-479 — the supplier's new answer to a refused rejection, stored on the line. */
+/**
+ * `quantity`:  The confirmed quantity for this line.
+ * `date`:  The confirmed delivery date for this line (`YYYY-MM-DD`).
+ * `answeredAt`:  ISO timestamp the answer was recorded.
+ * @typedef {{
+ *   readonly quantity: number;
+ *   readonly date: string;
+ *   readonly answeredAt: string;
+ * }} PoLineAnswer
  */
 
 /** BL-478 — a supplier's line-level Cannot supply answer, stored on the line. */
