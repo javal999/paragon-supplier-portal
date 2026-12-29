@@ -92,6 +92,18 @@ export const actionKey = (v) =>
  */
 
 /**
+ * BL-464 — one call-off of a series, as the save result names it: its place
+ * in the preview (`n`, 1-based), its need date and its quantity.
+ * @typedef {{ n: number; date: string; quantity: number }} SeriesResultItem
+ */
+
+/**
+ * BL-464 — the outcome of a series save that stopped at a refused call-off:
+ * which call-offs were saved as drafts and which were not.
+ * @typedef {{ saved: SeriesResultItem[]; notSaved: SeriesResultItem[] }} SeriesResult
+ */
+
+/**
  * X-03 (owner decision 2026-09-23) — a draft the Order plan made from an engine
  * recommendation, while the engine dataset is not live: it is marked, and its
  * release is withheld. The predicate is the one the release verb's policy runs,

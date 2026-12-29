@@ -42,6 +42,7 @@ import { POStatus } from '@services/data/types';
 /** @import { CallOffView, ReleaseCheck } from '@services/transitions/callOffRules' */
 import {
   allocateCallOffQuantity,
+  allocateCallOffSeries,
   deliveryDrift,
   isLineOpen,
   reallocateCallOffLines,
@@ -59,7 +60,7 @@ import { searchMaterials } from '@services/transitions/matchMaterial';
 import { CALL_OFF_TABS } from './const';
 /** @import { CallOffTab } from './const' */
 import { impliedCallOffTab } from './utils';
-/** @import { Panel, SeriesRow, StatusFilter } from './utils' */
+/** @import { Panel, SeriesResult, SeriesRow, StatusFilter } from './utils' */
 import CallOffBanner from './components/CallOffBanner';
 import CallOffFilters from './components/CallOffFilters';
 import CallOffPanelBody from './components/CallOffPanelBody';
@@ -164,8 +165,12 @@ const BuyerCallOffs = () => {
     firstDate: ''
   });
   const [seriesRows, setSeriesRows] = useState(/** @type {SeriesRow[]} */ ([]));
+  const [seriesResult, setSeriesResult] = useState(/** @type {SeriesResult | null} */ (null));
   // Counts previews, so each preview's rows get fresh ids (SeriesRow.id).
-  const previewSeries = useSeriesPreview(series, setSeriesRows);
+  const previewSeries = useSeriesPreview(series, (rows) => {
+    setSeriesRows(rows);
+    setSeriesResult(null);
+  });
   const crumb = [t('hub.nav.section.calloffs'), t('co.pti.title')];
   const today = nowIso.slice(0, 10);
   const needDateFor = useMemo(
@@ -348,6 +353,19 @@ const BuyerCallOffs = () => {
           r.supplierId === panelLine.po.supplierId && r.materialCode === panelLine.line.materialCode
       )?.plan ?? null)
     : null;
+  // BL-464 — the previewed series allocated over the open PO lines in date
+  // order, each call-off using what the earlier ones leave.
+  const seriesAllocation =
+    panel?.kind === 'series' && panelLine
+      ? allocateCallOffSeries({
+          rows: seriesRows.map((r) => ({ date: r.date, quantity: numberOf(r.quantity) })),
+          pos: posItems,
+          callOffs: allCallOffs,
+          receipts,
+          supplierId: panelLine.po.supplierId,
+          materialCode: panelLine.line.materialCode
+        })
+      : { rows: [], missing: 0 };
 
   const { open, run, createOne, createSeries } = callOffActions({
     t,
@@ -363,7 +381,9 @@ const BuyerCallOffs = () => {
     setSeriesRows,
     setPanel,
     needDateForLine,
-    allocate
+    allocate,
+    seriesAllocation,
+    setSeriesResult
   });
 
   const selectedLines = selectedView ? callOffLines(selectedView.callOff) : [];
@@ -654,6 +674,8 @@ const BuyerCallOffs = () => {
         allocation={formAllocation}
         daPlan={daPlan}
         needDateInfo={panelNeedDateInfo}
+        seriesAllocation={seriesAllocation}
+        seriesResult={seriesResult}
       />
 
       {/* ── One call-off ──────────────────────────────────────────────────── */}

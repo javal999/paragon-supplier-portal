@@ -249,6 +249,15 @@ export const callOffsEn = {
   'co.series.rowQty': 'Quantity for call-off {{n}}',
   'co.series.rowDate': 'Need date for call-off {{n}}',
   'co.series.create': 'Create {{count}} drafts',
+  // BL-464 (CLO-5) — each call-off of the series with its PO lines, and which
+  // call-offs were saved and which were not when one is refused.
+  'co.series.col.callOff': 'Call-off quantity',
+  'co.series.col.lines': 'PO lines',
+  'co.series.callOffValue': '{{quantity}} {{uom}}',
+  'co.series.savedList': 'Saved as drafts: {{items}}',
+  'co.series.savedNone': 'No draft was saved.',
+  'co.series.notSavedList': 'Not saved: {{items}}',
+  'co.series.item': 'call-off {{n}} ({{date}}, {{quantity}} {{uom}})',
   'co.draft.title': 'Draft',
   'co.draft.save': 'Save changes',
   'co.draft.dismiss': 'Dismiss draft',
@@ -733,6 +742,15 @@ export const callOffsId = {
   'co.series.rowQty': 'Kuantitas call-off {{n}}',
   'co.series.rowDate': 'Tanggal kebutuhan call-off {{n}}',
   'co.series.create': 'Buat {{count}} draf',
+  // BL-464 (CLO-5) — setiap call-off rangkaian dengan baris PO-nya, dan
+  // call-off mana yang tersimpan dan mana yang tidak saat salah satu ditolak.
+  'co.series.col.callOff': 'Kuantitas call-off',
+  'co.series.col.lines': 'Baris PO',
+  'co.series.callOffValue': '{{quantity}} {{uom}}',
+  'co.series.savedList': 'Tersimpan sebagai draf: {{items}}',
+  'co.series.savedNone': 'Tidak ada draf yang tersimpan.',
+  'co.series.notSavedList': 'Tidak tersimpan: {{items}}',
+  'co.series.item': 'call-off {{n}} ({{date}}, {{quantity}} {{uom}})',
   'co.draft.title': 'Draf',
   'co.draft.save': 'Simpan perubahan',
   'co.draft.dismiss': 'Batalkan draf',

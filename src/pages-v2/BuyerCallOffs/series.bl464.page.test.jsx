@@ -64,10 +64,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await i18n.changeLanguage('en');
 });
-afterEach(() => {
-  resetAll();
-  sdcClock.reset();
-});
+// prettier-ignore
+afterEach(() => { resetAll(); sdcClock.reset(); });
 
 /** @param {string} poId @param {string} lineId @param {number} remaining */
 const setRemaining = (poId, lineId, remaining) => {
@@ -120,15 +118,15 @@ const linesOfRow = (n) =>
 /** @param {number} n 1-based visible row */
 const callOffQtyOfRow = (n) => panel().getByTestId(`calloff-series-calloff-${n}`).textContent;
 
-/** @param {string} poId */
-const seriesDrafts = (poId) =>
+/** The drafts of the series just created: 2027 dates on PK-PETB-8801. */
+const seriesDrafts = () =>
   callOffStore
     .all()
     .filter(
       (c) =>
         c.status === 'Draft' &&
         c.needDate.startsWith('2027-01') &&
-        (c.poId === poId || (c.lines ?? []).some((l) => l.poId === poId))
+        (c.lines ?? []).some((l) => l.materialCode === MAT)
     )
     .sort((a, b) => a.needDate.localeCompare(b.needDate));
 
@@ -163,8 +161,8 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     expect(panel().queryByTestId('calloff-new-not-covered')).toBeNull();
 
     fireEvent.click(panel().getByRole('button', { name: 'Create 3 drafts' }));
-    await waitFor(() => expect(seriesDrafts(PO_A_ID)).toHaveLength(3));
-    expect(summary(seriesDrafts(PO_A_ID))).toEqual([
+    await waitFor(() => expect(seriesDrafts()).toHaveLength(3));
+    expect(summary(seriesDrafts())).toEqual([
       ['2027-01-05', 2000, [[PO_A_ID, 2000]]],
       ['2027-01-12', 2000, [[PO_A_ID, 2000]]],
       ['2027-01-19', 1000, [[PO_A_ID, 1000]]]
@@ -184,8 +182,8 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     expect(panel().queryByTestId('calloff-new-not-covered')).toBeNull();
 
     fireEvent.click(panel().getByRole('button', { name: 'Create 3 drafts' }));
-    await waitFor(() => expect(seriesDrafts(PO_A_ID)).toHaveLength(3));
-    expect(summary(seriesDrafts(PO_A_ID))).toEqual([
+    await waitFor(() => expect(seriesDrafts()).toHaveLength(3));
+    expect(summary(seriesDrafts())).toEqual([
       ['2027-01-05', 2000, [[PO_A_ID, 2000]]],
       [
         '2027-01-12',
@@ -222,8 +220,8 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     expect(panel().getByRole('button', { name: 'Create 2 drafts' })).toBeEnabled();
 
     fireEvent.click(panel().getByRole('button', { name: 'Create 2 drafts' }));
-    await waitFor(() => expect(seriesDrafts(PO12)).toHaveLength(2));
-    expect(summary(seriesDrafts(PO12))).toEqual([
+    await waitFor(() => expect(seriesDrafts()).toHaveLength(2));
+    expect(summary(seriesDrafts())).toEqual([
       ['2027-01-05', 2000, [[PO12, 2000]]],
       ['2027-01-12', 2000, [[PO12, 2000]]]
     ]);
@@ -236,7 +234,7 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     expect(previewRows()).toHaveLength(3);
     const previewed = [1, 2, 3].map((n) => [
       callOffQtyOfRow(n),
-      panel().getByLabelText(`Need date for call-off ${n}`).value
+      /** @type {HTMLInputElement} */ (panel().getByLabelText(`Need date for call-off ${n}`)).value
     ]);
 
     // The PO line of PO B is emptied after the preview: the second call-off's
@@ -253,7 +251,7 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
         `call-off 3 (${formatDate('2027-01-19')}, ${qty(1000)} PCS)`
     );
 
-    const saved = seriesDrafts(PO_A_ID);
+    const saved = seriesDrafts();
     expect(saved).toHaveLength(1);
     expect(summary(saved)).toEqual([['2027-01-05', 2000, [[PO_A_ID, 2000]]]]);
     // The saved draft is the previewed call-off, not a re-allocation.
@@ -274,8 +272,8 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     );
 
     fireEvent.click(panel().getByRole('button', { name: 'Create 3 drafts' }));
-    await waitFor(() => expect(seriesDrafts(PO12)).toHaveLength(3));
-    expect(summary(seriesDrafts(PO12))).toEqual([
+    await waitFor(() => expect(seriesDrafts()).toHaveLength(3));
+    expect(summary(seriesDrafts())).toEqual([
       ['2027-01-05', 2000, [[PO12, 2000]]],
       ['2027-01-12', 2000, [[PO12, 2000]]],
       ['2027-01-19', 500, [[PO12, 500]]]
@@ -306,6 +304,6 @@ describe('BL-464 · the series form on the buyer Call-offs page', () => {
     expect(create).toBeDisabled();
     fireEvent.click(create);
     expect(callOffStore.all()).toHaveLength(before);
-    expect(seriesDrafts(PO12)).toEqual([]);
+    expect(seriesDrafts()).toEqual([]);
   });
 });
