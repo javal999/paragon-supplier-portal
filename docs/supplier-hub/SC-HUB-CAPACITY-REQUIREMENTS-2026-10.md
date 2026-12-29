@@ -120,16 +120,19 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
   - **Status pills**: the worst week, with the count, e.g. "Cannot be supplied · 1 of 5 wk".
   - **Reasons and events**: every distinct value of the month's weeks.
 - BR-04. A month column shows how many weeks it holds (4 or 5) and its first and last Monday.
-- BR-05. The monthly view is read only. Inputs, reasons and per-week actions show only in the weekly view, because actions stay weekly [MOM 3 U1]. In monthly view, an editable table shows a line: "Switch to Weekly to edit."
+- BR-05. **Amended [Owner, 2026-12-18, approved as built], MR !248.** The monthly view is read only for the 13 weeks, and the weekly inputs, reasons and per-week actions show only in the weekly view, because actions stay weekly [MOM 3 U1]. The months after the 13 weeks are the exception: on the supplier Capacity page they are columns of the same table in Monthly view, and the supplier types a quantity in a month column. The first rule read: "The monthly view is read only", with the line "Switch to Weekly to edit." in an editable table. That line stays for the weeks.
 - BR-06. A partial month at the horizon's edge is marked "partial" and still follows BR-02.
 - BR-07. Tables whose own periods are months already (raw material on the commitment page [Code: `services/transitions/forecastConfig.js:59`]) show the toggle disabled with a note.
+- BR-08. [Owner, 2026-12-18, approved as built], MR !248. Monthly view shows, as columns of the one table, the months after the 13 weeks, each with its name over its first and last week. Weekly view shows the 13 weeks. One Confirm capacity sends the weeks and any typed months; with the weeks untouched it sends the months only. The separate "capacity by month" form (PEX-4, BL-269) no longer exists, and the monthly verb `t_capacitymonth_submit` and its rules are unchanged. [Code: `pages-v2/SupplierCapacity.jsx`]
+- BR-09. [Owner, 2026-12-18, approved as built]. Copy W36 to all weeks stays on Allocated and copies weeks only; "Copy <month> to all months" is added in Monthly view; Additional capacity has no copy. Clear all shows on a row that holds a value. Save as draft keeps unsaved edits in the browser for each supplier and planning group and sends nothing. Quantity fields show thousands separators as the supplier types and refuse non-numbers; a paste that reads two ways is refused. [Code: `pages-v2/inventory/capacityDraft.js`, `components/ui-v2/GroupedNumberInput.jsx`]
 
 **Acceptance.**
 
 - AC-01. The week of 28 Sep 2026 is counted in October; the week of 31 Aug 2026 (5 days in September) is counted in September.
 - AC-02. On supplier Capacity, monthly LTP for October equals the sum of its ISO weeks' LTP.
 - AC-03. A month holding one red week shows the red pill with "1 of 5 wk".
-- AC-04. No input is editable in monthly view.
+- AC-04. **Amended [Owner, 2026-12-18, approved as built].** No weekly input is editable in monthly view; a month after the 13 weeks is.
+- AC-05. On supplier Capacity in Monthly view, a quantity typed in the first month after the 13 weeks is sent by one Confirm capacity, and a weekly input stays read only. Clear all empties the row; Save as draft sends no command. [Owner, 2026-12-18, approved as built].
 
 ---
 
@@ -256,9 +259,9 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 ### CAP-12 Additional PO when PO < DA
 
 - BR-01. For each week, if the open PO quantity for supplier × material is below DA, the shortfall is DA − open PO [MOM 4 D3].
-- BR-02. The hub recommends an additional PO for the shortfall on What to order, marked "PO below DA". The planner raises it; the hub does not post a PO to SAP itself [Proposed, CAP-D4].
-- BR-03. A blanket PO with remaining quantity is offered first, as a call-off, before a new PO.
-- AC-01. DA 30,000 and open PO 22,000 in week 6 recommend 8,000 additional.
+- BR-02. The hub recommends an additional PO for the shortfall on What to order, marked "PO below DA". The planner raises it; the hub does not post a PO to SAP itself [Proposed, CAP-D4]. **Replaced 2026-12-29:** What to order shows only the gap and recommends no new PO. ROP Order decides every new PR (CLO-7 BR-03) [Owner, 2026-12-29].
+- BR-03. A blanket PO with remaining quantity is offered first, as a call-off, before a new PO. **Amended 2026-12-29:** the call-off on an open PO stays [Proposed]. No new PO follows it [Owner, 2026-12-29].
+- AC-01. DA 30,000 and open PO 22,000 in week 6 recommend 8,000 additional. **Amended 2026-12-29:** the page shows a gap of 8,000 and recommends no new PO [BR-02].
 
 ---
 
@@ -277,7 +280,7 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 | CAP-D1 | Is "needs confirmation" the same as "Needs additional capacity", and does the supplier confirm it per week? | Yes, and yes (CAP-3 BR-03) | Accepted, 2026-10-12 |
 | CAP-D2 | What should Discontinued trigger? | Alert to planner and Procurement to find another source (CAP-4 BR-03) | Accepted, 2026-10-12 |
 | CAP-D3 | In Move demand, does the planner choose pcs or kg, or does the unit follow the material? | Follows the material's base unit (CAP-8 BR-02) | Accepted, 2026-10-12 |
-| CAP-D4 | Does "create additional PO" mean the hub recommends it, or posts it? | Recommends; the planner raises it (CAP-12 BR-02) | Accepted, 2026-10-12 |
+| CAP-D4 | Does "create additional PO" mean the hub recommends it, or posts it? | Recommends; the planner raises it (CAP-12 BR-02) | Accepted, 2026-10-12; superseded 2026-12-29 (owner): What to order recommends no new PO |
 | CAP-D5 | Order of the CAP-1 waves | Wave 1 Capacity (both) + Demand forecast; wave 2 MRQ, Reschedule, Order plan, Simulation; wave 3 Stabilise and the commitment page | Accepted, 2026-10-12 |
 | CAP-D6 | Monthly view editable? | No, read only (CAP-2 BR-05) | Accepted, 2026-10-12 |
 | CAP-D7 | Exports keep one row per week? | Yes (CAP-1 BR-10) | Accepted, 2026-10-12 |
@@ -288,7 +291,7 @@ Wave 3 is last because those tables carry long text (Stabilise's Rule column) or
 | CAP-D12 | Formula | Stock and reorder point counted once, in week 1; later weeks equal the LTP; open orders not netted; one function checked by Ary's fixture | Accepted, 2026-10-13; superseded 2026-10-19 by DRC-2 BR-02 (DA = LTP, safety order in week 1) |
 | CAP-D13 | Freezing | Append-only publication store; "Publish demand anticipation" verb on `forecast:publish`; a frozen week keeps its first value; "would be" beside it; horizon rolls on publish | Accepted, 2026-10-13; freezing superseded 2026-10-19 by DRC-2 (rolling horizon with carry-over). The append-only store is kept and stamped per DRC-D16 |
 | CAP-D14 | Consumption | Recorded by the planner (typed or uploaded), marked as awaiting the SAP goods-issue feed; split by demand anticipation share | Accepted, 2026-10-13 |
-| CAP-D15 | Open supply and the extra PO | Released call-offs by need week; call-off on the oldest blanket line first, otherwise "New PO needed"; own section on What to order | Accepted, 2026-10-13 |
+| CAP-D15 | Open supply and the extra PO | Released call-offs by need week; call-off on the oldest blanket line first, otherwise "New PO needed"; own section on What to order | Accepted, 2026-10-13; "New PO needed" superseded 2026-12-29 (owner): only the gap shows (CAP-12 BR-02) |
 | CAP-D16 | Ary's numbers | Golden fixture and test; placeholders in one config block | Accepted, 2026-10-13; the fixture moves to BL-209 beside the PPT 7 to 9 fixtures (DRC design rule 4) |
 | CAP-D17 | How the frozen window moves | Fixed 4-week horizons; Publish freezes the horizon containing the current week, once, never a future one | Accepted, 2026-10-13; superseded 2026-10-19 by DRC-2 BR-01 (horizon = lead time, rolling weekly) |
 | CAP-D18 | Monthly view on the commitment table | The Commitment-per-material table's own month periods stay editable in Monthly; the combined-month view elsewhere stays read only (CAP-2 BR-05). Exception ruled by the owner | Owner, 2026-11-20 |

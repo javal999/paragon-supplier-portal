@@ -107,6 +107,8 @@ week w:
 
 ## 6. CAP-12: supply below demand anticipation
 
+> **Amended 2026-12-29 (owner).** "New PO needed" in point 2, AC-03 and CAP-D15 no longer applies. When no open PO covers the gap, the page shows only the gap. ROP Order decides every new PR (CAP-12 BR-02, CLO-7 BR-03).
+
 **[Proposed, CAP-D15.]**
 
 - **Open supply per supplier × material × week** is the call-offs in released states (Awaiting Confirmation and the four confirmed states [Code: `transitions/callOffRules.js:44-56`]), bucketed by the week of their need date.

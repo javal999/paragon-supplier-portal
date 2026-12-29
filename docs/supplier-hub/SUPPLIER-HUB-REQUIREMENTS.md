@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 0.40 draft, 2026-12-28 (the owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6). Dated notes at CR-05 (retired) and CR-21, sections 3.1 and 3.5, REQ-E07-04, REQ-E08-02 BR-18, REQ-E08-04 BR-11, REQ-E09-01 and REQ-E09-03; nothing is built). Previous: 0.39 draft, 2026-11-26 (UCX-P8: the two ruled waiting texts recorded in REQ-E06-02 BR-11 and REQ-E07-04 BR-13; the Indonesian texts are [Proposed]). Previous: 0.38 draft, 2026-11-20 (owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default; BL-54, BL-55 and BL-71). Previous: 0.37 draft, 2026-11-18 (owner decisions BL-327 to BL-356 applied: 1 Wednesday Foresight/DA deadline, shipping notice included, LTP file and source, Typhoon window, filters, packaging field, presets, grace merge, rejected call-off, SAP mapping, Expeditor atom, chase timing; PSC-D5 to PSC-D13 and AIB-D4 to AIB-D6 added). Previous: 0.36 draft, 2026-11-18 (PSC and AIB amendments: the weekly DA confirmation, the one-time change-only model, the stock table and In Production, the buffers and grace, Surat Jalan, the SAP quality status, and the new source tags and EXP row). Previous: 0.35 draft, 2026-11-13 (REQ-E07-07 BR-06 added [Proposed]: amount per invoice line, BL-75). Previous: 0.34 draft, 2026-11-02 |
+| Version | 0.44 draft, 2026-12-29 (the owner's answers of 2026-12-29: the feedstock grace starts at the PO end date. Notes at REQ-E06-04 and in the MFU-Q1 and MFU-D2 rows. The other answers are in `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` 1.2 and the files it amends. Nothing is built). Previous: 0.43 draft, 2026-12-28 (the owner's later answers of 2026-12-28, written as version 1.1 of `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`: for a call-off, the batch data comes before the ASN, not at the confirmation. Corrected notes at REQ-E07-04 BR-04 and BR-06, REQ-E09-01 (its note and BR-05) and REQ-E09-03. The weekly stock update is due on Tuesday, not on Thursday (CLO-6), and CLO-8 holds the stock and capacity rules: notes at REQ-E08-02 and REQ-E08-08. CR24-1 is decided. Nothing is built). Previous: 0.42 draft, 2026-12-28 (the SC Hub meeting of 2026-12-23 (order, ASN, goods receipt, CFOT, search) and the owner's answers of 2026-12-28, written as `SC-HUB-ORDER-ASN-GR-REQUIREMENTS-2026-12.md` (OAG-1 to OAG-7, BACKLOG BL-472 to BL-480)). Previous: 0.41 draft, 2026-12-28 (the weekly SC Hub meeting of 2026-12-03 and the owner's five answers of the same day, written as `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-1 to SMD-5) and `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md` (MFU-1 to MFU-8). Notes at section 5.1, REQ-E06-04, REQ-E08-02; REQ-E07-04 BR-19 and REQ-E07-06 BR-07 added [Proposed]; open items and answered decisions added; nothing is built). Previous: 0.40 draft, 2026-12-28 (the owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6). Dated notes at CR-05 (retired) and CR-21, sections 3.1 and 3.5, REQ-E07-04, REQ-E08-02 BR-18, REQ-E08-04 BR-11, REQ-E09-01 and REQ-E09-03; nothing is built). Previous: 0.39 draft, 2026-11-26 (UCX-P8: the two ruled waiting texts recorded in REQ-E06-02 BR-11 and REQ-E07-04 BR-13; the Indonesian texts are [Proposed]). Previous: 0.38 draft, 2026-11-20 (owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default; BL-54, BL-55 and BL-71). Previous: 0.37 draft, 2026-11-18 (owner decisions BL-327 to BL-356 applied: 1 Wednesday Foresight/DA deadline, shipping notice included, LTP file and source, Typhoon window, filters, packaging field, presets, grace merge, rejected call-off, SAP mapping, Expeditor atom, chase timing; PSC-D5 to PSC-D13 and AIB-D4 to AIB-D6 added). Previous: 0.36 draft, 2026-11-18 (PSC and AIB amendments: the weekly DA confirmation, the one-time change-only model, the stock table and In Production, the buffers and grace, Surat Jalan, the SAP quality status, and the new source tags and EXP row). Previous: 0.35 draft, 2026-11-13 (REQ-E07-07 BR-06 added [Proposed]: amount per invoice line, BL-75). Previous: 0.34 draft, 2026-11-02 |
 | Sources | `SUPPLIER-HUB-BASELINE.md` (kick-off deck, Aug 2026); `KICKOFF-MEETING-NOTES.md` (business user feedback, reviewed 2026-09-17); owner review of the prototype gap review (2026-09-17); owner RFx decisions RFX-D1 to RFX-D5 (2026-09-21); owner RFx decisions RFX-D6 to RFX-D14 (2026-09-25), from `RFX-IMPROVEMENT-REQUIREMENTS-2026-09.md`; owner RFx decision RFX-D15 (2026-09-28); RFx best-practice research, `research/RFX-BEST-PRACTICE-2026-09.md` (2026-09-21); owner decision ENG-1 (2026-09-23) with the forecast research `research/FORECAST-BEST-PRACTICE-2026-09.md` and `research/FORECAST-METHOD-SPEC.md`; owner material decisions MAT-D1 to MAT-D15 (2026-09-29), from `SC-HUB-MATERIAL-REQUIREMENTS-2026-09.md`, and the owner's rulings during the material build MAT-D16 to MAT-D21 (2026-09-29), from section 4.1 of `SC-HUB-MATERIAL-BUILD-PLAN-2026-09.md` |
 | Scope of this version | Detailed: Order Collaboration, Inventory & Capacity Collaboration, RFx (validated); Forecast Collaboration, Call-off Management, and the undiscussed parts of Order and Inventory Collaboration (proposed). Hub navigation and screen conventions (validated). Foundation is reserved for the Foundation team. The remaining epics are stubs |
 | Not in scope | The codebase. This file states what the Supplier Hub must do, not what is built. What the prototype does today, and where, is tracked only in `BUILD-GAP.md` |
@@ -118,7 +118,7 @@ When a supplier confirms a PO, it gives 3 confirmations. Each one lives in its o
 
 | Measure | Full name | Measured per | Shown in | Source |
 |---|---|---|---|---|
-| CFOT | Casefill On-Time | PO, per supplier | Supplier performance dashboard [Proposed] | MN-ORD-07 |
+| CFOT | Casefill On-Time | Call-off, per supplier (amended 2026-12-28, OAG-6; was PO) | Supplier performance dashboard [Proposed] | MN-ORD-07 |
 | OTIF | On-Time In-Full | Call-off | Supplier performance dashboard; supplier sourcing | MN-ORD-09 |
 
 ### 3.4 Working day
@@ -156,7 +156,7 @@ Every requirement that calculates something refers to a rule here by its `CR-` I
 | CR-07 | On time and missed | On time: received on or before the approved need date. Late: received after it. Missed: nothing received 3 days after the need date. Pending: before that | REQ-E09-03, REQ-E10-01 | [Code] |
 | CR-08 | In full | Received quantity ≥ approved call-off quantity. Tolerance for "in full" stays open (PQ-08) | REQ-E10-01 | [Proposed]; the prototype has no in-full test |
 | CR-09 | Delivery reminders | Reminder to the supplier 7 days before the need date when no ASN or dispatch heads-up exists. "Drift" signal to the planner when 2 or more call-offs of the same material and supplier are late or missed | REQ-E09-03, REQ-E09-04 | [Code] |
-| CR-10 | Counter-offer quantity | 0 < counter-offer quantity ≤ ordered quantity for that line | REQ-E07-02 | [Code] |
+| CR-10 | Counter-offer quantity | 0 < counter-offer quantity ≤ ordered quantity for that line. A rejected line has no counter-offer (OAG-2) | REQ-E07-02 | [Code] |
 | CR-11 | Goods receipt line result | Rejected quantity = received − accepted. Line is Accepted when nothing is rejected and all checks pass; Rejected when nothing is accepted; Partial otherwise. The receipt is Approved when all lines are Accepted, Rejected when all are Rejected, else Partially approved | REQ-E07-06 | [Code] |
 | CR-12 | Invoice price match | Expected value = invoiced quantity × PO unit price. Where a contract price exists the tolerance is 0%. Otherwise matched when \|invoice amount − expected value\| ÷ expected value ≤ 2% **and** the difference is within an absolute rupiah cap set by Finance (PQ-05); the cap in force is IDR 500,000 per line, approved as the default by the owner on 2026-11-20, and Finance may change it on Administration → Tolerances and rule values. Outside either limit the exception is Price variance | REQ-E07-07 | [Owner, 2026-09-21]; cap value [Owner, 2026-11-20, BL-54] |
 | CR-13 | Invoice quantity match | Any rejected goods receipt quantity on the referenced receipts makes the exception Quantity mismatch | REQ-E07-07 | [Code] |
@@ -331,6 +331,8 @@ The menu follows the hub's own sections, not procurement stages, and each PTI us
 ### 5.1 Foundation (reserved)
 
 Reserved for the Foundation team: E01 Supplier Registration & Onboarding and E02 Supplier Master Data Management. The deck scope for these epics is in `SUPPLIER-HUB-BASELINE.md`, section 3.1. The hub replaces PROCIO for these epics (owner decision, 2026-09-17), so the contribution must cover migration of supplier data from PROCIO.
+
+> **Boundary, 2026-12-03.** The planning parameters of a supplier × material (lead time, MOQ, MDQ, pallet quantity, capacity sources, tags and the others on the sheet "Parameter PM") are specified in `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` (SMD-1 to SMD-5), as an extension of PEX-14. Supplier identity, bank data and vendor documents stay reserved here. Whether the register also holds them is question SMD-Q7.
 
 ### 5.2 Sourcing & Contracting: RFx Management (E03)
 
@@ -766,7 +768,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 4. The supplier decides how to respond (REQ-E07-02).
 
 **Business rules.**
-- BR-01. The PO is an umbrella PO with a long horizon. Deliveries are managed as call-offs, not as PO lines [MN-ORD-01].
+- BR-01. The PO is an umbrella PO with a long horizon. Deliveries are managed as call-offs, not as PO lines [MN-ORD-01]. **Amended 2026-12-28:** a PO follows one of two routes, one delivery (1 PO = 1 ASN) or call-offs [Owner, 2026-12-28; OAG-1 BR-01]. The SAP document type sets the route [Proposed; OAG-1 BR-02].
 - BR-02. Quantity and timing breakdown comes from SAP. The hub does not edit it [MN-ORD-03; "does not edit" Proposed].
 - BR-04. The umbrella PO in SAP carries the overall ordered value [PQ-01]. Whether it also carries a quantity per breakdown line is PQ-12.
 - BR-03. A supplier sees only its own POs [MN-ORD-13].
@@ -815,14 +817,14 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-03. Approve leads to the supplier providing an ASN [MN-ORD-05].
 - BR-04. Adjust changes quantity, timing, or both, and requires a predefined reason and a counter-offer of date and quantity [MN-ORD-06].
 - BR-05. Reason codes are predefined, not free text [MN-ORD-06]. ADM maintains the list [Proposed]. Until the Material Planner supplies the list, the starter list in section 3.6 applies [Code].
-- BR-06. Reject applies when the supplier cannot meet the requested date, quantity, and/or quality [MN-ORD-08].
+- BR-06. Reject applies when the supplier cannot meet the requested date, quantity, and/or quality [MN-ORD-08]. **Amended 2026-12-28:** a supplier can also reject single lines, each with a reason. Procurement approves or refuses, and the Material Planner is informed [Owner, 2026-12-28; OAG-2].
 - BR-07. A rejection counts against the supplier's performance assessment [MN-ORD-08].
 - BR-08. A rejection notifies PTI and names the supplier [MN-ORD-08].
 - BR-09. No response within the deadline sets the PO to Escalated, and PTI's team must act [MN-ORD-14].
 - BR-10. A counter-offer quantity follows CR-10: above 0 and not above the ordered quantity [Code].
 
 **Edge cases.**
-- The supplier adjusts some breakdown lines and accepts others: the response is recorded per line [Proposed].
+- The supplier adjusts some breakdown lines and accepts others: the response is recorded per line [Proposed]. **Amended 2026-12-28:** confirmed for a rejected line [Owner, 2026-12-28; OAG-2 BR-01].
 - The planner does not accept the counter-offer: the planner can reject it with a comment, which reopens the PO for the supplier [Proposed].
 - The supplier responds after escalation: record the response and its lateness; keep the escalation visible [Proposed].
 - A PO arrives on a non-working day: the deadline counts from the next working day [Proposed; Q-18].
@@ -977,8 +979,8 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-02. ASN quantity cannot exceed the open quantity on the call-off without a reason [Proposed].
 - BR-03. Per-date incoming detail is shown in Order Collaboration; inventory shows the aggregate [MN-INV-04].
 - BR-05. The ASN names its 3PL or carrier and a tracking or vehicle number. Where the 3PL has a public tracking page, the hub shows the tracking number as a link to that page. The hub does not read status from the 3PL's site. The list of 3PLs and their tracking addresses is maintained by ADM [Owner, 2026-09-21; replaces TMS access, D-03].
-- BR-04. Required ASN fields: material, shipped quantity and unit, batch number, ship date, expected arrival, carrier, and tracking or vehicle number. Optional: expiry date per batch and a packing list attachment [Proposed; carrier, tracking number, and expected arrival are required in the prototype, Code]. **Amended 2026-09-29:** expiry is required on a line whose material is shelf-life relevant (BR-12) [Owner, 2026-09-29, MAT-D6; PR #93]. **Amended 2026-11-18:** the Surat Jalan (SJ) number is required; it is the ASN's External ID for the inbound upload (AIB-1 BR-01, BR-04). **Amended 2026-12-28:** for a call-off, the supplier gives the batch number and the manufacturing date when it confirms the call-off [Owner, 2026-12-28; CLO-4 BR-01]. The ASN is pre-filled from that confirmation [Proposed; CLO-4 BR-04].
-- BR-06. **Batch from declared stock.** The batch field lists the batches in the supplier's latest stock record for that material with an available quantity above 0, each with its batch number, available quantity and expiry; picking one fills the expiry (MR-6 BR-01) [Owner, 2026-09-29; PR #89]. **Amended 2026-12-28:** for a call-off, the supplier picks the batch from this list at confirmation, and the ASN is pre-filled from it. A batch changed on the ASN needs a reason that the planner sees [Proposed; CLO-4 BR-04].
+- BR-04. Required ASN fields: material, shipped quantity and unit, batch number, ship date, expected arrival, carrier, and tracking or vehicle number. Optional: expiry date per batch and a packing list attachment [Proposed; carrier, tracking number, and expected arrival are required in the prototype, Code]. **Amended 2026-09-29:** expiry is required on a line whose material is shelf-life relevant (BR-12) [Owner, 2026-09-29, MAT-D6; PR #93]. **Amended 2026-11-18:** the Surat Jalan (SJ) number is required; it is the ASN's External ID for the inbound upload (AIB-1 BR-01, BR-04). **Amended 2026-12-28:** for a call-off, the supplier gives the batch number and the manufacturing date of every line before it can create the ASN, not at the confirmation [Owner, 2026-12-28; CLO-4 BR-01, BR-02]. The ASN is pre-filled from the call-off [Proposed; CLO-4 BR-04].
+- BR-06. **Batch from declared stock.** The batch field lists the batches in the supplier's latest stock record for that material with an available quantity above 0, each with its batch number, available quantity and expiry; picking one fills the expiry (MR-6 BR-01) [Owner, 2026-09-29; PR #89]. **Amended 2026-12-28:** for a call-off, the supplier picks the batch from this list after the confirmation is accepted and before the ASN, and the ASN is pre-filled from the call-off. A batch changed before the ASN is submitted needs a reason that the planner sees [Proposed; CLO-4 BR-03, BR-04].
 - BR-07. A batch's available quantity = its declared quantity minus the quantity on the supplier's ASNs for that batch that are Submitted, In Transit, Delivered or Awaiting exception, shipped on or after the stock record's date (MR-6 BR-02) [Owner, 2026-09-29; PR #89, #93].
 - BR-08. A line quantity above the batch's available quantity is a warning, not a block, shown before submit on every submit path (MR-6 BR-03) [Owner, 2026-09-29; PR #89, #101].
 - BR-09. When the supplier declared no batches for the material, or picks "a batch not in the list", the batch is typed and stored as "not in declared stock", which the planner sees (MR-6 BR-04) [Owner, 2026-09-29, MAT-D5; PR #89, #101].
@@ -988,20 +990,21 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-13. A line that fails BR-10 blocks submit. The only way forward is a shelf-life exception request with a reason, which moves the ASN to Awaiting exception. The request is approved or rejected, with a reason on reject, by the holder of `asn:approve-shelf-life`, an atom of the `compliance` lane (Quality) only, not planning. Approved: the ASN moves to Submitted and counts as in transit. Rejected: it returns to Draft and the supplier sees the reason. While Awaiting exception it does not count as in transit. Approved goods are received into blocked stock (MR-6 BR-08) [Owner, 2026-09-29, MAT-D6; PR #93; atom name corrected from `asn:approveShelfLife`, plan AR-02]. While the ASN is Awaiting exception, the supplier's ASN row reads "Awaiting PTI Quality: exception decision" beside the status label. The status value 'Awaiting exception' and its tone stay. The Indonesian text is "Menunggu Mutu PTI: keputusan pengecualian" [Proposed]. [Owner, 2026-11-22, UCX-D24]
 - BR-14. Every request, approval, rejection and later ETA change is appended to the ASN's exception record with who, when and why, and an approved exception shows on the ASN and at goods receipt as "receive to blocked stock" (MR-6 BR-09) [Owner, 2026-09-29; PR #93].
 - BR-15. **Call-off check.** For an ASN linked to a call-off, the hub compares the call-off's agreed deliveries with this ASN plus the call-off's earlier non-cancelled ASNs, and warns when: the total shipped is above the agreed quantity by more than `callOff.overPct`, or below it once the ASN is marked the last one for the call-off, per material; the ETA is earlier than the agreed date minus `callOff.earlyAllowanceDays`, or later than the agreed date; or the ASN's material is not the call-off's (MR-6 BR-10) [Owner, 2026-09-29; PR #101]. **Amended 2026-12-28:** the settings `callOff.overPct` and `callOff.earlyAllowanceDays` are retired [Owner, 2026-12-28; CLO-4 BR-06]. The check warns on any difference from the agreed quantity or date, and it still does not block [Proposed; CLO-4 BR-06].
-- BR-16. When the PO line has an open confirmed call-off and the ASN names none, the hub warns "This PO line has an open call-off; link it?" (MR-6 BR-11) [Owner, 2026-09-29; PR #101].
-- BR-17. Call-off warnings never block. They are shown to the supplier before submit on every submit path, stored on the ASN at submit, and shown to the planner as a "Mismatch" marker with the current figures, recomputed on read, on the ASN list and the call-off page (MR-6 BR-12) [Owner, 2026-09-29; PR #101].
+- BR-16. When the PO line has an open confirmed call-off and the ASN names none, the hub warns "This PO line has an open call-off; link it?" (MR-6 BR-11) [Owner, 2026-09-29; PR #101]. **Amended 2026-12-28:** for a PO on the call-off route, an ASN without a call-off is refused, not only warned about [Meeting 2026-12-23; OAG-1 AC-01].
+- BR-17. Call-off warnings never block. They are shown to the supplier before submit on every submit path, stored on the ASN at submit, and shown to the planner as a "Mismatch" marker with the current figures, recomputed on read, on the ASN list and the call-off page (MR-6 BR-12) [Owner, 2026-09-29; PR #101]. **Amended 2026-12-28:** for a PO on the call-off route, an ASN without a call-off is refused, not only warned about [Meeting 2026-12-23; OAG-1 AC-01].
 - BR-18. Alert rule `callOffNotCovered`, PTI only: raised when a confirmed call-off due within the supplier's lead time is larger than the supplier's declared SOH plus in production due before the need date (REQ-E08-05 BR-01) (MR-6 BR-13) [Owner, 2026-09-29; PR #101].
+- BR-19. **Certificate of analysis.** Each ASN line with a batch can carry a COA: number, issuer, issue date and file. One COA can cover several lines of the same batch. A COA whose batch differs from the line's batch warns and never blocks. Whether a COA is mandatory, and for which materials, is not ruled; until then it is optional, and a rule value on Administration is the switch, default off [Owner, 2026-12-03, answer 4; MFU-4; Proposed].
 
 **Edge cases.**
 - Partial shipment: multiple ASNs per call-off are allowed [Proposed; Market]. **Amended 2026-12-28:** the hub still allows several ASNs per call-off, 1 per delivery. The operating SOP is 1 call-off = 1 ASN. It is guidance, not a system block [Owner, 2026-12-28; CLO-3 BR-02, BR-03].
-- ASN cancelled after submission: cancelled ASNs leave the in-transit figure [Proposed].
+- ASN cancelled after submission: cancelled ASNs leave the in-transit figure [Proposed]. **Amended 2026-12-28:** a supplier can cancel until the goods are in transit, with a reason. The quantity returns to the call-off, and the planner sees the reason. A submitted ASN is not edited [Owner, 2026-12-28; OAG-5].
 - The supplier changes the ETA to a later date after an exception was approved: the rule is re-checked; the approval stands only when the new ETA is not later than the approved one, otherwise the ASN returns to Awaiting exception (MR-6 edge case 1) [Owner, 2026-09-29; PR #93].
 - One ASN line carries 2 batches: each batch is its own line and is checked separately (MR-6 edge case 2) [Owner, 2026-09-29; PR #89].
 - A batch's available quantity is 0 because another ASN took it: it drops out of the list, and the supplier can still type it as not in declared stock (MR-6 edge case 4) [Owner, 2026-09-29; PR #89].
 - The call-off is changed after the ASN: the planner's warnings are recomputed on read (MR-6 edge case 6) [Owner, 2026-09-29; PR #101].
 
 **Acceptance criteria.**
-- AC-01. A supplier can create an ASN only for an approved PO and, for a call-off delivery, only for a confirmed call-off (REQ-E09-03 BR-06).
+- AC-01. A supplier can create an ASN only for an approved PO and, for a call-off delivery, only for a confirmed call-off (REQ-E09-03 BR-06). **Amended 2026-12-28:** a PO on the call-off route takes an ASN only from a confirmed call-off [Meeting 2026-12-23; OAG-1 BR-05].
 - AC-02. A submitted ASN increases the in-transit quantity in REQ-E08-01.
 - AC-03. Multiple ASNs can be created against one call-off.
 - AC-04. A supplier with declared batches sees only those with available quantity, and picking one fills the expiry; a supplier without declared batches can type a batch, and the planner sees "not in declared stock" (MR-6 AC-01, AC-02).
@@ -1074,6 +1077,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-04. Received quantity and receipt date feed OTIF per call-off (REQ-E10-01) [MN-ORD-09; Proposed].
 - BR-05. Quantity rejected at PTI's quality inspection is also a discrepancy. Line and receipt results follow CR-11 [Code].
 - BR-06. SAP posts the goods receipt and holds the quality inspection status (quality hold, retest, halal and BPOM checks). The hub displays the result SAP holds and the rejected quantity; it does not post or re-record the inspection. The supplier sees the result and the rejected quantity, not the internal checklist [Owner, 2026-11-18; AIB-2 BR-03].
+- BR-07. **Inbound acknowledgments filter.** The inbound list filters by MRP Controller (PIC), with "Mine" for a seat that holds a controller. Controllers are set and checked on MRP Controller Management. The Overdue rule (no acknowledgment by the working day after the expected arrival) is stated on the page [MoM 3 Dec §7; MFU-5; Proposed].
 
 **Edge cases.**
 - Receipt with no ASN: show it as "Received without ASN", and count it in the ASN coverage metric [Proposed].
@@ -1084,6 +1088,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - AC-02. A receipt outside the quantity tolerance is flagged and visible to both supplier and planner.
 - AC-03. A supplier can acknowledge or dispute a discrepancy with a comment.
 - AC-04. A supplier sees the quality inspection result and rejected quantity for each receipt.
+- AC-05. Both supplier and PTI can search goods receipts by GR number and PO number [Meeting 2026-12-23; OAG-7 BR-01].
 
 **Data and integration.** SAP to hub: GR document, material, quantity, date, batch, reference ASN or inbound delivery. See REQ-E07-08.
 
@@ -1221,6 +1226,8 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 
 #### REQ-E08-02  Supplier stock submission
 
+> **Amended 2026-12-03 (MFU-1, MFU-2, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The weekly page gets "Upload data" and "Confirm all" on the same template, validator and verbs as BR-05 and BR-09. The supplier gives feedback on ROP Supplier and does not type it. A missing ROP Supplier reads "N/A" with the reason (owner, 2026-12-03).
+
 > **Amended 2026-10-19 (DRC-D15).** Every ROP, the supplier ROP included, is calculated by the system [Owner, 2026-10-16, B10]. The supplier ROP column in BR-06 becomes display only once BL-196 is built (`SC-HUB-DA-ROP-CALLOFF-REQUIREMENTS-2026-10.md` DRC-10).
 
 | Maps to | Phase | Priority | Business owner | Users | Status |
@@ -1253,11 +1260,11 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-11. A supplier's sync retrieves PTI stock only for materials it has been granted (REQ-E08-03). A supplier without a grant retrieves no PTI stock, and the option is not offered [Owner, 2026-09-21].
 - BR-12. **Update mode.** Each supplier has a stock update mode, API or manual, kept on the supplier master; it alone decides whether the supplier is API-connected. It is changed by a governed verb held by the `compliance` lane, and each change is logged with who, when and an optional reason (MR-1 BR-02) [Owner, 2026-09-29; PR #86; "Hub administrator only" corrected to a `compliance` atom, plan AR-04; BACKLOG BL-144].
 - BR-13. **Sync schedule.** An API supplier is pulled every `stockSync.intervalHours` (default 2, from 1 to 24). The schedule needs Stage F; until then the Sync button is the only trigger, and the supplier sees "Last sync", "Next sync" and "Scheduled sync: not active in the prototype" (MR-1 BR-01) [Owner, 2026-09-29; PR #85, #106; schedule BACKLOG BL-151].
-- BR-14. **Weekly cycle.** A manual supplier's update cycle runs from the previous cutoff (exclusive) to the cutoff, Thursday 23:59 WIB (inclusive). The day and time are hub settings. When Thursday is not a working day on the hub calendar, the cutoff is 23:59 on the last working day before it (MR-1 BR-03) [Owner, 2026-09-29, MAT-D7; PR #85, #88].
+- BR-14. **Weekly cycle.** A manual supplier's update cycle runs from the previous cutoff (exclusive) to the cutoff, Thursday 23:59 WIB (inclusive). The day and time are hub settings. When Thursday is not a working day on the hub calendar, the cutoff is 23:59 on the last working day before it (MR-1 BR-03) [Owner, 2026-09-29, MAT-D7; PR #85, #88]. **Amended 2026-12-28:** the cutoff is Tuesday 23:59 WIB [Owner, 2026-12-28; CLO-6 BR-02].
 - BR-15. A material counts as updated for a cycle when a stock record for it is accepted inside the cycle from any channel, including one entered by PTI, which stays labelled "Entered by PTI". A material assigned mid-cycle is not counted in that cycle (MR-1 BR-04, edge case 2) [Owner, 2026-09-29, MAT-D7; PR #88].
 - BR-16. **Staleness by mode.** Manual: a figure goes stale at the cutoff after the cycle it was updated in. API: a figure is stale when the last successful pull is older than `stale.apiHours` (24). A failed pull keeps the previous figures and shows "Last pull failed <time>", and does not make the figure stale by itself. A per supplier × material stale period (BL-32) wins over both. A mode change mid-cycle applies from the next cycle (MR-1 BR-05, edge case 1) [Owner, 2026-09-29, MAT-D8, MAT-D17; PR #88].
 - BR-17. The weekly update is part of the supplier SOP, written by Material Planning with the validation rules suppliers follow. The stock page names the SOP (MR-1 BR-06) [Owner, 2026-09-29; PR #106]. A link to the current SOP document waits on the document (BACKLOG BL-149).
-- BR-18. A manual supplier sees, on its home page and the stock page, the next cutoff, how many materials are updated this cycle ("12 of 15 updated"), the materials still missing, each linking to the entry form, and the materials missed in the last cycle. An in-hub reminder listing the missing materials appears at 09:00 WIB on the working day before the cutoff and on the cutoff day (MR-1 step-by-step, AC-01) [Owner, 2026-09-29; PR #106]. Email reminders wait on the email service (BACKLOG BL-153). The panel and the To do also show the supplier's capacity and feedstock confirmations, all due at the same cutoff, so the supplier confirms stock, capacity and feedstock in one visit (MR-1 BR-07) [Owner, 2026-11-02; build BACKLOG BL-236]. **Amended 2026-12-28:** the capacity confirmation no longer shares this cutoff. It is due on Wednesday 23:59 WIB with the plan (PSC-1 BR-02), and the stock update stays due on Thursday 23:59 WIB [Owner, 2026-12-28; CLO-6].
+- BR-18. A manual supplier sees, on its home page and the stock page, the next cutoff, how many materials are updated this cycle ("12 of 15 updated"), the materials still missing, each linking to the entry form, and the materials missed in the last cycle. An in-hub reminder listing the missing materials appears at 09:00 WIB on the working day before the cutoff and on the cutoff day (MR-1 step-by-step, AC-01) [Owner, 2026-09-29; PR #106]. Email reminders wait on the email service (BACKLOG BL-153). The panel and the To do also show the supplier's capacity and feedstock confirmations, all due at the same cutoff, so the supplier confirms stock, capacity and feedstock in one visit (MR-1 BR-07) [Owner, 2026-11-02; build BACKLOG BL-236]. **Amended 2026-12-28:** the capacity confirmation no longer shares this cutoff. It is due on Wednesday 23:59 WIB with the plan (PSC-1 BR-02). The stock update, with feedstock, is due on Tuesday 23:59 WIB [Owner, 2026-12-28; CLO-6].
 - BR-19. **Template columns.** Every optional column header of the template ends with " (optional)" in English and " (opsional)" in Indonesian (MR-4 BR-01) [Owner, 2026-09-29; PR #104].
 - BR-20. The header check ignores the suffix, so a template downloaded before the change still uploads (MR-4 BR-02) [Owner, 2026-09-29; PR #104].
 - BR-21. The upload panel lists every column as Required, Optional or "Required when in production is above 0", with a one-line meaning, and says the batch columns are filled only when batches expire at different times, and then all 4 for that row (MR-4 BR-03) [Owner, 2026-09-29; PR #104].
@@ -1271,7 +1278,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 **Edge cases.**
 - Uploaded material is not assigned to the supplier: reject that row [Proposed].
 - API sync fails: show the error and time and keep the previous figures. **Superseded 2026-09-29:** the figures are not flagged stale by the failure; they go stale only when the last successful pull is older than 24 hours (BR-16) [Owner, 2026-09-29, MAT-D17; PR #88].
-- A stock upload accepted at Thursday 23:59:30 counts in the next cycle: the accepted time decides (MR-1 edge case 4) [Owner, 2026-09-29; PR #88].
+- A stock upload accepted at Thursday 23:59:30 counts in the next cycle: the accepted time decides (MR-1 edge case 4) [Owner, 2026-09-29; PR #88]. **Amended 2026-12-28:** Tuesday 23:59:30 [CLO-6 BR-02].
 - A supplier with no materials assigned reads "No history" and raises no flag (MR-2 edge case 1) [Owner, 2026-09-29; PR #105].
 
 **Acceptance criteria.**
@@ -1283,7 +1290,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - AC-03. Invalid template rows are listed with a reason, and valid rows are saved.
 - AC-07. A manual supplier sees its next cutoff and the materials still missing this cycle (MR-1 AC-01).
 - AC-08. A material not updated by the cutoff is shown stale the moment the cutoff passes and raises `staleData`; an API supplier with no successful pull in 24 hours is shown stale (MR-1 AC-02, AC-03).
-- AC-09. A record entered by PTI counts as updated and still reads "Entered by PTI"; with Thursday marked non-working, the cutoff falls on Wednesday (MR-1 AC-04, AC-05).
+- AC-09. A record entered by PTI counts as updated and still reads "Entered by PTI"; with Thursday marked non-working, the cutoff falls on Wednesday (MR-1 AC-04, AC-05). **Amended 2026-12-28:** with Tuesday marked non-working, the cutoff falls on Monday [CLO-6 BR-02].
 - AC-10. Only a holder of the update-mode atom can change a supplier's update mode, and the change is logged with who and when (MR-1 AC-06, as corrected by plan AR-04).
 - AC-11. A freshly downloaded template marks every optional column in its header, a template downloaded before the change uploads, and the upload panel lists every column as Required or Optional (MR-4 AC-01 to AC-03).
 - AC-12. A manual supplier that misses 1 material in a cycle shows that week red; a supplier onboarded 3 weeks ago shows "No history"; with weight 0.10, a delivery score of 90 and compliance 50%, the performance score is 86 (MR-2 AC-01 to AC-03).
@@ -1373,6 +1380,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-17. When materials move between groups, capacity entered for future weeks of the affected groups reads "Needs re-entry" for those weeks, and the week is not confirmed until the supplier submits again. Past weeks keep the group they had (MR-8 BR-05) [Owner, 2026-09-29; PR #92].
 - BR-18. Planning groups are hub master data for now; whether they move into SAP is agreed with MDM (MR-8 BR-06) [Owner, 2026-09-29, MAT-D12].
 - BR-19. Planning group is a filter on capacity, the stock simulation and alerts (MR-8 BR-07) [Owner, 2026-09-29; PR #92, #108]. Group names come from the planning group record, not from a fixed label list [Code, PR #92].
+- BR-20. [Owner, 2026-12-18, approved as built], MR !248. Supplier Capacity shows the weeks and the months after them in one table, with Weekly and Monthly views; a supplier can type the months there, clear a row, and save unsaved edits as a draft in the browser. Detail and acceptance: CAP-2 BR-05, BR-08, BR-09 and AC-05 in `SC-HUB-CAPACITY-REQUIREMENTS-2026-10.md`.
 
 **Edge cases.**
 - Supplier shares one line across several PTI materials: capacity is entered per material group, not per material [Proposed].
@@ -1546,7 +1554,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 |---|---|---|---|---|---|
 | MR-7 (`SC-HUB-MATERIAL-REQUIREMENTS-2026-09.md`); SC Hub Material meeting 2026-09-23, item 4 | MVP | P1 | Material Planner | MP | Validated (owner, 2026-09-29) |
 
-**Business value.** Suppliers update weekly, on Thursday, but the planner decides on new POs or call-offs on other days. On a Tuesday the planner needs an estimate of the supplier's stock built from the last update plus what happened since, shown as 2 numbers that are never added together.
+**Business value.** Suppliers update weekly, on Thursday, but the planner decides on new POs or call-offs on other days. On a Tuesday the planner needs an estimate of the supplier's stock built from the last update plus what happened since, shown as 2 numbers that are never added together. **Amended 2026-12-28:** the weekly update is due on Tuesday [Owner, 2026-12-28; CLO-6 BR-02].
 
 **Experience.**
 - MP: opens Inventory → Stock simulation, picks a check date and filters, reads per supplier × material the supplier's available stock, what is already called off and not shipped, what is free to call off, and PTI inbound; expands a row for 13 weekly buckets; enters a missing figure as planner input; and opens "Create call-off" or "Create PO request" pre-filled.
@@ -1560,7 +1568,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 - BR-04. **Capacity cap.** For supplier s, planning group g (REQ-E08-04 BR-13) and week w, the in-production quantity finishing in w across the materials of g is capped at s's allocated capacity for g in w, scaled down pro rata per material, and the row says "Capped by capacity". Allocated capacity only; additional capacity is not used (MR-7 BR-04) [Owner, 2026-09-29, MAT-D11; PR #103].
 - BR-05. **ETA to distributor.** The shipment's ETA; if missing, its ETD + the principal lead time for that distributor; if that is missing too, the planner enters it. The administrator maintains the principal lead times (MR-7 BR-05) [Owner, 2026-09-29; PR #103]. The shipment record does not carry its principal, so the fallback uses the distributor's shortest principal lead time (BACKLOG BL-158).
 - BR-06. A supplier with no stock record reads "Cannot simulate: no stock update", and the planner may enter SOH (MR-7 BR-06) [Owner, 2026-09-29; PR #103, #108].
-- BR-07. "Already called off, not shipped" (confirmed call-offs not yet covered by an ASN) and **Free to call off** = Supplier available stock − that quantity are shown beside Supplier available stock (MR-7 BR-07) [Owner, 2026-09-29, MAT-D10; PR #103, #108].
+- BR-07. "Already called off, not shipped" (confirmed call-offs not yet covered by an ASN) and **Free to call off** = Supplier available stock − that quantity are shown beside Supplier available stock (MR-7 BR-07) [Owner, 2026-09-29, MAT-D10; PR #103, #108]. **Amended 2026-12-28:** a released call-off without an answer is not subtracted, and its quantity is shown next to the free quantity [Owner, 2026-12-28; the display is Proposed; CLO-8 BR-01].
 - BR-08. Planner input is kept on the simulation only, labelled "Planner input" with who and when, until the supplier's next stock record, after which it is no longer used. It never changes the supplier's stock record and never counts toward update compliance. The input is set through a governed verb held by `planning` (MR-7 BR-08) [Owner, 2026-09-29; PR #103, #108].
 - BR-09. A distributor is simulated on its own stock plus to-distributor; a manufacturer has no to-distributor term (MR-7 BR-09) [Owner, 2026-09-29; PR #103].
 - BR-10. The simulation is its own page (Inventory → Stock simulation), PTI only. The stock visibility page keeps no "available" figure (REQ-E08-01 BR-01) [Owner, 2026-09-29, MAT-D2; PR #108]. The manufacturer → distributor leg is named "To distributor" [Owner, 2026-09-29, MAT-D3].
@@ -1582,7 +1590,7 @@ Added on 2026-09-28 from the RFx improvement analysis of 2026-09-25:
 
 **Data and integration.** Read-only calculation over the stock records, ASNs, to-distributor shipments, call-offs, capacity and planning groups. Planner input: supplier, material, field, value, date, entered by and at. Nothing goes to SAP.
 
-**Metrics.** Leading: planner checks on non-Thursday days that use the simulation.
+**Metrics.** Leading: planner checks on non-Thursday days that use the simulation. **Amended 2026-12-28:** non-Tuesday days [CLO-6 BR-02].
 
 **Open items.** The acceptable load time at real volume (build plan section 1.1, input 2). The labelled sample row that reproduces the worked example on the page (BACKLOG BL-148).
 
@@ -1666,7 +1674,7 @@ The owner confirmed the recommendations for this section on 2026-09-17 (E06-R). 
 - BR-05. A commit within the tolerance of forecast is accepted without planner action. Outside tolerance, it becomes an exception (REQ-E06-03). Tolerance follows CR-21 [Owner].
 - BR-06. Suppliers can commit by screen or spreadsheet upload, using the same fixed-template approach as stock (REQ-E08-02) [Owner].
 - BR-07. Commitments are due per CR-26: 1 working day after publication for Firm periods, 3 working days for Trade-off and Forecast periods [Owner, 2026-09-21]. **Amended 2026-11-18:** the DA confirmation follows PSC-1 BR-02 (Friday publication, Wednesday 23:59).
-- BR-08. A supplier may commit an optional upside quantity above forecast [Market; Owner].
+- BR-08. A supplier may commit an optional upside quantity above forecast [Market; Owner]. The user-facing term is "Additional capacity" ("Kapasitas tambahan"), the same as on the capacity row; the stored field `upsideQty` and the older template headers "Upside quantity" and "Kuantitas tambahan" are unchanged and still load. [Owner, 2026-12-18, approved as built; MR !248]
 - BR-09. The first confirmation in a cycle starts pre-filled and is submitted. Later weeks carry the last confirmation forward; the supplier submits only a change. A week with no submit counts as unchanged and is recorded as "carried forward" [Owner, 2026-11-18, PSC-1 BR-04].
 - BR-10. A commitment is kept as a draft until submitted, and the planner does not see drafts [Owner; Code].
 - BR-11. A commitment for a period cannot be submitted until the supplier has confirmed capacity (REQ-E08-04) for every week the period touches, for the material's group. Weeks beyond the capacity horizon are not asked. Saving a draft and acknowledging a Forecast period are not gated. The rule is enforced by the system, not only by the page [Owner, 2026-09-28; ENG-D19]. Accepted by the owner, 2026-09-29. While a period is blocked by an unconfirmed capacity week, the page reads "Awaiting Supplier Fulfilment: capacity for {group}". A seat that holds the fulfilment lane sees a link to the capacity page. A seat that does not hold it sees no link. The other capacity refusals and the status values do not change. The Indonesian text is "Menunggu Pemenuhan Pemasok: kapasitas untuk {group}" [Proposed]. [Owner, 2026-11-22, UCX-D24; the link rule is Code, `capacity:confirm` in `businessRoles.js`]
@@ -1736,6 +1744,8 @@ The owner confirmed the recommendations for this section on 2026-09-17 (E06-R). 
 **Open items.** PQ-08 (confirm CR-21 and CR-22 values).
 
 #### REQ-E06-04  Fixed stock (FS) reconcile
+
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The reconcile is a weekly cycle with a "Reconciled" mark and a weekly count. The grace starts at the end of liability. The superseded text below is unchanged. **Decided 2026-12-29:** the end of liability is the PO end date [Owner, 2026-12-29; MFU-3 BR-07].
 
 > **Superseded 2026-10-19 (DRC-D14).** FS means feedstock, not fixed stock [Owner, 2026-10-16]. The page is renamed "Feedstock reconcile" and compares, per supplier × material, the POs ordered with the call-offs and ASNs requested, daily (DRC-15a in `SC-HUB-DA-ROP-CALLOFF-REQUIREMENTS-2026-10.md`). BL-201 is built (GitLab MR !4, 2026-10-19), so the outcomes and settlement below are retired; they are kept here as the record of the 2026-09-29 rules. The leftover rule is on hold (DRC-15b, BL-207).
 
@@ -1819,7 +1829,7 @@ All requirements in this section are **Proposed**, written from market practice 
 
 > **Amended 2026-10-19.** ROP Order and ROP Fisik follow the OSIP formulas by level (`SC-HUB-DA-ROP-CALLOFF-REQUIREMENTS-2026-10.md` DRC-7, DRC-10); the engine's fill-rate safety stock (REQ-E14-04) stays as a challenger behind a switch. A call-off is drafted when SOH reaches ROP Fisik and released only on planner approval; with no umbrella PO balance left the hub recommends a PR in SAP (DRC-13, BL-199).
 
-> **Amended 2026-12-28 (`SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`).** The default need date comes from ROP Fisik and the replenishment cycle f, not from the forecast week [Owner, 2026-12-28; CLO-1]. The quantity goes to the oldest open PO line of the supplier and material first. A call-off can have lines on several POs, and each line is limited to what remains on its PO line [Owner, 2026-12-28; CLO-2]. The first need date of a series follows CLO-1 [Owner, 2026-12-28; CLO-5]. What CLO-1, CLO-2 and CLO-5 mark [Proposed] is not decided.
+> **Amended 2026-12-28 (`SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`).** The default need date comes from ROP Fisik and the replenishment cycle f, not from the forecast week [Owner, 2026-12-28; CLO-1]. The quantity goes to the oldest open PO line of the supplier and material first. A call-off can have lines on several POs, and each line is limited to what remains on its PO line [Owner, 2026-12-28; CLO-2]. A quantity that no open PO covers is shown to the planner, and the call-off recommends no PR: ROP Order decides the PR [follows from Owner, 2026-12-28; CLO-2 BR-04, CLO-7 BR-03]. The first need date of a series follows CLO-1 [Owner, 2026-12-28; CLO-5]. What CLO-1, CLO-2 and CLO-5 mark [Proposed] is not decided.
 
 | Maps to | Phase | Priority | Business owner | Users | Status |
 |---|---|---|---|---|---|
@@ -1842,7 +1852,7 @@ All requirements in this section are **Proposed**, written from market practice 
 - BR-02. A recommendation must reference an open umbrella PO with the same supplier and material [MN-ORD-01; Proposed]. **Amended 2026-12-28:** it can use several open PO lines of that supplier and material, the oldest first [Owner, 2026-12-28; CLO-2 BR-01, BR-02].
 - BR-03. Edited or dismissed recommendations record the planner's reason [Proposed].
 - BR-04. Released call-offs cannot exceed what remains on the umbrella PO. The PO holds value [PQ-01], so the check is on remaining value, or on quantity if PQ-12 confirms quantity is available [Proposed]. Remaining follows CR-04 [Code].
-- BR-05. The planner can generate a series of draft call-offs from a total quantity: number of call-offs = total ÷ quantity per call-off, rounded up; spaced weekly, monthly, or quarterly; the last call-off takes the remainder. Drafts are edited freely and become call-offs only when released [Code]. **Amended 2026-12-28:** the first need date follows CLO-1 [Owner, 2026-12-28; CLO-5 BR-01]. The PO allocation runs over the series in need-date order, and a draft is released when the supplier has the product [Proposed; CLO-5 BR-02, BR-03].
+- BR-05. The planner can generate a series of draft call-offs from a total quantity: number of call-offs = total ÷ quantity per call-off, rounded up; spaced weekly, monthly, or quarterly; the last call-off takes the remainder. Drafts are edited freely and become call-offs only when released [Code]. **Amended 2026-12-28:** the first need date follows CLO-1 [Owner, 2026-12-28; CLO-5 BR-01]. The PO allocation runs over the series in need-date order [Proposed; CLO-5 BR-02]. The planner can release a draft before the product is ready, because the batch data comes after the confirmation and before the ASN [Owner, 2026-12-28; CLO-5 BR-03].
 
 **Edge cases.**
 - No open umbrella PO: show the recommendation as blocked with "No PO" [Proposed].
@@ -1896,7 +1906,7 @@ All requirements in this section are **Proposed**, written from market practice 
 
 > **Amended 2026-10-19.** A call-off delayed because LTP dropped needs supplier approval, and demand anticipation is adjusted (`SC-HUB-DA-ROP-CALLOFF-REQUIREMENTS-2026-10.md` DRC-5, BL-191). Max stock caps call-offs only (DRC-13 BR-03).
 
-> **Amended 2026-12-28 (`SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`).** A call-off has 1 or more lines, each on 1 PO line of the same supplier [Owner, 2026-12-28; CLO-2]. It can hold several deliveries, each with its own ASN, and the operating SOP is 1 call-off = 1 ASN [Owner, 2026-12-28; CLO-3]. The supplier confirms with a batch number and a manufacturing date on every line, and it cannot confirm without the product. There is no tolerance: CR-05 is retired [Owner, 2026-12-28; CLO-4]. What CLO-2 to CLO-4 mark [Proposed] is not decided.
+> **Amended 2026-12-28 (`SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md`).** A call-off has 1 or more lines, each on 1 PO line of the same supplier [Owner, 2026-12-28; CLO-2]. It can hold several deliveries, each with its own ASN, and the operating SOP is 1 call-off = 1 ASN [Owner, 2026-12-28; CLO-3]. The supplier confirms the quantity and date of every line. Every line then needs a batch number and a manufacturing date before an ASN can be created. There is no tolerance: CR-05 is retired [Owner, 2026-12-28; CLO-4]. What CLO-2 to CLO-4 mark [Proposed] is not decided.
 
 | Maps to | Phase | Priority | Business owner | Users | Status |
 |---|---|---|---|---|---|
@@ -2007,11 +2017,11 @@ All requirements in this section are **Proposed**, written from market practice 
 3. When inviting suppliers to an RFQ, the buyer sees the same OTIF (REQ-E03-01).
 
 **Business rules.**
-- BR-01. CFOT (Casefill On-Time) is measured per PO, per supplier [MN-ORD-07].
+- BR-01. CFOT (Casefill On-Time) is measured per PO, per supplier [MN-ORD-07]. **Replaced 2026-12-28:** CFOT is measured per call-off [Owner, 2026-12-28; OAG-6 BR-01].
 - BR-02. OTIF is measured per call-off [MN-ORD-09].
 - BR-03. OTIF is shown on the performance dashboard and in supplier sourcing [MN-ORD-09].
 - BR-04. Supplier rejections count in the performance assessment [MN-ORD-08].
-- BR-05. Proposed formula, CFOT per PO: quantity confirmed and delivered by the confirmed date, divided by PO quantity [Proposed].
+- BR-05. Proposed formula, CFOT per PO: quantity confirmed and delivered by the confirmed date, divided by PO quantity [Proposed]. **Replaced 2026-12-28:** quantity confirmed for the requested date ÷ quantity requested. Rejected or unanswered counts 0 [Owner, 2026-12-28; OAG-6]. A PO with one delivery uses the same formula on the PO [Proposed; OAG-6 BR-05].
 - BR-06. OTIF per call-off: 1 when the call-off is on time (CR-07) and in full (CR-08), else 0. Receipts are matched to call-offs with CR-06. Aggregated as the percentage of call-offs due in the period [on-time and matching Code; in-full Proposed; Market].
 - BR-07. Target status follows CR-17: target 90% [Code].
 - BR-08. The period filter recalculates CFOT and OTIF for the POs and call-offs due in the chosen period [Proposed].
@@ -2021,13 +2031,13 @@ All requirements in this section are **Proposed**, written from market practice 
 
 **Acceptance criteria.**
 - AC-01. The dashboard shows CFOT and OTIF per supplier for a selected period.
-- AC-02. OTIF is calculated per call-off and CFOT per PO.
+- AC-02. OTIF is calculated per call-off and CFOT per PO. **Amended 2026-12-28:** CFOT is also calculated per call-off [Owner, 2026-12-28; OAG-6 BR-01].
 
 **Data and integration.** PO responses (REQ-E07-02), call-offs (REQ-E09-03), goods receipts (REQ-E07-06).
 
 **Metrics.** This requirement produces KPI-05.
 
-**Open items.** CFOT formula (BR-05) needs business confirmation. In-full tolerance (PQ-08).
+**Open items.** CFOT formula (BR-05) needs business confirmation. In-full tolerance (PQ-08). **Amended 2026-12-28:** the owner confirmed the CFOT formula (OAG-6).
 
 ### 5.8 System Integration: API Shipment Aggregator (E13)
 
@@ -2083,12 +2093,16 @@ Detailed in `FORECAST-ENGINE-REQUIREMENTS.md`, which uses this file's template p
 | PQ-05 | Finance to set the absolute rupiah cap for invoice price variance (CR-12); the 0% and 2% tolerances are decided | REQ-E07-07 |
 | PQ-06 | Interface technology and latency target | REQ-E07-08 |
 | CAP-1 | Does supplier capacity usually stay the same every week or change week to week? This shapes how capacity is entered. Proposed: one number for all weeks with per-week overrides | REQ-E08-04 |
-| CR24-1 | Days of cover in CR-24 measured on supplier stock (built) or PTI stock | REQ-E08-05 |
+| CR24-1 | Days of cover in CR-24 measured on supplier stock (built) or PTI stock. **Decided 2026-12-28 (owner): the supplier's stock (CLO-8 BR-05).** | REQ-E08-05 |
 | ADM-1 | Whether the combined buyer "All" role may change the working calendar and the 3PL list, or the Hub administrator only | Section 3.4, REQ-E07-04 |
 | GR-1 | Over-delivery measured against the order (CR-25) or the ASN (REQ-E07-06 BR-03). Whether a receipt kept open reopens the missing quantity was decided 2026-11-02 (section 9) | REQ-E07-06 |
 | MAT-D15 | The documents required for Approved and Preferred, from Procurement and Quality. Until then placeholder lists are in force and the qualification checks warn instead of refusing (MAT-D19) | CE-12d, CE-12g |
 | MR-1 BR-07 | The SOP document to link on the stock page. Which weekly confirmation the update goes with was decided 2026-11-02 (section 9) | REQ-E08-02 BR-17 |
 | MR-9 BR-07 | The alert list shared in the 2026-09-23 meeting, to check against REQ-E08-05 BR-01. The rules that exist today are listed for the team to confirm in `research/ALERT-RULES-FOR-TEAM-2026-11-02.md` | REQ-E08-05 BR-12 |
+| MFU-Q1 | Which date is the end of liability for a PO line (order date plus lead time, last delivery date, or a rolling end per supplier × material)? The grace starts there (owner, 2026-12-03). **Decided 2026-12-29 (owner): the PO end date (MFU-3 BR-07).** | PSC-6, PEX-7, REQ-E06-04 |
+| MFU-4 | COA on the ASN: mandatory or optional, and for which materials. The owner will confirm later (2026-12-03) | REQ-E07-04 BR-19 |
+| MFU-7 | The GSSP roles, and the names, indicators and calculations of the performance metrics. The owner defines the roles later (2026-12-03) | REQ-E10-01 |
+| SMD-Q1 to SMD-Q10 | The parameter register: the sheet's open points, sources, owners, the raw material list and the closure rules. Listed in `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` section 3 | PEX-14, SMD-1 to SMD-5 |
 
 ---
 
@@ -2182,9 +2196,9 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | ENG-D8 | Trade-off tolerance band | ±10% per version plus a cumulative cap from first publication, starting at ±20% (owner, 2026-09-23) |
 | ENG-D9 | Plan damping weight | 0.5 in Trade-off, 0 in Forecast, tuned from the backtest (owner, 2026-09-23) |
 | KPI-1 | BL-66: align OTIF and CFOT with REQ-E10-01 and CR-08 | Yes: a counter-offer counts when the planner accepts it; a planner change counts after the supplier re-confirms; partial receipts are summed; a dispatched call-off with no receipt is missed 3 days after the need date (owner, 2026-09-23) |
-| KPI-2 | Early deliveries in OTIF and CFOT | One rule for both: on time only if received no more than 7 days before the date (the CR-06 window), until BL-56 sets the early allowance (owner, 2026-09-23). Amended (owner, 2026-11-02): an early receipt on a date the Material Planner team confirmed counts as on time in OTIF and CFOT; an early receipt with no confirmation keeps the 7-day window (owner confirmed, 2026-11-02). Build: BL-234 |
+| KPI-2 | Early deliveries in OTIF and CFOT | One rule for both: on time only if received no more than 7 days before the date (the CR-06 window), until BL-56 sets the early allowance (owner, 2026-09-23). Amended (owner, 2026-11-02): an early receipt on a date the Material Planner team confirmed counts as on time in OTIF and CFOT; an early receipt with no confirmation keeps the 7-day window (owner confirmed, 2026-11-02). Build: BL-234 Amended 2026-12-28: CFOT no longer reads receipts, so this rule now applies to OTIF only (OAG-6). |
 | KPI-3 | Sharing partial receipts across deliveries | Each delivery takes its closest receipt first; leftovers top up the nearest delivery still short (owner, 2026-09-23) |
-| KPI-4 | Two CFOT averages | The reliability page averages CFOT per PO; the performance pages weight by quantity. Both are shown (owner, 2026-09-23) |
+| KPI-4 | Two CFOT averages | The reliability page averages CFOT per PO; the performance pages weight by quantity. Both are shown (owner, 2026-09-23) Amended 2026-12-28: the performance pages use CFOT per call-off (OAG-6). The Reliability page is open (OAG-Q5). |
 | KPI-1 to KPI-4 | Are the four KPI rules final? | Yes, final (owner, 2026-11-02) |
 | ENG-D4 | Plants in the forecast engine | Pilot plants only; intercompany transfers in Phase 2 (owner, 2026-09-23) |
 | ENG-D6 | Cost rates for order sizing | From Finance and the 3PL invoices; placeholder admin values until then (owner, 2026-09-23) |
@@ -2196,7 +2210,7 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | GR-1 / BL-71 | Does a receipt kept open reopen the missing quantity? | Yes: the missing quantity reopens for another shipment (owner, 2026-11-02). Build in BACKLOG BL-81. What an over-delivery is measured against stays open (section 7) |
 | Q-19 / BL-58 | Is anything missing after "They" in the PQ-10 answer? | No. PQ-10 stands as recorded (owner, 2026-11-02) |
 | CO-1 / BL-67 | A call-off confirmation above +5%: refused, or held for the planner? | Allowed, and waits for the planner's approval, as built (REQ-E09-03 BR-04) (owner, 2026-11-02) |
-| MR-1 BR-07 / BL-149 | Which weekly supplier confirmation goes with the stock update? | The weekly supplier confirmation is the supplier's stock, capacity and feedstock, confirmed together in one visit by the Thursday stock-update cutoff (owner, 2026-11-02). REQ-E08-02 BR-18; build BACKLOG BL-236. The SOP link stays open. **Amended 2026-12-28 by CLO-6:** the capacity part is due on Wednesday with the plan; the stock update stays on Thursday |
+| MR-1 BR-07 / BL-149 | Which weekly supplier confirmation goes with the stock update? | The weekly supplier confirmation is the supplier's stock, capacity and feedstock, confirmed together in one visit by the Thursday stock-update cutoff (owner, 2026-11-02). REQ-E08-02 BR-18; build BACKLOG BL-236. The SOP link stays open. **Amended 2026-12-28 by CLO-6:** the stock update, with feedstock, is due on Tuesday; the capacity part is due on Wednesday with the plan |
 | ENG-D16 | Who agrees PO-line changes with suppliers in SAP | The Material Planner; the hub records only "taken to SAP" (owner, 2026-09-24) |
 | ENG-D17 | Supplier liability on a Trade-off cancellation | Flagged "liability — not priced", not priced (owner, 2026-09-24) |
 | BL-13 / PQ-12 | Umbrella PO grain | Quantity per line, so call-off release checks remaining quantity |
@@ -2234,10 +2248,10 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | MAT-D4 | Template columns D to F (owner, 2026-09-29) | In-production quantity (E) required, 0 allowed; completion date (F) required when E > 0; supplier ROP (D) optional. Amends REQ-E08-02 BR-06; BR-22. Built in PR #104; enforced by the verb per MAT-D21 |
 | MAT-D5 | ASN batch when no batches are declared (owner, 2026-09-29) | Free text, marked "not in declared stock"; a list when batches are declared. REQ-E07-04 BR-09. Built in PR #89 and #101 |
 | MAT-D6 | Shelf-life rule: which materials, who approves (owner, 2026-09-29) | Every shelf-life relevant material, raw material and packaging alike; exception approved by Quality (`compliance`) only; approved goods received into blocked stock. Replaces "QA or Material Planning" in the MOM review. **Amended by MAT-D16.** REQ-E07-04 BR-12, BR-13. Built in PR #93 |
-| MAT-D7 | Weekly cycle details (owner, 2026-09-29) | Thursday 23:59 WIB, the last working day before it on a holiday; PTI-entered records count and stay labelled; a week is compliant only if every material was updated. REQ-E08-02 BR-14, BR-15, BR-24. Built in PR #88 and #105 |
+| MAT-D7 | Weekly cycle details (owner, 2026-09-29) | Thursday 23:59 WIB, the last working day before it on a holiday; PTI-entered records count and stay labelled; a week is compliant only if every material was updated. REQ-E08-02 BR-14, BR-15, BR-24. Built in PR #88 and #105. **Amended 2026-12-28 by CLO-6:** Tuesday 23:59 WIB |
 | MAT-D8 | API stale threshold (owner, 2026-09-29) | 24 hours. **Amended by MAT-D17.** REQ-E08-02 BR-16. Built in PR #88 |
 | MAT-D9 | How update compliance enters the score (owner, 2026-09-29) | A weighted blend, w = 0.10, fixed at release. REQ-E08-02 BR-27. Built in PR #105 |
-| MAT-D10 | Open call-offs in the simulation (owner, 2026-09-29) | Subtract confirmed call-offs not yet shipped and show the result as "Free to call off" beside Supplier available stock; never merged. REQ-E08-08 BR-07. Built in PR #103 and #108 |
+| MAT-D10 | Open call-offs in the simulation (owner, 2026-09-29) | Subtract confirmed call-offs not yet shipped and show the result as "Free to call off" beside Supplier available stock; never merged. REQ-E08-08 BR-07. Built in PR #103 and #108. **Amended 2026-12-28 by CLO-8:** the quantity of a released call-off without an answer is shown next to the free quantity |
 | MAT-D11 | Capacity used for the simulation's cap (owner, 2026-09-29) | Allocated capacity only; additional capacity is not used. REQ-E08-08 BR-04. Built in PR #103 |
 | MAT-D12 | Where planning groups are mastered (owner, 2026-09-29) | In the hub now; moved to SAP master data with MDM when the SAP feed runs. REQ-E08-04 BR-18. Built in PR #92 |
 | MAT-D13 | Direct vs indirect on an event (owner, 2026-09-29) | Derived from the category or purchasing group, mapped once by Procurement; not typed per event. CE-12f. Built in PR #109 |
@@ -2250,6 +2264,11 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | MAT-D20 | BL-133's LTP-to-capacity join (owner, 2026-09-29, during the build, C5) | Follows planning groups: the LTP of a planning group is the sum of its materials' LTP. REQ-E08-04 BR-16. Built in PR #92 |
 | MAT-D21 | In-production enforced by the verb (owner, 2026-09-29, during the build, C1) | The declare and record verb refuses a blank in-production quantity, and one above 0 without a completion date, on manual, template and PTI records; an API pull is exempt. Extends MAT-D4 from the form and template to the verb. REQ-E08-02 BR-06. Built in PR #107 (C1b) |
 | E06-R | Forecast Collaboration recommendations | Confirmed as recommended: periods and cadence by material type, zones, split deadline, pre-filled commitment, tolerance CR-21, gap colours CR-22, re-publication, ranking, planner actions, reminders, spreadsheet round-trip, supplier coverage, upside |
+| MFU-D1 | Feedstock reconcile cadence (owner, 2026-12-03) | Weekly. MFU-3 BR-01 |
+| MFU-D2 | Feedstock grace start (owner, 2026-12-03) | The end of liability, not the day the quantity first appears. Length stays 14 calendar days. MFU-3 BR-06. Reading of the term open (MFU-Q1). **Decided 2026-12-29 (owner):** the PO end date (MFU-3 BR-07) |
+| MFU-D3 | A missing supplier ROP (owner, 2026-12-03) | The screen shows "N/A" with the reason. Resolves DRF-D12 (BL-424). MFU-2 BR-05, SMD-4 |
+| MFU-D4 | COA on the ASN (owner, 2026-12-03) | To be confirmed later. Optional until ruled. REQ-E07-04 BR-19 |
+| MFU-D5 | GSSP (owner, 2026-12-03) | The roles are defined later. No role or seat is created until then. MFU-7 BR-03 |
 
 ## 10. Change log
 
@@ -2295,3 +2314,7 @@ Research date: 2026-09-21. The full note, with every source link, is `research/R
 | 0.38 | 2026-11-20 | Owner rulings of 2026-11-20: CR-25 measures an over-delivery against the linked ASN, CR-23's gate minimum is 90%, and CR-12's cap is the approved IDR 500,000 default (BL-54, BL-55, BL-71). Logged here because the 0.38 header had no row |
 | 0.39 | 2026-11-26 | UCX-P8 (BL-369): additions to REQ-E06-02 BR-11 and REQ-E07-04 BR-13 record the two waiting texts that name the owner and the act. English ruled 2026-11-22 (UCX-D24). The Indonesian texts are [Proposed] |
 | 0.40 | 2026-12-28 | The owner's 8 call-off notes and answers of 2026-12-28, written as `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-1 to CLO-6, BACKLOG BL-460 to BL-466). CR-05 retired. CR-21 does not change and no longer mirrors CR-05. Dated notes at section 3.1, the two call-off rows of section 3.5, REQ-E07-04 (BR-04, BR-06, BR-15, AC-06, partial shipment), REQ-E08-02 BR-18 and REQ-E08-04 BR-11 (capacity due on Wednesday), REQ-E09-01 (BR-02, BR-05), REQ-E09-03 (BR-01, BR-03, BR-04, BR-09, AC-02, the split into 2 deliveries), and the BL-05 / PQ-08 and MR-1 BR-07 / BL-149 rows of section 9. The old rules stay in place. What the new file marks [Proposed] stays proposed. Nothing is built |
+| 0.41 | 2026-12-28 | The weekly SC Hub meeting of 2026-12-03 and the owner's five answers (MFU-D1 to MFU-D5). New documents `SC-HUB-SUPPLIER-MASTER-DATA-REQUIREMENTS-2026-12.md` and `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`. Boundary note at section 5.1; notes at REQ-E06-04 and REQ-E08-02; REQ-E07-04 BR-19 and REQ-E07-06 BR-07 added [Proposed]; rows added to sections 7 and 9. Nothing is built |
+| 0.42 | 2026-12-28 | The SC Hub meeting of 2026-12-23 (order, ASN, goods receipt, CFOT, search) and the owner's answers of 2026-12-28, written as `SC-HUB-ORDER-ASN-GR-REQUIREMENTS-2026-12.md` (OAG-1 to OAG-7, BACKLOG BL-472 to BL-480). |
+| 0.43 | 2026-12-28 | The owner's later answers of 2026-12-28, written as version 1.1 of `SC-HUB-CALL-OFF-REQUIREMENTS-2026-12.md` (CLO-2 BR-04, CLO-4, CLO-5 BR-03, CLO-6 and the new CLO-7 and CLO-8, BACKLOG BL-481 and BL-482). For a call-off, the batch data comes before the ASN, not at the confirmation. A quantity that no open PO covers recommends no PR. The notes dated 2026-12-28 at REQ-E07-04 (BR-04, BR-06), REQ-E09-01 (its note and BR-05) and REQ-E09-03 are corrected. The stock update, with feedstock, is due on Tuesday: notes at REQ-E08-02 (BR-14, BR-18, an edge case, AC-09), at REQ-E08-08 (business value, metrics) and in the MR-1 BR-07 / BL-149 and MAT-D7 rows of section 9. Free to call off: notes at REQ-E08-08 BR-07 and in the MAT-D10 row. CR24-1 is decided (section 7). Nothing is built |
+| 0.44 | 2026-12-29 | The owner's answers of 2026-12-29. In this file: the feedstock grace starts at the PO end date (note at REQ-E06-04, the MFU-Q1 row of section 7 and the MFU-D2 row of section 9). In the files beside it: PTI's max stock and event stock (CLO-8), and What to order without "New PO needed" (CAP-12). Also the follow-up on a rejected PO line (OAG-3), and one exception to "N/A" (SMD-4). The list is in `DECISION-GUIDE.md`, section "Owner answers of 2026-12-29". Nothing is built |
