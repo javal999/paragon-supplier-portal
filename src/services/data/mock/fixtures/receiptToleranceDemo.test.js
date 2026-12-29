@@ -21,7 +21,7 @@ import {
   receiptKeptOpen
 } from '../../../transitions/fulfilmentRules';
 
-/** @param {string} asnNumber */
+/** @param {string | undefined} asnNumber */
 const asnFor = (asnNumber) =>
   [...MOCK_ASNS, ...RECEIVED_ASNS].find((a) => a.asnNumber === asnNumber) ?? null;
 /** @param {string} id */
