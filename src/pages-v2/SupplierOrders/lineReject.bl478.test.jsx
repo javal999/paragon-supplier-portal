@@ -109,6 +109,30 @@ describe('BL-478 · supplier PO panel — Cannot supply per line', () => {
     expect(panel().getByRole('button', { name: i18n.t('po.confirm.action') })).toBeDisabled();
   });
 
+  it('an emptied quantity on a Cannot supply line does not block the other line', async () => {
+    await openSupplierPo(PO_NUMBER);
+    startConfirm();
+    const line2Qty = panel().getByLabelText(
+      `${i18n.t('supplierOrders.panel.col.confirmed')} PK-PETB-8802`
+    );
+    fireEvent.change(line2Qty, { target: { value: '' } });
+    fireEvent.click(panel().getAllByLabelText(i18n.t('oc.lineReject.toggle'))[1]);
+    fireEvent.change(panel().getByLabelText(i18n.t('oc.adjust.reason')), {
+      target: { value: 'capacity' }
+    });
+    const confirm = panel().getByRole('button', { name: i18n.t('po.confirm.action') });
+    expect(confirm).not.toBeDisabled();
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(purchaseOrderStore.get(PO_ID)?.status).toBe(POStatus.CONFIRMED));
+    const after = purchaseOrderStore.get(PO_ID);
+    expect(after?.lineItems.find((l) => l.id === LINE_1)?.confirmedQty).toBe(
+      after?.lineItems.find((l) => l.id === LINE_1)?.quantity
+    );
+    expect(after?.lineItems.find((l) => l.id === LINE_2)?.confirmedQty).toBe(0);
+    expect(after?.lineItems.find((l) => l.id === LINE_2)?.rejection?.reasonCode).toBe('capacity');
+  });
+
   it('AC-5 · PTI order panel shows the rejected line, its reason and the waiting status', async () => {
     purchaseOrderStore.update(PO_ID, (po) => ({
       ...po,

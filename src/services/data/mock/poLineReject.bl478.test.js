@@ -15,6 +15,7 @@ import { POStatus } from '../types';
 import { SEEDED_SEAT_ROLES } from '../../transitions/businessRoles';
 import { isAwaitingResponse } from '../poResponseProjection';
 import { openQtyForLine } from '../../transitions/fulfilmentRules';
+import { poCfot } from '../performanceRules';
 import { asRequestedConfirm } from '@pages-v2/SupplierOrders/bulkConfirm';
 
 const svc = new MockCommandService();
@@ -259,5 +260,87 @@ describe('BL-478 · supplier rejects one line of a PO', () => {
       );
     expect(matches.map((p) => p.id)).toEqual(['po-029']);
     expect(matches[0].poNumber).toBe('PO-2026-00129');
+  });
+});
+
+describe('BL-478 · a rejected PO line counts 0 in CFOT', () => {
+  const REQUESTED_DATE = '2025-05-13';
+
+  /** @returns {import('../performanceRules').PoCfot} */
+  const cfotOf = () => {
+    const result = poCfot(po());
+    if (!result) throw new Error(`${PO_ID} has no measurable CFOT`);
+    return result;
+  };
+
+  /** @param {string} lineId */
+  const counterLine1 = (lineId) => ({
+    lineId,
+    reasonCode: 'capacity',
+    counterQty: 5000,
+    counterDate: REQUESTED_DATE
+  });
+
+  it('directly after t_po_adjust: line 1 50%, rejected line 2 0%, PO 25%', async () => {
+    const [line1, line2] = twoLinePo().lineItems;
+    const res = await dispatch(PO_ID, 't_po_adjust', {
+      lineResponses: [counterLine1(line1.id)],
+      rejectedLines: [{ lineId: line2.id, reasonCode: 'capacity' }]
+    });
+    expect(res.status).not.toBe('failed');
+    const cfot = cfotOf();
+    expect(cfot.rows.map((r) => r.pct)).toEqual([50, 0]);
+    expect(cfot.pct).toBe(25);
+  });
+
+  it('after PTI accepts the counter-offer: the rejected line stays 0% and the PO stays 25%', async () => {
+    const [line1, line2] = twoLinePo().lineItems;
+    const adjusted = await dispatch(PO_ID, 't_po_adjust', {
+      lineResponses: [counterLine1(line1.id)],
+      rejectedLines: [{ lineId: line2.id, reasonCode: 'capacity' }]
+    });
+    expect(adjusted.status).not.toBe('failed');
+    const accepted = await dispatch(PO_ID, 't_po_accept_counter', {}, buyer);
+    expect(accepted.status).not.toBe('failed');
+    const cfot = cfotOf();
+    expect(cfot.rows.map((r) => r.pct)).toEqual([50, 0]);
+    expect(cfot.pct).toBe(25);
+  });
+
+  it('after t_po_confirm with line 1 in full and line 2 rejected: line 1 50% of the PO, line 2 0%', async () => {
+    const [line1, line2] = twoLinePo().lineItems;
+    const res = await dispatch(PO_ID, 't_po_confirm', {
+      confirmedQuantities: [line1.quantity, 0],
+      confirmedDeliveryDate: REQUESTED_DATE,
+      rejectedLines: [{ lineId: line2.id, reasonCode: 'capacity' }]
+    });
+    expect(res.status).not.toBe('failed');
+    const cfot = cfotOf();
+    expect(cfot.rows.map((r) => r.pct)).toEqual([100, 0]);
+    expect(cfot.pct).toBe(50);
+  });
+
+  it('after PTI sends the counter-offer back and the supplier confirms both lines in full: CFOT is 100%', async () => {
+    const [line1, line2] = twoLinePo().lineItems;
+    const adjusted = await dispatch(PO_ID, 't_po_adjust', {
+      lineResponses: [counterLine1(line1.id)],
+      rejectedLines: [{ lineId: line2.id, reasonCode: 'capacity' }]
+    });
+    expect(adjusted.status).not.toBe('failed');
+    const sentBack = await dispatch(
+      PO_ID,
+      't_po_reject_counter',
+      { reviewComment: 'Please confirm both lines' },
+      buyer
+    );
+    expect(sentBack.status).not.toBe('failed');
+    const confirmed = await dispatch(PO_ID, 't_po_confirm', {
+      confirmedQuantities: [line1.quantity, line2.quantity],
+      confirmedDeliveryDate: REQUESTED_DATE
+    });
+    expect(confirmed.status).not.toBe('failed');
+    const cfot = cfotOf();
+    expect(cfot.rows.map((r) => r.pct)).toEqual([100, 100]);
+    expect(cfot.pct).toBe(100);
   });
 });
