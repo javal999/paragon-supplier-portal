@@ -19,11 +19,7 @@ import {
   ptiMaxStockWarning
 } from './ptiMaxStockRules';
 import { OSIP_RULES, calculatedMaxStock } from './osipRules';
-import {
-  CALL_OFF_TRIGGER_RULES,
-  allocateCallOffs,
-  triggerStep
-} from './callOffTriggerRules';
+import { CALL_OFF_TRIGGER_RULES, allocateCallOffs, triggerStep } from './callOffTriggerRules';
 
 /** @typedef {import('./callOffTriggerRules').TriggerLine} TriggerLine */
 /** @typedef {import('./ptiMaxStockRules').PtiMaxStockChange} PtiMaxStockChange */
@@ -119,9 +115,7 @@ describe('AC-4 — max stock 5,000, ROP Fisik 1,000, stock 900, nothing open, mi
 
 describe('AC-5 — max stock 800, ROP Fisik 1,000, stock 900, nothing open, minimum delivery 500', () => {
   it('warns when the entered max stock is below ROP Fisik + 1 minimum delivery', () => {
-    expect(ptiMaxStockWarning({ quantity: 800, ropFisik: 1_000, minimumDelivery: 500 })).toBe(
-      true
-    );
+    expect(ptiMaxStockWarning({ quantity: 800, ropFisik: 1_000, minimumDelivery: 500 })).toBe(true);
     // 1,500 is exactly the floor: not below it.
     expect(ptiMaxStockWarning({ quantity: 1_500, ropFisik: 1_000, minimumDelivery: 500 })).toBe(
       false
@@ -215,7 +209,9 @@ describe('AC-7 — the refusals: negative, a part of a unit, an empty reason, a 
   });
 
   it('refuses a missing or malformed start date', () => {
-    expect(ptiMaxStockRefusal({ quantity: 5_000, startDate: '', reason: 'Monthly check' })).not.toBeNull();
+    expect(
+      ptiMaxStockRefusal({ quantity: 5_000, startDate: '', reason: 'Monthly check' })
+    ).not.toBeNull();
     expect(ptiMaxStockRefusal({ quantity: 5_000, reason: 'Monthly check' })).not.toBeNull();
     expect(
       ptiMaxStockRefusal({ quantity: 5_000, startDate: '31-08-2026', reason: 'Monthly check' })
