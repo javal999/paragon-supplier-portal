@@ -5,11 +5,10 @@
 //   · the values the step starts from are the CALL-OFF's (approved quantity and
 //     need date), never the PO's open quantity — UCX-F9's defect (an ASN for
 //     eight times the call-off) was a prefill from the open quantity;
-//   · the sequence prefills the next free number and stays editable — UCX-D13,
-//     and the SAP rules still run (they live in `asnSequenceRead` and are
-//     pinned by `asnSequenceRules.test.js`);
-//   · a draft is not a shipment: only a live ASN holds its sequence, and the
-//     drawer offers one mark per open draft.
+//   · BL-474 — the hub assigns the sequence at submit: the next number is the
+//     highest ever used, plus one, and a cancelled ASN keeps its number used;
+//   · a draft is not a shipment: it carries no sequence, and the drawer offers
+//     one mark per open draft.
 // ────────────────────────────────────────────────────────────────────────────
 
 import { describe, expect, it } from 'vitest';
@@ -19,8 +18,7 @@ import {
   callOffShipment,
   draftForCallOff,
   markShippedDraft,
-  nextFreeSequence,
-  sequencesInUse
+  nextFreeSequence
 } from './shipmentNotice';
 
 /**
@@ -103,29 +101,30 @@ const asn = (sequence, over = {}) => ({
   ...over
 });
 
-describe('nextFreeSequence — UCX-D13: prefill the next free number', () => {
+describe('nextFreeSequence — BL-474: the hub assigns the next number', () => {
   it('starts at 1 when the supplier holds no numbered ASN', () => {
     expect(nextFreeSequence([])).toBe('1');
     // A blank sequence is not a number to count from.
     expect(nextFreeSequence([asn('')])).toBe('1');
   });
 
-  it('is the highest live sequence plus one', () => {
+  it('is the highest used sequence plus one', () => {
     expect(nextFreeSequence([asn('1'), asn('2'), asn('3')])).toBe('4');
   });
 
-  it('a CANCELLED ASN frees its sequence again', () => {
-    // The live set is 1 and 2; the cancelled 9 must not push the counter.
-    expect(nextFreeSequence([asn('1'), asn('2'), asn('9', { status: 'Cancelled' })])).toBe('3');
+  it('a CANCELLED ASN keeps its number used, so a new ASN gets a higher number', () => {
+    // The used set is 1, 2 and the cancelled 9 — the cancelled number counts.
+    expect(nextFreeSequence([asn('1'), asn('2'), asn('9', { status: 'Cancelled' })])).toBe('10');
   });
 
   it('a non-numeric sequence is ignored by the counter', () => {
     expect(nextFreeSequence([asn('7'), asn('SJ-9')])).toBe('8');
   });
 
-  it('names the sequences in use, ascending, for the hint under the field', () => {
-    expect(sequencesInUse([asn('3'), asn('1'), asn('1'), asn('')])).toEqual(['1', '3']);
-    expect(sequencesInUse([asn('9', { status: 'Cancelled' })])).toEqual([]);
+  it('a draft carries no number and does not count', () => {
+    expect(
+      nextFreeSequence([asn('3'), asn('1'), asn('1'), asn(''), asn('8', { status: 'Draft' })])
+    ).toBe('4');
   });
 });
 
@@ -163,7 +162,6 @@ describe('markShippedDraft — the draft ASN the step opens', () => {
     expect(open).toBe(200_000);
     const draft = markShippedDraft({
       callOff: c,
-      sequence: '4',
       shippedDate: '2026-08-31',
       expectedArrival: '2026-09-03',
       quantity: 10_000
@@ -171,18 +169,17 @@ describe('markShippedDraft — the draft ASN the step opens', () => {
     expect(draft).toEqual({
       poReference: 'PO-T-1',
       callOffId: 'co-t1',
-      sequence: '4',
       shipDate: '2026-08-31',
       eta: '2026-09-03',
       lines: [{ materialCode: 'MAT-A', shippedQty: 10_000 }]
     });
+    expect(draft).not.toHaveProperty('sequence');
     expect(draft.lines[0].shippedQty).not.toBe(open);
   });
 
   it('a shipment date is optional — the arrival is not', () => {
     const draft = markShippedDraft({
       callOff: callOff(),
-      sequence: '1',
       expectedArrival: '2026-09-03',
       quantity: 10_000
     });
@@ -196,7 +193,7 @@ describe('draftForCallOff — one mark per open draft', () => {
     expect(
       draftForCallOff(
         [
-          asn('1', { asnNumber: 'ASN-T-DRAFT', status: 'Draft', callOffId: 'co-t1' }),
+          asn('', { asnNumber: 'ASN-T-DRAFT', status: 'Draft', callOffId: 'co-t1' }),
           asn('2', { asnNumber: 'ASN-T-SHIPPED', status: 'Submitted', callOffId: 'co-t1' })
         ],
         'co-t1'

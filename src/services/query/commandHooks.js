@@ -364,7 +364,7 @@ export function usePurchaseOrderShippingNotice() {
  * @property {AsnLineInput[]} [lines] -  REQ-E07-04 — shipped quantity, batch and expiry per PO line. Omitted, the
  *    draft proposes each line's open quantity.
  * @property {string} [shipDate]
- * @property {string} [sequence] -  AIB-1 BR-03 (BL-348) — the ZWME021 sequence the supplier enters; one sequence = one ASN.
+ * @property {string} [sequence] -  BL-474 — ignored: the hub assigns the ZWME021 sequence at submit.
  * @property {string} [externalId] -  AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number, the inbound upload's External ID.
  * @property {string} [packingListFile]
  * @property {string} [overShipReason] -  BR-02 — required when a line ships more than its open quantity.
@@ -404,7 +404,7 @@ export function useAdvanceShipNoticeCreate() {
  * @property {string} trackingNumber
  * @property {string} eta
  * @property {string} [shipDate]
- * @property {string} [sequence] -  AIB-1 BR-03 (BL-348) — the ZWME021 sequence; validated by the verb.
+ * @property {string} [sequence] -  BL-474 — ignored: the hub assigns the ZWME021 sequence at submit.
  * @property {string} [externalId] -  AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number.
  * @property {AsnLineInput[]} [lines]
  * @property {string} [overShipReason]

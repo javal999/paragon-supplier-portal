@@ -12,7 +12,6 @@ import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
-import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 /** @import { CallOff } from '@services/data/types' */
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
 import { NO_PERSON } from '@context/noPerson';
@@ -330,12 +329,6 @@ describe('Supplier Call-offs page (REQ-E09-03, REQ-E09-04)', () => {
       })
     );
     const c = /** @type {CallOff} */ (callOffStore.get('co-0006'));
-    // UCX-D13 — the sequence prefills the next free number. The counter's
-    // arithmetic is pinned in `shipmentNotice.test.js`; here the assertion is
-    // that the act passes the supplier's live ASNs to it.
-    const expectedSequence = nextFreeSequence(
-      asnStore.all().filter((a) => a.supplierId === 'sup-007')
-    );
     // The step starts from the call-off: the hub's today, its need date, its quantity.
     expect(panel().getByLabelText('Shipped date')).toHaveValue(DECLARED_PRESENT);
     expect(panel().getByLabelText('Expected arrival')).toHaveValue(c.needDate);
@@ -361,8 +354,8 @@ describe('Supplier Call-offs page (REQ-E09-03, REQ-E09-04)', () => {
       expect(draft?.lineItems).toEqual([
         expect.objectContaining({ materialCode: 'PK-PETB-8801', shippedQty: 10000 })
       ]);
-      // UCX-D13 — the sequence prefills the next free number.
-      expect(draft?.sequence).toBe(expectedSequence);
+      // BL-474 — a draft carries no sequence; the hub assigns it at submit.
+      expect(draft?.sequence).toBeUndefined();
     });
     // One report, one record: the step now offers its step 2 on that draft.
     const link = await panel().findByTestId('calloff-complete-details');

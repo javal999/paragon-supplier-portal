@@ -67,12 +67,12 @@ describe('BuyerScorecard — calculated performance (REQ-E10-01)', () => {
       'From 10 deliveries due in this period'
     );
     expect(await screen.findByText('90%')).toBeInTheDocument();
-    // CFOT is measured now — over the orders whose confirmed date falls in the
-    // period, which is the half of the assessment that had no reachable member.
+    // BL-477 — CFOT measures the supplier's confirmation against the requested
+    // date: sup-007 confirmed every call-off and PO line requested in the period.
     expect(await screen.findByTestId('scorecard-cfot')).toHaveTextContent(
-      'From 3 orders due in this period'
+      'From 13 call-offs or order lines requested in this period'
     );
-    expect(await screen.findByText('40%')).toBeInTheDocument();
+    expect(await screen.findByText('100%')).toBeInTheDocument();
     expect(await screen.findByTestId('scorecard-rejections')).toHaveTextContent(
       'Orders rejected: 1'
     );
@@ -84,7 +84,7 @@ describe('BuyerScorecard — calculated performance (REQ-E10-01)', () => {
     expect(await screen.findByTestId('scorecard-update-compliance-value')).toHaveTextContent(
       'Update compliance 92%'
     );
-    const delivery = Math.round((90 + 40) / 2) - 1 * REJECTION_PENALTY_POINTS;
+    const delivery = Math.round((90 + 100) / 2) - 1 * REJECTION_PENALTY_POINTS;
     const expected = Math.round(0.9 * delivery + 0.1 * 92);
     expect(await screen.findByTestId('scorecard-grade')).toHaveTextContent(`${expected}/100`);
   });
@@ -131,7 +131,7 @@ describe('BuyerScorecard — calculated performance (REQ-E10-01)', () => {
     });
     await waitFor(() =>
       expect(screen.getByTestId('scorecard-cfot')).toHaveTextContent(
-        'From 1 order due in this period'
+        'From 1 call-off or order line requested in this period'
       )
     );
     expect(screen.getByText('0%')).toBeInTheDocument();
@@ -155,16 +155,20 @@ describe('BuyerScorecard — update compliance (Material B3)', () => {
     const mock = masterMeasure('sup-007');
     expect(mock.updateCompliance?.pct).toBe(92);
     expect(await screen.findByTestId('scorecard-grade')).toHaveTextContent(`${mock.score}/100`);
-    // Control: without compliance the same inputs score differently (B4's sample
-    // history puts sup-007 at 92%, above its delivery score), so equality is not vacuous.
+    // BL-477 moved sup-007's delivery score to 90, where compliance 92 rounds to
+    // the same score; sup-003 (81 delivery, 54 compliance) shows the blend moves it,
+    // so the equality above is not vacuous.
     const now = sdcClock.now();
+    const sup003 = masterMeasure('sup-003', now);
     const deliveryOnly = supplierMeasure(
-      'sup-007',
+      'sup-003',
       { ...performanceInput(now), updateCompliance: undefined },
       '90d',
       now
     );
-    expect(deliveryOnly.score).not.toBe(mock.score);
+    expect(sup003.score).toBe(78);
+    expect(deliveryOnly.score).toBe(81);
+    expect(deliveryOnly.score).not.toBe(sup003.score);
   });
 
   it('shows the 13-week strip with a state per week and the one-line definition', async () => {
@@ -233,15 +237,15 @@ describe('BuyerScorecard — purpose header, banner and measure basis (B6)', () 
     }
   });
 
-  it('states the basis of "Delivered on the confirmed date" for the selected period', async () => {
+  it('states the basis of CFOT for the selected period', async () => {
     renderWithProviders(<BuyerScorecard />);
     expect(await screen.findByTestId('scorecard-cfot-basis')).toHaveTextContent(
-      'By quantity, per order, last 90 days.'
+      'Confirmed for the requested date ÷ requested, by quantity, last 90 days.'
     );
     fireEvent.click(screen.getByText('Last 30 days'));
     await waitFor(() =>
       expect(screen.getByTestId('scorecard-cfot-basis')).toHaveTextContent(
-        'By quantity, per order, last 30 days.'
+        'Confirmed for the requested date ÷ requested, by quantity, last 30 days.'
       )
     );
   });

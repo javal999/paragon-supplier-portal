@@ -159,27 +159,13 @@ const SubmitAsnPanel = ({
               className={inputClass}
             />
           </label>
-          {/* AIB-1 BR-03 / BR-04 (BL-348) — the sequence and the Surat Jalan
-              (External ID) the inbound upload carries.
-              UCX-P9 (BL-370) — the drawer gives the same visible hint the
-              wizard gives: a form field takes a hint, never an (i) tip
-              (UCX-D30; TL-D4). The hint sits OUTSIDE the label so the field's
-              accessible name stays its label alone. */}
+          {/* AIB-1 BR-04 (BL-348) — the Surat Jalan (External ID) the inbound
+              upload carries. BL-474 — the hub assigns the ZWME021 sequence at
+              submit; the drawer shows the notice, never a sequence input. */}
           <div>
-            <label className={`${labelClass} after:content-['_*']`} htmlFor="asn-submit-sequence">
-              {t('fc.asn.sequence')}
-            </label>
-            <input
-              id="asn-submit-sequence"
-              type="text"
-              inputMode="numeric"
-              aria-required="true"
-              value={submitForm.sequence}
-              onChange={(e) => setSubmitForm((f) => ({ ...f, sequence: e.target.value }))}
-              className={inputClass}
-            />
-            <p className="mt-1 text-xs text-text-tertiary" data-testid="asn-submit-sequence-hint">
-              {t('fc.asn.sequence.hint')}
+            <div className={labelClass}>{t('fc.asn.sequence')}</div>
+            <p className="text-sm text-text-primary" data-testid="asn-submit-sequence-assigned">
+              {t('fc.asn.sequence.assigned')}
             </p>
           </div>
           <div>
@@ -204,14 +190,6 @@ const SubmitAsnPanel = ({
               {t('fc.asn.externalId.hint')}
             </p>
           </div>
-          {submitRead?.sequenceRead?.alreadyUsedBy ? (
-            <p className="text-xs text-danger" role="alert" data-testid="asn-submit-sequence-used">
-              {t('fc.asn.sequence.used', {
-                sequence: String(submitForm.sequence ?? '').trim(),
-                asnNumber: submitRead.sequenceRead.alreadyUsedBy
-              })}
-            </p>
-          ) : null}
           <div>
             <div className={labelClass}>{t('fc.asn.lines.title')}</div>
             <AsnLinesEditor

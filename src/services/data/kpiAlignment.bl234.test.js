@@ -1,10 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // BL-234 · KPI-2 AMENDED (owner, 2026-11-02): an early receipt on a date the
-// Material Planner team confirmed counts as on time in OTIF and CFOT; an early
-// receipt with no confirmation keeps the 7-day window.
+// Material Planner team confirmed counts as on time in OTIF; an early receipt
+// with no confirmation keeps the 7-day window. BL-477: CFOT no longer reads
+// receipts at all — it measures the supplier's answer against the requested
+// date — so for CFOT the BL-477 text wins and KPI-2 stays for OTIF only.
 //
-// The three cases are fired through the REAL measures (`deliveryResults` /
-// `callOffOtif` for OTIF, `poCfot` for the Hub CFOT); nothing is re-implemented.
+// The cases are fired through the REAL measures (`deliveryResults` /
+// `callOffOtif` for OTIF, `poCfot` for the new CFOT); nothing is re-implemented.
 // The confirmed earlier date is recorded as the hub records it: a call-off
 // confirmation proposing that date, approved by the planner (CR-05, BL-56: the
 // early allowance is 0 days, so every earlier date waits for the planner), and
@@ -17,7 +19,6 @@ import { callOffOtif, deliveryResults } from '../transitions/callOffRules';
 import { poCfot } from './performanceRules';
 import { EARLY_DELIVERY_WINDOW_DAYS } from './kpiWindow';
 /** @import { CallOff, PurchaseOrder } from './types' */
-/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 
 const DAY = 86_400_000;
 const NEED = '2026-06-10';
@@ -93,6 +94,7 @@ const po = (decision) =>
       id: 'po-bl234',
       poNumber: 'PO-BL234',
       supplierId: 'sup-bl234',
+      requestedDeliveryDate: NEED,
       confirmedDeliveryDate: NEED,
       lineItems: [
         {
@@ -116,45 +118,30 @@ const po = (decision) =>
     })
   );
 /**
- * @param {string} date
- * @returns {GoodsReceipt[]}
- */
-const gr = (date) => [
-  /** @type {GoodsReceipt} */ (
-    /** @type {unknown} */ ({
-      poNumber: 'PO-BL234',
-      receivedDate: date,
-      inspectionResults: [{ materialCode: 'MAT-BL234', qtyReceived: 100 }]
-    })
-  )
-];
-/**
  * @param {PurchaseOrder} p
- * @param {string} date
  */
-const cfot = (p, date) =>
-  /** @type {import('./performanceRules').PoCfot} */ (poCfot(p, gr(date))).pct;
+const cfot = (p) => /** @type {import('./performanceRules').PoCfot} */ (poCfot(p)).pct;
 
-describe('BL-234 · KPI-2 amended — early receipts in OTIF and CFOT', () => {
-  it(`early + confirmed: ${E + 7} days before the need date, on the date the planner approved → on time`, () => {
+describe('BL-234 · KPI-2 amended — early receipts in OTIF; CFOT reads the supplier answer (BL-477)', () => {
+  it(`early + confirmed: ${E + 7} days before the need date, on the date the planner approved → OTIF on time; CFOT 100`, () => {
     expect(otif(callOff('approved'), EARLY)).toEqual({ timing: 'onTime', otif: 1 });
-    expect(cfot(po('accepted'), EARLY)).toBe(100);
+    expect(cfot(po('accepted'))).toBe(100);
   });
 
-  it(`early, unconfirmed, within ${E} days → on time`, () => {
+  it(`early, unconfirmed, within ${E} days → OTIF on time; CFOT 100`, () => {
     expect(otif(callOff(null), shift(NEED, -E))).toEqual({ timing: 'onTime', otif: 1 });
-    expect(cfot(po(null), shift(NEED, -E))).toBe(100);
+    expect(cfot(po(null))).toBe(100);
   });
 
-  it(`early, unconfirmed, beyond ${E} days → not on time`, () => {
+  it(`early, unconfirmed, beyond ${E} days → OTIF not on time; CFOT stays 100 (receipts do not enter CFOT)`, () => {
     // OTIF: the receipt matches no delivery, so after the grace days it is missed.
     expect(otif(callOff(null), shift(NEED, -(E + 1)))).toEqual({ timing: 'missed', otif: 0 });
-    expect(cfot(po(null), shift(NEED, -(E + 1)))).toBe(0);
+    expect(cfot(po(null))).toBe(100);
   });
 
-  it('the supplier PROPOSING the earlier date is not a confirmation: while the planner has not approved it, the window holds', () => {
+  it('the supplier PROPOSING the earlier date is not a confirmation for OTIF; CFOT counts it while it waits for PTI', () => {
     // Same receipt, same proposed date — only the planner's approval differs.
     expect(otif(callOff('awaiting'), EARLY)).toEqual({ timing: 'missed', otif: 0 });
-    expect(cfot(po(null), EARLY)).toBe(0);
+    expect(cfot(po(null))).toBe(100);
   });
 });

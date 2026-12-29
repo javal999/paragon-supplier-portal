@@ -358,10 +358,16 @@ const SupplierPerformance = () => {
           term="perfCfot"
           value={measure.cfot.pct === null ? t('rfx.noHistory') : `${measure.cfot.pct}%`}
           subtitle={
-            <span className="text-text-tertiary" data-testid="my-performance-cfot">
-              {measure.cfot.pct === null
-                ? t('perf.noMeasured')
-                : t('perf.measuredOrders', { count: measure.cfot.measured })}
+            <span className="text-text-tertiary">
+              <span data-testid="my-performance-cfot">
+                {measure.cfot.pct === null
+                  ? t('perf.noMeasured')
+                  : t('perf.measuredRequests', { count: measure.cfot.measured })}
+              </span>
+              {/* BL-477 — the same basis PTI reads, so both sides can reproduce the figure. */}
+              <span className="block" data-testid="my-performance-cfot-basis">
+                {t(`perf.cfot.basis.${period}`)}
+              </span>
             </span>
           }
         />
