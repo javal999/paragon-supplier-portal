@@ -79,6 +79,7 @@ describe('BL-233 wave 3 — /buyer/safety-stock', () => {
 describe('BL-233 wave 3 — /buyer/fs-reconcile', () => {
   // BL-274 (PEX-9 BR-01) removed "Called off, not yet shipped"; BL-347 (PSC-6)
   // added DA, DA not yet called off, In grace, PO On Hold and Total OSPO.
+  // BL-481c added Expected leftover and named the total "Total open PO".
   it('every quantity carries an (i); Max reads "Max Stock Supplier" (TL-D12)', async () => {
     renderWithProviders(<BuyerFixedStockReconcile />, {
       identity: BUYER,
@@ -94,9 +95,10 @@ describe('BL-233 wave 3 — /buyer/fs-reconcile', () => {
       'DA not yet called off': 'term-tip-da-not-yet-called-off',
       'ASN requested': 'term-tip-asn-requested',
       'Not yet called off': 'term-tip-not-yet-called-off',
+      'Expected leftover': 'term-tip-expected-leftover',
       'In grace': 'term-tip-in-grace',
       'PO On Hold': 'term-tip-po-on-hold',
-      'Total OSPO': 'term-tip-total-ospo',
+      'Total open PO': 'term-tip-total-ospo',
       'Max Stock Supplier': 'term-tip-max-stock-supplier'
     });
   });
