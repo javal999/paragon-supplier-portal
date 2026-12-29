@@ -2911,6 +2911,8 @@ export function useCallOffCommand() {
             q.queryKey[1] === 'blanketPoRunOuts' ||
             // CAP-12 — and open supply, the gap and its proposal.
             q.queryKey[1] === 'demandAnticipation' ||
+            // BL-482a — the waiting quantity and free to call off move on a release or answer.
+            q.queryKey[1] === 'stockSimulation' ||
             q.queryKey[1] === 'inventoryAlerts')
       });
     }
