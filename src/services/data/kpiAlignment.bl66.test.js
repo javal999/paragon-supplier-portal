@@ -24,7 +24,6 @@ import { DELIVERY_GRACE_DAYS, MATCH_WINDOW_DAYS } from '../delivery/fulfillment'
 import { agreedCfot, cfotByDefinition } from '../engine/cfot';
 /** @import { LineHistory } from '../engine/lines' */
 /** @import { CallOff, CallOffConfirmation, PurchaseOrder } from './types' */
-/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { MockCommandService } from './mock/MockCommandService';
 import { callOffStore } from './mock/stores/callOffStore';
 import { asnStore } from './mock/stores/asnStore';
@@ -105,6 +104,7 @@ const po = (over = {}) =>
     id: 'po-bl66',
     poNumber: 'PO-BL66',
     supplierId: 'sup-bl66',
+    requestedDeliveryDate: NEED,
     confirmedDeliveryDate: NEED,
     lineItems: [
       {
@@ -119,64 +119,46 @@ const po = (over = {}) =>
     ],
     ...over
   });
-/**
- * @param {string} date
- * @param {number} qty
- * @returns {GoodsReceipt}
- */
-const gr = (date, qty) =>
-  /** @type {GoodsReceipt} */ (
-    /** @type {unknown} */ ({
-      poNumber: 'PO-BL66',
-      receivedDate: date,
-      inspectionResults: [{ materialCode: 'MAT-BL66', qtyReceived: qty }]
-    })
-  );
+// ── (1) CFOT: the latest supplier answer counts, also while it waits for PTI ──
 
-// ── (1) A counter-offer moves the CFOT date only once the planner ACCEPTS it ──
-
-describe('BL-66 (1) · CFOT: a counter-offer binds when accepted, not when sent', () => {
-  /** @param {'accepted' | 'rejected'} [decision] */
-  const counter = (decision) =>
+describe('BL-66 (1) · CFOT: the latest answer counts while it waits for PTI; a sent-back answer does not (BL-477)', () => {
+  /** @param {'accepted' | 'rejected' | undefined} decision @param {string} date */
+  const counter = (decision, date) =>
     po(
       /** @type {Partial<PurchaseOrder>} */ ({
         response: {
           option: 'adjust',
           respondedAt: `${shift(NEED, -30)}T03:00:00.000Z`,
-          lines: [
-            { lineId: 'li-1', reasonCode: 'capacity', counterQty: 100, counterDate: shift(NEED, 5) }
-          ],
+          lines: [{ lineId: 'li-1', reasonCode: 'capacity', counterQty: 100, counterDate: date }],
           ...(decision
             ? { review: { decision, reviewedAt: `${shift(NEED, -29)}T03:00:00.000Z` } }
             : {})
         }
       })
     );
-  const onCounterDate = [gr(shift(NEED, 5), 100)];
-  const onOrderDate = [gr(NEED, 100)];
 
-  it('known-good: accepted — the counter date counts (delivered on it: 100%)', () => {
+  it('known-good: an answer on the requested date counts 100%, also while it waits for PTI', () => {
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter('accepted'), onCounterDate)
-      ).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(undefined, NEED))).pct
     ).toBe(100);
   });
 
-  it('known-bad (was 100%): still waiting — the order date stands, so 5 days late is 0%', () => {
+  it('known-bad (was 100% on the accepted counter date): accepting a later date does not change the requested date, so it stays 0%', () => {
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(), onCounterDate)).pct
+      /** @type {import('./performanceRules').PoCfot} */ (
+        poCfot(counter('accepted', shift(NEED, 5)))
+      ).pct
     ).toBe(0);
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(), onOrderDate)).pct
-    ).toBe(100);
+      /** @type {import('./performanceRules').PoCfot} */ (
+        poCfot(counter(undefined, shift(NEED, 5)))
+      ).pct
+    ).toBe(0);
   });
 
-  it('a rejected counter-offer also leaves the order date', () => {
+  it('a rejected counter-offer does not count as an answer', () => {
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter('rejected'), onCounterDate)
-      ).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('rejected', NEED))).pct
     ).toBe(0);
   });
 });
@@ -361,57 +343,51 @@ describe('BL-66 (3) · OTIF in full: partial receipts add up (CR-08)', () => {
   });
 });
 
-// ── (4) One early rule for OTIF and CFOT ────────────────────────────────────
+// ── (4) One early rule for OTIF and engine CFOT; Hub CFOT reads no receipt ──
 
-describe('BL-66 (4) · ONE early window for OTIF and CFOT (KPI-2; confirmed early dates: BL-234)', () => {
+describe('BL-66 (4) · ONE early window for OTIF and engine CFOT (KPI-2; confirmed early dates: BL-234)', () => {
   const E = EARLY_DELIVERY_WINDOW_DAYS;
 
-  it('the window is one value: every definition on the pages reads it', () => {
+  it('the window is one value: the OTIF definitions on the pages read it (Hub CFOT no longer uses it)', () => {
     const values = KPI_DEFINITIONS.flatMap((d) =>
       Object.values(d.answers).flatMap((a) =>
         a.values && 'early' in a.values ? [a.values.early] : []
       )
     );
-    expect(values.length).toBe(4); // otif.window, otif.early, cfot.window, cfot.early
+    expect(values.length).toBe(2); // otif.window, otif.early — BL-477 removed the CFOT early value
     expect(new Set(values)).toEqual(new Set([E]));
     // Until BL-56 it is CR-06's existing match window.
     expect(E).toBe(MATCH_WINDOW_DAYS);
     expect(earliestCountingDay(NEED)).toBe(shift(NEED, -E));
   });
 
-  it('and every calculation imports it rather than carrying its own number', () => {
+  it('and every calculation that reads receipts imports the early window; Hub CFOT no longer does', () => {
     /** @param {string} p */
     const src = (p) => readFileSync(resolve(__dirname, p), 'utf8');
     expect(src('../transitions/callOffRules.js')).toMatch(
       /import \{ EARLY_DELIVERY_WINDOW_DAYS \} from '\.\.\/data\/kpiWindow'/
     );
-    expect(src('./performanceRules.js')).toMatch(
-      /import \{ receivedOnTimeFor \} from '\.\/kpiWindow'/
-    );
+    expect(src('./performanceRules.js')).not.toMatch(/kpiWindow/);
     expect(src('../engine/cfot.js')).toMatch(
       /import \{ EARLY_DELIVERY_WINDOW_DAYS \} from '\.\.\/data\/kpiWindow'/
     );
   });
 
-  it(`known-good: ${E} days early is on time for OTIF, Hub CFOT and engine CFOT alike`, () => {
+  it(`known-good: ${E} days early is on time for OTIF and engine CFOT; Hub CFOT is 100% from the confirmation`, () => {
     expect(one(callOff(), [receipt(shift(NEED, -E))], nowAfter(1))).toMatchObject({
       timing: 'onTime',
       otif: 1
     });
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), [gr(shift(NEED, -E), 100)]))
-        .pct
-    ).toBe(100);
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
     expect(receivedOnTimeFor(shift(NEED, -E), NEED)).toBe(true);
   });
 
-  it(`known-bad (Hub CFOT was 100%): ${E + 1} days early counts for NEITHER measure`, () => {
-    expect(one(callOff(), [receipt(shift(NEED, -(E + 1)))], nowAfter(1)).timing).toBe('pending');
-    expect(
-      /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po(), [gr(shift(NEED, -(E + 1)), 100)])
-      ).pct
-    ).toBe(0);
+  it(`known-bad (Hub CFOT was 100% — the rule no longer reads receipts): ${E + 1} days early counts for OTIF only, Hub CFOT stays 100%`, () => {
+    expect(one(callOff(), [receipt(shift(NEED, -(E + 1)))], nowAfter(1))).toMatchObject({
+      timing: 'pending',
+      otif: null
+    });
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
     expect(receivedOnTimeFor(shift(NEED, -(E + 1)), NEED)).toBe(false);
   });
 

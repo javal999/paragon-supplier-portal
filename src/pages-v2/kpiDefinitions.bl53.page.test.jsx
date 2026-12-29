@@ -34,18 +34,26 @@ const expectDefinitions = async () => {
   expect(within(otif).getByTestId('kpi-otif-inFull')).toHaveTextContent(
     'Two partial receipts add up.'
   );
+  // BL-477 — CFOT measures the supplier's confirmation against the requested
+  // date, not delivery; a late delivery lowers OTIF, not CFOT.
   const cfot = within(section).getByTestId('kpi-definition-cfot');
   expect(within(cfot).getByTestId('kpi-cfot-window')).toHaveTextContent(
-    `no more than ${EARLY_DELIVERY_WINDOW_DAYS} days before it`
+    'the quantity confirmed for the requested date or earlier, divided by the quantity requested, never above 100%'
   );
   expect(within(cfot).getByTestId('kpi-cfot-early')).toHaveTextContent(
-    `up to ${EARLY_DELIVERY_WINDOW_DAYS} days early`
+    'A late delivery lowers OTIF, not CFOT.'
   );
   expect(within(cfot).getByTestId('kpi-cfot-grain')).toHaveTextContent(
-    'Per purchase order, by quantity'
+    'Per call-off, or per purchase-order line when the PO has no released call-offs'
   );
   expect(within(cfot).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
-    'applies only once the planner accepts it'
+    'accepting the supplier’s later date does not change it'
+  );
+  expect(within(cfot).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
+    'an answer PTI sent back does not count'
+  );
+  expect(within(cfot).getByTestId('kpi-cfot-inFull')).toHaveTextContent(
+    'Goods receipts play no part.'
   );
   // The retired sentences are gone from both measures.
   expect(section).not.toHaveTextContent('however early');
@@ -90,10 +98,13 @@ describe('BL-53 · KPI definitions on the performance pages', () => {
           'baru berlaku setelah pemasok mengonfirmasinya'
         );
         expect(within(section).getByTestId('kpi-cfot-early')).toHaveTextContent(
-          `hingga ${EARLY_DELIVERY_WINDOW_DAYS} hari lebih awal`
+          'Pengiriman terlambat menurunkan OTIF, bukan CFOT.'
         );
         expect(within(section).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
-          'baru berlaku setelah diterima perencana'
+          'jawaban yang dikembalikan PTI tidak dihitung'
+        );
+        expect(within(section).getByTestId('kpi-cfot-inFull')).toHaveTextContent(
+          'Penerimaan barang tidak lagi berperan.'
         );
         expect(section).not.toHaveTextContent('seawal apa pun');
         unmount();
