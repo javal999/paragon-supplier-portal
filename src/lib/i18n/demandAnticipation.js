@@ -20,6 +20,7 @@ export const demandAnticipationEn = {
   'daCause.kind.ltpChoice': 'LTP choice',
   'daCause.kind.safetyStock': 'Safety stock',
   'daCause.kind.safetySwitch': 'Safety stock switch',
+  'daCause.kind.safetyOrderChoice': 'Safety order choice',
   // BL-267 (PEX-5) — LTP inputs.
   'ltpIn.title': 'LTP inputs',
   'ltpIn.intro':
@@ -236,6 +237,8 @@ export const demandAnticipationEn = {
   'demandAnt.safety.refusal.decimal': 'This material is counted in pieces: enter a whole number.',
   'demandAnt.safety.refusal.week':
     'A safety-order choice can be changed only for the current planning week on screen.',
+  'demandAnt.safety.refusal.noPlan':
+    'There is no demand anticipation plan for this supplier and material this week.',
   'demandAnt.safety.refusal.failed': 'Could not save the safety order.',
   'demandAnt.tab.thisWeek': 'This week',
   'demandAnt.tab.consumption': 'Record consumption'
@@ -252,6 +255,7 @@ export const demandAnticipationId = {
   'daCause.kind.ltpChoice': 'Pilihan LTP',
   'daCause.kind.safetyStock': 'Safety stock',
   'daCause.kind.safetySwitch': 'Saklar Safety stock',
+  'daCause.kind.safetyOrderChoice': 'Pilihan safety order',
   // BL-267 (PEX-5) — LTP inputs.
   'ltpIn.title': 'Input LTP',
   'ltpIn.intro':
@@ -453,6 +457,8 @@ export const demandAnticipationId = {
     'Material ini dihitung dalam satuan buah: masukkan bilangan bulat.',
   'demandAnt.safety.refusal.week':
     'Pilihan safety order hanya dapat diubah untuk minggu perencanaan saat ini yang tampil.',
+  'demandAnt.safety.refusal.noPlan':
+    'Tidak ada rencana demand anticipation untuk pemasok dan material ini pada minggu ini.',
   'demandAnt.safety.refusal.failed': 'Safety order tidak dapat disimpan.',
   'demandAnt.tab.thisWeek': 'Minggu ini',
   'demandAnt.tab.consumption': 'Catat pemakaian'

@@ -41,6 +41,7 @@ function refusalText(t, reason) {
     reason.startsWith('SAFETY_ORDER_CHOICE_STALE_WEEK')
   )
     return t('demandAnt.safety.refusal.week');
+  if (reason.startsWith('SAFETY_ORDER_CHOICE_NO_PLAN')) return t('demandAnt.safety.refusal.noPlan');
   return t('demandAnt.safety.refusal.failed');
 }
 
@@ -100,7 +101,10 @@ const SafetyOrderChoicePanel = ({ row, rowKey, currentWeek, held }) => {
     });
     if (result.status === 'failed') {
       setError(refusalText(t, result.reason ?? ''));
+      return;
     }
+    // BL-481a — a saved choice clears the reason, so a second change needs its own.
+    setReason('');
   };
 
   return (

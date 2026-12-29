@@ -503,7 +503,9 @@ export function rollingDaFigure(input, rules = OSIP_RULES) {
  * `agreedFirstOutside`:  The pairs (`supplierId|materialCode`) whose supplier
  *   agreed to take the remainder in the first week outside the horizon [Owner A8].
  * `entries`:  Every pair's figure for that planning week; with BL-268 (PEX-6 BR-02), the causes since the previous publication.
- * `ledgerMark`:  BL-268 — how many rows the LTP input and OSIP value ledgers held when it was made.
+ * `ledgerMark`:  BL-268 — how many rows the LTP input, OSIP value and
+ *   safety-order choice ledgers held when it was made; a publication without
+ *   the `safetyOrderChoice` mark counts as 0 such rows (BL-481a).
  *
  * @typedef {{
  *   readonly id: string;
@@ -732,7 +734,8 @@ export function publishRefusal(payload, ctx) {
  *   publication history (UCX-D19); null when none stands. It stands until the
  *   planner changes it, with no expiry and no re-ask.
  * `safetyOrderChoice`:  BL-481a (CLO-7) — the calculated and used safety order
- *   for this planning week, plus the latest choice row when one exists.
+ *   for this planning week, plus the latest choice row when one exists
+ *   (`value` null for a keep: the plan follows the calculated value).
  * `safetyOrderHistory`:  BL-481a (CLO-7) — the safety order used in the last 4
  *   planning weeks, oldest first, from the published plans.
  * @typedef {DemandAnticipationRowCore & {

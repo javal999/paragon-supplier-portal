@@ -6,8 +6,11 @@
 //     material the masters resolve; any other key is NOT_FOUND.
 //   · `readScopeOwner` is null: the choice is PTI's Material Planning team's, so
 //     a supplier seat is denied at SCOPE on every key, real or not.
-//   · `applyTransition` APPENDS a row; `setAt` (hub clock) and `setBy` (the
-//     session's actor) are assigned here, never read from the payload.
+//   · `applyTransition` APPENDS a row; a saved value equal to the calculated
+//     value stores a keep (value null), so the plan follows the calculated
+//     value; only a value that differs is stored as a number, with its reason.
+//     `setAt` (hub clock) and `setBy` (the session's actor) are assigned here,
+//     never read from the payload.
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { CommandTarget } from '../../../transitions' */
@@ -77,6 +80,11 @@ export const safetyOrderChoiceTarget = {
   applyTransition: (id, _toState, payload, scope) => {
     const k = resolved(id);
     if (!k || refusalOf(id, payload) !== null) return;
+    const calculated = /** @type {number} */ (calculatedFor(id));
+    const saved = /** @type {number} */ (payload.safetyOrderChoiceValue);
+    // BL-481a — saving the calculated value is a keep: null, so the plan follows
+    // the calculated value; only a differing value is stored as a number.
+    const keep = saved === calculated;
     const latest = safetyOrderChoiceFor(
       safetyOrderChoiceStore.all(),
       k.planningWeek,
@@ -92,9 +100,9 @@ export const safetyOrderChoiceTarget = {
       planningWeek: k.planningWeek,
       supplierId: k.supplierId,
       materialCode: k.materialCode,
-      value: /** @type {number} */ (payload.safetyOrderChoiceValue),
-      reason,
-      previous: latest ? latest.value : null,
+      value: keep ? null : saved,
+      reason: keep ? null : reason,
+      previous: latest && typeof latest.value === 'number' ? latest.value : calculated,
       setAt: sdcClock.now(),
       setBy: scope.actor ?? NO_PERSON
     });

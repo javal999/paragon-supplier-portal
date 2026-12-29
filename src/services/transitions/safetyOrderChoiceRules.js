@@ -14,14 +14,18 @@ import { publicationOf, entryOf } from './demandAnticipationRules';
 import { addDays } from './inventoryRules';
 
 /**
- * One appended choice row. `reason` is required for a changed or removed value
- * (the policy enforces it); `setAt` and `setBy` are target-assigned.
+ * One appended choice row. `value` is the chosen safety order, or null for a
+ * keep (the plan follows the calculated value); `reason` is required for a
+ * changed or removed value (the policy enforces it) and absent for a keep;
+ * `previous` is the safety order in force before this row (the calculated
+ * value when no earlier choice was in force); `setAt` and `setBy` are
+ * target-assigned.
  * @typedef {{
  *   readonly key: string;
  *   readonly planningWeek: string;
  *   readonly supplierId: string;
  *   readonly materialCode: string;
- *   readonly value: number;
+ *   readonly value: number | null;
  *   readonly reason: string | null;
  *   readonly previous: number | null;
  *   readonly setAt: string;
@@ -111,6 +115,8 @@ export function safetyOrderChoiceRefusal({ key, payload, currentWeek, uom, calcu
     return 'SAFETY_ORDER_CHOICE_WEEK_MISMATCH: the planning week does not match the week on screen';
   if (k.planningWeek !== currentWeek)
     return 'SAFETY_ORDER_CHOICE_STALE_WEEK: only the current planning week can be changed';
+  if (typeof calculated !== 'number' || !Number.isFinite(calculated))
+    return 'SAFETY_ORDER_CHOICE_NO_PLAN: no demand anticipation plan for this supplier and material this week';
   const value = payload.safetyOrderChoiceValue;
   if (typeof value !== 'number' || !Number.isFinite(value))
     return 'SAFETY_ORDER_CHOICE_NOT_NUMBER: enter a number for the safety order';

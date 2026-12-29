@@ -34,8 +34,9 @@ const INPUT = {
   sd: 250
 };
 const FIGURE = rollingDaFigure(INPUT);
+const ZERO = rollingDaFigure({ ...INPUT, safetyOrderChoice: 0 });
 
-/** @param {Record<string, unknown>} [over] */
+/** @param {Record<string, unknown>} [over] @returns {any} */
 const publication = (over = {}) => ({
   id: 'dap-0001',
   publishedAt: '2026-08-31T03:00:00.000Z',
@@ -81,7 +82,7 @@ describe('BL-481a · the history row safety order', () => {
 
   it('the choice in force at the publication mark gives the used value and the reason; a later choice does not', () => {
     const pub = publication({ ledgerMark: { ltp: 0, osip: 0, safetyOrderChoice: 1 } });
-    /** @type {any} */ (pub).entries[0].figure.value = { ...FIGURE, safetyOrderUsed: 0 };
+    /** @type {any} */ (pub).entries[0].figure.value = ZERO;
     const rows = [choiceRow(), choiceRow({ value: 250, reason: 'Later change', previous: 0 })];
     const [row] = daHistoryRows([pub], [], rows);
     expect(row.safetyOrder).toBe(FIGURE.safetyOrder);
@@ -91,11 +92,11 @@ describe('BL-481a · the history row safety order', () => {
 
   it('the CSV safety cell takes the text callback; without one it stays the number as today', () => {
     const pub = publication({ ledgerMark: { ltp: 0, osip: 0, safetyOrderChoice: 1 } });
-    /** @type {any} */ (pub).entries[0].figure.value = { ...FIGURE, safetyOrderUsed: 0 };
+    /** @type {any} */ (pub).entries[0].figure.value = ZERO;
     const [row] = daHistoryRows([pub], [], [choiceRow()]);
     const header = [...DA_HISTORY_CSV_COLUMNS];
     const plain = daHistoryCsv(
-      [row],
+      /** @type {any} */ ([row]),
       header,
       () => 'nobody',
       () => 'in force'
@@ -103,7 +104,7 @@ describe('BL-481a · the history row safety order', () => {
     const lines = plain.split('\n');
     expect(lines[1].split(',')[header.indexOf('safety')]).toBe('0');
     const shown = daHistoryCsv(
-      [row],
+      /** @type {any} */ ([row]),
       header,
       () => 'nobody',
       () => 'in force',

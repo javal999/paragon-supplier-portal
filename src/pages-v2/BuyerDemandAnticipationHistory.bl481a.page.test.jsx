@@ -34,6 +34,7 @@ const WEEK = '2026-08-31';
 const SEED_KEY = `dap-0001-${SUP}-${MAT}`;
 const NEW_KEY = `dap-0002-${SUP}-${MAT}`;
 const REASON = 'No call this week';
+/** @type {import('@services/data/types').QueryScope} */
 const SCOPE = {
   personaType: 'buyer',
   supplierId: null,
