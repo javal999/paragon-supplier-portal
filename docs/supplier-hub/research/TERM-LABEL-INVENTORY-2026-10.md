@@ -43,7 +43,7 @@ The portal has **1,179 labels** in scope: 897 column headers, 157 grid row label
 | 13 | /buyer/what-if "Arriving" | **Rename to "Incoming"**; tooltip "Not Incoming DA (the supplier-confirmed figure, DRC-8)" |
 | 14 | /buyer/collaboration "Gap" | **Rename to "Commitment gap"** (CR-22) |
 | 15 | /buyer/reschedule warehouse fill, status header repeats "With the selection" | **Header "Status"** (label bug fix) |
-| 16 | /buyer/goods-receipt line "Acc", ID "Disetujui" | **EN "Accepted", ID "Diterima"**; "Disetujui" stays for the receipt's Approved status |
+| 16 | /buyer/goods-receipt line "Acc", ID "Disetujui" | **EN "Accepted", ID "Diterima"**; "Disetujui" stays for the receipt's Approved status. **Since 2026-12-29 (TL-D46): ID "Lolos inspeksi"**, because the received column is "Diterima" too |
 | 17 | Invoices: "Disputed" (buyer) and "Returned" (supplier), same key | **One word: "Disputed"** on both sides |
 | 18 | /buyer/invoices "3-way match" vs supplier "Match" | **"3-way match" on both sides** |
 | 19 | /supplier/goods-receipts "Discrepancy" and "Difference" both "Selisih" | **Distinct:** "Difference" = "Selisih", "Discrepancy" = "Ketidaksesuaian" |
@@ -1080,7 +1080,7 @@ Q-file = `analysis/osip/PERTANYAAN-TIM-MATERIAL-2026-10-16.md`. Hub docs under `
 | column | Material | Material | goodsReceipt.panel.col.material | N | n/a | n/a | N |  | Keep |  |
 | column | Exp | Eksp | goodsReceipt.panel.col.exp | Y | "ASN quantity" (SUPPLIER-HUB-REQUIREMENTS.md:1069); supplier GR page says "Shipped" | Y | Expiry ("Expiry", ASN pages, fc.asn.col.expiryShort) |  | Decided (TL-D35) | Now "Shipped / Dikirim" |
 | column | Recv | Diterima | goodsReceipt.panel.col.recv | Y | "received" (SUPPLIER-HUB-REQUIREMENTS.md:156, CR-11) | N | N |  | Keep | Abbreviation of source word |
-| column | Acc | Disetujui | goodsReceipt.panel.col.acc | Y | "accepted" (SUPPLIER-HUB-REQUIREMENTS.md:156, CR-11) | N | Approved (receipt-level state, CR-11; "Disetujui" also on KPI Approved Today) |  | Decided (TL-D12) | Now "Accepted", ID "Diterima" (BL-233 wave 5) |
+| column | Acc | Disetujui | goodsReceipt.panel.col.acc | Y | "accepted" (SUPPLIER-HUB-REQUIREMENTS.md:156, CR-11) | N | Approved (receipt-level state, CR-11; "Disetujui" also on KPI Approved Today) |  | Decided (TL-D12) | Now "Accepted", ID "Lolos inspeksi" (TL-D46), before that "Diterima" (BL-233 wave 5) |
 | column | Rej | Ditolak | goodsReceipt.panel.col.rej | Y | "Rejected quantity = received − accepted" (SUPPLIER-HUB-REQUIREMENTS.md:156, CR-11) | N | N |  | Keep | Tooltip formula available from CR-11 |
 | column | Checks | Pemeriksaan | goodsReceipt.panel.col.checks | Y | "halal and BPOM checks" (SUPPLIER-HUB-REQUIREMENTS.md:1072) | N | N |  | Keep | Legend V/P/H/B already under table |
 
