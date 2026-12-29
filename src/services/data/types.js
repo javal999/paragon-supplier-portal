@@ -507,7 +507,9 @@ export class DataError extends Error {
  * `deliveryId`:  The delivery the batch belongs to (`d1`, `d2`, …).
  * `poId` / `poLineId`:  The delivery line the batch is for; two lines of a
  *   delivery can carry the same material, so the pair is the line key.
- * `manufacturingDate`:  `YYYY-MM-DD`, not after the hub's today.
+ * `manufacturingDate`:  `YYYY-MM-DD`, not after the hub's today. Batch data
+ *   always has it; it is absent only for a batch changed on the ASN (BL-462b)
+ *   whose manufacturing date the supplier did not give.
  * `expiryDate`:  `YYYY-MM-DD`; required for a shelf-life material.
  * `source`:  `declared` — the batch number is in the supplier's latest
  *   declared stock for the material; `typed` — not in declared stock.
@@ -521,7 +523,7 @@ export class DataError extends Error {
  *   readonly poLineId: string;
  *   readonly materialCode: string;
  *   readonly batchNumber: string;
- *   readonly manufacturingDate: string;
+ *   readonly manufacturingDate?: string;
  *   readonly expiryDate?: string;
  *   readonly quantity: number;
  *   readonly source: 'declared' | 'typed';

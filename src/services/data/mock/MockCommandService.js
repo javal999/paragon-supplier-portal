@@ -66,6 +66,7 @@ import {
   INVOICEABLE_PO_STATES,
   asnLineCheckOf,
   asnLineRefusal,
+  asnMaterialQty,
   asnCancelRefusal,
   asnSequenceRead,
   asnSequenceRefusalText,
@@ -979,11 +980,13 @@ const advanceShipNoticeTarget = {
     // from: a date the payload leaves blank is taken from its batch, and a
     // change against it is recorded on the ASN (the old batch always from the
     // stored batch data, never from the payload).
+    // Only a draft is read against the open batch data: once the ASN is sent, its
+    // batches have left the call-off, and what is open belongs to the rest.
+    const readsBatchData = current?.status === 'Draft' && toState !== 'Cancelled';
     const linkedCallOff = current?.callOffId ? callOffStore.get(current.callOffId) : undefined;
-    const storedBatches = deliveryOpenBatches(
-      linkedCallOff,
-      current ? asnDeliveryId(current) : nonBlank(payload.deliveryId)
-    );
+    const storedBatches = readsBatchData
+      ? deliveryOpenBatches(linkedCallOff, asnDeliveryId(current))
+      : [];
     const poForMerge = current ? findPoByNumber(current.poReference) : undefined;
     const mergedLines = current
       ? withBatchDataDates(
@@ -1002,9 +1005,9 @@ const advanceShipNoticeTarget = {
           scope
         )
       : null;
-    const batchChanges = current
+    const batchChanges = readsBatchData
       ? batchChangesOf(mergedLines, storedBatches, entered ?? [], current.batchChanges ?? [])
-      : [];
+      : (current?.batchChanges ?? []);
     // BL-51 — a submission that names the 3PL replaces it; one that sends an
     // empty value (the carrier typed by name instead) clears it; one that says
     // nothing keeps the draft's.
@@ -1354,7 +1357,9 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       // GR-1 / BL-71 — a kept-open receipt's missing quantity is open again.
       receipts: goodsReceiptStore.all(),
       // BL-140 — a value-limit line is bounded by this call-off (CR-04).
-      callOff
+      callOff,
+      // BL-462b — several batches of one material ship together against its bound.
+      materialQty: asnMaterialQty(lines, line.materialCode)
     });
     if (refusal === 'lineRejected' || refusal === 'lineClosed') {
       const candidates = po.lineItems.filter((li) => li.materialCode === line.materialCode);
@@ -1469,6 +1474,7 @@ const asnSubmissionRead = (asn, payload, waive) => {
   const po = findPoByNumber(asn.poReference) ?? { poNumber: asn.poReference, lineItems: [] };
   /** @type {(AsnLineRefusal | null)[]} */
   const refusals = lines.map((l) => {
+    const materialQty = asnMaterialQty(lines, l.materialCode);
     const check = asnLineCheckOf(l, eta);
     return asnLineRefusal(check, po, asnStore.all(), {
       excludeAsn: asn.asnNumber,
@@ -1477,7 +1483,8 @@ const asnSubmissionRead = (asn, payload, waive) => {
       waiveShelfLife: waive && shelfLifeWaivedFor(asn, check),
       // GR-1 / BL-71 — a kept-open receipt's missing quantity is open again.
       receipts: goodsReceiptStore.all(),
-      callOff
+      callOff,
+      materialQty
     });
   });
   return { lines, eta, incomplete, refusals };

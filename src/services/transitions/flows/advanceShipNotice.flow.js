@@ -165,8 +165,9 @@ export const advanceShipNoticeFlow = {
       requiredFields: [],
       policyHooks: [
         POLICY_HOOKS.ASN_SUBMIT_COMPLETE,
-        POLICY_HOOKS.ASN_LINES_WITHIN_OPEN,
-        POLICY_HOOKS.ASN_BATCH_CHANGE_REASON
+        POLICY_HOOKS.ASN_LINES_WITHIN_OPEN
+        // BL-462b — the batch change reason is checked on the supplier's request.
+        // Quality gives no batch and no reason, so it is not asked again here.
       ],
       surfaceable: { surfaced: true },
       version: 1

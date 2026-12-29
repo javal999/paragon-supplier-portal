@@ -18,6 +18,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { AsnBatchChange, AsnBatchSnapshot, CallOffBatch } from '../data/types' */
+import { oneRowPerBatch } from './callOffBatches';
 
 /**
  * One ASN line as this rule reads it.
@@ -260,12 +261,13 @@ export function batchReasonsOnLines(lines, entered) {
 
 /**
  * The stored batch fields a call-off batch carries, narrowed to what the
- * change rule compares and the shipped slice takes.
+ * change rule compares and the shipped slice takes. One batch number is one
+ * batch, also when 2 lines of the delivery (same material) carry it.
  * @param {readonly CallOffBatch[]} batches
  * @returns {StoredBatchRef[]}
  */
 export const storedBatchRefs = (batches) =>
-  batches.map((b) => ({
+  oneRowPerBatch(batches).map((b) => ({
     materialCode: b.materialCode,
     batchNumber: b.batchNumber,
     ...(b.manufacturingDate ? { manufacturingDate: b.manufacturingDate } : {}),

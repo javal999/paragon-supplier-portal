@@ -24,6 +24,7 @@
 
 /** @import { ASN, CallOff } from '../data/types' */
 import { approvedDeliveries, asnDeliveryId, deliveryBatchesByLine } from './callOffRules';
+import { oneRowPerBatch } from './callOffBatches';
 import { callOffLines, deliveryLinesOf, deliveryQuantity } from './callOffLines';
 
 /**
@@ -136,7 +137,7 @@ export function markShippedDraft({ callOff, deliveryId, shippedDate, expectedArr
   const seq = did ? Number(did.replace(/^d/, '')) - 1 : -1;
   const delivery = seq >= 0 ? deliveries[seq] : undefined;
   const batches = delivery
-    ? (deliveryBatchesByLine(callOff, did) ?? []).flatMap((p) => p.batches)
+    ? oneRowPerBatch((deliveryBatchesByLine(callOff, did) ?? []).flatMap((p) => p.batches))
     : [];
   /** @type {{ materialCode: string; shippedQty: number; batchNumber?: string; manufacturingDate?: string; expiryDate?: string; batchSource?: 'declared' | 'typed' }[]} */
   let lines;

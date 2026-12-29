@@ -47,7 +47,8 @@ export {
   valueLimitLocked,
   openValueForLine,
   asnLineCheckOf,
-  asnLineRefusal
+  asnLineRefusal,
+  asnMaterialQty
 } from './asn';
 export { asnSequenceRead, sequenceErrorFor, asnSequenceRefusalText } from './asnSequence';
 export {

@@ -19,13 +19,14 @@ import {
   shortfallDecisionFor
 } from '@services/transitions/callOffRules';
 import { deliveryMaterialQty, deliveryQuantity } from '@services/transitions/callOffLines';
-import { openBatches } from '@services/transitions/callOffBatches';
+import { oneRowPerBatch, openBatches } from '@services/transitions/callOffBatches';
 import { storedBatchRefs } from '@services/transitions/asnBatchChange';
 import { poRoute } from '@services/transitions/poDeliveryRoute';
 import { carrierFor, defaultCarrier } from '../shipments/CarrierPicker';
 import {
   EMPTY_LINE,
   batchLineEntry,
+  filledBatch,
   openLinesFor,
   readLines,
   seedLines
@@ -157,7 +158,8 @@ export function draftForm(asn, po) {
       // MR-6 BR-04 — a stored batch keeps how it was entered; a line stored
       // before the rule existed, with a batch, reads as typed.
       batchSource: li.batchSource ?? (batch ? 'typed' : 'declared'),
-      changeReason: change?.reason ?? ''
+      changeReason: change?.reason ?? '',
+      ...filledBatch(batch, li.manufacturingDate, li.expiryDate)
     };
     lines[li.materialCode] = [...(lines[li.materialCode] ?? []), entry];
   }
@@ -224,13 +226,9 @@ export function deliveryPatch(callOff, deliveryId, form, asns) {
   const single = approvedDeliveries(callOff).length <= 1;
   /** @type {Map<string, CallOffBatch[]>} */
   const batchesByMaterial = new Map();
-  for (const line of deliveryBatchesByLine(callOff, did) ?? []) {
-    for (const b of line.batches) {
-      batchesByMaterial.set(line.line.materialCode, [
-        ...(batchesByMaterial.get(line.line.materialCode) ?? []),
-        b
-      ]);
-    }
+  const open = (deliveryBatchesByLine(callOff, did) ?? []).flatMap((line) => line.batches);
+  for (const b of oneRowPerBatch(open)) {
+    batchesByMaterial.set(b.materialCode, [...(batchesByMaterial.get(b.materialCode) ?? []), b]);
   }
   /** @type {Record<string, LineEntry[]>} */
   const lines = {};

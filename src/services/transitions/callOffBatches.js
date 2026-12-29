@@ -63,6 +63,26 @@ export const openBatches = (callOff, deliveryId) =>
   deliveryBatches(callOff, deliveryId).filter((b) => !b.asnNumber);
 
 /**
+ * BL-462b — the batches an ASN is filled from: one row per material and batch
+ * number, with the quantities added. The same batch can be stored twice, for 2
+ * lines of a delivery with the same material, and an ASN names a batch once.
+ * @param {readonly CallOffBatch[]} batches
+ * @returns {CallOffBatch[]}
+ */
+export function oneRowPerBatch(batches) {
+  /** @type {CallOffBatch[]} */
+  const out = [];
+  for (const b of batches) {
+    const i = out.findIndex(
+      (o) => o.materialCode === b.materialCode && o.batchNumber.trim() === b.batchNumber.trim()
+    );
+    if (i >= 0) out[i] = { ...out[i], quantity: out[i].quantity + b.quantity };
+    else out.push(b);
+  }
+  return out;
+}
+
+/**
  * One line of a delivery with its batch position.
  * `batches`:  Every stored batch of the line (open and shipped).
  * `open`:  The open batches of the line.
@@ -192,7 +212,20 @@ export function batchesShippedOn(batches, deliveryId, asn) {
           !batches[i].asnNumber &&
           batches[i].materialCode === materialCode
       );
-  for (const item of asn.lineItems) {
+  /** @param {{ readonly materialCode: string; readonly lotNumber?: string }} item */
+  const namesStored = (item) => {
+    const lot = (item.lotNumber ?? '').trim();
+    return (
+      lot !== '' && openFor(item.materialCode).some((i) => batches[i].batchNumber.trim() === lot)
+    );
+  };
+  // A line that names a stored batch takes it first, whatever the line order,
+  // so a changed batch only takes what no other line of the ASN names.
+  const items = [
+    ...asn.lineItems.filter(namesStored),
+    ...asn.lineItems.filter((item) => !namesStored(item))
+  ];
+  for (const item of items) {
     let need = Number.isFinite(item.shippedQty) ? Math.max(0, item.shippedQty) : 0;
     if (need <= 0) continue;
     const lot = (item.lotNumber ?? '').trim();
@@ -276,7 +309,8 @@ export function batchesShippedOn(batches, deliveryId, asn) {
       return {
         ...rest,
         batchNumber: label.batchNumber,
-        manufacturingDate: label.manufacturingDate ?? b.manufacturingDate,
+        // A changed batch with no date keeps none: the old batch's date is not its own.
+        ...(label.manufacturingDate ? { manufacturingDate: label.manufacturingDate } : {}),
         ...(label.expiryDate ? { expiryDate: label.expiryDate } : {}),
         source: label.source,
         quantity,

@@ -11,7 +11,7 @@ import { refusalDetailOf } from '@services/transitions/refusalMessage';
 /** @import { AsnSubmitForm } from '../const' */
 import { asnBatchChanges, storedBatchRefs } from '@services/transitions/asnBatchChange';
 import { openBatches } from '@services/transitions/callOffBatches';
-import { EMPTY_LINE, readLines } from '../../shipments/asnLines';
+import { EMPTY_LINE, filledBatch, readLines } from '../../shipments/asnLines';
 import { carrierFor } from '../../shipments/CarrierPicker';
 import { deliveryPatch, submitLinesFor } from '../utils';
 
@@ -109,7 +109,8 @@ export function useAsnSubmitDrawer({
                 // MR-6 BR-04 — a stored batch keeps how it was entered; a line stored
                 // before the rule existed, with a batch, reads as typed.
                 batchSource: li.batchSource ?? (batch ? 'typed' : 'declared'),
-                changeReason: recordedReason(asn, li.materialCode, batch)
+                changeReason: recordedReason(asn, li.materialCode, batch),
+                ...filledBatch(batch, li.manufacturingDate, li.expiryDate)
               };
             })
           : [{ ...EMPTY_LINE, qty: l.open > 0 ? String(l.open) : '' }];

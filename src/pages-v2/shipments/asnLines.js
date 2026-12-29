@@ -15,6 +15,7 @@ import { asnBatchChanges } from '@services/transitions/asnBatchChange';
 /** @import { AsnBatchSource, AsnLineCheck, AsnLineInput, AvailableBatch } from '@services/transitions/fulfilmentRules' */
 import {
   asnLineRefusal,
+  asnMaterialQty,
   asnSequenceRead,
   availableBatches,
   batchAboveAvailable,
@@ -36,6 +37,7 @@ import {
  * @property {string} expiry
  * @property {AsnBatchSource} batchSource -  MR-6 BR-04 — whether the supplier is picking from declared stock or typing.
  * @property {string} changeReason
+ * @property {{ readonly batch: string; readonly manufacturingDate: string; readonly expiry: string }} [filled] -  BL-462b — the batch the entry was filled with, and its dates.
  */
 
 /** @type {LineEntry} */
@@ -49,6 +51,42 @@ export const EMPTY_LINE = {
 };
 
 /**
+ * BL-462b — what an entry was filled with, so its dates stay with their batch.
+ * @param {string} batch
+ * @param {string | undefined} manufacturingDate
+ * @param {string | undefined} expiryDate
+ * @returns {Pick<LineEntry, 'filled'>}
+ */
+export const filledBatch = (batch, manufacturingDate, expiryDate) =>
+  batch === ''
+    ? {}
+    : {
+        filled: { batch, manufacturingDate: manufacturingDate ?? '', expiry: expiryDate ?? '' }
+      };
+
+/**
+ * BL-462b — the patch for a typed batch number. The filled dates belong to the
+ * filled batch: another number clears them (a date the supplier typed stays),
+ * and the filled number brings them back.
+ * @param {LineEntry} entry
+ * @param {string} batch
+ * @returns {Partial<LineEntry>}
+ */
+export function typedBatchPatch(entry, batch) {
+  const { filled } = entry;
+  /** @type {Partial<LineEntry>} */
+  const patch = { batch, batchSource: 'typed' };
+  if (!filled) return patch;
+  const back = batch.trim() === filled.batch;
+  /** @param {'manufacturingDate' | 'expiry'} field */
+  const next = (field) => {
+    if (back) return entry[field] === '' ? filled[field] : entry[field];
+    return entry[field] === filled[field] ? '' : entry[field];
+  };
+  return { ...patch, manufacturingDate: next('manufacturingDate'), expiry: next('expiry') };
+}
+
+/**
  * BL-462b — one line entry prefilled from one batch of the call-off's batch
  * data: its quantity, batch number, manufacturing date and expiry date.
  * @param {Pick<CallOffBatch, 'batchNumber' | 'quantity' | 'manufacturingDate' | 'expiryDate' | 'source'>} b
@@ -60,7 +98,8 @@ export const batchLineEntry = (b) => ({
   manufacturingDate: b.manufacturingDate ?? '',
   expiry: b.expiryDate ?? '',
   batchSource: b.source,
-  changeReason: ''
+  changeReason: '',
+  ...filledBatch(b.batchNumber, b.manufacturingDate, b.expiryDate)
 });
 
 /**
@@ -183,9 +222,14 @@ export const readLines = (entries, open, ctx) => {
   const lines = [];
   for (const l of open) {
     const list = entries[l.materialCode] ?? [];
+    // Several batches ship together against the line's open quantity.
+    const materialQty = asnMaterialQty(
+      list.map((e) => ({ materialCode: l.materialCode, shippedQty: readQty(e?.qty ?? '') })),
+      l.materialCode
+    );
     list.forEach((e, entryIndex) => {
       if (!e || e.qty.trim() === '') return;
-      lines.push(readOne(l, e, entryIndex, ctx, po));
+      lines.push(readOne(l, e, entryIndex, ctx, po, materialQty));
     });
   }
   const stored = ctx.storedBatches ?? [];
@@ -250,8 +294,9 @@ export const readLines = (entries, open, ctx) => {
  * @param {number} entryIndex
  * @param {AsnLinesContext} ctx
  * @param {Pick<PurchaseOrder, 'poNumber' | 'lineItems'>} po
+ * @param {number} materialQty  What the ASN ships of the material over all its batches.
  */
-function readOne(l, e, entryIndex, ctx, po) {
+function readOne(l, e, entryIndex, ctx, po, materialQty) {
   const shippedQty = readQty(e.qty);
   const batch = e.batch.trim();
   const mfg = (e.manufacturingDate ?? '').trim();
@@ -271,14 +316,16 @@ function readOne(l, e, entryIndex, ctx, po) {
     excludeAsn: ctx.excludeAsn,
     requireBatch: false,
     receipts: ctx.receipts,
-    callOff: ctx.callOff
+    callOff: ctx.callOff,
+    materialQty
   });
   const submitted = asnLineRefusal(check, po, ctx.asns, {
     excludeAsn: ctx.excludeAsn,
     overShipReason: ctx.overShipReason,
     requireBatch: true,
     receipts: ctx.receipts,
-    callOff: ctx.callOff
+    callOff: ctx.callOff,
+    materialQty
   });
   const picked =
     batchSource === 'declared' ? options.find((o) => o.batchNumber === batch) : undefined;

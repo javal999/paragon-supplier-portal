@@ -51,7 +51,9 @@ const BatchDataRead = ({ view }) => {
                       </span>
                     )}
                     <Data>{b.batchNumber}</Data> ·{' '}
-                    {t('co.batch.made', { date: formatDate(b.manufacturingDate) })} ·{' '}
+                    {b.manufacturingDate && (
+                      <>{t('co.batch.made', { date: formatDate(b.manufacturingDate) })} · </>
+                    )}
                     {b.expiryDate
                       ? t('co.batch.expires', { date: formatDate(b.expiryDate) })
                       : t('co.batch.noExpiry')}{' '}

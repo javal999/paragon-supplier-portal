@@ -30,7 +30,13 @@ import { deliveryBatchesByLine, deliveryShippedQty } from '../../transitions/cal
 import { openBatches } from '../../transitions/callOffBatches';
 import { markShippedDraft } from '../../transitions/shipmentNotice';
 import { compareReceipt } from '../../transitions/fulfilmentRules';
-import { openLinesFor, readLines } from '@pages-v2/shipments/asnLines';
+import {
+  batchLineEntry,
+  openLinesFor,
+  readLines,
+  typedBatchPatch
+} from '@pages-v2/shipments/asnLines';
+import { advanceShipNoticeFlow } from '../../transitions/flows/advanceShipNotice.flow';
 import { NO_PERSON } from '@context/noPerson';
 
 const svc = new MockCommandService();
@@ -772,5 +778,140 @@ describe('BL-462b — two batches of one delivery, end to end', () => {
         manufacturingDate: '2026-08-11'
       })
     ]);
+  });
+});
+
+describe('BL-462b — review 30 December: what the first build got wrong', () => {
+  /** @param {Record<string, unknown>[]} lines */
+  const shipped = async (lines) => {
+    const id = await release();
+    await confirm(id);
+    expect((await saveBatch(id, twoBatches())).status).toBe('done');
+    const draft = await createAsn(id, lines);
+    expect(draft.status, draft.reason).toBe('done');
+    const asnNumber = /** @type {string} */ (draft.entityId);
+    const res = await submitAsn(asnNumber);
+    expect(res.status, res.reason).toBe('done');
+    return { id, asnNumber };
+  };
+
+  it('AC-3: the recorded change stays on the ASN after a later step', async () => {
+    const { asnNumber } = await shipped([
+      { materialCode: MAT, shippedQty: 1200, batchNumber: 'B-9', batchChangeReason: 'damaged' },
+      { materialCode: MAT, shippedQty: 800, batchNumber: 'B-2' }
+    ]);
+    const before = storedAsn(asnNumber).batchChanges;
+    expect(before).toHaveLength(1);
+    const res = await cancelAsn(asnNumber);
+    expect(res.status, res.reason).toBe('done');
+    expect(storedAsn(asnNumber).status).toBe('Cancelled');
+    expect(storedAsn(asnNumber).batchChanges).toEqual(before);
+  });
+
+  it('AC-3: a later step of a short shipment does not record the rest as a change', async () => {
+    const { id, asnNumber } = await shipped([
+      { materialCode: MAT, shippedQty: 1200, batchNumber: 'B-1' }
+    ]);
+    expect(openBatches(storedCallOff(id), 'd1').map((b) => b.batchNumber)).toEqual(['B-2']);
+    expect((await cancelAsn(asnNumber)).status).toBe('done');
+    expect(storedAsn(asnNumber).batchChanges).toBeUndefined();
+  });
+
+  it('a changed batch first in the list does not take the batch another line names, nor its date', async () => {
+    const { id } = await shipped([
+      { materialCode: MAT, shippedQty: 800, batchNumber: 'B-9', batchChangeReason: 'damaged' },
+      { materialCode: MAT, shippedQty: 1200, batchNumber: 'B-1' }
+    ]);
+    const left = (storedCallOff(id).batches ?? []).map((b) => [
+      b.batchNumber,
+      b.quantity,
+      b.manufacturingDate
+    ]);
+    expect(left).toEqual([
+      ['B-1', 1200, '2026-08-10'],
+      ['B-9', 800, undefined]
+    ]);
+  });
+
+  it('2 batches that each fit the open quantity but not together need the over-ship reason, in the verb and the form', async () => {
+    const id = await release();
+    await confirm(id);
+    expect((await saveBatch(id, twoBatches())).status).toBe('done');
+    const po = /** @type {import('../types').PurchaseOrder} */ (
+      purchaseOrderStore.all().find((p) => p.poNumber === PO)
+    );
+    const open = openLinesFor(po, asnStore.all()).filter((l) => l.materialCode === MAT);
+    const most = open[0].open;
+    const lines = [
+      { materialCode: MAT, shippedQty: most, batchNumber: 'B-1' },
+      { materialCode: MAT, shippedQty: 1, batchNumber: 'B-2' }
+    ];
+    const res = await createAsn(id, lines);
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/OVER_OPEN_QUANTITY/);
+    const read = readLines(
+      {
+        [MAT]: lines.map((l) => ({
+          qty: String(l.shippedQty),
+          batch: l.batchNumber,
+          manufacturingDate: '',
+          expiry: '',
+          batchSource: /** @type {const} */ ('typed'),
+          changeReason: ''
+        }))
+      },
+      open,
+      { po, asns: asnStore.all(), eta: '2026-09-10', overShipReason: '', batches: {} }
+    );
+    expect(read.overCount).toBe(2);
+    expect(read.complete).toBe(false);
+  });
+
+  it('one batch number stored twice fills one ASN line with the total', async () => {
+    const id = await release();
+    await confirm(id);
+    expect(
+      (
+        await saveBatch(id, [
+          batch({ batchNumber: 'B-1', quantity: 1200 }),
+          batch({ batchNumber: 'B-1', quantity: 800 })
+        ])
+      ).status
+    ).toBe('done');
+    const { lines } = markShippedDraft({
+      callOff: storedCallOff(id),
+      shippedDate: '2026-08-31',
+      expectedArrival: '2026-09-10',
+      quantity: 2000
+    });
+    expect(lines.map((l) => [l.batchNumber, l.shippedQty])).toEqual([['B-1', 2000]]);
+    const res = await createAsn(id, lines);
+    expect(res.status, res.reason).toBe('done');
+  });
+
+  it('the filled dates leave with their batch number and come back with it; a typed date stays', () => {
+    const entry = batchLineEntry({
+      batchNumber: 'B-1',
+      quantity: 10,
+      manufacturingDate: '2026-08-10',
+      expiryDate: '2027-08-10',
+      source: 'typed'
+    });
+    const other = { ...entry, ...typedBatchPatch(entry, 'B-9') };
+    expect([other.batch, other.manufacturingDate, other.expiry]).toEqual(['B-9', '', '']);
+    const typed = { ...other, expiry: '2028-01-01' };
+    expect(typedBatchPatch(typed, 'B-90').expiry).toBe('2028-01-01');
+    expect(typedBatchPatch(other, 'B-1')).toMatchObject({
+      manufacturingDate: '2026-08-10',
+      expiry: '2027-08-10'
+    });
+  });
+
+  it('Quality is never asked for the supplier’s batch reason when it approves', () => {
+    const flow = advanceShipNoticeFlow.transitions;
+    /** @param {string} id */
+    const hooks = (id) => flow.find((x) => x.id === id)?.policyHooks ?? [];
+    expect(hooks('t_asn_request_exception')).toContain('asn_batch_change_reason');
+    expect(hooks('t_asn_approve_exception')).not.toContain('asn_batch_change_reason');
   });
 });

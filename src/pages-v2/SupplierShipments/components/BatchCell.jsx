@@ -2,7 +2,7 @@
 import { useTranslation } from 'react-i18next';
 /** @import { AvailableBatch } from '@services/transitions/fulfilmentRules' */
 /** @import { LineEntry } from '../../shipments/asnLines' */
-import { batchModeOf } from '../../shipments/asnLines';
+import { batchModeOf, typedBatchPatch } from '../../shipments/asnLines';
 import { TYPE_BATCH, inputClass } from '../const';
 import { fmtDate } from '../utils';
 import { qty } from '../../callOffs/callOffDisplay';
@@ -43,7 +43,7 @@ const BatchCell = ({
         aria-label={typedLabel}
         value={entry.batch}
         disabled={disabled}
-        onChange={(ev) => onChange({ batch: ev.target.value, batchSource: 'typed' })}
+        onChange={(ev) => onChange(typedBatchPatch(entry, ev.target.value))}
         placeholder={t('supplierShipments.placeholder.batch')}
         className={`${inputClass} min-w-[110px] ${options.length > 0 ? 'mt-1' : ''}`}
       />
@@ -56,7 +56,7 @@ const BatchCell = ({
   /** @param {string} value */
   const pick = (value) => {
     if (value === TYPE_BATCH) {
-      onChange({ batch: '', batchSource: 'typed' });
+      onChange(typedBatchPatch(entry, ''));
       return;
     }
     const o = options.find((x) => x.batchNumber === value);

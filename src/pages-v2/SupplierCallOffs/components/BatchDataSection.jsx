@@ -53,7 +53,7 @@ const rowOfStored = (b, line) => ({
   materialCode: line.materialCode,
   batchNumber: b.batchNumber,
   batchSource: b.source,
-  manufacturingDate: b.manufacturingDate,
+  manufacturingDate: b.manufacturingDate ?? '',
   expiryDate: b.expiryDate ?? '',
   qty: Number.isFinite(b.quantity) ? String(b.quantity) : ''
 });
@@ -439,7 +439,9 @@ const BatchDataSection = ({ selected }) => {
                             </span>
                           )}
                           <Data>{b.batchNumber}</Data> ·{' '}
-                          {t('co.batch.made', { date: formatDate(b.manufacturingDate) })} ·{' '}
+                          {b.manufacturingDate && (
+                            <>{t('co.batch.made', { date: formatDate(b.manufacturingDate) })} · </>
+                          )}
                           {b.expiryDate
                             ? t('co.batch.expires', { date: formatDate(b.expiryDate) })
                             : t('co.batch.noExpiry')}{' '}

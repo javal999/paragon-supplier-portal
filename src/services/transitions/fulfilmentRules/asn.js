@@ -338,6 +338,17 @@ export const asnLineCheckOf = (line, eta) => ({
 });
 
 /**
+ * BL-462b — what one ASN ships of a material over all its lines (one per batch).
+ * @param {readonly Pick<AsnLineCheck, 'materialCode' | 'shippedQty'>[]} lines
+ * @param {string} materialCode
+ * @returns {number}
+ */
+export const asnMaterialQty = (lines, materialCode) =>
+  lines
+    .filter((l) => l.materialCode === materialCode)
+    .reduce((sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0), 0);
+
+/**
  * Why one ASN line would be refused, or null. `requireBatch` is off at draft
  * time (a draft may be incomplete) and on at submission (BR-04). The ASN form
  * and both ASN policy hooks call this one function (AR-11).
@@ -353,10 +364,15 @@ export const asnLineCheckOf = (line, eta) => ({
  *   A value-limit line is bounded by that call-off's released quantity and by
  *   the value the line has left; the open-quantity check is not asked of it,
  *   because its open quantity is 0 by definition.
+ * `materialQty`:  BL-462b — what the ASN ships of this material over all its
+ *   batches. The open quantity, the call-off and the value limit bound that
+ *   total, so 2 batches that each fit cannot ship more together. It is not read
+ *   for a material on 2 open PO lines, where one line's open quantity does not
+ *   bound the total.
  * @param {Partial<AsnLineCheck> | null | undefined} line
  * @param {Pick<PurchaseOrder, 'poNumber' | 'lineItems'>} po
  * @param {readonly ASN[]} asns
- * @param {{ excludeAsn?: string; overShipReason?: unknown; requireBatch: boolean; waiveShelfLife?: boolean; receipts?: readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]; callOff?: Pick<CallOff, 'materialCode' | 'quantity'>; }} opts
+ * @param {{ materialQty?: number; excludeAsn?: string; overShipReason?: unknown; requireBatch: boolean; waiveShelfLife?: boolean; receipts?: readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]; callOff?: Pick<CallOff, 'materialCode' | 'quantity'>; }} opts
  * @returns {AsnLineRefusal | null}
  */
 export function asnLineRefusal(line, po, asns, opts) {
@@ -379,6 +395,10 @@ export function asnLineRefusal(line, po, asns, opts) {
   // so an over-ship reason cannot waive it.
   if (isLineClosed(item)) return 'lineClosed';
   if (!isLineOpen(item)) return 'lineRejected';
+  const total =
+    opts.materialQty !== undefined && candidates.filter(isLineOpen).length === 1
+      ? Math.max(q, opts.materialQty)
+      : q;
   // BL-140 — a value-limit line carries no quantity, so the open-quantity check
   // would refuse every shipment (its open is 0) and would never bound one
   // either. It is raised against the released call-off instead: the quantity
@@ -388,19 +408,19 @@ export function asnLineRefusal(line, po, asns, opts) {
   if (item.valueLimit !== undefined) {
     if (valueLimitLocked(item, opts.callOff?.materialCode)) return 'valueLimitNoCallOff';
     const released = opts.callOff?.quantity;
-    if (typeof released === 'number' && Number.isFinite(released) && q > released) {
+    if (typeof released === 'number' && Number.isFinite(released) && total > released) {
       return 'overCallOff';
     }
     if (
       typeof item.unitPrice === 'number' &&
       Number.isFinite(item.unitPrice) &&
       item.unitPrice > 0 &&
-      q * item.unitPrice > openValueForLine(po, item, asns, opts.excludeAsn)
+      total * item.unitPrice > openValueForLine(po, item, asns, opts.excludeAsn)
     ) {
       return 'overValueLimit';
     }
   } else if (
-    q > openQtyForLine(po, item, asns, opts.excludeAsn, opts.receipts) &&
+    total > openQtyForLine(po, item, asns, opts.excludeAsn, opts.receipts) &&
     !isNonBlank(opts.overShipReason)
   ) {
     return 'overOpen';
