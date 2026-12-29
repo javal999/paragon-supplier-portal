@@ -3384,10 +3384,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   week, its publication id, the materials it holds and whether this week is already confirmed.
  *   NO demand figures (DRC-D10): the supplier DA view stays off. Null for a buyer scope and for a
  *   supplier no publication holds.
- * @property {(scope: QueryScope) => Promise<import('./mock/daConfirmationReadModel').LatestWeeklyPublication | null>} getLatestWeeklyPublication
- *   BL-465 (CLO-6) — the newest weekly plan publication in the hub (any supplier's materials):
- *   its planning week, publication id and published date. Identity only, no demand figures
- *   (DRC-D10). Null when the hub holds no publication with any material.
  * @property {(scope: QueryScope) => Promise<Page<DaHistoryRow>>} getDemandAnticipationHistory DRC-3 (BL-189) — every demand anticipation publication ever recorded,
  *   one row per publication × supplier × material, with its stamped figure, its
  *   carry-over origin and the delayed call-offs it reflects (DRC-5). PTI only:
