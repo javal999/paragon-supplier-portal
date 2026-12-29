@@ -10,10 +10,11 @@ import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { isLive } from '@services/liveness';
 import { PERSONA_SYSTEM_ROLES, SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
-import { CALL_OFF_PO_STATES } from '@services/transitions/callOffRules';
+import { CALL_OFF_PO_STATES, callOffViews } from '@services/transitions/callOffRules';
 import i18n from '@lib/i18n';
 /** @import { QueryScope } from '@services/data/types' */
-import { draftNeedDate, umbrellaLineFor } from './orderPlan/orderPlanRelease';
+import { umbrellaLineFor } from './orderPlan/orderPlanRelease';
+import { buildNeedDateLookup } from './callOffs/needDateDefaults';
 import { sdcClock } from '@services/sdc/clock';
 import { formatDate, formatNumber } from '@lib/format';
 
@@ -219,7 +220,23 @@ describe('BuyerOrderPlan — the planner page (REQ-E14-05)', () => {
       callOffStore.all().find((c) => c.poLineId === line.line.id && c.quantity === r.quantity)
     );
     expect(made.status).toBe('Draft');
-    expect(made.needDate).toBe(draftNeedDate(r.weekStart, today));
+    const [inventory, safety, suppliers, callOffs, asns, receipts] = await Promise.all([
+      mockDataService.procurement.getInventory(buyerScope),
+      mockDataService.procurement.getSafetyStock(buyerScope),
+      mockDataService.suppliers.list(buyerScope),
+      mockDataService.procurement.getCallOffs(buyerScope),
+      mockDataService.procurement.getASNs(buyerScope),
+      mockDataService.procurement.getGoodsReceipts(buyerScope)
+    ]);
+    const views = callOffViews(callOffs.items, asns.items, receipts.items, sdcClock.now());
+    const needDateFor = buildNeedDateLookup({
+      today,
+      positions: inventory.items,
+      safetyStock: safety,
+      suppliers: suppliers.items,
+      views
+    });
+    expect(made.needDate).toBe(needDateFor(r.supplierId ?? '', r.materialCode).needDate);
     expect(made.releasedAt).toBeUndefined();
     // X-03 — the draft names the engine as its origin, so release refuses it while simulated.
     expect(made.origin).toBe('engine');

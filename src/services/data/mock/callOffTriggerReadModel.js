@@ -32,12 +32,16 @@
 /** @import { TriggerLastCheck } from '../../transitions/callOffTriggerRules' */
 import { mockSuppliers } from '@data/mockSuppliers';
 import { MATERIAL_MASTER, sdcClock } from '../../sdc';
-import { addDays, dayOf } from '../../engine/dates';
+import { dayOf } from '../../engine/dates';
 import { RULES_VERSION, maxRoundingUnit, stamp, supplyAreaOf } from '../../transitions/osipRules';
 import { cycleDaysOf } from '../../transitions/osipParams';
-import { OSIP_ROP_READ, osipRops } from '../../transitions/osipRopRules';
-import { osipSafety } from '../../transitions/osipSafetyRules';
+import { OSIP_ROP_READ } from '../../transitions/osipRopRules';
 import { deliveryResults, isLineOpen, receiptEvents } from '../../transitions/callOffRules';
+import {
+  defaultCallOffNeedDate,
+  incomingCallOffDeliveries,
+  supplierRopInputs
+} from '../../transitions/callOffNeedDate';
 import { blanketBalances } from '../../transitions/supplyBelowDemandRules';
 import {
   CALL_OFF_TRIGGER_RULES,
@@ -111,7 +115,7 @@ function draftFigures(figures, c) {
  * @param {string} nowIso
  * @returns {Map<string, SupplierTriggerRop[]>}
  */
-function supplierRops(materialCodes, nowIso) {
+export function supplierRops(materialCodes, nowIso) {
   const osip = osipSafetyInputs(nowIso);
   const codes = materialCodes.filter((c) => osip.has(c));
   const rop = osipRopInputs(codes, nowIso);
@@ -124,26 +128,18 @@ function supplierRops(materialCodes, nowIso) {
     const r = /** @type {import('../../transitions/osipRopRules').MaterialRopInputs} */ (
       rop.get(code)
     );
-    const npd = r.npd[OSIP_ROP_READ.npdRule].npd;
+    const bases = supplierRopInputs(m, r);
     out.set(
       code,
-      m.suppliers.map((s) => {
-        const safety = osipSafety({ ...s, npd });
-        const figs = osipRops(s, safety, r.level.level);
-        return {
-          supplierId: s.supplierId,
-          ropFisik: figs.ropFisik.value,
-          max: figs.max.value,
-          // [Default] MPQ = orderMultiple until the master data feed carries MPQ (wave 2 default).
-          mpq: s.mpq,
-          demandPerDay: safety.fisik.demandPerDay,
-          leadTimeDays: s.leadTimeWeeks * 7,
-          // [Proposed, owner 2026-10-28] MDQ = MOQ until the master data feed carries MDQ.
-          mdq: OSIP_ROP_READ.mdqSource === 'moq' && s.moq > 0 ? s.moq : null,
-          roundTo: maxRoundingUnit({ area: s.supplyArea, koli: s.koli, moq: s.moq }),
-          f: cycleDaysOf(s.fDays, s.supplyArea)
-        };
-      })
+      m.suppliers.map((s, i) => ({
+        ...bases[i],
+        // [Default] MPQ = orderMultiple until the master data feed carries MPQ (wave 2 default).
+        mpq: s.mpq,
+        leadTimeDays: s.leadTimeWeeks * 7,
+        // [Proposed, owner 2026-10-28] MDQ = MOQ until the master data feed carries MDQ.
+        mdq: OSIP_ROP_READ.mdqSource === 'moq' && s.moq > 0 ? s.moq : null,
+        roundTo: maxRoundingUnit({ area: s.supplyArea, koli: s.koli, moq: s.moq })
+      }))
     );
   }
   return out;
@@ -259,6 +255,7 @@ export function observeCallOffTriggers(
     const rop = materialRop(rops);
     const check = sohCheck(records, rop?.ropFisik ?? 0, rules);
     const openSupply = releasedNotReceived(callOffStore.all(), results, code);
+    const incoming = incomingCallOffDeliveries(callOffs, results, code);
     const lines = triggerLines(code, rops);
     const allocation = allocateCallOffs(
       {
@@ -283,6 +280,7 @@ export function observeCallOffTriggers(
       rules
     );
     const demands = rops.map((r) => r.demandPerDay).filter((d) => d !== null);
+    const demandPerDay = demands.length > 0 ? demands.reduce((n, d) => n + d, 0) : null;
     /** @type {TriggerFigures} */
     const figures = {
       soh: check.soh,
@@ -293,7 +291,7 @@ export function observeCallOffTriggers(
       room: allocation.room,
       quantity: step.draft ? allocation.callOffs.reduce((n, c) => n + c.qty, 0) : 0,
       prQty: step.prQty,
-      demandPerDay: demands.length > 0 ? demands.reduce((n, d) => n + d, 0) : null,
+      demandPerDay,
       leadTimeDays: rops.length > 0 ? Math.max(...rops.map((r) => r.leadTimeDays)) : null,
       flags: [...check.flags, ...(rop?.flags ?? []), ...allocation.flags]
     };
@@ -319,12 +317,23 @@ export function observeCallOffTriggers(
     const callOffIds = [];
     if (step.draft) {
       for (const c of allocation.callOffs) {
+        // CLO-1 (BL-460) — the same shared default need date as every other
+        // way of creating a call-off; a missing figure leaves the draft unmade.
+        const needDate = defaultCallOffNeedDate({
+          today,
+          soh: check.soh,
+          ropFisik: rop?.ropFisik ?? null,
+          demandPerDay,
+          fDays: c.f,
+          incoming
+        }).needDate;
+        if (!needDate) continue;
         callOffIds.push(
           createDraft({
             poId: c.poId,
             poLineId: c.lineId,
             quantity: c.qty,
-            needDate: addDays(today, c.f ?? 0),
+            needDate,
             type: rules.callOffType,
             origin: 'ropFisik',
             trigger: stamp(draftFigures(figures, c), { ...inputs, line: lineOf(c) })

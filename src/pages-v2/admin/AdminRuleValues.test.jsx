@@ -200,9 +200,7 @@ describe('MAT A3 · the material values (MR-1, MR-2, MR-6), in EN and ID', () =>
     ).toBeTruthy();
     expect(screen.getByTestId('admin-set-value-stockSync.intervalHours').textContent).toBe('2 h');
     expect(screen.getByTestId('admin-set-value-stale.apiHours').textContent).toBe('24 h');
-    expect(screen.getByTestId('admin-set-value-stockUpdate.cutoffDay').textContent).toBe(
-      'Thursday'
-    );
+    expect(screen.getByTestId('admin-set-value-stockUpdate.cutoffDay').textContent).toBe('Tuesday');
     expect(screen.getByTestId('admin-set-value-stockUpdate.cutoffTime').textContent).toBe(
       '23:59 WIB'
     );
@@ -234,7 +232,7 @@ describe('MAT A3 · the material values (MR-1, MR-2, MR-6), in EN and ID', () =>
       )
     ).toBeTruthy();
     expect(screen.getByTestId('admin-set-value-stale.apiHours').textContent).toBe('24 jam');
-    expect(screen.getByTestId('admin-set-value-stockUpdate.cutoffDay').textContent).toBe('Kamis');
+    expect(screen.getByTestId('admin-set-value-stockUpdate.cutoffDay').textContent).toBe('Selasa');
     expect(screen.getByTestId('admin-set-value-stockUpdate.cutoffTime').textContent).toBe(
       '23:59 WIB'
     );
@@ -268,7 +266,7 @@ describe('MAT A3 · the material values (MR-1, MR-2, MR-6), in EN and ID', () =>
     fireEvent.click(screen.getByTestId('admin-set-change-stockUpdate.cutoffDay'));
     const select = /** @type {HTMLSelectElement} */ (screen.getByTestId('admin-set-value'));
     expect(select.tagName).toBe('SELECT');
-    expect(select.value).toBe('4');
+    expect(select.value).toBe('2');
     fireEvent.change(select, { target: { value: '5' } });
     fireEvent.click(screen.getByTestId('admin-set-submit'));
     await waitFor(() => expect(settingValue('stockUpdate.cutoffDay')).toBe(5));

@@ -30,6 +30,7 @@ import { reasonCodeEntityId } from '../transitions/reasonCodes';
 import { warehouseDecisionEntityId } from '../transitions/warehouseDecisionRules';
 import { osipParamKey } from '../transitions/osipParams';
 import { ltpChoiceKey, ltpUploadKey } from '../transitions/ltpInputRules';
+import { safetyOrderChoiceKey } from '../transitions/safetyOrderChoiceRules';
 import { eventKey } from '../transitions/eventCalendarRules';
 import { promotionKey } from '../engine/promotions';
 /** @import { ForecastStream } from '../sdc/types' */
@@ -3270,6 +3271,46 @@ export function useLtpInputCommand() {
         payload: vars.choice
           ? { ltpChoice: vars.choice }
           : { weeks: vars.weeks, sourceFile: vars.sourceFile }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
+    }
+  });
+}
+
+/**
+ * BL-481a (CLO-7) — keep, change or remove the safety order demand
+ * anticipation uses in week 1 (fires `t_safetyorderchoice_set`).
+ * @typedef {{
+ *   readonly planningWeek: string;
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly value: number;
+ *   readonly reason: string;
+ * }} SafetyOrderChoiceVars
+ */
+
+/** Set or remove one safety-order choice for the current planning week. */
+export function useSafetyOrderChoiceCommand() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, SafetyOrderChoiceVars>} */ (
+    useMutation
+  )({
+    mutationFn: (vars) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_safetyorderchoice_set',
+        entity: 'safetyOrderChoice',
+        entityId: safetyOrderChoiceKey(vars.planningWeek, vars.supplierId, vars.materialCode),
+        payload: {
+          planningWeek: vars.planningWeek,
+          safetyOrderChoiceValue: vars.value,
+          safetyOrderChoiceReason: vars.reason
+        }
       }),
     onSuccess: (result) => {
       if (result.status === 'failed') return;

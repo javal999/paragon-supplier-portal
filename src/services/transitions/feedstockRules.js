@@ -14,12 +14,12 @@
 //   · BR-b  cadence [Team, 2026-10-28, E2; owner ruling 2026-10-28]: a
 //           supplier on a pull agreement (`osipParams`, per supplier; default
 //           no) confirms DAILY — each hub calendar day, midnight to midnight
-//           WIB; any other supplier every week, with the Thursday stock update
-//           cycle, which is the weekly DA send (Supply Sustainability owns the
-//           DA). The weekly due list reuses `weeklyUpdateStatus` (MR-1) over
-//           the latest confirmation per material, so it counts the SAME weeks
-//           the stock update counts. Neither is part of the MR-2
-//           update-compliance score. What happens when a supplier does not
+//           WIB; any other supplier every week, with the stock update cycle
+//           (Tuesday by default since CLO-6), which is the weekly DA send
+//           (Supply Sustainability owns the DA). The weekly due list reuses
+//           `weeklyUpdateStatus` (MR-1) over the latest confirmation per
+//           material, so it counts the SAME weeks the stock update counts.
+//           Neither is part of the MR-2 update-compliance score. What happens when a supplier does not
 //           confirm is OPEN (team answers section 4, Q7): the panel says it is
 //           missed, and nothing else follows.
 //   · BR-c  feedstock never adds to supplier SOH, "supplier available" or
@@ -52,8 +52,8 @@ export const FEEDSTOCK_RULES = Object.freeze({
   ltSpareWeeks: 0,
   /**
    * [Team, 2026-10-28, E2] 'byPullAgreement': daily for a supplier on a pull
-   * agreement, weekly with the Thursday stock update (the DA send) for any
-   * other; 'weeklyStockCycle': weekly for every supplier (the earlier default).
+   * agreement, weekly with the stock update cycle (the DA send) for any other;
+   * 'weeklyStockCycle': weekly for every supplier (the earlier default).
    */
   cadence: /** @type {'byPullAgreement' | 'weeklyStockCycle'} */ ('byPullAgreement'),
   /** DRC-8 BR-a — the optional note's length limit (not a [Default]: a form bound). */

@@ -26,7 +26,8 @@ import {
   useSupplierInvoices,
   useAwards,
   useRfpAwards,
-  useRfqEngagement
+  useRfqEngagement,
+  useLatestWeeklyPublication
 } from '@services/query/hooks';
 import {
   outcomeShareText,
@@ -49,6 +50,9 @@ import { awaitsSupplierAnswer } from '@services/transitions/fulfilmentRules';
 import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
 import { useCallOffViews } from './callOffs/callOffDisplay';
 import { planStatus } from '@services/transitions/capacityRules';
+import { daConfirmationDueAt } from '@services/transitions/daConfirmationRules';
+import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
+import { formatDeadlineShort } from '@lib/format';
 import { positionRisk, stockFreshness } from '@services/transitions/inventoryRules';
 import { deadlineState } from '@services/transitions/forecastRules';
 import { forecastNow } from './forecasts/forecastDisplay';
@@ -101,6 +105,9 @@ const SupplierHome = () => {
   const stock = useInventory();
   const capacity = useCapacityPlans();
   const alerts = useInventoryAlerts();
+  // The newest weekly plan in the hub carries the Wednesday capacity deadline,
+  // whichever supplier's materials it holds (CLO-6).
+  const latestPublication = useLatestWeeklyPublication();
   // REQ-E06-01 / REQ-E06-03 BR-06 — new versions and commitment reminders.
   const forecastLines = useForecastCommitments();
   const forecastVersions = useForecastVersions();
@@ -186,6 +193,11 @@ const SupplierHome = () => {
         weekly !== null && (weekly.reminder !== null || stalePositions.length > 0);
       const weeklyMissing = weeklyShown ? weekly.status.missing : [];
       const weeklyText = weekly ? weeklyStatusText(weekly.status, positions, inventoryNow()) : null;
+      const publication = latestPublication.data ?? null;
+      const capacityDeadline =
+        publication === null
+          ? null
+          : daConfirmationDueAt(publication.publishedAt, hubWorkingCalendar());
       const capacityDue = (capacity.data?.items ?? []).filter(
         (p) => planStatus(p) === 'notStarted' || planStatus(p) === 'outdated'
       );
@@ -369,7 +381,7 @@ const SupplierHome = () => {
           to: deepLink('/supplier/inventory', { stale: 'stale' })
         },
         {
-          // S-02 — "Weekly stock update · 2 of 4 sent · due Thu 3 Sept 23:59 WIB".
+          // S-02 — "Weekly stock update · 2 of 4 sent · due Tue 1 Sept 23:59 WIB".
           id: 'weekly-update',
           act: 'inventorydeclaration:declare',
           lane: 'stock',
@@ -386,19 +398,18 @@ const SupplierHome = () => {
         },
         {
           // REQ-E08-04 — a material group with no current capacity confirmation.
-          // BL-236 (MR-1 BR-07): for a manual supplier it is due with the weekly
-          // stock update, at its cutoff; otherwise no due date is defined and the
-          // first week the plan does not cover stands in.
+          // CLO-6: capacity is due on the Wednesday the newest weekly plan in
+          // the hub uses (via `daConfirmationDueAt`), not at the stock cutoff.
+          // Without any plan in the hub there is no date to show.
           id: 'capacity-due',
           act: 'capacity:confirm',
           lane: 'stock',
+          // BL-242 (U-06) — the line names the due date, not the stock cover.
+          preferDue: true,
           label: t('hub.home.task.sup.capacityDue'),
           count: capacityDue.length,
-          deadlines: weekly
-            ? capacityDue.map(() => weekly.status.cycle.cutoff)
-            : capacityDue.map(
-                (p) => p.weeks.find((w) => w.entry === null || w.needsReEntry === true)?.week
-              ),
+          deadlines: capacityDue.map(() => capacityDeadline),
+          ...(capacityDeadline !== null ? { dueLabel: formatDeadlineShort(capacityDeadline) } : {}),
           stock: coverOf(capacityDue.flatMap((p) => p.materials)),
           // UCX-P1 / UCX-F23 — the group that is Not started, else a group
           // every due plan shares (D7, PR #74 review).
@@ -639,6 +650,7 @@ const SupplierHome = () => {
       alerts.data,
       groupLabel,
       capacity.data,
+      latestPublication.data,
       forecastLines.data,
       forecastVersions.data,
       rfiEvents.data,

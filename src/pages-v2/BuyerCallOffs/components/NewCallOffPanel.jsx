@@ -2,6 +2,7 @@
 /** @import { CallOffType, POLineItem } from '@services/data/types' */
 /** @import { ReleaseCheck } from '@services/transitions/callOffRules' */
 /** @import { CallOffForm, Panel, SeriesForm, SeriesRow, UmbrellaLine } from '../utils' */
+/** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 import { useTranslation } from 'react-i18next';
 import Button from '@components/ui-v2/Button';
 import SidePanel from '@components/ui-v2/SidePanel';
@@ -19,6 +20,7 @@ import {
 } from '../../callOffs/callOffDisplay';
 import ExceedsNotice from './ExceedsNotice';
 import SeriesFields from './SeriesFields';
+import { needDateBasisText } from '../../callOffs/needDateDefaults';
 
 /**
  * @typedef {object} NewCallOffPanelProps
@@ -38,6 +40,7 @@ import SeriesFields from './SeriesFields';
  * @property {() => Promise<void>} createSeries Drafts every previewed row, in order.
  * @property {(verb: 'release' | 'draft') => void} createOne Saves the new call-off as a draft or releases it.
  * @property {(line: POLineItem, excludeId?: string) => ReleaseCheck | null} formRelease The release check at the form's quantity (CR-04 / BL-49).
+ * @property {CallOffNeedDateDefault | null} needDateInfo The default need-date explanation (BL-460).
  */
 
 /**
@@ -63,7 +66,8 @@ const NewCallOffPanel = ({
   previewSeries,
   createSeries,
   createOne,
-  formRelease
+  formRelease,
+  needDateInfo
 }) => {
   const { t } = useTranslation();
   // BL-457 — a typed quantity that cannot be used is said on the field, and a
@@ -184,6 +188,14 @@ const NewCallOffPanel = ({
                   value={form.needDate}
                   onChange={(e) => setForm({ ...form, needDate: e.target.value })}
                 />
+                {needDateInfo && (
+                  <p
+                    className="mt-1 text-xs text-text-tertiary"
+                    data-testid="calloff-need-date-basis"
+                  >
+                    {needDateBasisText(t, needDateInfo)}
+                  </p>
+                )}
               </div>
             </>
           ) : (
@@ -194,6 +206,7 @@ const NewCallOffPanel = ({
               setSeriesRows={setSeriesRows}
               today={today}
               previewSeries={previewSeries}
+              needDateInfo={needDateInfo}
             />
           )}
         </div>

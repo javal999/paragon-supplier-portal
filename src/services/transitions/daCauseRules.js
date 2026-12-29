@@ -24,6 +24,12 @@
 // week, and PEX-6 BR-03 keeps an input that moves no DA figure out of the
 // versions. If a rule later lets it reach DA, add its kind here.
 //
+// BL-481a (CLO-7): the planner's safety-order choice for DA week 1 is a cause.
+// It belongs to one supplier and one planning week, so the rows are matched on
+// supplier, material and planning week. A keep (value null) states the
+// calculated value it follows as its new value; a choice that changes nothing
+// is no cause.
+//
 // "Moves a DA figure" = a DA week of the figure differs from the figure it is
 // set against (the published one for an out-of-date mark, the previous one for
 // a publication's causes). A cause counts only when it can have moved it: an
@@ -40,14 +46,22 @@
 
 /** @import { ActorAttribution } from '@lib/enforcement' */
 /** @import { LtpInputRow, LtpSeries } from './ltpInputRules' */
+/** @import { SafetyOrderChoiceRow } from './safetyOrderChoiceRules' */
 
 /**
- * @typedef {'ltpA' | 'ltpFestive' | 'ltpB' | 'safetyStock' | 'safetySwitch'} DaCauseKind
+ * @typedef {'ltpA' | 'ltpFestive' | 'ltpB' | 'safetyStock' | 'safetySwitch' | 'safetyOrderChoice'} DaCauseKind
  */
 
 /** The kinds, in the order a list shows them. @type {readonly DaCauseKind[]} */
 export const DA_CAUSE_KINDS = Object.freeze(
-  /** @type {DaCauseKind[]} */ (['ltpA', 'ltpFestive', 'ltpB', 'safetyStock', 'safetySwitch'])
+  /** @type {DaCauseKind[]} */ ([
+    'ltpA',
+    'ltpFestive',
+    'ltpB',
+    'safetyStock',
+    'safetySwitch',
+    'safetyOrderChoice'
+  ])
 );
 
 /**
@@ -55,6 +69,9 @@ export const DA_CAUSE_KINDS = Object.freeze(
  * ('A', 'Festive', 'B') or a safety stock value (Z or g); null: none before.
  * `detail`: for safety stock, which value ('z' or 'g').
  * `safetySwitch` (PEX-13 BR-03): `before` / `after` are 'on' or 'off'; `reason` is the free text the switch change carried.
+ * `safetyOrderChoice` (BL-481a): `before` is the safety order in force before
+ * the choice, `after` the chosen value (for a keep, the calculated value it
+ * follows); `reason` is the planner's reason (null for a keep).
  * @typedef {{
  *   readonly kind: DaCauseKind;
  *   readonly detail: string | null;
@@ -67,9 +84,10 @@ export const DA_CAUSE_KINDS = Object.freeze(
  */
 
 /**
- * How many rows the ledgers held (LTP inputs, OSIP values) — what a publication
- * records, so the next one can tell which changes came after it.
- * @typedef {{ readonly ltp: number; readonly osip: number }} LedgerMark
+ * How many rows the ledgers held (LTP inputs, OSIP values, safety-order
+ * choices) — what a publication records, so the next one can tell which
+ * changes came after it. A publication without `safetyOrderChoice` counts as 0.
+ * @typedef {{ readonly ltp: number; readonly osip: number; readonly safetyOrderChoice?: number }} LedgerMark
  */
 
 /** @type {Record<LtpSeries, DaCauseKind>} */
@@ -95,16 +113,34 @@ export function daMoved(before, after) {
  * the `since` mark that can have moved DA, oldest first. Empty when no DA
  * week moved (`moved` false): then the changes are input changes only (BR-03).
  * `osipRows` are the ledger rows of Z and g (`key` like `z|<material>`).
+ * `safetyOrderChoiceRows` are the safety-order choice ledger rows; the choice
+ * belongs to one supplier and one planning week, so `supplierId` and
+ * `planningWeek` match them too. `safetyOrderCalculated` is the calculated
+ * safety order, the new value a keep (value null) follows.
  * @param {{
  *   readonly materialCode: string;
+ *   readonly supplierId?: string;
+ *   readonly planningWeek?: string;
  *   readonly since: LedgerMark;
  *   readonly moved: boolean;
  *   readonly ltpRows: readonly LtpInputRow[];
  *   readonly osipRows: readonly { readonly key: string; readonly param: string; readonly value: number | boolean | null; readonly previous: number | boolean | null; readonly reason?: string | null; readonly setAt: string; readonly setBy: ActorAttribution }[];
+ *   readonly safetyOrderChoiceRows?: readonly SafetyOrderChoiceRow[];
+ *   readonly safetyOrderCalculated?: number | null;
  * }} input
  * @returns {DaCause[]}
  */
-export function daCauses({ materialCode, since, moved, ltpRows, osipRows }) {
+export function daCauses({
+  materialCode,
+  supplierId,
+  planningWeek,
+  since,
+  moved,
+  ltpRows,
+  osipRows,
+  safetyOrderChoiceRows = [],
+  safetyOrderCalculated = null
+}) {
   if (!moved) return [];
   /** @type {DaCause[]} */
   const out = [];
@@ -156,7 +192,32 @@ export function daCauses({ materialCode, since, moved, ltpRows, osipRows }) {
       by: r.setBy
     });
   });
-  // Ledger order within each ledger; the two ledgers merge by their stamps.
+  // BL-481a (CLO-7) — the safety-order choice belongs to one supplier and one
+  // planning week, so another supplier of the same material gets no cause.
+  const sinceChoice = since.safetyOrderChoice ?? 0;
+  safetyOrderChoiceRows.forEach((r, i) => {
+    if (i < sinceChoice) return;
+    if (
+      r.materialCode !== materialCode ||
+      r.supplierId !== supplierId ||
+      r.planningWeek !== planningWeek
+    )
+      return;
+    // A keep (value null) follows the calculated value; a choice that changes
+    // nothing (before === after) cannot have moved DA.
+    const after = r.value === null ? safetyOrderCalculated : r.value;
+    if (typeof after !== 'number' || r.previous === after) return;
+    out.push({
+      kind: 'safetyOrderChoice',
+      detail: null,
+      before: r.previous,
+      after,
+      at: r.setAt,
+      by: r.setBy,
+      reason: r.reason
+    });
+  });
+  // Ledger order within each ledger; the ledgers merge by their stamps.
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
 

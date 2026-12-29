@@ -4,10 +4,11 @@
 // Both Zone Liability and the demand anticipation are published on Friday from
 // one publication (PSC-1 BR-01). The supplier confirms that publication by
 // 23:59 WIB on the Wednesday after it (BR-02), while NEW STOCK DATA uses the
-// Thursday 23:59 cutoff the stock update already counts (BR-03, REQ-E08-02
-// BR-14). The first cycle is confirmed explicitly; later weeks carry the last
-// confirmation forward, and a week with no submit is recorded as "carried
-// forward" — derived from the records, never written (BR-04, BR-05).
+// stock-update cutoff from `updateCycleFor` (BR-03, REQ-E08-02 BR-14; the
+// default day is Tuesday since CLO-6). The first cycle is confirmed explicitly;
+// later weeks carry the last confirmation forward, and a week with no submit is
+// recorded as "carried forward" — derived from the records, never written
+// (BR-04, BR-05).
 //
 // Pure: every function takes the instant, the calendar and the values it
 // reasons about. Nothing here reads a clock or a store, so the page, the
@@ -18,8 +19,8 @@
 // `hubCalendarReaders.guard` is used here: the one weekday shift is local, the
 // same shape `updateCycle.js` uses for the stock cutoff. A non-working
 // publication day moves the deadline by the same count, and a non-working
-// Wednesday moves it back to the last working day before it — the precedent
-// MR-1 BR-03 set for the Thursday cutoff.
+// Wednesday moves it back to the last working day before it — the same
+// rollback `updateCycle.js` uses for the stock cutoff.
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { WorkingCalendar } from '@lib/workingCalendar' */
@@ -33,7 +34,8 @@ const MINUTE_MS = 60_000;
 /**
  * PSC-1 BR-02 / BR-03 — the two clock times, on the hub's zone.
  * `confirmationTime` is the Wednesday 23:59 WIB the confirmation is due;
- * `stockCutoffTime` is the Thursday 23:59 the stock update already counts.
+ * `stockCutoffTime` is the stock-update cutoff time the stock page already
+ * counts, on the day in `stockUpdate.cutoffDay`.
  */
 export const DA_CONFIRMATION_RULES = Object.freeze({
   confirmationTime: 23 * 60 + 59,
@@ -125,8 +127,8 @@ export function daConfirmationDueAt(publishedAt, calendar) {
 
 /**
  * PSC-1 BR-03 — the stock cutoff shown beside the confirmation deadline: the
- * Thursday 23:59 WIB cycle the stock page already counts (MR-1 BR-03 moves it
- * to the last working day before a non-working Thursday).
+ * cycle the stock page already counts from `updateCycleFor` (the setting's
+ * cutoff day, moved to the last working day before a non-working cutoff day).
  * @param {string} nowIso
  * @param {WorkingCalendar} calendar
  * @param {UpdateCycleSettings} settings

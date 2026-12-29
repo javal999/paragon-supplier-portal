@@ -10,7 +10,7 @@ import { alsoDue } from './WeeklyUpdatePanel';
 // BL-236 (MR-1 BR-07, owner 2026-11-02) — the weekly visit is stock, capacity
 // and feedstock. `alsoDue` counts the two confirmations beside the stock update.
 //
-// The cycle under test closes on Thursday 10 Sep 2026 at 23:59 WIB (16:59Z).
+// The cycle under test closes on Tuesday 8 Sep 2026 at 23:59 WIB (16:59Z).
 // Plans are real seeded plans, re-labelled to one supplier, so `planStatus`
 // runs on the shapes the page reads.
 // ─────────────────────────────────────────────────────────────────────────────

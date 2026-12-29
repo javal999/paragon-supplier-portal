@@ -37,9 +37,9 @@ import { qty } from './inventoryDisplay';
 // material: the latest confirmation (quantity in the material's unit, the date
 // it is confirmed as of), and whether this cycle's confirmation is still due
 // (BR-b [Team E2, owner 2026-10-28]: DAILY for a supplier on a pull agreement,
-// else weekly with the Thursday stock update cycle — the weekly due list is
-// MR-1's own `weeklyUpdateStatus` over the latest confirmation, so it counts
-// the same weeks). It does NOT feed the MR-2 update-compliance score.
+// else weekly with the stock update cycle — the weekly due list is MR-1's own
+// `weeklyUpdateStatus` over the latest confirmation, so it counts the same
+// weeks). It does NOT feed the MR-2 update-compliance score.
 //
 // No DA figure is shown here while `SUPPLIER_DA_VIEW_ENABLED` is off (DRC-D10).
 // BL-204 builds the deferred half of DRC-8 behind that flag: with it on, a
