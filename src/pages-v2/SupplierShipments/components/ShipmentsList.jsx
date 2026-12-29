@@ -4,6 +4,7 @@ import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import { useVerbAvailabilities } from '@hooks/useVerbAvailability';
 import { statusLabelKey } from '@lib/statusLabel';
+import { isActiveAsn } from '@services/transitions/fulfilmentRules';
 /** @import { ASN, PurchaseOrder } from '@services/data/types' */
 /** @import { StatusFilter } from '../const' */
 import { PicFilter, usePicFilter } from '../../materials/picDisplay';
@@ -73,7 +74,8 @@ const ShipmentsList = ({
   );
 
   const pendingPOs = useMemo(() => {
-    const asnPoRefs = new Set(asns.map((a) => a.poReference));
+    // BL-476 — a cancelled ASN no longer covers its PO: the PO needs an ASN again.
+    const asnPoRefs = new Set(asns.filter(isActiveAsn).map((a) => a.poReference));
     return confirmedPOs.filter((po) => !asnPoRefs.has(po.poNumber));
   }, [confirmedPOs, asns]);
 

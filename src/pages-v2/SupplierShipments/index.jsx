@@ -188,7 +188,18 @@ const SupplierShipments = () => {
     submitAsnMutation,
     requestExceptionMutation
   });
-  const { cancelTarget, setCancelTarget, doCancelAsn, createAsnForPO } = useAsnRowCommands({
+  const {
+    cancelTarget,
+    openCancel,
+    closeCancel,
+    cancelReason,
+    setCancelReason,
+    cancelNote,
+    setCancelNote,
+    cancelRefusal,
+    doCancelAsn,
+    createAsnForPO
+  } = useAsnRowCommands({
     confirmedPos: CONFIRMED_POS,
     setStatusFilter,
     setTab,
@@ -364,7 +375,7 @@ const SupplierShipments = () => {
           expanded={expanded}
           onToggleExpand={toggleExpand}
           onSubmitAsn={drawer.openSubmitForm}
-          onCancelAsn={setCancelTarget}
+          onCancelAsn={openCancel}
           onCreateAsnForPO={createAsnForPO}
           confirmedPOs={CONFIRMED_POS}
         />
@@ -412,9 +423,14 @@ const SupplierShipments = () => {
 
       <CancelAsnPanel
         cancelTarget={cancelTarget}
-        onClose={() => setCancelTarget(null)}
+        onClose={closeCancel}
         onConfirm={doCancelAsn}
         pending={cancelAsnMutation.isPending}
+        reason={cancelReason}
+        onReasonChange={setCancelReason}
+        note={cancelNote}
+        onNoteChange={setCancelNote}
+        refusal={cancelRefusal}
       />
     </AppShellV2>
   );

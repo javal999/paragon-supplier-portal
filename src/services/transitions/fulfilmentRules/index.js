@@ -38,6 +38,8 @@ export {
   ASN_PO_STATES,
   ASN_INACTIVE_STATES,
   ASN_CANCELLABLE_STATES,
+  asnCancelRefusal,
+  cancelledAsnsAwaitingNew,
   isActiveAsn,
   committedQty,
   openQtyForLine,

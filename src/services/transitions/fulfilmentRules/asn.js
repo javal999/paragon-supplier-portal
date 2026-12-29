@@ -15,7 +15,8 @@ import { shelfLifeRuleFor } from '../fulfilmentConfig';
 import { compareReceipt } from './goodsReceipt';
 import { isCalendarDate, isNonBlank } from './shared';
 import { shelfLifeMet } from './shelfLife';
-import { isLineClosed, isLineOpen } from '../callOffRules';
+import { SHIPPED_ASN_STATES, isLineClosed, isLineOpen } from '../callOffRules';
+import { isActiveReasonCode, NOTE_REQUIRED_CODE } from '../reasonCodes';
 
 // ── ASN (REQ-E07-04) ────────────────────────────────────────────────────────
 
@@ -38,6 +39,50 @@ export const ASN_INACTIVE_STATES = ['Cancelled'];
  * @type {readonly AsnStatus[]}
  */
 export const ASN_CANCELLABLE_STATES = ['Draft', 'Submitted', 'Awaiting exception'];
+
+/**
+ * BL-476 — why a cancel reason is refused, or null. The ONE predicate the
+ * policy hook and the cancel form call, so a disabled button and a refused verb
+ * cannot disagree (AR-11).
+ *   · REASON_UNKNOWN — no reason, or a code not active on the `asnCancel` list.
+ *   · NOTE_REQUIRED  — `other` with no note.
+ * @param {unknown} cancelReason
+ * @param {unknown} cancelNote
+ * @returns {'REASON_UNKNOWN' | 'NOTE_REQUIRED' | null}
+ */
+export function asnCancelRefusal(cancelReason, cancelNote) {
+  if (!isActiveReasonCode('asnCancel', cancelReason)) return 'REASON_UNKNOWN';
+  if (
+    cancelReason === NOTE_REQUIRED_CODE &&
+    (typeof cancelNote !== 'string' || cancelNote.trim() === '')
+  ) {
+    return 'NOTE_REQUIRED';
+  }
+  return null;
+}
+
+/**
+ * BL-476 — the cancelled ASNs still waiting for a new ASN: a cancelled ASN of a
+ * call-off (or, when it names no call-off, of a PO) whose call-off or PO has no
+ * LATER submitted ASN. The ASN store lists a newly created row first, so a row
+ * before the cancelled one in `asns` is newer; rows after it predate it. A new
+ * ASN in any shipped state (`SHIPPED_ASN_STATES`) clears the task.
+ * @template {Pick<ASN, 'asnNumber' | 'status' | 'poReference'> & Partial<Pick<ASN, 'callOffId'>>} T
+ * @param {readonly T[]} asns  Newest first, as the ASN store lists them.
+ * @returns {T[]}
+ */
+export function cancelledAsnsAwaitingNew(asns) {
+  return asns.filter((a, i) => {
+    if (a.status !== 'Cancelled') return false;
+    return !asns.some(
+      (b, j) =>
+        j < i &&
+        b.asnNumber !== a.asnNumber &&
+        SHIPPED_ASN_STATES.includes(b.status) &&
+        (a.callOffId ? b.callOffId === a.callOffId : b.poReference === a.poReference)
+    );
+  });
+}
 
 /**
  * @param {Pick<ASN, 'status'>} a

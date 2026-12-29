@@ -33,7 +33,7 @@ import {
   responseDeadline
 } from '@services/data/poResponseProjection';
 import { isRetryable } from '@services/data/sapInterfaceRules';
-import { isOpenDispute } from '@services/transitions/fulfilmentRules';
+import { cancelledAsnsAwaitingNew, isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
 import { deliveryDrift, isDriftResult, isLineClosed } from '@services/transitions/callOffRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
@@ -218,6 +218,9 @@ export function buyerTodoTasks({
   const closingRfqId = sharedValue(closingRounds, (r) => r.rfqId);
   const awardRfqId = onlyOne(awardRfqs, (r) => r.id);
   const asnsDue = pendingAsns(asnItems);
+  // BL-476 — a cancelled ASN the planner must know about, while its call-off
+  // (or, for a PO-level ASN, its PO) has no new submitted ASN.
+  const cancelledAwaitingAsn = cancelledAsnsAwaitingNew(asnItems);
   // AIB-2 BR-05 (BL-350) — inbounds past their one-working-day deadline and
   // not acknowledged. Derived at read, like every other task here.
   const inboundDue = outstandingInbounds(inboundRows(asnItems, grItems, sdcClock.now()));
@@ -503,6 +506,17 @@ export function buyerTodoTasks({
       // not the shipment rows the page's tabs filter. IA P-08 — the page
       // lists exactly these ASNs under `?asns=toReceive`; one arrives open.
       to: deepLink('/buyer/shipments', { asns: 'toReceive' })
+    },
+    {
+      // BL-476 — a supplier cancelled an ASN; the call-off or PO still needs a
+      // new ASN. The planner reads the reason on Shipments & ASN and the call-off.
+      id: 'cancelled-asns',
+      roles: ['MP'],
+      label: t('hub.home.task.cancelledAsns'),
+      count: cancelledAwaitingAsn.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      to: '/buyer/shipments'
     },
     // AIB-2 BR-05 (BL-350) — an inbound with no Expeditor acknowledgment,
     // past the one-working-day deadline. Shown only to a seat holding

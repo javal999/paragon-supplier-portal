@@ -110,8 +110,10 @@ export const advanceShipNoticeFlow = {
       to: 'Cancelled',
       trigger: 'user',
       requiredRole: 'asn:cancel',
-      requiredFields: [],
-      policyHooks: [POLICY_HOOKS.ASN_CANCEL_NOT_RECEIVED],
+      // BL-476 — a reason from the `asnCancel` list is required; `other` also
+      // needs a note (`ASN_CANCEL_REASON_VALID`).
+      requiredFields: ['cancelReason'],
+      policyHooks: [POLICY_HOOKS.ASN_CANCEL_NOT_RECEIVED, POLICY_HOOKS.ASN_CANCEL_REASON_VALID],
       surfaceable: { surfaced: true },
       version: 1
     },

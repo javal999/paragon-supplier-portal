@@ -63,6 +63,7 @@ import {
   INVOICEABLE_PO_STATES,
   asnLineCheckOf,
   asnLineRefusal,
+  asnCancelRefusal,
   asnSequenceRead,
   asnSequenceRefusalText,
   asnSubmitRefusal,
@@ -830,6 +831,15 @@ const advanceShipNoticeTarget = {
         ...a,
         ...(threePlId ? { threePlId } : {}),
         ...(assignedSequence !== undefined ? { sequence: assignedSequence } : {}),
+        // BL-476 — a cancellation keeps why (the `asnCancel` code), its note
+        // when one was given, and when it was recorded on the hub clock.
+        ...(toState === 'Cancelled'
+          ? {
+              cancelReason: String(payload.cancelReason),
+              ...(nonBlank(payload.cancelNote) ? { cancelNote: nonBlank(payload.cancelNote) } : {}),
+              cancelledAt: sdcClock.now()
+            }
+          : {}),
         status: /** @type {AsnStatus} */ (toState),
         carrier:
           typeof payload.carrier === 'string' && payload.carrier ? payload.carrier : a.carrier,
@@ -942,6 +952,18 @@ const advanceShipNoticeTarget = {
       ...(callOff ? callOffFinalFrom(payload, undefined) : {})
     };
     asnStore.add(asn);
+    // BL-476 — the draft "Mark as shipped" opens claims its call-off's newest
+    // dispatch notice that names no ASN, so the notice and the ASN count once
+    // and a cancellation can stop the notice counting without deleting it.
+    if (callOff) {
+      const notice = [...callOff.dispatches].reverse().find((d) => !nonBlank(d.asnNumber));
+      if (notice) {
+        callOffStore.update(callOff.id, (c) => ({
+          ...c,
+          dispatches: c.dispatches.map((d) => (d.id === notice.id ? { ...d, asnNumber } : d))
+        }));
+      }
+    }
     return { entityId: asnNumber };
   }
 };
@@ -1243,6 +1265,21 @@ bindPolicyHook(POLICY_HOOKS.ASN_CANCEL_NOT_RECEIVED, ({ entityId }) =>
     ? { ok: false, reason: `goods were already received against ${entityId}` }
     : { ok: true }
 );
+// BL-476 — the cancel names an active reason from the `asnCancel` list, and
+// `other` needs a note. The form calls the same predicate.
+bindPolicyHook(POLICY_HOOKS.ASN_CANCEL_REASON_VALID, ({ payload }) => {
+  const refusal = asnCancelRefusal(payload.cancelReason, payload.cancelNote);
+  if (refusal === 'REASON_UNKNOWN') {
+    return {
+      ok: false,
+      reason: `REASON_UNKNOWN: ${JSON.stringify(payload.cancelReason)} is not an active ASN cancel reason`
+    };
+  }
+  if (refusal === 'NOTE_REQUIRED') {
+    return { ok: false, reason: 'NOTE_REQUIRED: a note is required when the reason is other' };
+  }
+  return { ok: true };
+});
 // BL-51 / REQ-E07-04 BR-05 — a 3PL the ASN names must be on the administrator's
 // list and still offered. The same predicate the ASN form offers its choices
 // through; an ASN that names no 3PL (the carrier typed by name) is untouched.
