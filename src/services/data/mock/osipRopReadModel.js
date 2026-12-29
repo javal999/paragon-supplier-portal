@@ -39,7 +39,7 @@ import { engineDataset } from './fixtures/engineDataset';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { osipLevelStore } from './stores/osipLevelStore';
-import { isLineClosed } from '../../transitions/callOffRules';
+import { effectiveLineQuantity, isLineClosed } from '../../transitions/callOffRules';
 import { npdTagStore } from './stores/npdTagStore';
 
 /**
@@ -55,7 +55,8 @@ function firstOrderOf(materialCode) {
         poNumber: po.poNumber,
         orderDate: po.orderDate,
         status: po.status,
-        quantity: l.quantity,
+        // BL-491 — an approved new supplier answer sets the quantity the line stands at.
+        quantity: effectiveLineQuantity(l),
         valueOnly: l.valueLimit !== undefined,
         // BL-479 — a closed line leaves the PO's totals and fulfilment status.
         closed: isLineClosed(l)

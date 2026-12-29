@@ -15,7 +15,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { POLineItem, PoLineFollowUp, PoLineFollowUpChoice, PurchaseOrder } from '../data/types' */
-import { isLineClosed } from './callOffRules';
+import { isLineAnswerApproved, isLineClosed } from './callOffRules';
 import { getFlow } from './registry';
 import { rolesHolding } from './businessRoles';
 
@@ -33,12 +33,14 @@ export const isFollowUpChoice = (value) =>
 
 /**
  * BL-480 — a closed line with no follow-up recorded yet: what the planner's
- * task row counts and what the "To decide" view lists.
- * @param {Pick<POLineItem, 'rejection'>} line
+ * task row counts and what the "To decide" view lists. BL-491 — an approved
+ * new supplier answer is followed up on the same way, on its `lineAnswer`.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
  * @returns {boolean}
  */
 export const needsFollowUp = (line) =>
-  isLineClosed(line) && (line.rejection?.followUps?.length ?? 0) === 0;
+  (isLineClosed(line) && (line.rejection?.followUps?.length ?? 0) === 0) ||
+  (isLineAnswerApproved(line) && (line.lineAnswer?.followUps?.length ?? 0) === 0);
 
 /**
  * The follow-up in force: the last one recorded, because the ledger is appended.
@@ -64,10 +66,13 @@ export function closingRoleOf() {
 
 /**
  * One closed PO line, as the PO changes page lists it.
- * `source`:  `'closed'` — Procurement approved the supplier's rejection. The
- *   reserved sibling is a line deleted in SAP once the feed carries it.
+ * `source`:  `'closed'` — Procurement approved the supplier's rejection;
+ *   `'answerApproved'` — BL-491 — Procurement approved a new supplier answer
+ *   with another quantity or date: the line is open at the approved quantity
+ *   and the row also carries the approved quantity and date. The reserved
+ *   sibling is a line deleted in SAP once the feed carries it.
  * @typedef {{
- *   readonly source: 'closed';
+ *   readonly source: 'closed' | 'answerApproved';
  *   readonly poId: string;
  *   readonly poNumber: string;
  *   readonly supplierId: string;
@@ -76,6 +81,8 @@ export function closingRoleOf() {
  *   readonly materialCode: string;
  *   readonly description: string;
  *   readonly quantity: number;
+ *   readonly approvedQuantity?: number;
+ *   readonly approvedDate?: string;
  *   readonly uom: string;
  *   readonly needDate: string;
  *   readonly reasonCode: string;
@@ -88,8 +95,9 @@ export function closingRoleOf() {
  */
 
 /**
- * Every closed PO line across the given orders, newest first (the moment
- * Procurement closed it; ties broken by PO then line so the order is stable).
+ * Every closed PO line, and every line whose new supplier answer Procurement
+ * approved (BL-491), across the given orders, newest first (the moment
+ * Procurement decided it; ties broken by PO then line so the order is stable).
  * @param {readonly PurchaseOrder[]} orders
  * @param {readonly { readonly id: string; readonly name: string }[]} [suppliers]
  * @returns {ClosedLineRow[]}
@@ -101,6 +109,38 @@ export function closedLineRows(orders, suppliers = []) {
   const rows = [];
   for (const po of orders) {
     for (const line of po.lineItems) {
+      // BL-491 — a line whose new answer Procurement approved: the ordered and
+      // the approved quantity and dates, and Procurement's reason.
+      if (isLineAnswerApproved(line) && line.lineAnswer) {
+        const answer = line.lineAnswer;
+        const decision = answer.decision;
+        if (decision) {
+          const history = line.rejectionHistory ?? [];
+          const rejection = history.length > 0 ? history[history.length - 1] : undefined;
+          rows.push({
+            source: 'answerApproved',
+            poId: po.id,
+            poNumber: po.poNumber,
+            supplierId: po.supplierId,
+            supplierName: nameById.get(po.supplierId) ?? po.supplierName,
+            lineId: line.id,
+            materialCode: line.materialCode,
+            description: line.description,
+            quantity: line.quantity,
+            approvedQuantity: answer.quantity,
+            approvedDate: answer.date,
+            uom: line.uom,
+            needDate: po.requestedDeliveryDate,
+            reasonCode: rejection?.reasonCode ?? '',
+            ...(rejection?.note ? { reasonNote: rejection.note } : {}),
+            closedAt: decision.decidedAt,
+            closedComment: decision.comment,
+            closedByRole,
+            followUps: answer.followUps ?? []
+          });
+          continue;
+        }
+      }
       if (!isLineClosed(line)) continue;
       const rejection = line.rejection;
       const decision = rejection?.decision;

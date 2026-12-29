@@ -27,6 +27,7 @@ import {
   agreedDeliveryQuantity,
   callOffViews,
   confirmationDeadline,
+  lineRejectionState,
   pendingDelay,
   releasedDeliveries
 } from '../transitions/callOffRules';
@@ -272,7 +273,13 @@ function returnedCounterOfferOpen(po, nowIso) {
  * @returns {readonly ConfirmedDelivery[]}
  */
 function poLineConfirmed(po, line) {
-  if (line.rejection) return [];
+  if (line.rejection) {
+    // BL-491 — a new answer that waits for Procurement counts in CFOT, as today.
+    if (lineRejectionState(line) === 'answerPending' && line.lineAnswer) {
+      return [{ quantity: line.lineAnswer.quantity, date: line.lineAnswer.date }];
+    }
+    return [];
+  }
   // BL-479 fix — the supplier's new answer to a line Procurement refused is
   // kept on the line and supersedes the PO-wide response for this line.
   if (line.lineAnswer) return [{ quantity: line.lineAnswer.quantity, date: line.lineAnswer.date }];

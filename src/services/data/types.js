@@ -264,9 +264,15 @@ export class DataError extends Error {
  *   this line, each with Procurement's decision when one was made. When the
  *   supplier answers a refused rejection (confirm or reject again) the old
  *   `rejection` moves here and `rejection` starts clean.
- * @property {PoLineAnswer} [lineAnswer] BL-479 — the supplier's new answer to a
+ * @property {PoLineAnswer} [lineAnswer] BL-491 — the supplier's new answer to a
  *   line Procurement refused: the quantity and date it will supply, kept on the
- *   line. The PO-wide delivery date is not moved by it.
+ *   line. The PO-wide delivery date is not moved by it. An answer with another
+ *   quantity or date stays here while it waits for Procurement (`rejection`
+ *   stays on the line, `decision` absent); Procurement's decision is stored on
+ *   it; an approved answer opens the line at its quantity.
+ * @property {PoLineAnswer[]} [lineAnswerHistory] BL-491 — the supplier's new
+ *   answers that Procurement refused, each with its refusal comment; the
+ *   supplier can answer again.
  */
 
 /**
@@ -340,10 +346,17 @@ export class DataError extends Error {
  * `quantity`:  The confirmed quantity for this line.
  * `date`:  The confirmed delivery date for this line (`YYYY-MM-DD`).
  * `answeredAt`:  ISO timestamp the answer was recorded.
+ * `decision`:  BL-491 — Procurement's decision on an answer with another
+ *   quantity or date; absent while the answer waits. `approved` opens the line
+ *   at `quantity`; `refused` moves the answer to `lineAnswerHistory`.
+ * `followUps`:  BL-491 — the planner's follow-ups on an approved answer,
+ *   appended in order; the last one counts (as on a closed line).
  * @typedef {{
  *   readonly quantity: number;
  *   readonly date: string;
  *   readonly answeredAt: string;
+ *   readonly decision?: PoLineDecision;
+ *   readonly followUps?: PoLineFollowUp[];
  * }} PoLineAnswer
  */
 

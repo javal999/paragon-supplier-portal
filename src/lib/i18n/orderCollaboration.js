@@ -91,6 +91,8 @@ export const orderCollaborationEn = {
   'oc.lineAnswer.date': 'Date you can deliver',
   'oc.lineAnswer.confirm': 'Confirm line',
   'oc.lineAnswer.answered': 'Answered: {{qty}} {{uom}} on {{date}}',
+  // BL-491 — an answer with another quantity or date waits for Procurement.
+  'oc.lineAnswer.waiting': 'New answer, waiting for Procurement',
   'oc.lineAnswer.rejectAgain': 'Cannot supply again',
   'oc.lineAnswer.sendRejection': 'Send rejection',
 
@@ -141,6 +143,9 @@ export const orderCollaborationEn = {
   'oc.toast.reviewFailed.title': 'Your review of {{poNumber}} was not recorded',
   'oc.toast.lineClosed.title': 'Line {{material}} on {{poNumber}} closed',
   'oc.toast.lineRefused.title': 'Rejection of line {{material}} on {{poNumber}} sent back',
+  // BL-491 — the decision on a new supplier answer (the line opens, it is not closed).
+  'oc.toast.answerApproved.title': 'New answer of line {{material}} on {{poNumber}} approved',
+  'oc.toast.answerRefused.title': 'New answer of line {{material}} on {{poNumber}} refused',
   'oc.toast.lineAnswered.title': 'Line {{material}} on {{poNumber}} answered',
 
   // Order summary (REQ-E07-03)
@@ -358,6 +363,8 @@ export const orderCollaborationId = {
   'oc.lineAnswer.date': 'Tanggal yang sanggup dikirim',
   'oc.lineAnswer.confirm': 'Konfirmasi baris',
   'oc.lineAnswer.answered': 'Ditanggapi: {{qty}} {{uom}} pada {{date}}',
+  // BL-491 — jawaban dengan jumlah atau tanggal lain menunggu Pengadaan.
+  'oc.lineAnswer.waiting': 'Jawaban baru, menunggu Pengadaan',
   'oc.lineAnswer.rejectAgain': 'Tidak dapat memasok lagi',
   'oc.lineAnswer.sendRejection': 'Kirim penolakan',
 
@@ -404,6 +411,9 @@ export const orderCollaborationId = {
   'oc.toast.reviewFailed.title': 'Tinjauan Anda untuk {{poNumber}} tidak tercatat',
   'oc.toast.lineClosed.title': 'Baris {{material}} pada {{poNumber}} ditutup',
   'oc.toast.lineRefused.title': 'Penolakan baris {{material}} pada {{poNumber}} dikembalikan',
+  // BL-491 — keputusan atas jawaban baru pemasok (baris terbuka, bukan ditutup).
+  'oc.toast.answerApproved.title': 'Jawaban baru baris {{material}} pada {{poNumber}} disetujui',
+  'oc.toast.answerRefused.title': 'Jawaban baru baris {{material}} pada {{poNumber}} ditolak',
   'oc.toast.lineAnswered.title': 'Baris {{material}} pada {{poNumber}} ditanggapi',
 
   'oc.summary.title': 'Ringkasan pesanan',

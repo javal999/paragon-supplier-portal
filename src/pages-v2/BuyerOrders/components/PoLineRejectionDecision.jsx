@@ -15,11 +15,21 @@ import { LINE_REJECTION_REASON_MIN } from '@services/transitions/policies';
 /**
  * BL-479 — Procurement's decision on a rejected PO line: approve it with a
  * reason of at least 15 characters (the line closes), or refuse it with a
- * comment (the line goes back to the supplier). A seat that does not hold
- * `po:review-response` reads the usual notice of who decides instead.
- * @type {React.FC<{ poId: string; poNumber: string; lineId: string; lineMaterial: string; t: TFunction }>}
+ * comment (the line goes back to the supplier). BL-491 — the same form decides
+ * a new supplier answer waiting for Procurement (`answerWaiting`): approve
+ * opens the line at the approved quantity, refuse sends the answer back. A seat
+ * that does not hold `po:review-response` reads the usual notice of who decides
+ * instead.
+ * @type {React.FC<{ poId: string; poNumber: string; lineId: string; lineMaterial: string; answerWaiting?: boolean; t: TFunction }>}
  */
-const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) => {
+const PoLineRejectionDecision = ({
+  poId,
+  poNumber,
+  lineId,
+  lineMaterial,
+  answerWaiting = false,
+  t
+}) => {
   const availability = useVerbAvailability('po:review-response');
   const approve = usePurchaseOrderLineRejectionApprove();
   const refuse = usePurchaseOrderLineRejectionRefuse();
@@ -69,7 +79,12 @@ const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) =>
           onClick={() =>
             approve.mutate(
               { poId, lineId, reason: trimmed },
-              outcome(t('oc.toast.lineClosed.title', { poNumber, material: lineMaterial }))
+              outcome(
+                t(answerWaiting ? 'oc.toast.answerApproved.title' : 'oc.toast.lineClosed.title', {
+                  poNumber,
+                  material: lineMaterial
+                })
+              )
             )
           }
         >
@@ -81,7 +96,12 @@ const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) =>
           onClick={() =>
             refuse.mutate(
               { poId, lineId, comment: trimmed },
-              outcome(t('oc.toast.lineRefused.title', { poNumber, material: lineMaterial }))
+              outcome(
+                t(answerWaiting ? 'oc.toast.answerRefused.title' : 'oc.toast.lineRefused.title', {
+                  poNumber,
+                  material: lineMaterial
+                })
+              )
             )
           }
         >

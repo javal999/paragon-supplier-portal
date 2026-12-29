@@ -29,6 +29,9 @@ export const poChangesEn = {
   'poChanges.col.followUp': 'Follow-up',
   'poChanges.none': '—',
   'poChanges.closedComment': 'Procurement: {{comment}}',
+  // BL-491 — an approved new supplier answer: the approved quantity and date.
+  'poChanges.answer.approvedQty': 'Approved: {{qty}} {{uom}}',
+  'poChanges.answer.approvedDate': 'Approved: {{date}}',
   'poChanges.followUp.earlier': 'Earlier follow-ups',
   'poChanges.choice.newPo': 'New PO',
   'poChanges.choice.moveDemand': 'Move demand',
@@ -76,6 +79,9 @@ export const poChangesId = {
   'poChanges.col.followUp': 'Tindak lanjut',
   'poChanges.none': '—',
   'poChanges.closedComment': 'Pengadaan: {{comment}}',
+  // BL-491 — jawaban baru pemasok yang disetujui: jumlah dan tanggal disetujui.
+  'poChanges.answer.approvedQty': 'Disetujui: {{qty}} {{uom}}',
+  'poChanges.answer.approvedDate': 'Disetujui: {{date}}',
   'poChanges.followUp.earlier': 'Tindak lanjut sebelumnya',
   'poChanges.choice.newPo': 'PO baru',
   'poChanges.choice.moveDemand': 'Pindahkan demand',

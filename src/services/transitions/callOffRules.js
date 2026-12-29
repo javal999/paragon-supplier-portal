@@ -91,14 +91,17 @@ export const isLineOpen = (line) => line.rejection === undefined;
 
 /**
  * BL-479 — where a PO line stands after a supplier's Cannot supply answer:
- *   · `open`     — no rejection, or the supplier answered a refusal and the
- *                  rejection was moved to `rejectionHistory`.
- *   · `pending`  — rejected by the supplier, waiting for Procurement.
- *   · `refused`  — Procurement refused the rejection; the line waits for the
- *                  supplier's new answer and counts as supply again.
- *   · `closed`   — Procurement approved the rejection; closed, no further action.
- * @param {Pick<POLineItem, 'rejection'>} line
- * @returns {'open' | 'pending' | 'refused' | 'closed'}
+ *   · `open`           — no rejection, or the supplier answered a refusal and
+ *                        the rejection was moved to `rejectionHistory`.
+ *   · `pending`        — rejected by the supplier, waiting for Procurement.
+ *   · `refused`        — Procurement refused the rejection; the line waits for
+ *                        the supplier's new answer and counts as supply again.
+ *   · `answerPending`  — BL-491 — the supplier answered a refused rejection
+ *                        with another quantity or date; the answer waits for
+ *                        Procurement (the rejection stays on the line).
+ *   · `closed`         — Procurement approved the rejection; closed, no further action.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
+ * @returns {'open' | 'pending' | 'refused' | 'answerPending' | 'closed'}
  */
 export const lineRejectionState = (line) =>
   line.rejection === undefined
@@ -107,7 +110,9 @@ export const lineRejectionState = (line) =>
       ? 'pending'
       : line.rejection.decision.result === 'approved'
         ? 'closed'
-        : 'refused';
+        : line.lineAnswer !== undefined
+          ? 'answerPending'
+          : 'refused';
 
 /** BL-479 — Procurement approved the rejection: the line is closed. */
 /**
@@ -118,10 +123,31 @@ export const isLineClosed = (line) => lineRejectionState(line) === 'closed';
 
 /** BL-479 — Procurement refused the rejection: it goes back to the supplier. */
 /**
- * @param {Pick<POLineItem, 'rejection'>} line
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
  * @returns {boolean}
  */
 export const isLineRejectionRefused = (line) => lineRejectionState(line) === 'refused';
+
+/**
+ * BL-491 — Procurement approved the supplier's new answer on this line: the
+ * line is open at the approved quantity and date. It still shows on PO changes
+ * for the planner's follow-up, as a closed line does.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
+ * @returns {boolean}
+ */
+export const isLineAnswerApproved = (line) =>
+  line.rejection === undefined && line.lineAnswer?.decision?.result === 'approved';
+
+/**
+ * BL-491 — the quantity a PO line stands at: the quantity of a supplier answer
+ * Procurement approved, else the ordered quantity. While a new answer waits for
+ * Procurement the ordered quantity still stands (the line counts as supply at
+ * its ordered quantity, as after the refusal).
+ * @param {Pick<POLineItem, 'quantity' | 'lineAnswer'>} line
+ * @returns {number}
+ */
+export const effectiveLineQuantity = (line) =>
+  line.lineAnswer?.decision?.result === 'approved' ? line.lineAnswer.quantity : line.quantity;
 
 /** @type {readonly TransitionId[]} */
 const DECISION_VERBS = Object.freeze(['t_po_line_rejection_approve', 't_po_line_rejection_refuse']);
@@ -132,29 +158,32 @@ const NO_LINE_VERBS = Object.freeze([]);
 
 /**
  * BL-479 — the line verbs that wait on this PO: Procurement's decision while a
- * rejection is pending, else the supplier's answer while a refusal is open. The
- * lists are constants, so a hook can hold them as a dependency.
- * @param {{ readonly lineItems: readonly Pick<POLineItem, 'rejection'>[] } | null | undefined} po
+ * rejection is pending or a new answer waits (BL-491), else the supplier's
+ * answer while a refusal is open. The lists are constants, so a hook can hold
+ * them as a dependency.
+ * @param {{ readonly lineItems: readonly Pick<POLineItem, 'rejection' | 'lineAnswer'>[] } | null | undefined} po
  * @returns {readonly TransitionId[]}
  */
 export const waitingLineVerbs = (po) => {
   const states = (po?.lineItems ?? []).map(lineRejectionState);
-  if (states.includes('pending')) return DECISION_VERBS;
+  if (states.includes('pending') || states.includes('answerPending')) return DECISION_VERBS;
   return states.includes('refused') ? ANSWER_VERBS : NO_LINE_VERBS;
 };
 
 /**
  * BL-479 — does the line count as supply (open PO, PO On Hold, blanket run-out,
  * feedstock reconcile, PR quantity)? True when the line has no `rejection`, or
- * when Procurement refused it (OAG-2 BR-10). A pending or closed line does not.
- * Deliberately NOT `isLineOpen`: after a refusal the line is supply again, but
- * it is not open for a call-off until the supplier answers.
- * @param {Pick<POLineItem, 'rejection'>} line
+ * when Procurement refused it (OAG-2 BR-10), or when a new answer waits for
+ * Procurement (BL-491 — it counts with its ordered quantity, as after the
+ * refusal). A pending or closed line does not. Deliberately NOT `isLineOpen`:
+ * after a refusal, and while the answer waits, the line is supply again, but it
+ * is not open for a call-off.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
  * @returns {boolean}
  */
 export const countsAsSupply = (line) => {
   const state = lineRejectionState(line);
-  return state === 'open' || state === 'refused';
+  return state === 'open' || state === 'refused' || state === 'answerPending';
 };
 
 /**
@@ -211,7 +240,7 @@ const daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS)
  */
 /** @typedef {'quantity' | 'value'} ReleaseBasis */
 
-/** @typedef {Pick<POLineItem, 'id' | 'quantity' | 'unitPrice' | 'valueLimit'>} UmbrellaLine */
+/** @typedef {Pick<POLineItem, 'id' | 'quantity' | 'unitPrice' | 'valueLimit' | 'lineAnswer'>} UmbrellaLine */
 
 /**
  * @param {UmbrellaLine} line
@@ -236,8 +265,10 @@ export const releaseBasis = (line) => (line.valueLimit === undefined ? 'quantity
 /**
  * Remaining quantity = PO line quantity − released call-off quantity; remaining
  * value = PO line value − released call-off value, where a value-limit line's
- * ordered value is its limit. `excludeId` leaves one call-off out (the one being
- * released or changed).
+ * ordered value is its limit. BL-491 — the line quantity is the approved
+ * quantity once Procurement approved the supplier's new answer
+ * (`effectiveLineQuantity`), else the ordered quantity. `excludeId` leaves one
+ * call-off out (the one being released or changed).
  * @param {UmbrellaLine} line
  * @param {readonly CallOff[]} callOffs
  * @param {string} [excludeId]
@@ -245,16 +276,17 @@ export const releaseBasis = (line) => (line.valueLimit === undefined ? 'quantity
  */
 export function umbrellaRemaining(line, callOffs, excludeId) {
   const basis = releaseBasis(line);
+  const lineQty = effectiveLineQuantity(line);
   const releasedQty = callOffs
     .filter((c) => c.id !== excludeId && isReleased(c))
     .reduce((s, c) => s + callOffLineQty(c, line.id), 0);
-  const orderedValue = line.valueLimit ?? line.quantity * line.unitPrice;
+  const orderedValue = line.valueLimit ?? lineQty * line.unitPrice;
   const releasedValue = releasedQty * line.unitPrice;
   return {
     basis,
-    orderedQty: basis === 'quantity' ? line.quantity : null,
+    orderedQty: basis === 'quantity' ? lineQty : null,
     releasedQty,
-    remainingQty: basis === 'quantity' ? line.quantity - releasedQty : null,
+    remainingQty: basis === 'quantity' ? lineQty - releasedQty : null,
     orderedValue,
     releasedValue,
     remainingValue: orderedValue - releasedValue

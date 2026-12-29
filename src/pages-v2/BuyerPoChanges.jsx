@@ -289,9 +289,30 @@ const BuyerPoChanges = () => {
                     <td className="py-2 pr-3 text-right whitespace-nowrap">
                       <Data>{formatNumber(row.quantity)}</Data>{' '}
                       <span className="text-text-tertiary">{row.uom}</span>
+                      {row.approvedQuantity !== undefined && (
+                        <div
+                          className="text-xs text-text-secondary"
+                          data-testid={`po-change-approved-qty-${row.lineId}`}
+                        >
+                          {t('poChanges.answer.approvedQty', {
+                            qty: formatNumber(row.approvedQuantity),
+                            uom: row.uom
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2 pr-3 whitespace-nowrap">
                       <Data>{formatDate(row.needDate)}</Data>
+                      {row.approvedDate && (
+                        <div
+                          className="text-xs text-text-secondary"
+                          data-testid={`po-change-approved-date-${row.lineId}`}
+                        >
+                          {t('poChanges.answer.approvedDate', {
+                            date: formatDate(row.approvedDate)
+                          })}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2 pr-3">
                       <div className="text-text-primary">
