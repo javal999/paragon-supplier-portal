@@ -38,7 +38,7 @@ export const poOnHoldDecisionFlow = {
       to: 'Suggested',
       trigger: 'creation',
       requiredRole: 'poonhold:suggest',
-      requiredFields: ['supplierId', 'materialCode', 'option'],
+      requiredFields: ['supplierId', 'materialCode', 'poLineId', 'option'],
       policyHooks: [POLICY_HOOKS.PO_ON_HOLD_SUGGESTABLE],
       surfaceable: { surfaced: true },
       version: 1

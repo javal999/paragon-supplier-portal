@@ -1,11 +1,13 @@
 // ────────────────────────────────────────────────────────────────────────────
 // PO On Hold — "Suggest again" [Proposed]. A remainder an execution left on
 // hold takes a NEW decision (round 2) through `t_poonhold_suggest`: one
-// execution per decision, the old rows never change, execution still waits for
-// its grace period. Same fixtures as `poOnHold.exec.test.js`.
+// execution per decision, the old rows never change, the new round waits for
+// its own last day to choose. BL-481c: a decision belongs to one PO line
+// (PO-2025-00103 line li-003b, sup-003 FR-EMIN-4420, 300 open, end 2026-08-07),
+// and "Suggest again" does not move the row's 14 days (first day 2026-08-08).
 // ────────────────────────────────────────────────────────────────────────────
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService, commandAuditSink } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { executePoOnHold } from './poOnHoldExecutor';
@@ -28,13 +30,17 @@ const planner = {
   businessRoles: ['planning'],
   actor: NO_PERSON
 };
-const SMALL = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420' }; // 300 on hold
+// BL-481c — one row per PO line.
+const SMALL = {
+  supplierId: 'sup-003',
+  materialCode: 'FR-EMIN-4420',
+  poLineId: 'li-003b',
+  key: 'sup-003|FR-EMIN-4420|li-003b'
+};
 
-/** @param {{supplierId: string; materialCode: string}} p */
+/** @param {typeof SMALL} p */
 const live = async (p) =>
-  (await reads.getPoOnHold(planner)).items.find(
-    (r) => !r.closed && r.supplierId === p.supplierId && r.materialCode === p.materialCode
-  );
+  (await reads.getPoOnHold(planner)).items.find((r) => r.key === p.key && !r.closed);
 /** @param {Record<string, unknown>} payload */
 const suggest = (payload) =>
   svc.dispatch(planner, {
@@ -66,7 +72,7 @@ const setParam = (param, value) =>
     payload: { osipParamValue: value }
   });
 
-/** Round 1: an FG absorb capped at 120 of 300, executed at once (grace 0). */
+/** Round 1: an FG absorb capped at 120 of 300, applied at once (grace 0 before the suggestion). */
 async function roundOne() {
   maxStockStore.append({
     supplierId: SMALL.supplierId,
@@ -79,8 +85,8 @@ async function roundOne() {
   const probe = await live(SMALL);
   const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
   await setPtiMax(120 - base);
-  expect((await suggest({ ...SMALL, option: 'fg' })).status).not.toBe('failed');
   await setParam('grace', 0);
+  expect((await suggest({ ...SMALL, option: 'fg' })).status).not.toBe('failed');
   const r = await live(SMALL);
   expect(r?.execution.status).toBe('executed');
   expect(r?.qty).toBe(180);
@@ -103,6 +109,18 @@ beforeEach(() => {
   sdcClock.reset();
 });
 
+afterEach(() => {
+  sdcClock.reset();
+  poOnHoldStore.reset();
+  callOffStore.reset();
+  osipParamStore.reset();
+  purchaseOrderStore.reset();
+  consumptionStore.reset();
+  maxStockStore.reset();
+  ptiMaxStockStore.reset();
+  commandAuditSink.clear();
+});
+
 describe('Suggest again (PO On Hold remainder)', () => {
   it('a line with a decision that has not executed still refuses a second suggestion', async () => {
     expect((await suggest({ ...SMALL, option: 'fsOnly' })).status).not.toBe('failed');
@@ -112,7 +130,7 @@ describe('Suggest again (PO On Hold remainder)', () => {
     expect(poOnHoldStore.all()).toHaveLength(1);
   });
 
-  it('the remainder takes a new decision: round 2, naming round 1, which is left untouched', async () => {
+  it('the remainder takes a new decision: round 2, naming round 1, which is left untouched; the row keeps its 14 days', async () => {
     const first = await roundOne();
     const oldId = first?.decision?.id ?? '';
     const oldDecision = JSON.stringify(poOnHoldStore.get(oldId));
@@ -129,11 +147,13 @@ describe('Suggest again (PO On Hold remainder)', () => {
     expect(JSON.stringify(poOnHoldStore.get(oldId))).toBe(oldDecision);
     expect(JSON.stringify(poOnHoldStore.executionOf(oldId))).toBe(oldExecution);
 
-    // The new round has its own grace period (starts on the hub day) and is not executed.
+    // The new round has its own last day to choose (the suggestion day is day
+    // 1) and does not move the row's 14 days: the first day stays 2026-08-08.
     const r = await live(SMALL);
     expect(r).toMatchObject({ round: 2, qty: 180 });
-    expect(r?.grace.firstDay).toBe(sdcClock.now().slice(0, 10));
-    expect(r?.grace.ended).toBe(false);
+    expect(r?.lastChoiceDay).toBe('2026-09-04'); // 2026-08-31 + 4 (grace 5)
+    expect(r?.grace.firstDay).toBe('2026-08-08');
+    expect(r?.leftoverState).toBe('onHold');
     expect(r?.execution.status).toBe('scheduled');
     expect(poOnHoldStore.executions()).toHaveLength(1);
     // Round 1 stays on the panel as a closed row.
@@ -153,7 +173,7 @@ describe('Suggest again (PO On Hold remainder)', () => {
     expect(closed?.qty).toBe(180);
   });
 
-  it('execution is still blocked early and never repeats: old decision refused, new one waits for its grace', async () => {
+  it('execution is still blocked early and never repeats: old decision refused, new one waits for the day after its last day to choose', async () => {
     const first = await roundOne();
     const oldId = first?.decision?.id ?? '';
     await setParam('grace', 5);
@@ -167,6 +187,11 @@ describe('Suggest again (PO On Hold remainder)', () => {
     expect(repeat.status).toBe('failed');
     expect(executePoOnHold(oldId)).toBeNull();
     expect(poOnHoldStore.executions()).toHaveLength(1);
+    // On the day after its last day to choose (2026-09-04) the new round applies.
+    sdcClock.set('2026-09-05T12:00:00.000Z');
+    const r = await live(SMALL);
+    expect(r?.execution.status).toBe('executed');
+    expect(poOnHoldStore.executions()).toHaveLength(2);
   });
 
   it('one execution per decision: round 2 runs once, under its own key, and leaves round 1 alone', async () => {
@@ -178,7 +203,7 @@ describe('Suggest again (PO On Hold remainder)', () => {
     const current =
       Number(ptiMaxStockStore.forMaterial(SMALL.materialCode).slice(-1)[0]?.quantity ?? 0) + 80;
     await setPtiMax(current);
-    // grace stays 0: round 2 is due the day it starts.
+    // grace stays 0: the round applies at once.
     await suggest({ ...SMALL, option: 'fg' });
     const newId = poOnHoldStore.all()[1]?.id ?? '';
     const r = await live(SMALL);

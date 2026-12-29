@@ -46,6 +46,7 @@ export const mockPurchaseOrders = shiftFields(mockPurchaseOrdersRaw, 'purchaseOr
   'orderDate',
   'requestedDeliveryDate',
   'confirmedDeliveryDate',
+  'validityEndDate',
   'responseRequestedAt'
 ]).map((po) => ({
   ...po,

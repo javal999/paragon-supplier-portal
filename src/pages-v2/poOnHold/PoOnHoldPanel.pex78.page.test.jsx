@@ -7,7 +7,8 @@ import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
 
 // PEX-7 / PEX-8 — the PO On Hold panel on the Feedstock reconcile page, for the
 // planner and the supplier seat (sup-007), on the sample data (hub day 2026-08-31).
-const K = 'sup-007|PK-PETB-8801';
+// BL-481c — one row per PO line: PO-2025-00107 (li-007a), 15,000 open, end 2026-08-21.
+const K = 'sup-007|PK-PETB-8801|li-007a';
 
 beforeEach(() => {
   poOnHoldStore.reset();
@@ -21,9 +22,11 @@ describe('PO On Hold — planner', () => {
       route: '/buyer/fs-reconcile'
     });
     await screen.findByTestId(`poh-row-${K}`);
-    expect(screen.getByTestId(`poh-qty-${K}`)).toHaveTextContent('155,700');
+    expect(screen.getByTestId(`poh-qty-${K}`)).toHaveTextContent('15,000');
+    expect(screen.getByTestId(`poh-state-${K}`)).toHaveTextContent('In grace');
     expect(screen.getByTestId(`poh-due-${K}`)).toHaveTextContent(/Decision due/);
-    expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent('14 days left');
+    // End date 2026-08-21: day 1 is 2026-08-22, due 2026-09-05 — 5 days left on 2026-08-31.
+    expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent('5 days left');
     // The hub's pre-selection follows the conditions: demand above 0 → FS + spread.
     expect(screen.getByTestId(`poh-option-fsSpread-${K}`)).toBeChecked();
     // What the hub does not hold is said, not guessed.
@@ -62,10 +65,11 @@ describe('PO On Hold — planner', () => {
     fireEvent.click(screen.getByTestId(`poh-settings-edit-${K}`));
     fireEvent.change(screen.getByTestId(`poh-grace-input-${K}`), { target: { value: '21' } });
     fireEvent.click(screen.getByTestId(`poh-settings-save-${K}`));
+    // Grace 21 days from day 1 (2026-08-22): due 2026-09-12 — 12 days left on 2026-08-31.
     await waitFor(() =>
-      expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent('21 days left')
+      expect(screen.getByTestId(`poh-left-${K}`)).toHaveTextContent('12 days left')
     );
-    expect(osipParamStore.valueOf(`grace|${K}`)).toBe(21);
+    expect(osipParamStore.valueOf(`grace|sup-007|PK-PETB-8801`)).toBe(21);
   });
 
   it('refuses a fractional period before it reaches the verb', async () => {

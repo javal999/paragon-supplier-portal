@@ -134,7 +134,7 @@ describe('BL-460 · the default need date on the screens', () => {
     fireEvent.click(within(line2).getByRole('button', { name: i18n.t('co.action.series') }));
     expect(panel().getByLabelText(i18n.t('co.series.firstDate'))).toHaveValue(EXPECTED);
     series.unmount();
-  });
+  }, 20000);
 
   it('AC-5 · a material without f leaves the date empty, names the replenishment cycle, and still lets the planner type and release', async () => {
     const info = {

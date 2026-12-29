@@ -144,7 +144,17 @@ const PO_LINE_ID_ALLOWED = new Set([
   'services/data/mock/fixtures/callOffs.js',
   'services/data/mock/fixtures/stockSimulationSample.js',
   // PO On Hold's execution key, not a call-off reader.
-  'services/transitions/poOnHoldExecution.js'
+  'services/transitions/poOnHoldExecution.js',
+  // BL-481c — the PO On Hold decision belongs to one PO line: the decision row
+  // carries its PO line (`poLineId`), the read model finds the row's decision by
+  // it, the store types it, the executor records it, the suggest command sends
+  // it and the panel's picker names it.
+  'services/data/mock/stores/poOnHoldStore.js',
+  'services/data/mock/poOnHoldReadModel.js',
+  'services/data/mock/poOnHoldExecutor.js',
+  'services/data/mock/targets/poOnHoldDecision.js',
+  'services/transitions/flows/poOnHoldDecision.flow.js',
+  'pages-v2/poOnHold/PoOnHoldPanel.jsx'
 ]);
 
 describe('AC-3 — poLineId stays only where the task allows it', () => {

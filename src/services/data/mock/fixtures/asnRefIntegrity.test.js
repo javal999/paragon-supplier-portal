@@ -264,7 +264,10 @@ describe('2B-5b-i — the ASN lane resolves', () => {
     // value-limit line (a call-off release checked on value, CR-04). ⚠️ 30
     // SINCE BL-478 ADDED `po-029`, the two-line order awaiting an answer that
     // one line can be marked Cannot supply on.
-    expect(mockPurchaseOrders).toHaveLength(30);
+    // ⚠️ 31 SINCE BL-481c ADDED `po-194` (PO-2026-00194, sup-016 PK-CART-9910,
+    // a `callOffs` PO with a validity end date). It is not a sup-007 order, so
+    // it does not join the ASN parent-selection candidates above.
+    expect(mockPurchaseOrders).toHaveLength(31);
     // ⚠️ "NO LINES" IS NOT "FULLY RECEIVED" — pinned DIRECTLY, not only through
     // the selection rule.
     //

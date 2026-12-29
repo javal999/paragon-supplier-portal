@@ -261,22 +261,24 @@ describe('DRC-15a BR-03 — max stock stays on the row', () => {
   });
 });
 
-describe('PSC-6 BR-04 — Total OSPO', () => {
-  it('AC-03: OSPO 470k, DA not yet called off 92k, PO On Hold 170k → 262k', () => {
-    expect(totalOspo({ ospo: 470_000, daNotCalledOff: 92_000, poOnHold: 170_000 })).toBe(262_000);
+describe('BL-481c — Total open PO', () => {
+  it('is the plan the open PO lines will still use + Expected leftover + In grace + PO On Hold', () => {
+    expect(totalOspo({ planUsed: 92_000, expected: 0, inGrace: 0, onHold: 170_000 })).toBe(262_000);
   });
 
-  it('AC-04: OSPO 50k, DA not yet called off 92k, PO On Hold 0 → 50k', () => {
-    expect(totalOspo({ ospo: 50_000, daNotCalledOff: 92_000, poOnHold: 0 })).toBe(50_000);
+  it('equals the open PO quantity when part is still planned and part is a leftover', () => {
+    expect(
+      totalOspo({ planUsed: 300_000, expected: 100_000, inGrace: 40_000, onHold: 30_000 })
+    ).toBe(470_000);
   });
 
   it('never below zero on any input', () => {
-    expect(totalOspo({ ospo: -5, daNotCalledOff: 92_000, poOnHold: 0 })).toBe(0);
-    expect(totalOspo({ ospo: 50_000, daNotCalledOff: -1, poOnHold: -3 })).toBe(0);
+    expect(totalOspo({ planUsed: -5, expected: 0, inGrace: 0, onHold: 0 })).toBe(0);
+    expect(totalOspo({ planUsed: 0, expected: -1, inGrace: -3, onHold: -2 })).toBe(0);
   });
 });
 
-describe('PSC-6 BR-02 / BR-03 — the row’s hold columns', () => {
+describe('BL-481c — the row’s hold columns', () => {
   /** @param {Partial<FsInputs>} [over] */
   const oneRow = (over) =>
     /** @type {import('./feedstockReconcile').FsRow} */ (
@@ -284,11 +286,29 @@ describe('PSC-6 BR-02 / BR-03 — the row’s hold columns', () => {
         inputs({ purchaseOrders: [po('PO-1', 'Confirmed', 470_000)], ...over })
       )[0]
     );
+  const fig = (
+    /** @type {Partial<NonNullable<Parameters<typeof withHoldColumns>[1]>>} */ over
+  ) => ({
+    ospo: 470_000,
+    daNotCalledOff: 92_000,
+    demand: 300_000,
+    planUsedQty: 300_000,
+    expectedQty: 0,
+    expectedFrom: null,
+    inGraceQty: 0,
+    inGraceUntil: null,
+    onHoldQty: 0,
+    onHoldSince: null,
+    ...over
+  });
 
-  it('a pair with no PO On Hold figures leaves DA empty and Total OSPO unknown (never 0)', () => {
+  it('a pair with no PO On Hold figures leaves DA empty and Total open PO unknown (never 0)', () => {
     expect(withHoldColumns(oneRow(), undefined)).toMatchObject({
       da: null,
       daNotCalledOff: null,
+      planUsedQty: 0,
+      expectedQty: 0,
+      expectedFrom: null,
       inGraceQty: 0,
       inGraceUntil: null,
       onHoldQty: 0,
@@ -297,61 +317,44 @@ describe('PSC-6 BR-02 / BR-03 — the row’s hold columns', () => {
     });
   });
 
-  it('AC-03: in grace, the quantity is In grace until the grace end and not PO On Hold; Total OSPO 262k', () => {
+  it('BL-481c: Expected leftover, In grace and PO On Hold each pass through with their earliest date; Total open PO = plan used + the 3 columns', () => {
     expect(
-      withHoldColumns(oneRow(), {
-        ospo: 470_000,
-        daNotCalledOff: 92_000,
-        demand: 300_000,
-        qty: 170_000,
-        grace: { dueDay: '2026-12-15', ended: false }
-      })
+      withHoldColumns(
+        oneRow(),
+        fig({
+          planUsedQty: 250_000,
+          expectedQty: 100_000,
+          expectedFrom: '2026-09-16',
+          inGraceQty: 40_000,
+          inGraceUntil: '2026-12-14',
+          onHoldQty: 80_000,
+          onHoldSince: '2026-12-15'
+        })
+      )
     ).toMatchObject({
       da: 300_000,
       daNotCalledOff: 92_000,
-      inGraceQty: 170_000,
-      inGraceUntil: '2026-12-15',
-      onHoldQty: 0,
-      onHoldSince: null,
-      totalOspo: 262_000
-    });
-  });
-
-  it('grace ended: the same quantity is PO On Hold since the grace end, with its date', () => {
-    expect(
-      withHoldColumns(oneRow(), {
-        ospo: 470_000,
-        daNotCalledOff: 92_000,
-        demand: 300_000,
-        qty: 170_000,
-        grace: { dueDay: '2026-12-15', ended: true }
-      })
-    ).toMatchObject({
-      inGraceQty: 0,
-      inGraceUntil: null,
-      onHoldQty: 170_000,
+      planUsedQty: 250_000,
+      expectedQty: 100_000,
+      expectedFrom: '2026-09-16',
+      inGraceQty: 40_000,
+      inGraceUntil: '2026-12-14',
+      onHoldQty: 80_000,
       onHoldSince: '2026-12-15',
-      totalOspo: 262_000
+      totalOspo: 470_000
     });
   });
 
-  it('AC-04: nothing on hold still reads DA, and Total OSPO = min(OSPO, DA not yet called off)', () => {
+  it('BL-481c: nothing in hold still reads DA, and Total open PO = the plan the open PO lines will still use', () => {
     expect(
-      withHoldColumns(oneRow(), {
-        ospo: 50_000,
-        daNotCalledOff: 92_000,
-        demand: 300_000,
-        qty: 0,
-        grace: { dueDay: '2026-12-15', ended: true }
-      })
+      withHoldColumns(oneRow(), fig({ planUsedQty: 470_000, daNotCalledOff: 92_000 }))
     ).toMatchObject({
       da: 300_000,
       daNotCalledOff: 92_000,
+      expectedQty: 0,
       inGraceQty: 0,
-      inGraceUntil: null,
       onHoldQty: 0,
-      onHoldSince: null,
-      totalOspo: 50_000
+      totalOspo: 470_000
     });
   });
 });
