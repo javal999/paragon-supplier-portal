@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Status | Draft 2026-12-03, amended 2026-12-28 (MFU-1, MFU-3 BR-10, MFU-7 BR-02) and 2026-12-29 (MFU-3 BR-07 and BR-08; MFU-Q1 is closed). Proposed; not folded in |
+| Status | Draft 2026-12-03, amended 2026-12-28 (MFU-1, MFU-3 BR-10, MFU-7 BR-02) and 2026-12-29 (MFU-3 BR-06 to BR-08; MFU-Q1 is closed). Proposed; not folded in |
 | Date | 2026-12-03 |
 | Source meeting | Weekly SC Hub, 2026-12-03, cited `[MoM 3 Dec §n]` with the meeting's own section number. The meeting text was given in the session and is not stored in this repository; Annex A restates each point and where it lands |
 | Owner review | The five questions the review raised were answered on 2026-12-03, cited `[Owner, 2026-12-03]` with the answer number (1 to 5) |
@@ -120,7 +120,7 @@
 - BR-05. The **reconcile action** shows on the Feedstock reconcile page, on the line, beside the PO On Hold link. [MoM 3 Dec §4]
 
 *Grace and timing*
-- BR-06. The grace period **starts at the end of liability**. It lasts 14 calendar days (PSC-D2). Days 1 to 14 after the end of liability are in grace, and the quantity moves to PO On Hold on day 15. [Owner, 2026-12-03, answer 2; amends PSC-6 BR-01, BR-06; PEX-7 BR-02]
+- BR-06. The grace period **starts at the end of liability**. It lasts 14 calendar days (PSC-D2). Days 1 to 14 after the end of liability are in grace, and the quantity moves to PO On Hold on day 15. [Owner, 2026-12-03, answer 2; amends PSC-6 BR-01, BR-06; PEX-7 BR-02] **Amended 2026-12-29:** up to the end of liability, the quantity shows as "Expected leftover", without a grace period or a decision. For an end of liability that has already passed, the 14 days count from that date, so the quantity can be on hold at once [Owner, 2026-12-29].
 - BR-07. **End of liability** for a PO line is the last day of the Zone Liability window that covered the line's quantity: the order date of the PO the line belongs to, plus the material's lead time (DRC-6), in calendar days. A PO carries one order date, and its lines carry no date of their own [Code: `PurchaseOrder.orderDate`]. This reading is [Proposed] and is question MFU-Q1; the build waits on it. [PEX-1 BR-01; MFU-C2] **Replaced 2026-12-29:** the end of liability is the PO end date, the same date that PO On Hold uses (CLO-7 BR-04) [Owner, 2026-12-29]. IT confirms which SAP date it is (CLO-Q4). A PO without an end date uses the order date plus the lead time, and the date is marked [Proposed; as in CLO-7 BR-05].
 - BR-08. **Reconciliation timing** = end of liability + grace. The page shows it as a date on each line. The meeting asked to confirm this formula again. [MoM 3 Dec §4] **Amended 2026-12-29:** with BR-07 as replaced, it is the PO end date + 14 calendar days.
 - BR-09. The end-of-grace need date keeps its rule: the end of the grace plus the lead time, in calendar days (PSC-6 BR-08). [PSC-6]
@@ -139,6 +139,7 @@
 
 **Acceptance criteria.**
 - AC-01. A PO line whose end of liability is 2026-12-31 is in grace from 2027-01-01 to 2027-01-14 and moves to PO On Hold on 2027-01-15. Its reconciliation timing is 2027-01-14. (The date arithmetic is computed with `date`, not by hand.)
+- AC-06. On 2026-12-31 the same quantity is Expected leftover, and a suggestion for it is refused. A PO that ended on 2026-08-10 and is read for the first time on 2026-08-31 is on hold at once, since 2026-08-25. [BR-06]
 - AC-02. Marking a line reconciled for a week records who, when and the quantity. The weekly count rises by one material. The history cannot be edited.
 - AC-03. A mark whose quantity would push the reconciled total above the liability is refused with the reason.
 - AC-04. A leftover at the end of the lead time creates no PO. It appears on the PO On Hold decision. **Amended 2026-12-28:** the leftover is measured up to the PO end date (BR-10).
