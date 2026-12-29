@@ -12,7 +12,11 @@ import { formatDate, formatDateTime, formatIDR } from '@lib/format';
 import { useSimulationOverrideSet } from '@services/query/commandHooks';
 /** @import { CallOff, PurchaseOrder, SimulationOverrideField, StockSimulationRow } from '@services/data/types' */
 /** @import { UmbrellaRemaining } from '@services/transitions/callOffRules' */
-import { CALL_OFF_PO_STATES, umbrellaRemaining } from '@services/transitions/callOffRules';
+import {
+  CALL_OFF_PO_STATES,
+  isLineOpen,
+  umbrellaRemaining
+} from '@services/transitions/callOffRules';
 /** @import { PlannerInputRef, SimulationComponent, SimulationFlag, SimulationOverrideRefusal, StockSimulation } from '@services/transitions/simulateSupplierStock' */
 import {
   SIMULATION_OVERRIDE_FIELDS,
@@ -69,7 +73,8 @@ export function agreementLineFor(pos, callOffs, supplierId, materialCode) {
     .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
     .flatMap((po) =>
       po.lineItems
-        .filter((line) => line.materialCode === materialCode)
+        // BL-479 — a line that is not open is never picked for a call-off.
+        .filter((line) => line.materialCode === materialCode && isLineOpen(line))
         .map((line) => ({ po, remaining: umbrellaRemaining(line, callOffs) }))
     )
     .sort((a, b) => (b.remaining.remainingQty ?? 0) - (a.remaining.remainingQty ?? 0));

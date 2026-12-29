@@ -1,0 +1,95 @@
+/** @import React from 'react' */
+/** @import { TFunction } from 'i18next' */
+import { useState } from 'react';
+import Button from '@components/ui-v2/Button';
+import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
+import { useToast } from '@hooks/useToast';
+import { useRefusalText } from '@hooks/useRefusalText';
+import { useVerbAvailability } from '@hooks/useVerbAvailability';
+import {
+  usePurchaseOrderLineRejectionApprove,
+  usePurchaseOrderLineRejectionRefuse
+} from '@services/query/commandHooks';
+import { LINE_REJECTION_REASON_MIN } from '@services/transitions/policies';
+
+/**
+ * BL-479 — Procurement's decision on a rejected PO line: approve it with a
+ * reason of at least 15 characters (the line closes), or refuse it with a
+ * comment (the line goes back to the supplier). A seat that does not hold
+ * `po:review-response` reads the usual notice of who decides instead.
+ * @type {React.FC<{ poId: string; poNumber: string; lineId: string; lineMaterial: string; t: TFunction }>}
+ */
+const PoLineRejectionDecision = ({ poId, poNumber, lineId, lineMaterial, t }) => {
+  const availability = useVerbAvailability('po:review-response');
+  const approve = usePurchaseOrderLineRejectionApprove();
+  const refuse = usePurchaseOrderLineRejectionRefuse();
+  const [text, setText] = useState('');
+  const { toast } = useToast();
+  const refusalText = useRefusalText();
+  if (availability.kind !== 'held') {
+    return (
+      <HandoffNotice availability={availability} testId={`handoff-po-line-rejection-${lineId}`} />
+    );
+  }
+  const trimmed = text.trim();
+  const busy = approve.isPending || refuse.isPending;
+  /** @param {string} title */
+  const outcome = (title) => ({
+    /** @param {{ status: string; reason?: string }} result */
+    onSuccess: (result) => {
+      if (result.status === 'failed') {
+        toast({
+          variant: 'error',
+          title: t('oc.toast.reviewFailed.title', { poNumber }),
+          description: refusalText(result.reason) ?? result.reason ?? ''
+        });
+        return;
+      }
+      toast({
+        variant: 'success',
+        title
+      });
+      setText('');
+    },
+    onError: () => toast({ variant: 'error', title: t('oc.toast.denied') })
+  });
+  return (
+    <div className="mt-2 space-y-2" data-testid={`po-line-decision-${lineId}`}>
+      <p className="text-xs text-text-secondary">{t('oc.lineDecision.hint')}</p>
+      <textarea
+        aria-label={t('oc.lineDecision.field')}
+        className="w-full px-3 py-2 text-sm text-text-primary bg-white border border-border-input rounded-md focus:outline-none focus:border-action min-h-[56px]"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={busy || trimmed.length < LINE_REJECTION_REASON_MIN}
+          onClick={() =>
+            approve.mutate(
+              { poId, lineId, reason: trimmed },
+              outcome(t('oc.toast.lineClosed.title', { poNumber, material: lineMaterial }))
+            )
+          }
+        >
+          {t('oc.lineDecision.approve')}
+        </Button>
+        <Button
+          variant="secondary"
+          disabled={busy || trimmed.length === 0}
+          onClick={() =>
+            refuse.mutate(
+              { poId, lineId, comment: trimmed },
+              outcome(t('oc.toast.lineRefused.title', { poNumber, material: lineMaterial }))
+            )
+          }
+        >
+          {t('oc.lineDecision.refuse')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+export default PoLineRejectionDecision;

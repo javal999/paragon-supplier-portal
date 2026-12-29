@@ -39,7 +39,7 @@
 
 /** @import { ASN, CallOff, PurchaseOrder } from '../data/types' */
 import { POStatus } from '../data/types';
-import { SHIPPED_ASN_STATES, isReleased } from './callOffRules';
+import { SHIPPED_ASN_STATES, countsAsSupply, isReleased } from './callOffRules';
 
 /**
  * DRC-15a BR-01 — PO states whose quantity is NOT "PO ordered". The PO model
@@ -255,6 +255,9 @@ export function buildFeedstockReconcile(input) {
   for (const po of input.purchaseOrders) {
     if (FEEDSTOCK_PO_EXCLUDED_STATES.includes(po.status)) continue;
     for (const li of po.lineItems) {
+      // BL-479 — a rejected line that waits for Procurement, or is closed, is
+      // left out of PO ordered; a refusal counts again.
+      if (!countsAsSupply(li)) continue;
       const acc = accFor(po.supplierId, po.supplierName, li.materialCode, li.description, li.uom);
       // A value-limit line commits a value, not a quantity (CR-04): `quantity`
       // is 0 there and means "no quantity", so it is counted apart.

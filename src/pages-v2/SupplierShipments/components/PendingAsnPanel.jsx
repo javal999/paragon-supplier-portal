@@ -7,6 +7,7 @@ import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 /** @import { PurchaseOrder } from '@services/data/types' */
 /** @import { VerbAvailability } from '@services/transitions/handoff' */
 import { fmtDate } from '../utils';
+import { isLineOpen } from '@services/transitions/callOffRules';
 
 /**
  * The "awaiting ASN" panel: one row per confirmed PO with no ASN yet, each
@@ -28,7 +29,8 @@ const PendingAsnPanel = ({ pendingPOs, create, onCreateAsnForPO }) => {
       </div>
       <div className="flex flex-col gap-2">
         {pendingPOs.map((po) => {
-          const first = po.lineItems[0];
+          // BL-479 — the row names a line that is still open.
+          const first = po.lineItems.find(isLineOpen) ?? po.lineItems[0];
           return (
             <div
               key={po.id}

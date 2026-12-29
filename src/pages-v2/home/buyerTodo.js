@@ -24,6 +24,7 @@
 /** @import { useSapInterface } from '../interface/sapInterfaceDisplay' */
 
 import { deepLink, sharedValue } from '@lib/deepLink';
+import { formatNumber } from '@lib/format';
 import { POStatus } from '@services/data/types';
 import { computeStatus } from '@services/data/complianceProjection';
 import {
@@ -34,7 +35,7 @@ import {
 import { isRetryable } from '@services/data/sapInterfaceRules';
 import { isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
-import { deliveryDrift, isDriftResult } from '@services/transitions/callOffRules';
+import { deliveryDrift, isDriftResult, isLineClosed } from '@services/transitions/callOffRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
 import { gapWeeks, planStatus } from '@services/transitions/capacityRules';
 import { deadlineState } from '@services/transitions/forecastRules';
@@ -140,6 +141,25 @@ export function buyerTodoTasks({
   const chaseRows = chase ?? [];
   const escalatedPos = poItems.filter((po) => isEscalated(po, nowIso));
   const rejectedPos = poItems.filter((po) => po.status === POStatus.REJECTED);
+  // BL-479 — a rejected line waits for Procurement; a closed line is told to the planner.
+  const pendingLineRejections = poItems.flatMap((po) =>
+    po.lineItems
+      .filter((li) => li.rejection !== undefined && li.rejection.decision === undefined)
+      .map((line) => ({ po, line }))
+  );
+  const closedPoLines = poItems.flatMap((po) =>
+    po.lineItems.filter((li) => isLineClosed(li)).map((line) => ({ po, line }))
+  );
+  /** @param {readonly { readonly po: { readonly id: string } }[]} rows */
+  const poIdsOf = (rows) => [...new Set(rows.map(({ po }) => po.id))];
+  const pendingPoIds = poIdsOf(pendingLineRejections);
+  const closedPoIds = poIdsOf(closedPoLines);
+  const closedLinesDetail = closedPoLines
+    .map(
+      ({ po, line }) =>
+        `${po.poNumber} ${line.materialCode} ${formatNumber(line.quantity)} ${line.uom}`
+    )
+    .join(', ');
   const adjustedPos = poItems.filter((po) => po.status === POStatus.ADJUSTED);
   const movedPos = poItems.filter(completionMovedLater);
   const awaitingCallOffs = views.filter((v) => v.confirmation === 'Awaiting Approval');
@@ -226,6 +246,33 @@ export function buyerTodoTasks({
       count: rejectedPos.length,
       deadlines: rejectedPos.map((po) => po.requestedDeliveryDate),
       to: deepLink('/buyer/orders', { tab: 'rejected' })
+    },
+    {
+      // BL-479 — a line the supplier rejected waits for Procurement's decision.
+      id: 'rejected-po-lines',
+      act: 'po:review-response',
+      roles: ['BUY'],
+      label: t('hub.home.task.rejectedLineDecisions'),
+      count: pendingLineRejections.length,
+      deadlines: pendingLineRejections.map(({ po }) => po.requestedDeliveryDate),
+      to:
+        pendingPoIds.length === 1
+          ? deepLink('/buyer/orders', { po: pendingPoIds[0] })
+          : deepLink('/buyer/orders', { view: 'list' })
+    },
+    {
+      // BL-479 — the planner is told which lines Procurement closed; the planner does not decide here.
+      id: 'closed-po-lines',
+      roles: ['MP'],
+      label: t('hub.home.task.closedPoLines'),
+      count: closedPoLines.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      subjectsLine: closedLinesDetail,
+      to:
+        closedPoIds.length === 1
+          ? deepLink('/buyer/orders', { po: closedPoIds[0] })
+          : deepLink('/buyer/orders', { view: 'list' })
     },
     {
       id: 'counter-offers',

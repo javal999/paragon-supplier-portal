@@ -75,6 +75,19 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   PO_ESCALATION_TARGET_AWAITING: 'po_escalation_target_awaiting',
   /** Shipping notice: the expected completion date is a real `YYYY-MM-DD` date. */
   PO_SHIPPING_NOTICE_DATE_VALID: 'po_shipping_notice_date_valid',
+  /** BL-479 — Procurement approves a line rejection: a waiting rejection and a
+   *  reason of at least 15 characters. */
+  PO_LINE_REJECTION_APPROVE_VALID: 'po_line_rejection_approve_valid',
+  /** BL-479 — Procurement refuses a line rejection: a waiting rejection and a
+   *  comment for the supplier. */
+  PO_LINE_REJECTION_REFUSE_VALID: 'po_line_rejection_refuse_valid',
+  /** BL-479 — the supplier answers a refused line rejection: confirm a quantity
+   *  and a date (CR-10 bound), or reject again with an active `poAdjust` reason
+   *  (`other` needs a note). */
+  PO_LINE_ANSWER_VALID: 'po_line_answer_valid',
+  /** BL-479 — a goods receipt cannot inspect a material whose PO lines are all
+   *  closed (Procurement approved the rejection): closed, no further action. */
+  GR_LINES_NOT_CLOSED: 'gr_lines_not_closed',
   /** ASN create (REQ-E07-04 BR-01): the parent PO (payload.poReference) must be
    *  approved and still open — Confirmed or Partially Delivered, so a partial
    *  shipment can follow a first receipt. */

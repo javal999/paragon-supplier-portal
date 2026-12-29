@@ -358,6 +358,64 @@ export function usePurchaseOrderShippingNotice() {
   );
 }
 
+// ── BL-479 — Procurement decides on a rejected PO line; the supplier answers ──
+
+/**
+ * @typedef {object} PoLineRejectionApproveVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {string} reason -  At least 15 characters.
+ */
+
+/** Procurement approves a line rejection (fires `t_po_line_rejection_approve`). */
+export function usePurchaseOrderLineRejectionApprove() {
+  return /** @type {typeof usePoCommand<PoLineRejectionApproveVars>} */ (usePoCommand)(
+    't_po_line_rejection_approve',
+    ({ lineId, reason }) => ({ lineId, reason })
+  );
+}
+
+/**
+ * @typedef {object} PoLineRejectionRefuseVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {string} comment
+ */
+
+/** Procurement refuses a line rejection (fires `t_po_line_rejection_refuse`). */
+export function usePurchaseOrderLineRejectionRefuse() {
+  return /** @type {typeof usePoCommand<PoLineRejectionRefuseVars>} */ (usePoCommand)(
+    't_po_line_rejection_refuse',
+    ({ lineId, comment }) => ({ lineId, comment })
+  );
+}
+
+/**
+ * @typedef {object} PoLineAnswerVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {'confirm' | 'reject'} answer
+ * @property {number} [confirmedQty]
+ * @property {string} [confirmedDate]
+ * @property {string} [reasonCode]
+ * @property {string} [note]
+ */
+
+/** The supplier answers a refused line rejection (fires `t_po_line_answer`). */
+export function usePurchaseOrderLineAnswer() {
+  return /** @type {typeof usePoCommand<PoLineAnswerVars>} */ (usePoCommand)(
+    't_po_line_answer',
+    ({ lineId, answer, confirmedQty, confirmedDate, reasonCode, note }) => ({
+      lineId,
+      answer,
+      ...(confirmedQty !== undefined ? { confirmedQty } : {}),
+      ...(confirmedDate ? { confirmedDate } : {}),
+      ...(reasonCode ? { reasonCode } : {}),
+      ...(note ? { note } : {})
+    })
+  );
+}
+
 /**
  * @typedef {object} AsnCreateVars
  * @property {string} poReference

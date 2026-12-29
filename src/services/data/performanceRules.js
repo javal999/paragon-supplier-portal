@@ -267,6 +267,9 @@ function returnedCounterOfferOpen(po, nowIso) {
  */
 function poLineConfirmed(po, line) {
   if (line.rejection) return [];
+  // BL-479 fix — the supplier's new answer to a line Procurement refused is
+  // kept on the line and supersedes the PO-wide response for this line.
+  if (line.lineAnswer) return [{ quantity: line.lineAnswer.quantity, date: line.lineAnswer.date }];
   const response = po.response;
   if (!response) {
     const date = (po.confirmedDeliveryDate ?? '').slice(0, 10);
@@ -410,6 +413,38 @@ function aggregateCfotRows(rows) {
 }
 
 /**
+ * BL-479 / OAG-6 BR-08 — a rejected or closed PO line stays in the CFOT
+ * calculation: its ordered quantity is requested and 0 is confirmed. On a PO
+ * with released call-offs it counts as one more entry beside them.
+ * @param {PurchaseOrder} po
+ * @returns {CfotRow[]}
+ */
+function rejectedLineRows(po) {
+  const requestedDate = po.requestedDeliveryDate.slice(0, 10);
+  /** @type {CfotRow[]} */
+  const rows = [];
+  for (const line of po.lineItems) {
+    if (!line.rejection) continue;
+    if (!(line.quantity > 0)) continue;
+    rows.push({
+      kind: 'poLine',
+      id: `${po.id}:${line.id}`,
+      ref: po.poNumber,
+      poId: po.id,
+      poNumber: po.poNumber,
+      supplierId: po.supplierId,
+      materialCode: line.materialCode,
+      uom: line.uom,
+      requestedDate,
+      requestedQty: line.quantity,
+      confirmedQty: 0,
+      pct: 0
+    });
+  }
+  return rows;
+}
+
+/**
  * CFOT for one purchase order without released call-offs: its lines, each
  * measured against the requested delivery date. Null when it has no measurable
  * line (no quantity). Receipts play no part in BL-477's CFOT. A returned
@@ -467,7 +502,12 @@ export function cfotAggregate(callOffs, pos, period, nowIso) {
   }
   for (const po of pos) {
     if (!inPeriod(po.requestedDeliveryDate, period, nowIso)) continue;
-    if (releasedPoIds.has(po.id) || releasedPoNumbers.has(po.poNumber)) continue;
+    if (releasedPoIds.has(po.id) || releasedPoNumbers.has(po.poNumber)) {
+      // BL-479 — the PO is measured through its call-offs; a rejected or closed
+      // line counts as one more entry beside them (0 confirmed).
+      rows.push(...rejectedLineRows(po));
+      continue;
+    }
     rows.push(...poLineRows(po, nowIso));
   }
   return aggregateCfotRows(rows);

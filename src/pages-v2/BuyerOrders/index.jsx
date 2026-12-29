@@ -20,6 +20,7 @@ import ErrorState from '@components/ui-v2/ErrorState';
 import EmptyState from '@components/ui-v2/EmptyState';
 import { useASNs, usePurchaseOrders, useSuppliers } from '@services/query/hooks';
 import { useNextAct, useVerbAvailability } from '@hooks/useVerbAvailability';
+import { waitingLineVerbs } from '@services/transitions/callOffRules';
 import {
   usePurchaseOrderAcceptCounter,
   usePurchaseOrderRejectCounter
@@ -80,7 +81,7 @@ const BuyerOrdersList = () => {
   // WHO ACTS NEXT on the selected PO, from its live status. Unconditional — the
   // hook takes a nullable state and answers `null` when nothing is selected; a
   // conditional hook would be a render-order bug the first time the drawer closes.
-  const nextAct = useNextAct('purchaseOrder', livePO?.status);
+  const nextAct = useNextAct('purchaseOrder', livePO?.status, waitingLineVerbs(livePO));
 
   // A link from the order summary or Home opens that PO (`?po=<id>`) or tab
   // (`?tab=escalated`).

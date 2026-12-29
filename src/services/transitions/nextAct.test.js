@@ -25,6 +25,7 @@ import { describe, it, expect } from 'vitest';
 import { getKnownFlows } from './index';
 /** @import { NextAct } from './nextAct' */
 import { nextActFor, EXTERNAL_OWNER_ORDER } from './nextAct';
+import { waitingLineVerbs } from './callOffRules';
 import { isTerminalState, userVerbsFrom } from './legality';
 /** @import { ExternalFactOwner } from './schema' */
 import { PERSONA_SYSTEM_ROLES } from './businessRoles';
@@ -89,11 +90,44 @@ describe('the two halves are composed, and neither answered this before', () => 
       expect(act.kind).toBe('external');
       expect(act.kind === 'external' && act.owners).toEqual(['s4hana']);
     }
-    // …and Confirmed is now the supplier's own act.
+    // …and Confirmed is now the supplier's own act. BL-479 — Procurement decides
+    // on a rejected line and the supplier answers a refusal from Confirmed too.
     expect(userVerbsFrom('purchaseOrder', 'Confirmed').map((v) => v.id)).toEqual([
-      't_po_shipping_notice'
+      't_po_shipping_notice',
+      't_po_line_rejection_approve',
+      't_po_line_rejection_refuse',
+      't_po_line_answer'
     ]);
     expect(nextActFor('purchaseOrder', 'Confirmed', SUPPLIER).kind).toBe('mine');
+  });
+
+  it('BL-479: a decision on a rejected line is the next act only when a line waits for it', () => {
+    /** @param {...object} rejections */
+    const po = (...rejections) =>
+      /** @type {never} */ ({ lineItems: rejections.map((r) => ({ ...r })) });
+    const clean = waitingLineVerbs(po({}));
+    const pending = waitingLineVerbs(po({}, { rejection: { reasonCode: 'x' } }));
+    const refused = waitingLineVerbs(po({ rejection: { decision: { result: 'refused' } } }));
+    const closed = waitingLineVerbs(po({ rejection: { decision: { result: 'approved' } } }));
+
+    // Without a waiting line the answers are the ones from before BL-479.
+    for (const none of [clean, closed]) {
+      expect(nextActFor('purchaseOrder', 'Confirmed', BUYER, none).kind).toBe('theirs');
+      expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, none).kind).toBe('theirs');
+    }
+    expect(nextActFor('purchaseOrder', 'Confirmed', BUYER, pending).kind).toBe('mine');
+    expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, pending).kind).toBe('mine');
+    // The supplier also holds the shipping notice, so the verb list tells the difference.
+    const supplierVerbs = (/** @type {readonly never[]} */ waiting) => {
+      const act = nextActFor('purchaseOrder', 'Partially Delivered', SUPPLIER, waiting);
+      return act.kind === 'mine' ? act.verbs.map((v) => v.id) : [];
+    };
+    expect(supplierVerbs(/** @type {never} */ (pending))).toEqual(['t_po_shipping_notice']);
+    expect(supplierVerbs(/** @type {never} */ (refused))).toEqual([
+      't_po_shipping_notice',
+      't_po_line_answer'
+    ]);
+    expect(nextActFor('purchaseOrder', 'Partially Delivered', BUYER, refused).kind).toBe('theirs');
   });
 
   it('a verb the seat HOLDS is `mine`; the same verb on the other seat is `theirs`', () => {

@@ -258,7 +258,15 @@ export class DataError extends Error {
  * @property {PoLineRejection} [rejection] BL-478 — the supplier answered this line
  *   Cannot supply; the line waits for Procurement to decide (unit 8). While it
  *   waits the line is not open for call-offs or ASNs. Cleared when PTI sends the
- *   supplier's counter-offer back.
+ *   supplier's counter-offer back. BL-479 — Procurement's decision is stored on
+ *   it (`rejection.decision`); an approved rejection is a closed line.
+ * @property {PoLineRejection[]} [rejectionHistory] BL-479 — earlier rejections of
+ *   this line, each with Procurement's decision when one was made. When the
+ *   supplier answers a refused rejection (confirm or reject again) the old
+ *   `rejection` moves here and `rejection` starts clean.
+ * @property {PoLineAnswer} [lineAnswer] BL-479 — the supplier's new answer to a
+ *   line Procurement refused: the quantity and date it will supply, kept on the
+ *   line. The PO-wide delivery date is not moved by it.
  */
 
 /**
@@ -300,13 +308,40 @@ export class DataError extends Error {
  */
 /** @typedef {string} PoReasonCode */
 
+/** BL-479 — Procurement's decision on a supplier's line rejection. */
+/**
+ * `result`:  `approved` closes the line (`isLineClosed`); `refused` sends it
+ *   back to the supplier for a new answer.
+ * `comment`:  The approval reason (at least 15 characters) or the refusal comment.
+ * `decidedAt`:  ISO timestamp the decision was recorded.
+ * @typedef {{
+ *   readonly result: 'approved' | 'refused';
+ *   readonly comment: string;
+ *   readonly decidedAt: string;
+ * }} PoLineDecision
+ */
+
+/** BL-479 — the supplier's new answer to a refused rejection, stored on the line. */
+/**
+ * `quantity`:  The confirmed quantity for this line.
+ * `date`:  The confirmed delivery date for this line (`YYYY-MM-DD`).
+ * `answeredAt`:  ISO timestamp the answer was recorded.
+ * @typedef {{
+ *   readonly quantity: number;
+ *   readonly date: string;
+ *   readonly answeredAt: string;
+ * }} PoLineAnswer
+ */
+
 /** BL-478 — a supplier's line-level Cannot supply answer, stored on the line. */
 /**
  * `rejectedAt`:  ISO timestamp the answer was recorded.
+ * `decision`:  BL-479 — Procurement's decision on this rejection; absent while it waits.
  * @typedef {{
  *   readonly reasonCode: PoReasonCode;
  *   readonly note?: string;
  *   readonly rejectedAt: string;
+ *   readonly decision?: PoLineDecision;
  * }} PoLineRejection
  */
 

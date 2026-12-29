@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
+import StatusPill from '@components/ui-v2/StatusPill';
 import Data from '@components/ui-v2/Data';
 import MaterialSearch, {
   MaterialMatchReason,
@@ -89,6 +90,8 @@ const AsnLinesEditor = ({
               // against the released call-off that covers it, and it is not
               // offered as a standalone line until that call-off is named.
               const locked = valueLimitLocked(l, callOff?.materialCode);
+              // BL-479 — a rejected or closed line shows its state and its fields are disabled.
+              const notOpen = l.state !== undefined && l.state !== 'open';
               const valueRefusal =
                 r?.refusal === 'overCallOff' || r?.refusal === 'overValueLimit' ? r.refusal : null;
               // BL-326 — every quantity message on screen is named: the
@@ -130,6 +133,19 @@ const AsnLinesEditor = ({
                       {l.materialCode}
                     </Data>
                     <div className="text-text-primary">{l.description}</div>
+                    {notOpen && (
+                      <div className="mt-1" data-testid={`asn-line-state-${l.materialCode}`}>
+                        <StatusPill variant={l.state === 'closed' ? 'neutral' : 'warning'}>
+                          {t(
+                            l.state === 'closed'
+                              ? 'oc.lineReject.closed'
+                              : l.state === 'refused'
+                                ? 'oc.lineReject.refused'
+                                : 'oc.lineReject.waiting'
+                          )}
+                        </StatusPill>
+                      </div>
+                    )}
                     <MaterialMatchReason
                       match={match}
                       testId={`asn-line-match-${l.materialCode}`}
@@ -166,7 +182,7 @@ const AsnLinesEditor = ({
                       // describes its row note. The list above names every one
                       // that is on screen.
                       aria-describedby={qtyNoteIds.length ? qtyNoteIds.join(' ') : undefined}
-                      disabled={locked}
+                      disabled={locked || notOpen}
                       value={e.qty}
                       onChange={(ev) => onChange(l.materialCode, { qty: ev.target.value })}
                       className={`${inputClass} min-w-[96px] ${locked ? 'opacity-60 cursor-not-allowed' : ''}`}
@@ -209,6 +225,7 @@ const AsnLinesEditor = ({
                       materialCode={l.materialCode}
                       entry={e}
                       options={batches[l.materialCode] ?? []}
+                      disabled={notOpen}
                       onChange={(patch) => onChange(l.materialCode, patch)}
                     />
                   </td>
@@ -221,6 +238,7 @@ const AsnLinesEditor = ({
                       aria-invalid={expiryInvalid || undefined}
                       aria-describedby={expiryNoteId}
                       value={e.expiry}
+                      disabled={notOpen}
                       onChange={(ev) => onChange(l.materialCode, { expiry: ev.target.value })}
                       className={inputClass}
                     />

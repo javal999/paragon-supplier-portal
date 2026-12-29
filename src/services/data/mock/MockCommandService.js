@@ -93,6 +93,9 @@ import {
   isPositiveQty,
   proposedDeliveries,
   umbrellaRefusal,
+  isLineClosed,
+  isLineOpen,
+  lineRejectionState,
   engineReleaseWithheld,
   addDays,
   capacitySubmissionRefusal,
@@ -372,7 +375,7 @@ const purchaseOrderTarget = {
   readState: (id) => purchaseOrderStore.get(id)?.status ?? null,
   readScopeOwner: (id) => purchaseOrderStore.get(id)?.supplierId ?? null,
   readEntity: (id) => purchaseOrderStore.get(id) ?? null,
-  applyTransition: (id, toState, payload) => {
+  applyTransition: (id, toState, payload, _scope, transitionId) => {
     // Immutable swap (new PO + new line items) so the invalidated query yields
     // genuinely-new references and all derivations recompute (see the store).
     //
@@ -413,7 +416,8 @@ const purchaseOrderTarget = {
       const qtys = payload.confirmedQuantities;
       if (Array.isArray(qtys)) {
         next.lineItems = po.lineItems.map((li, i) => {
-          const { rejection: _old, ...clean } = li;
+          // BL-479 fix — a new PO-wide answer clears an earlier line answer.
+          const { rejection: _old, lineAnswer: _oldAnswer, ...clean } = li;
           const rejection = rejections.get(li.id);
           if (rejection) return { ...clean, confirmedQty: 0, rejection };
           return {
@@ -438,7 +442,8 @@ const purchaseOrderTarget = {
       // counter-offer lines; earlier rejections are replaced.
       if (Array.isArray(payload.lineResponses)) {
         next.lineItems = po.lineItems.map((li) => {
-          const { rejection: _old, ...clean } = li;
+          // BL-479 fix — a new PO-wide answer clears an earlier line answer.
+          const { rejection: _old, lineAnswer: _oldAnswer, ...clean } = li;
           const rejection = rejections.get(li.id);
           return rejection ? { ...clean, confirmedQty: 0, rejection } : clean;
         });
@@ -492,6 +497,65 @@ const purchaseOrderTarget = {
           };
           next.responseRequestedAt = now;
         }
+      }
+
+      // BL-479 — Procurement's decision on a rejected line (state-preserving).
+      if (
+        transitionId === 't_po_line_rejection_approve' ||
+        transitionId === 't_po_line_rejection_refuse'
+      ) {
+        const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
+        const result = transitionId === 't_po_line_rejection_approve' ? 'approved' : 'refused';
+        const comment = text(payload.reason) ?? text(payload.comment) ?? '';
+        next.lineItems = po.lineItems.map((li) =>
+          li.id === lineId && li.rejection
+            ? {
+                ...li,
+                rejection: {
+                  ...li.rejection,
+                  decision: {
+                    result: /** @type {'approved' | 'refused'} */ (result),
+                    comment,
+                    decidedAt: now
+                  }
+                }
+              }
+            : li
+        );
+      }
+
+      // BL-479 — the supplier answers a refused rejection: confirm a quantity
+      // and a date, or reject again. The old rejection moves to the history.
+      if (transitionId === 't_po_line_answer') {
+        const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
+        const answer = payload.answer;
+        next.lineItems = po.lineItems.map((li) => {
+          if (li.id !== lineId || !li.rejection) return li;
+          const history = [...(li.rejectionHistory ?? []), li.rejection];
+          const { rejection: _old, lineAnswer: _oldAnswer, ...rest } = li;
+          if (answer === 'confirm') {
+            const qty =
+              typeof payload.confirmedQty === 'number' ? payload.confirmedQty : li.confirmedQty;
+            // BL-479 fix — the answer belongs to THIS line; the PO-wide delivery
+            // date is left alone, so the other lines keep theirs.
+            const date = typeof payload.confirmedDate === 'string' ? payload.confirmedDate : '';
+            return {
+              ...rest,
+              rejectionHistory: history,
+              confirmedQty: qty,
+              lineAnswer: { quantity: qty, date, answeredAt: now }
+            };
+          }
+          const note = text(payload.note);
+          const reasonCode =
+            typeof payload.reasonCode === 'string' ? payload.reasonCode : li.rejection.reasonCode;
+          return {
+            ...rest,
+            rejectionHistory: history,
+            confirmedQty: 0,
+            rejection: { reasonCode, ...(note ? { note } : {}), rejectedAt: now }
+          };
+        });
       }
 
       // Shipping notice (t_po_shipping_notice, state-preserving).
@@ -964,12 +1028,17 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       // BL-140 — a value-limit line is bounded by this call-off (CR-04).
       callOff
     });
-    if (refusal === 'lineRejected') {
-      const item = po.lineItems.find((li) => li.materialCode === line.materialCode);
-      return {
-        ok: false,
-        reason: `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier and is waiting for Procurement`
-      };
+    if (refusal === 'lineRejected' || refusal === 'lineClosed') {
+      const candidates = po.lineItems.filter((li) => li.materialCode === line.materialCode);
+      const item = candidates.find(isLineOpen) ?? candidates[0];
+      const state = item ? lineRejectionState(item) : null;
+      const reason =
+        state === 'closed'
+          ? `LINE_CLOSED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) is closed, no further action`
+          : state === 'refused'
+            ? `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier; Procurement refused the rejection and the line waits for the supplier's new answer`
+            : `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier and is waiting for Procurement`;
+      return { ok: false, reason };
     }
     if (refusal === 'overOpen') {
       return {
@@ -1321,6 +1390,35 @@ bindPolicyHook(POLICY_HOOKS.GR_INSPECTION_MATERIALS_DECLARED, ({ payload }) => {
             ', '
           )} — the parent document never declared this material, and a receipt cannot inspect goods its own shipment does not name`
       };
+});
+
+// BL-479 — a closed PO line cannot be received: every PO line of the inspected
+// material is closed (Procurement approved the rejection).
+bindPolicyHook(POLICY_HOOKS.GR_LINES_NOT_CLOSED, ({ payload }) => {
+  const ref = String(payload.asnReference);
+  const shp = shipmentByRef(ref);
+  const asn = shp ? undefined : asnStore.get(ref);
+  const poNumber =
+    shp?.poNumber ??
+    asn?.poReference ??
+    (typeof payload.poReference === 'string' ? payload.poReference : '');
+  const po = poNumber ? findPoByNumber(poNumber) : undefined;
+  if (!po) return { ok: true };
+  const results = Array.isArray(payload.inspectionResults)
+    ? /** @type {InspectionResult[]} */ (payload.inspectionResults)
+    : [];
+  for (const r of results) {
+    const code = r && typeof r === 'object' ? r.materialCode : undefined;
+    if (typeof code !== 'string') continue;
+    const lines = po.lineItems.filter((li) => li.materialCode === code);
+    if (lines.length > 0 && lines.every((li) => isLineClosed(li))) {
+      return {
+        ok: false,
+        reason: `LINE_CLOSED: ${code} is closed on ${po.poNumber}, no further action`
+      };
+    }
+  }
+  return { ok: true };
 });
 
 // GR create legality (mock layer — cross-entity read): the parent shipment must
@@ -1965,12 +2063,16 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_LINE_VALID, ({ payload }) => {
       reason: `PO ${/** @type {PurchaseOrder} */ (po).poNumber} is not approved and open (${/** @type {PurchaseOrder} */ (po).status})`
     };
   if (refusal === 'lineNotFound') return { ok: false, reason: 'PO line not found' };
-  if (refusal === 'lineRejected') {
+  if (refusal === 'lineRejected' || refusal === 'lineClosed') {
     const line = /** @type {PurchaseOrder} */ (po).lineItems.find((li) => li.id === named.poLineId);
-    return {
-      ok: false,
-      reason: `PO line ${String(named.poLineId)} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`
-    };
+    const state = line ? lineRejectionState(line) : null;
+    const reason =
+      state === 'closed'
+        ? `LINE_CLOSED: PO line ${String(named.poLineId)} (${line?.materialCode ?? 'unknown material'}) is closed, no further action`
+        : state === 'refused'
+          ? `PO line ${String(named.poLineId)} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier; Procurement refused the rejection and the line waits for the supplier's new answer`
+          : `PO line ${String(named.poLineId)} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`;
+    return { ok: false, reason };
   }
   if (!isPositiveQty(named.quantity))
     return { ok: false, reason: 'quantity must be greater than zero' };
