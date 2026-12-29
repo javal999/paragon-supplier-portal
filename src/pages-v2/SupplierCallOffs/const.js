@@ -10,8 +10,8 @@ export const ANSWERS = ['confirm', 'newDate', 'changes', 'partial', 'reject'];
 
 /**
  * The empty response-and-dispatch form: the answer being typed in the respond
- * form and the dispatch notice fields. The page resets to it on open and after
- * every accepted command.
+ * form and the dispatch notice fields. A panel starts from it on open and after
+ * every accepted command, with the dispatch fields read from the call-off (BL-467).
  */
 export const EMPTY = {
   answer: /** @type {Answer} */ ('confirm'),
