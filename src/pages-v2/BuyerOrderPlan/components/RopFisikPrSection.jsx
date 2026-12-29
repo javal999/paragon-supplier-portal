@@ -1,5 +1,6 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import TableRow from '@components/ui-v2/TableRow';
@@ -9,7 +10,9 @@ import StatusPill from '@components/ui-v2/StatusPill';
 import { formatDate, formatNumber } from '@lib/format';
 import { useRopFisikPrRecommendations } from '@services/query/hooks';
 import BasisLine from '@components/forecast/BasisLine';
+import { callOffHref } from '../../inventory/inventoryLinks';
 import {
+  RopFisikNoNeedDate,
   RopFisikNotYet,
   TriggerProvisional,
   TriggerRefreshNote
@@ -28,7 +31,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @type {React.FC} */
-const RopFisikPrSection = () => {
+const PrRecommendations = () => {
   const { t } = useTranslation();
   const query = useRopFisikPrRecommendations();
   const items = query.data?.items ?? [];
@@ -84,6 +87,22 @@ const RopFisikPrSection = () => {
         </tbody>
       </Table>
     </section>
+  );
+};
+
+/** @type {React.FC} */
+const RopFisikPrSection = () => {
+  const navigate = useNavigate();
+  return (
+    <>
+      {/* BL-487 — a PO line with no draft, because its need date could not be calculated. */}
+      <RopFisikNoNeedDate
+        testId="op-no-need-date"
+        className="mb-6"
+        onCreate={(l) => navigate(callOffHref(l.supplierId, l.materialCode, l.lineId))}
+      />
+      <PrRecommendations />
+    </>
   );
 };
 

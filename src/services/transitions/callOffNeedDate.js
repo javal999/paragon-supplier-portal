@@ -108,6 +108,23 @@ export function incomingCallOffDeliveries(callOffs, results, materialCode) {
  * }} CallOffNeedDateDefault
  */
 
+/** @typedef {'missingSoh' | 'missingRopFisik' | 'missingF' | 'missingBoth' | 'noDemand'} NeedDateGap */
+
+/**
+ * Why there is no default need date, as one reason; null when there is a date.
+ * `missingBoth`: ROP Fisik and the replenishment cycle f. The reason names the
+ * `co.needDate.*` text on the form and the `co.trigger.noDraft.*` message.
+ * @param {Pick<CallOffNeedDateDefault, 'missingSoh' | 'missingRopFisik' | 'missingF' | 'noDemand'>} info
+ * @returns {NeedDateGap | null}
+ */
+export function needDateGap(info) {
+  if (info.missingSoh) return 'missingSoh';
+  if (info.missingRopFisik && info.missingF) return 'missingBoth';
+  if (info.missingRopFisik) return 'missingRopFisik';
+  if (info.missingF) return 'missingF';
+  return info.noDemand ? 'noDemand' : null;
+}
+
 /**
  * CLO-1 BR-01, BR-03, BR-04 — default need date = the day PTI SOH is projected
  * to reach ROP Fisik + the replenishment cycle f, in calendar days. If SOH is

@@ -150,6 +150,26 @@ describe('buyerTodoTasks — known-good reads (BL-361)', () => {
     expect(total).toBe(3);
   });
 
+  it('BL-487 — counts the PO lines without a need date, for the planner, on "To act"', () => {
+    const page = { items: [], lastChecks: [], noNeedDate: [{ lineId: 'a' }, { lineId: 'b' }] };
+    const input = /** @type {BuyerTodoInput} */ (
+      /** @type {unknown} */ ({ ...emptyInput, ropFisikPrs: page })
+    );
+    const task = buyerTodoTasks(input).find((r) => r.id === 'calloff-no-need-date');
+    expect(task).toMatchObject({
+      count: 2,
+      act: 'calloff:plan',
+      roles: ['MP'],
+      label: 'hub.home.task.callOffNoNeedDate',
+      to: '/buyer/call-offs?tab=toAct'
+    });
+    expect(row('calloff-no-need-date').count).toBe(0);
+    // One task, not a second PR task: no PR is recommended here.
+    expect(sortTasks(withSeverity(buyerTodoTasks(input), NOW, t)).map((r) => r.id)).toEqual([
+      'calloff-no-need-date'
+    ]);
+  });
+
   it('an unknown row is not invented', () => {
     // Population control for the finder: a name that is not a task returns none.
     expect(buyerTodoTasks(emptyInput).some((task) => task.id === 'not-a-task')).toBe(false);
