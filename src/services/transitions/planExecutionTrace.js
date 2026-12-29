@@ -33,6 +33,7 @@
 /** @import { CallOff, ASN, PurchaseOrder, CapacityDecision, ForecastCommitmentLine } from '../data/types' */
 /** @import { DaHistoryRow } from './demandAnticipationHistory' */
 import { dayOf, mondayOf } from './inventoryRules';
+import { callOffLines } from './callOffLines';
 
 /** Call-off statuses that are a live call on the PO. */
 const NOT_LIVE = new Set(['Draft', 'Dismissed', 'Rejected']);
@@ -211,12 +212,13 @@ export function buildPlanExecutionTrace(input) {
   };
   for (const c of pairCallOffs) {
     if (NOT_LIVE.has(c.status)) continue;
-    const po = pairPos.find((p) => p.id === c.poId);
+    const cLines = callOffLines(c);
+    const po = pairPos.find((p) => cLines.some((l) => l.poId === p.id));
     if (!po) {
       addFlag(c.id, {
         kind: 'noPo',
         callOffNumber: c.callOffNumber,
-        poNumber: c.poNumber || undefined
+        poNumber: cLines[0]?.poNumber || undefined
       });
       continue;
     }
@@ -225,7 +227,8 @@ export function buildPlanExecutionTrace(input) {
     // A value-limit line (quantity 0) has no quantity to use up.
     if ((lineQty > 0 && before >= lineQty) || PO_USED_UP.has(po.status))
       addFlag(c.id, { kind: 'poUsedUp', callOffNumber: c.callOffNumber, poNumber: po.poNumber });
-    calledBefore.set(po.id, before + c.quantity);
+    const qtyOnPo = cLines.filter((l) => l.poId === po.id).reduce((sum, l) => sum + l.quantity, 0);
+    calledBefore.set(po.id, before + qtyOnPo);
   }
   for (const o of overlappingPos(pairPos)) flags.push({ kind: 'overlapping', ...o });
 
@@ -239,14 +242,18 @@ export function buildPlanExecutionTrace(input) {
     po,
     lineQty: lineOf(po, materialCode)?.quantity ?? 0,
     calledOff: calledBefore.get(po.id) ?? 0,
-    callOffs: pairCallOffs.filter((c) => c.poId === po.id).map(traceOf),
+    callOffs: pairCallOffs
+      .filter((c) => callOffLines(c).some((l) => l.poId === po.id))
+      .map(traceOf),
     poLevelAsns: pairAsns.filter((a) => !a.callOffId && a.poReference === po.poNumber),
     flags: flags.filter(
       (f) =>
         f.kind === 'overlapping' && (f.poNumber === po.poNumber || f.otherPoNumber === po.poNumber)
     )
   }));
-  const noPoCallOffs = pairCallOffs.filter((c) => !poIds.has(c.poId)).map(traceOf);
+  const noPoCallOffs = pairCallOffs
+    .filter((c) => callOffLines(c).every((l) => !poIds.has(l.poId)))
+    .map(traceOf);
 
   // ── Events on the week they hit (BR-03).
   /** @type {TraceEvent[]} */

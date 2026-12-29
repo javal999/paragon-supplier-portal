@@ -25,6 +25,7 @@ import { addWorkingDays, documentInstant } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
 /** @import { CallOffTolerance } from './callOffTolerance' */
 import { callOffConfirmWorkingDays, callOffTolerance } from './callOffTolerance';
+import { callOffLines, callOffLineQty } from './callOffLines';
 
 const DAY_MS = 86_400_000;
 
@@ -160,8 +161,8 @@ export const releaseBasis = (line) => (line.valueLimit === undefined ? 'quantity
 export function umbrellaRemaining(line, callOffs, excludeId) {
   const basis = releaseBasis(line);
   const releasedQty = callOffs
-    .filter((c) => c.poLineId === line.id && c.id !== excludeId && isReleased(c))
-    .reduce((s, c) => s + c.quantity, 0);
+    .filter((c) => c.id !== excludeId && isReleased(c))
+    .reduce((s, c) => s + callOffLineQty(c, line.id), 0);
   const orderedValue = line.valueLimit ?? line.quantity * line.unitPrice;
   const releasedValue = releasedQty * line.unitPrice;
   return {
@@ -833,9 +834,11 @@ export function unlinkedCallOffWarning(poLine, callOffs, asn) {
   if (shippedOf(asn, poLine.materialCode) <= 0) return null;
   const open = callOffs.filter(
     (c) =>
-      c.poLineId === poLine.id &&
-      (asn.poReference === undefined || c.poNumber === asn.poReference) &&
-      isConfirmedAndAccepted(c)
+      callOffLines(c).some(
+        (l) =>
+          l.poLineId === poLine.id &&
+          (asn.poReference === undefined || l.poNumber === asn.poReference)
+      ) && isConfirmedAndAccepted(c)
   );
   if (open.length === 0) return null;
   return {
@@ -864,8 +867,10 @@ export function asnCallOffWarnings(asn, views, asns, tol = callOffTolerance()) {
   const open = views.filter(isOpenCallOff).map((v) => v.callOff);
   const lines = /** @type {Map<string, Pick<POLineItem, 'id' | 'materialCode'>>} */ (new Map());
   for (const c of open) {
-    if (c.poNumber === asn.poReference && !lines.has(c.poLineId))
-      lines.set(c.poLineId, { id: c.poLineId, materialCode: c.materialCode });
+    for (const l of callOffLines(c)) {
+      if (l.poNumber === asn.poReference && !lines.has(l.poLineId))
+        lines.set(l.poLineId, { id: l.poLineId, materialCode: l.materialCode });
+    }
   }
   return [...lines.values()]
     .map((l) => unlinkedCallOffWarning(l, open, asn))

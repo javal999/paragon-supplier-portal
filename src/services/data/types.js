@@ -506,8 +506,22 @@ export class DataError extends Error {
  */
 
 /**
- * `poId`:  The umbrella PO and its line (supplier and material come from it).
- * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01).
+ * BL-461a (CLO-2 BR-01) — one PO line a call-off covers: the PO and its line,
+ * the material and the quantity taken from that line.
+ *
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poNumber: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly quantity: number;
+ * }} CallOffLine
+ */
+
+/**
+ * `poId`, `poNumber`, `poLineId`, `materialCode`:  The first line's PO and line (supplier and material come from it); written from `lines`.
+ * `lines`:  BL-461a (CLO-2 BR-01) — the PO lines the call-off covers. Every new and sample call-off holds exactly 1 line today; an old record without `lines` is read as its 1 line from the single fields (`callOffLines`). When `lines` is present it wins over the single fields.
+ * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01). Written as the sum of the lines.
  * `releasedAt`:  When the supplier was last asked to confirm; the 1-working-day deadline counts from here.
  * `agreedDeliveries`: The deliveries last agreed by BOTH sides (BL-66 (2); REQ-E10-01 edge case "measure against the latest date agreed by both sides"). Kept when the planner changes a call-off the supplier had confirmed and that confirmation was accepted; OTIF measures against these until the supplier confirms the change and it is accepted. Absent when nothing was ever agreed.
  * `rejectionReason`:  The supplier's reason when it rejected the call-off.
@@ -524,6 +538,7 @@ export class DataError extends Error {
  *   readonly poId: string;
  *   readonly poNumber: string;
  *   readonly poLineId: string;
+ *   readonly lines?: readonly CallOffLine[];
  *   readonly supplierId: string;
  *   readonly supplierName: string;
  *   readonly materialCode: string;

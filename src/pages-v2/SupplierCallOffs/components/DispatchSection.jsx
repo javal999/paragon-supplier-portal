@@ -8,6 +8,7 @@ import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { formatDate } from '@lib/format';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import {
   FieldRefusal,
@@ -99,7 +100,7 @@ const DispatchSection = ({
             </p>
             <Link
               to={createAsnHref({
-                poId: selected.callOff.poId,
+                poId: callOffLines(selected.callOff)[0]?.poId ?? '',
                 callOffId: selected.callOff.id,
                 draft: draftAsn
               })}

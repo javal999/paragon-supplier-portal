@@ -19,6 +19,7 @@
 /** @import { ASN, GoodsReceipt, PurchaseOrder } from '@services/data/types' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { hasReceiptDiscrepancy, isActiveAsn } from '@services/transitions/fulfilmentRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CapacityConfirmationStatus } from '@services/transitions/capacityRules' */
 /** @import { ForesightStatus, ResponseStatus } from '@services/data/poResponseProjection' */
 
@@ -46,7 +47,9 @@ export const asnsForPo = (asns, poNumber) =>
 export const callOffsForPo = (views, poId) =>
   views.filter(
     (v) =>
-      v.callOff.poId === poId && v.callOff.status !== 'Draft' && v.callOff.status !== 'Dismissed'
+      callOffLines(v.callOff).some((l) => l.poId === poId) &&
+      v.callOff.status !== 'Draft' &&
+      v.callOff.status !== 'Dismissed'
   );
 
 /**

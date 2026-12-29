@@ -35,15 +35,19 @@ describe('PEX-11 plan vs execution trace page', () => {
   });
 
   it('a call-off that names no PO of the pair is listed apart and flagged', async () => {
+    const base = /** @type {any} */ (
+      callOffStore
+        .all()
+        .find((c) => c.supplierId === 'sup-007' && c.materialCode === 'PK-PETB-8801')
+    );
     callOffStore.add(
       /** @type {any} */ ({
-        ...callOffStore
-          .all()
-          .find((c) => c.supplierId === 'sup-007' && c.materialCode === 'PK-PETB-8801'),
+        ...base,
         id: 'co-pex11',
         callOffNumber: 'CO-PEX11',
         poId: 'po-ghost',
         poNumber: 'PO-GHOST',
+        lines: [{ ...base.lines[0], poId: 'po-ghost', poNumber: 'PO-GHOST' }],
         status: 'Confirmed'
       })
     );

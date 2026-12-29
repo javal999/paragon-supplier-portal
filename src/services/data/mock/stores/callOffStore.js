@@ -26,6 +26,7 @@ import { SCENARIO_S3_CALL_OFFS } from '../fixtures/scenarioPack/s3';
  */
 const clone = (c) => ({
   ...c,
+  ...(c.lines ? { lines: c.lines.map((l) => ({ ...l })) } : {}),
   ...(c.confirmation
     ? {
         confirmation: {

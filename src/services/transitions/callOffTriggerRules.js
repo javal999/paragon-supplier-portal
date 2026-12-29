@@ -40,11 +40,13 @@
 
 /** @import { BlanketBalance } from './supplyBelowDemandRules' */
 /** @import { CallOff } from '../data/types' */
+/** @import { CallOffLineSource } from './callOffLines' */
 /** @import { DeliveryResult } from './callOffRules' */
 /** @import { NeedDateGap } from './callOffNeedDate' */
 /** @import { Stamped } from './osipRules' */
 import { oldestFirst } from './blanketPoRules';
 import { isReleased } from './callOffRules';
+import { callOffLines } from './callOffLines';
 import { ceilingTo } from './osipRules';
 
 /** DRC-D12 — the plants a PTI SOH record names. */
@@ -213,19 +215,23 @@ export function materialRop(suppliers) {
  * BR-01b — the material's call-offs released and not yet received: per
  * released call-off, its quantity less what goods receipts counted against it
  * (`deliveryResults`, basis 'receipt'), never below 0.
- * @param {readonly Pick<CallOff, 'id' | 'materialCode' | 'quantity' | 'status'>[]} callOffs
+ * @param {readonly (Pick<CallOff, 'id' | 'status'> & CallOffLineSource)[]} callOffs
  * @param {readonly Pick<DeliveryResult, 'callOffId' | 'basis' | 'quantity'>[]} results
  * @param {string} materialCode
  * @returns {number}
  */
 export function releasedNotReceived(callOffs, results, materialCode) {
   return callOffs
-    .filter((c) => c.materialCode === materialCode && isReleased(c))
+    .filter((c) => isReleased(c))
     .reduce((n, c) => {
+      const qty = callOffLines(c)
+        .filter((l) => l.materialCode === materialCode)
+        .reduce((s, l) => s + l.quantity, 0);
+      if (qty <= 0) return n;
       const received = results
         .filter((r) => r.callOffId === c.id && r.basis === 'receipt')
         .reduce((s, r) => s + (r.quantity ?? 0), 0);
-      return n + Math.max(0, c.quantity - received);
+      return n + Math.max(0, qty - received);
     }, 0);
 }
 
@@ -683,7 +689,7 @@ const LINES_CHECKED = ['drafted', 'noNeedDate', 'prRecommended', 'belowMpq'];
  * (`covered`), when a later check drafts the line, or when a call-off exists on
  * the line that was not there at the check.
  * @param {readonly TriggerRow[]} ledger  Oldest first.
- * @param {readonly Pick<CallOff, 'id' | 'poLineId'>[]} callOffs
+ * @param {readonly (Pick<CallOff, 'id'> & CallOffLineSource)[]} callOffs
  * @returns {NoNeedDateLine[]}
  */
 export function openNoNeedDateLines(ledger, callOffs) {
@@ -697,6 +703,11 @@ export function openNoNeedDateLines(ledger, callOffs) {
     .sort(([a], [b]) => a.localeCompare(b))
     .flatMap(([materialCode, lines]) => lines.map((l) => ({ ...l, materialCode })))
     .filter(
-      (l) => !callOffs.some((c) => c.poLineId === l.lineId && !l.callOffIdsAtCheck.includes(c.id))
+      (l) =>
+        !callOffs.some((c) =>
+          callOffLines(c).some(
+            (ln) => ln.poLineId === l.lineId && !l.callOffIdsAtCheck.includes(c.id)
+          )
+        )
     );
 }

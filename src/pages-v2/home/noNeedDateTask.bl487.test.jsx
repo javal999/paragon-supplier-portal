@@ -145,10 +145,12 @@ describe('BL-487 — PTI Home', () => {
     await screen.findByTestId(TASK, {}, SLOW);
     second.unmount();
     const [sample] = callOffStore.all();
+    if (!sample?.lines?.[0]) throw new Error('sample call-off has no line');
     callOffStore.add({
       ...sample,
       id: 'co-bl487',
       poLineId: LINE,
+      lines: [{ ...sample.lines[0], poLineId: LINE }],
       status: 'Draft',
       needDate: addDays(dayOf(sdcClock.now()), 14)
     });

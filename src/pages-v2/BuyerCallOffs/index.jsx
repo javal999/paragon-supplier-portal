@@ -39,6 +39,7 @@ import { useCallOffCommand, useCallOffChaseCommand } from '@services/query/comma
 import { POStatus } from '@services/data/types';
 /** @import { CallOffView, ReleaseCheck } from '@services/transitions/callOffRules' */
 import { deliveryDrift, releaseCheck } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { ReleaseCadence } from '@services/delivery/types' */
 import { numberOf, useCallOffViews } from '../callOffs/callOffDisplay';
 import { RopFisikNoNeedDate, RopFisikNotYet } from '../callOffs/ropFisikTrigger';
@@ -332,7 +333,9 @@ const BuyerCallOffs = () => {
 
   /** @type {POLineItem | null} */
   const selectedLine = selectedView
-    ? (allSections.find((s) => s.line.id === selectedView.callOff.poLineId)?.line ?? null)
+    ? (allSections.find((s) =>
+        callOffLines(selectedView.callOff).some((l) => l.poLineId === s.line.id)
+      )?.line ?? null)
     : null;
   /**
    * @param {number} quantity

@@ -269,6 +269,15 @@ describe('AC-07 — callOffNotCovered: 1,000 due inside the lead time against SO
     poId: 'po-002',
     poNumber: 'PO-T-STEAR',
     poLineId: 'li-t-stear',
+    lines: [
+      {
+        poId: 'po-002',
+        poNumber: 'PO-T-STEAR',
+        poLineId: 'li-t-stear',
+        materialCode: 'RM-STEAR-7300',
+        quantity
+      }
+    ],
     supplierId: 'sup-002',
     supplierName: 'PT Sample Specialty Fats',
     materialCode: 'RM-STEAR-7300',

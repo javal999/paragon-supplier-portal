@@ -2,6 +2,7 @@
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import { formatDate } from '@lib/format';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import {
   ConfirmationPill,
@@ -21,12 +22,13 @@ import FulfilBy from './FulfilBy';
  */
 const CallOffDetails = ({ selected }) => {
   const { t } = useTranslation();
+  const line = callOffLines(selected.callOff)[0];
   return (
     <>
       <dl className="grid grid-cols-[150px_1fr] gap-y-2 text-sm">
         <dt className="text-text-tertiary">{t('co.col.po')}</dt>
         <dd>
-          <Data>{selected.callOff.poNumber}</Data>
+          <Data>{line?.poNumber ?? ''}</Data>
         </dd>
         <dt className="text-text-tertiary">{t('co.col.material')}</dt>
         <dd>
