@@ -1016,7 +1016,7 @@ Choices the first build (BL-102, BL-99) had to make where the requirements were 
 |---|---|---|
 | ENG-B14 | Order sizing is solved by an exact per-material dynamic program plus coordinate descent across the materials of a warehouse (the METHOD-SPEC M5 heuristic). HiGHS was tested and not used: at PTI's size it did not prove optimality within 30 seconds and would add a 3.5 MB WebAssembly file. No new dependency | E14-05 BR-01 |
 | ENG-B15 | The order plan is its own page (Forecast → Order plan); Material requirement nets on its orders | E14-05 |
-| ENG-B16 | A draft call-off from the order plan carries the Monday of the week it is received as need date, or today if that Monday has passed | E14-05 BR-05 |
+| ENG-B16 | A draft call-off from the order plan carries the Monday of the week it is received as need date, or today if that Monday has passed. **Amended 2026-12-29 by CLO-1 BR-02:** the later of that Monday and the date from ROP Fisik | E14-05 BR-05 |
 | ENG-B17 | The change penalty is priced per pallet changed, against last week's run recomputed now (not a stored copy) | E14-05 BR-03 |
 | ENG-B18 | A call-off drafted from the order plan carries origin "engine" and cannot be released (as a draft or directly) while the engine runs on simulated data (X-03). Editing keeps the origin; editing and dismissing stay allowed; an unknown origin value is refused. Once the engine data is live, earlier drafts become releasable | E14-05 BR-05; REQ-E09-01 |
 

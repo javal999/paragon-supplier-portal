@@ -267,12 +267,12 @@ describe('REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477)', (
     });
 
   it('everything confirmed for the requested date is 100% — receipts play no part', () => {
-    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), NOW)).pct).toBe(100);
   });
 
   it('a PARTIAL confirmation scores the share confirmed for the requested date', () => {
     const r = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(withLine({ confirmedQty: 400 }))
+      poCfot(withLine({ confirmedQty: 400 }), NOW)
     );
     expect(r.confirmedQty).toBe(400);
     expect(r.pct).toBe(40);
@@ -281,14 +281,14 @@ describe('REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477)', (
   it('a LATER confirmed date scores nothing — it is not confirmed for the requested date', () => {
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po({ confirmedDeliveryDate: '2026-09-11' }))
+        poCfot(po({ confirmedDeliveryDate: '2026-09-11' }), NOW)
       ).pct
     ).toBe(0);
   });
 
   it('an over-confirmation cannot score above what was requested', () => {
     const r = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(withLine({ confirmedQty: 5000 }))
+      poCfot(withLine({ confirmedQty: 5000 }), NOW)
     );
     expect(r.confirmedQty).toBe(1000);
     expect(r.pct).toBe(100);
@@ -297,7 +297,7 @@ describe('REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477)', (
   it('receipts are not read by CFOT any more', () => {
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(po({ id: 'po-r', poNumber: 'PO-R' }))
+        poCfot(po({ id: 'po-r', poNumber: 'PO-R' }), NOW)
       ).pct
     ).toBe(100);
   });
@@ -311,7 +311,7 @@ describe('REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477)', (
         rejectionCauses: ['date']
       }
     });
-    const r = /** @type {import('./performanceRules').PoCfot} */ (poCfot(rejected));
+    const r = /** @type {import('./performanceRules').PoCfot} */ (poCfot(rejected, NOW));
     expect(r.confirmedQty).toBe(0);
     expect(r.pct).toBe(0);
   });
@@ -329,18 +329,19 @@ describe('REQ-E10-01 BR-05 · CFOT confirmed for the requested date (BL-477)', (
         }
       });
     const waiting = /** @type {import('./performanceRules').PoCfot} */ (
-      poCfot(counter(undefined, '2026-09-10'))
+      poCfot(counter(undefined, '2026-09-10'), NOW)
     );
     expect(waiting.confirmedQty).toBe(600);
     expect(waiting.pct).toBe(60);
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('accepted', '2026-09-14')))
-        .pct
+      /** @type {import('./performanceRules').PoCfot} */ (
+        poCfot(counter('accepted', '2026-09-14'), NOW)
+      ).pct
     ).toBe(0);
   });
 
   it('an order with no quantity is not measurable at all', () => {
-    expect(poCfot(po({ lineItems: [] }))).toBeNull();
+    expect(poCfot(po({ lineItems: [] }), NOW)).toBeNull();
   });
 
   it('aggregated: only orders whose requested date is in the period, and no orders means null rather than 0%', () => {

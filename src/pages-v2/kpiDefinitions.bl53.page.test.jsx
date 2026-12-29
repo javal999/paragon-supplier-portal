@@ -49,8 +49,16 @@ const expectDefinitions = async () => {
   expect(within(cfot).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
     'accepting the supplier’s later date does not change it'
   );
+  // BL-485 — a waiting delay keeps the last confirmation; a counter-offer PTI
+  // sends back is left out until its new answer deadline, then counts 0.
   expect(within(cfot).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
-    'an answer PTI sent back does not count'
+    'the quantity the supplier last confirmed for the current need date counts'
+  );
+  expect(within(cfot).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
+    'A counter-offer PTI sends back is left out until its new answer deadline; after that deadline it counts 0 until the supplier answers'
+  );
+  expect(within(cfot).getByTestId('kpi-cfot-inFull')).toHaveTextContent(
+    'A call-off the hub confirmed itself after a PO On Hold is left out until PTI changes it.'
   );
   expect(within(cfot).getByTestId('kpi-cfot-inFull')).toHaveTextContent(
     'Goods receipts play no part.'
@@ -60,6 +68,7 @@ const expectDefinitions = async () => {
   expect(section).not.toHaveTextContent('are not added together');
   expect(section).not.toHaveTextContent('as soon as the supplier sends a counter-offer');
   expect(section).not.toHaveTextContent('applies at once');
+  expect(section).not.toHaveTextContent('an answer PTI sent back does not count');
   for (const id of ['otif', 'cfot']) {
     expect(within(section).getByTestId(`kpi-${id}-target`)).toHaveTextContent(
       'Baseline period — no target yet'
@@ -101,7 +110,7 @@ describe('BL-53 · KPI definitions on the performance pages', () => {
           'Pengiriman terlambat menurunkan OTIF, bukan CFOT.'
         );
         expect(within(section).getByTestId('kpi-cfot-dateChange')).toHaveTextContent(
-          'jawaban yang dikembalikan PTI tidak dihitung'
+          'Penawaran balik yang dikembalikan PTI dikeluarkan dari perhitungan sampai tenggat jawaban yang baru; setelah tenggat itu dihitung 0 sampai pemasok menjawab'
         );
         expect(within(section).getByTestId('kpi-cfot-inFull')).toHaveTextContent(
           'Penerimaan barang tidak lagi berperan.'

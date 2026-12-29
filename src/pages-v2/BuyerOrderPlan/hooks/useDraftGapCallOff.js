@@ -6,7 +6,7 @@ import { useCallOffCommand } from '@services/query/commandHooks';
 /** @import { SupplyGapRow, ProposedCallOff } from '@services/transitions/supplyBelowDemandRules' */
 /** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 /** @import { FieldNeedDate } from './useNeedDates' */
-import { useNeedDates } from './useNeedDates';
+import { laterOfRopAndWeek, useNeedDates } from './useNeedDates';
 
 /**
  * The key of one proposed call-off of one gap.
@@ -20,9 +20,9 @@ export const gapDraftKey = (g, c) =>
  * CAP-12 BR-03 — the planner's act on a "Below demand anticipation" proposal:
  * draft the proposed call-off on its blanket line with the EXISTING `draft`
  * verb (the same one `useDraftCallOff` fires for a recommendation), with the
- * need date in the row's field: the default from ROP Fisik (CLO-1, BL-460),
- * the same rule as every other way of creating a call-off, or the date the
- * planner typed over it. No new write path.
+ * need date in the row's field: the later of the date from ROP Fisik and the
+ * Monday of the gap week (CLO-1 BR-02, BL-460; [Proposed] for these rows), or
+ * the date the planner typed over it. No new write path.
  *
  * X-03: the draft carries NO `origin: 'engine'`. The gap is read from the
  * hub's own sample data (the LTP, SAP stock fixtures, hub POs and call-offs),
@@ -30,7 +30,7 @@ export const gapDraftKey = (g, c) =>
  * refusal on release does not apply to it; release stays on the Call-offs page
  * with its blanket-balance check, like any draft the planner types there.
  *
- * @param {NeedDateFor} needDateFor The shared default need date for a supplier × material.
+ * @param {NeedDateFor} needDateFor The default need date from ROP Fisik for a supplier × material.
  * @returns {{
  *   drafted: ReadonlyMap<string, string>;
  *   pending: boolean;
@@ -52,7 +52,10 @@ export const useDraftGapCallOff = (needDateFor) => {
    * @param {ProposedCallOff} c
    */
   const needDateOf = (g, c) =>
-    dateFor(gapDraftKey(g, c), needDateFor(g.supplierId, g.materialCode));
+    dateFor(
+      gapDraftKey(g, c),
+      laterOfRopAndWeek(needDateFor(g.supplierId, g.materialCode), g.week)
+    );
 
   /**
    * @param {SupplyGapRow} g
