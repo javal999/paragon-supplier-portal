@@ -27,6 +27,7 @@
 
 import { DECLARED_PRESENT } from '../../fixturePresent';
 import { callOffLineOf, withCallOffLines } from '../../../transitions/callOffLines';
+import { withShippedBatchData } from './shippedBatchData';
 /** @import { ASN, CallOff, PurchaseOrder } from '../../types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { ChannelType, POStatus } from '../../types';
@@ -247,7 +248,7 @@ const callOff = (id, callOffNumber, quantity, needOffset, releasedOffset) =>
  *   · CO-2026-0048 — 32,256 due Monday 7 September (W47), confirmed, in transit.
  * @type {readonly CallOff[]}
  */
-export const SSTP_CALL_OFFS = [
+const SSTP_CALL_OFFS_RAW = [
   callOff('co-0047', 'CO-2026-0047', SSTP_FIGURES.pastCallOff, -5, -16),
   callOff('co-0048', 'CO-2026-0048', SSTP_FIGURES.openCallOff, 7, -4)
 ];
@@ -297,11 +298,25 @@ const asn = (asnNumber, c, status, shipOffset, etaOffset, lot) => ({
 });
 
 /** The ASNs: the past call-off delivered, the open one in transit. */
-/** @type {readonly ASN[]} */
-export const SSTP_ASNS = [
-  asn('ASN-2026-01910', SSTP_CALL_OFFS[0], 'Delivered', -6, -5, 'SSTP-2608A'),
-  asn('ASN-2026-01911', SSTP_CALL_OFFS[1], 'In Transit', 0, 7, 'SSTP-2608B')
+const SSTP_ASNS_RAW = [
+  asn('ASN-2026-01910', SSTP_CALL_OFFS_RAW[0], 'Delivered', -6, -5, 'SSTP-2608A'),
+  asn('ASN-2026-01911', SSTP_CALL_OFFS_RAW[1], 'In Transit', 0, 7, 'SSTP-2608B')
 ];
+
+/**
+ * BL-463b — the call-offs carry the batch data of the ASN that already
+ * shipped (one batch per ASN line, linked to its ASN).
+ * @type {readonly CallOff[]}
+ */
+export const SSTP_CALL_OFFS = SSTP_CALL_OFFS_RAW.map((c, i) =>
+  withShippedBatchData(c, SSTP_ASNS_RAW[i], {
+    manufacturingDate: day(i === 0 ? -20 : -15),
+    expiryDate: day(365)
+  })
+);
+
+/** @type {readonly ASN[]} */
+export const SSTP_ASNS = SSTP_ASNS_RAW;
 
 /** The goods receipt of the past call-off, posted and accepted in full on its date. */
 /** @type {readonly GoodsReceipt[]} */

@@ -143,6 +143,14 @@ const PO_LINE_ID_ALLOWED = new Set([
   // The sample data.
   'services/data/mock/fixtures/callOffs.js',
   'services/data/mock/fixtures/stockSimulationSample.js',
+  // BL-463b — batch data belongs to one delivery LINE: two lines of a delivery
+  // can carry the same material, so the batch rule keys by poId + poLineId
+  // (`callOffBatches`), the supplier's batch form prints a row per line
+  // (`BatchDataSection`), and the sample shipped-batch helper copies the line's
+  // key onto each seeded batch.
+  'services/transitions/callOffBatches.js',
+  'pages-v2/SupplierCallOffs/components/BatchDataSection.jsx',
+  'services/data/mock/fixtures/shippedBatchData.js',
   // PO On Hold's execution key, not a call-off reader.
   'services/transitions/poOnHoldExecution.js',
   // BL-481c — the PO On Hold decision belongs to one PO line: the decision row

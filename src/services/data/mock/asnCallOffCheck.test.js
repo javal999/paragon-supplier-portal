@@ -16,7 +16,12 @@ import { inventoryDeclarationStore } from './stores/inventoryDeclarationStore';
 import { inventoryAlertLedger } from './stores/inventoryHubStores';
 /** @import { CallOff, QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
-import { asnCallOffWarnings, callOffViews } from '../../transitions/callOffRules';
+import {
+  asnCallOffWarnings,
+  approvedDeliveriesWithIds,
+  callOffViews
+} from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { sdcClock } from '../../sdc';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -54,13 +59,57 @@ beforeEach(() => {
 const CO = 'co-0006';
 const needDate = () => /** @type {CallOff} */ (callOffStore.get(CO)).needDate;
 
+/**
+ * BL-463b — save batch data for co-0006 through the new verb when the delivery
+ * has none open, bounded by what the line still has to ship.
+ * @param {number} requestedQty
+ */
+const ensureBatch = async (requestedQty) => {
+  const c = /** @type {CallOff} */ (callOffStore.get(CO));
+  if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const batches = lines.map((line, i) => {
+    const key = `${line.poId}|${line.poLineId}`;
+    const left = (c.batches ?? [])
+      .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
+      .reduce((sum, b) => sum + b.quantity, 0);
+    const cap = Math.max(0, line.quantity - left);
+    return {
+      poId: line.poId,
+      poLineId: line.poLineId,
+      batchNumber: `LOT-SEED-${i + 1}`,
+      manufacturingDate: '2026-08-01',
+      quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
+    };
+  });
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: CO,
+    payload: { deliveryId: 'd1', batches }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {Record<string, unknown>} payload */
-const createAsn = (payload) =>
-  svc.dispatch(sup007, {
+const createAsn = async (payload) => {
+  if (payload.callOffId) {
+    const ask = Array.isArray(payload.lines)
+      ? /** @type {{ shippedQty?: number }[]} */ (payload.lines).reduce(
+          (sum, l) => sum + (Number(l.shippedQty) || 0),
+          0
+        )
+      : 0;
+    await ensureBatch(ask);
+  }
+  return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: { poReference: 'PO-2025-00107', shipDate: needDate(), ...payload }
   });
+};
 /**
  * @param {string} asnNumber
  * @param {Record<string, unknown>} [payload]

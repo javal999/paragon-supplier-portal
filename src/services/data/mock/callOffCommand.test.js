@@ -55,6 +55,26 @@ const LINE = { poId: 'po-007', poLineId: 'li-007a' };
  */
 const verb = (transitionId, entityId, payload = {}, scope = sup007) =>
   svc.dispatch(scope, { transitionId, entity: 'callOff', entityId, payload });
+
+/**
+ * BL-463b — the batch data a confirmed delivery needs before shipping: one
+ * batch covering co-0006 (10,000 PCS on po-007 / li-007a), through the verb.
+ * @param {string} id
+ * @param {number} quantity
+ */
+const giveBatch = (id, quantity) =>
+  verb('t_calloff_batch', id, {
+    deliveryId: 'd1',
+    batches: [
+      {
+        poId: 'po-007',
+        poLineId: 'li-007a',
+        batchNumber: 'LOT-6',
+        manufacturingDate: '2026-08-01',
+        quantity
+      }
+    ]
+  });
 /**
  * @param {Record<string, unknown>} payload
  * @param {QueryScope} [scope]
@@ -435,6 +455,8 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
   const HEADS_UP = { shippedDate: '2026-09-01', expectedArrival: '2026-09-03', quantity: 10000 };
 
   it('known-good: a heads-up on a confirmed call-off is recorded (partial dispatch allowed)', async () => {
+    // BL-463b — batch data first.
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     expect(
       (await verb('t_calloff_dispatch', 'co-0006', { ...HEADS_UP, quantity: 6000 })).status
     ).toBe('done');
@@ -461,6 +483,7 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
   });
 
   it('refused with arrival before shipping', async () => {
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     expect(
       (await verb('t_calloff_dispatch', 'co-0006', { ...HEADS_UP, expectedArrival: '2026-08-30' }))
         .reason
@@ -481,6 +504,7 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
     expect((await createAsn({ callOffId: 'co-0004' })).reason).toMatch(/awaiting approval/);
     expect((await createAsn({ callOffId: 'co-0007' })).reason).toMatch(/is not on PO-2025-00107/);
 
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     const ok = await createAsn({ callOffId: 'co-0006' });
     expect(ok.status).toBe('done');
     expect(
@@ -491,6 +515,7 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
   });
 
   it('a submitted ASN for the call-off counts as its heads-up — the supplier does not report twice', async () => {
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     const created = await createAsn({
       callOffId: 'co-0006',
       lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 10000, batchNumber: 'LOT-1' }],

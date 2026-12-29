@@ -36,6 +36,7 @@ import {
 } from './callOffLines';
 import { addDays } from './inventoryRules';
 import { poRefusesCallOffs, poRoute, umbrellaRemainingFor } from './poDeliveryRoute';
+import { batchLinesOf, deliveryHasBatchData } from './callOffBatches';
 
 const DAY_MS = 86_400_000;
 
@@ -1113,6 +1114,11 @@ export function shortfallDecisionFor(c, deliveryId) {
  * BL-462a (CLO-3 BR-02) — why a delivery takes no (other) ASN now, or null.
  * "Mark as shipped" and Create ASN ask the same question, so a notice is never
  * recorded for a shipment whose ASN the hub then refuses.
+ * BL-463b — a delivery without batch data (or with no batch data for the rest
+ * PTI waits for) takes no ASN either: the same refusal text says to add batch
+ * data first. A dispatch notice that names an existing ASN skips this rule (the
+ * dispatch policy checks only when no ASN is named), and a PO-level ASN names
+ * no call-off, so it is unaffected.
  * @param {CallOff} c
  * @param {unknown} deliveryId  The delivery named; blank is allowed with 1 delivery.
  * @param {readonly ASN[]} asns
@@ -1127,15 +1133,70 @@ export function deliveryAsnRefusal(c, deliveryId, asns) {
   const entry = named ? approved.find((d) => d.id === named) : approved[0];
   if (!entry) return `DELIVERY_NOT_FOUND: ${c.callOffNumber} has no delivery ${named ?? ''}`;
   const shipped = deliveryShippedQty(c, entry.id, asns);
-  if (shipped <= 0) return null;
   const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
-  if (remaining <= 0) {
-    return `DELIVERY_ALREADY_SHIPPED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped`;
+  if (shipped > 0) {
+    if (remaining <= 0) {
+      return `DELIVERY_ALREADY_SHIPPED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped`;
+    }
+    if (shortfallDecisionFor(c, entry.id)?.decision !== 'wait') {
+      return `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.seq + 1} of ${c.callOffNumber}; PTI must choose Wait for the rest or Close the rest`;
+    }
   }
-  if (shortfallDecisionFor(c, entry.id)?.decision !== 'wait') {
-    return `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.seq + 1} of ${c.callOffNumber}; PTI must choose Wait for the rest or Close the rest`;
+  if (!deliveryHasBatchData(c, entry, entry.id)) {
+    return `BATCH_DATA_REQUIRED: add batch data first for delivery ${entry.seq + 1} of ${c.callOffNumber}`;
   }
   return null;
+}
+
+/**
+ * BL-463b — the open batch data of one delivery, per line, for task 13B (the
+ * ASN form is filled from it). Each entry is a line of the delivery with its
+ * open batches (those that have not left on a submitted ASN), in stored order;
+ * a line with no open batch is kept with an empty list. Null when the delivery
+ * is unknown. PURE.
+ * @param {CallOff} callOff
+ * @param {string} deliveryId
+ * @returns {readonly { readonly key: string; readonly line: import('../data/types').CallOffDeliveryLine; readonly batches: readonly import('../data/types').CallOffBatch[] }[] | null}
+ */
+export function deliveryBatchesByLine(callOff, deliveryId) {
+  const entry = approvedDeliveriesWithIds(callOff).find((d) => d.id === deliveryId);
+  if (!entry) return null;
+  return batchLinesOf(callOff, entry, deliveryId).map(({ key, line, open }) => ({
+    key,
+    line,
+    batches: open
+  }));
+}
+
+/**
+ * BL-463b — the deliveries without batch data across the call-offs of these
+ * views (confirmed and accepted only), earliest date first. A delivery waiting
+ * for the rest after "Wait for the rest" needs its own batch data too, so it
+ * counts while it has none. One entry per delivery.
+ * @param {readonly Pick<CallOffView, 'callOff' | 'deliveries'>[]} views
+ * @returns {{ readonly callOffId: string; readonly callOffNumber: string; readonly deliveryId: string; readonly n: number; readonly date: string; readonly materialCode: string }[]}
+ */
+export function deliveriesAwaitingBatch(views) {
+  /** @type {{ callOffId: string; callOffNumber: string; deliveryId: string; n: number; date: string; materialCode: string }[]} */
+  const out = [];
+  for (const v of views) {
+    if (!isConfirmedAndAccepted(v.callOff)) continue;
+    for (const d of v.deliveries) {
+      if (d.state !== 'awaitingBatch' && d.state !== 'waitingRest') continue;
+      out.push({
+        callOffId: v.callOff.id,
+        callOffNumber: v.callOff.callOffNumber,
+        deliveryId: d.id,
+        n: d.seq + 1,
+        date: d.date,
+        materialCode: v.callOff.materialCode
+      });
+    }
+  }
+  return out.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || a.callOffNumber.localeCompare(b.callOffNumber) || a.n - b.n
+  );
 }
 
 // ── BR-05 · confirmation deadline and Escalated (derived) ──────────────────
@@ -2171,15 +2232,21 @@ export function callOffOtif(callOffId, results) {
  */
 
 /**
- * BL-462a — the state of one delivery of a call-off:
- *   · `awaitingAsn`  — accepted, no live ASN: it asks for an ASN;
- *   · `draft`        — a draft ASN is open for it;
- *   · `shipped`      — a shipped ASN covers the delivery;
- *   · `shortfall`    — a shipped ASN left quantity open; the planner decides;
- *   · `waitingRest`  — the planner chose "Wait for the rest"; a new ASN may ship it;
- *   · `closed`       — the planner chose "Close the rest";
- *   · `received`     — a goods receipt is matched to the delivery.
- * @typedef {| 'awaitingAsn'
+ * BL-462a — the state of one delivery of a call-off. BL-463b splits the
+ * pre-ASN step into the batch step:
+ *   · `awaitingBatch` — accepted, no live ASN, no batch data: "Waiting for batch
+ *                       data"; the supplier's next step is "Add batch data";
+ *   · `readyToShip`   — batch data is saved for the open quantity (it may be a
+ *                       lower quantity than the delivery): "Ready to ship";
+ *   · `draft`         — a draft ASN is open for it;
+ *   · `shipped`       — a shipped ASN covers the delivery;
+ *   · `shortfall`     — a shipped ASN left quantity open; the planner decides;
+ *   · `waitingRest`   — the planner chose "Wait for the rest"; the rest still
+ *                       has no batch data of its own, so it asks for it first;
+ *   · `closed`        — the planner chose "Close the rest";
+ *   · `received`      — a goods receipt is matched to the delivery.
+ * @typedef {| 'awaitingBatch'
+ *   | 'readyToShip'
  *   | 'draft'
  *   | 'shipped'
  *   | 'shortfall'
@@ -2193,6 +2260,8 @@ export function callOffOtif(callOffId, results) {
  * `shippedQty`: the quantity its shipped ASNs carry.
  * `remainingQty`: the delivery quantity less what is shipped (never below 0).
  * `asns`: its live (non-cancelled) ASNs, newest first as the store lists them.
+ * `batchQty`:  BL-463b — the quantity of its open (not yet shipped) batch data.
+ * `batchMissing`:  BL-463b — the quantity still to ship not yet covered by open batch data.
  * @typedef {{
  *   readonly id: string;
  *   readonly seq: number;
@@ -2203,6 +2272,8 @@ export function callOffOtif(callOffId, results) {
  *   readonly asns: readonly ASN[];
  *   readonly shippedQty: number;
  *   readonly remainingQty: number;
+ *   readonly batchQty: number;
+ *   readonly batchMissing: number;
  * }} CallOffDeliveryView
  */
 
@@ -2244,6 +2315,10 @@ export function deliveryViewsFor(c, mine, asns) {
     const decision = shortfallDecisionFor(c, id);
     const result = mine.find((r) => r.seq === seq);
     const hasDraft = live.some((a) => a.status === 'Draft');
+    const batchData = deliveryHasBatchData(c, d, id);
+    const batchPositions = batchLinesOf(c, d, id);
+    const batchQty = batchPositions.reduce((sum, p) => sum + p.batched, 0);
+    const batchMissing = batchPositions.reduce((sum, p) => sum + p.missing, 0);
     /** @type {CallOffDeliveryState} */
     let state;
     // A receipt settles the delivery, unless its ASN went out short: then the
@@ -2251,10 +2326,13 @@ export function deliveryViewsFor(c, mine, asns) {
     if (result?.basis === 'receipt' && (shippedQty === 0 || remainingQty <= 0)) state = 'received';
     else if (shippedQty > 0 && remainingQty <= 0)
       state = (d.closedQuantity ?? 0) > 0 ? 'closed' : 'shipped';
-    else if (shippedQty > 0 && decision?.decision === 'wait') state = 'waitingRest';
+    // BL-463b — the rest after "Wait for the rest" needs its own batch data: it
+    // stays waitingRest until that data is saved, then it is ready to ship.
+    else if (shippedQty > 0 && decision?.decision === 'wait')
+      state = hasDraft ? 'draft' : batchData ? 'readyToShip' : 'waitingRest';
     else if (shippedQty > 0) state = 'shortfall';
     else if (hasDraft) state = 'draft';
-    else state = 'awaitingAsn';
+    else state = batchData ? 'readyToShip' : 'awaitingBatch';
     return {
       id,
       seq,
@@ -2264,7 +2342,9 @@ export function deliveryViewsFor(c, mine, asns) {
       state,
       asns: live,
       shippedQty,
-      remainingQty
+      remainingQty,
+      batchQty,
+      batchMissing
     };
   });
 }

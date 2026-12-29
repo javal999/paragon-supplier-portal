@@ -3057,6 +3057,12 @@ export function useApplicationReject() {
  *       asnNumber?: string;
  *       deliveryId?: string;
  *     }
+ *   | {
+ *       verb: 'batch';
+ *       id: string;
+ *       deliveryId?: string;
+ *       batches: readonly import('../data/types').CallOffBatchInput[];
+ *     }
  *   | { verb: 'shortfallWait'; id: string; deliveryId: string }
  *   | { verb: 'shortfallClose'; id: string; deliveryId: string }} CallOffCommandVars
  */
@@ -3078,6 +3084,7 @@ const CALL_OFF_TRANSITION = {
   approve: 't_calloff_approve',
   rejectConfirmation: 't_calloff_reject_confirmation',
   dispatch: 't_calloff_dispatch',
+  batch: 't_calloff_batch',
   shortfallWait: 't_calloff_shortfall_decision',
   shortfallClose: 't_calloff_shortfall_decision'
 };

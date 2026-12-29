@@ -40,8 +40,31 @@ beforeEach(() => {
 const needDate = () =>
   /** @type {import('@services/data/types').CallOff} */ (callOffStore.get('co-0006')).needDate;
 
+/** BL-463b — save batch data for co-0006's delivery through the new verb. */
+const seedCo0006Batch = async () => {
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: 'co-0006',
+    payload: {
+      deliveryId: 'd1',
+      batches: [
+        {
+          poId: 'po-007',
+          poLineId: 'li-007a',
+          batchNumber: 'LOT-9',
+          manufacturingDate: '2026-08-01',
+          quantity: 10000
+        }
+      ]
+    }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 describe('supplier — the call-off warnings before submit (MR-6 BR-10, BR-12)', () => {
   it('AC-05 — the wizard confirm step shows "11,000 vs 10,000 called off (+10%)", and the ASN still submits', async () => {
+    await seedCo0006Batch();
     renderWithProviders(<SupplierShipments />, { identity: SUPPLIER });
     expect(await screen.findByText('ASN-2025-00215')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Create ASN/ }));
@@ -155,6 +178,7 @@ describe('supplier — the call-off warnings before submit (MR-6 BR-10, BR-12)',
 
 describe('planner — "Mismatch" with the current figures, and "not in declared stock" beside it', () => {
   const submitOver = async () => {
+    await seedCo0006Batch();
     const created = await svc.dispatch(sup007, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',

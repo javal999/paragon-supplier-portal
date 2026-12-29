@@ -22,11 +22,13 @@ import { reasonCodeStore } from '../../transitions/reasonCodes';
 /** @import { ASN, CallOff, PurchaseOrder, QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
 import {
+  approvedDeliveriesWithIds,
   callOffCoverSubjects,
   callOffViews,
   callOffWarnings,
   umbrellaRemaining
 } from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { markShippedDraft } from '../../transitions/shipmentNotice';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -84,12 +86,42 @@ const confirmAsRequested = (id) =>
   });
 
 /**
+ * BL-463b — save batch data for one delivery through the new verb, when it has
+ * none open yet: the quantity handed in becomes one batch on its line.
+ * @param {string} callOffId
+ * @param {string} deliveryId
+ * @param {number} qty
+ */
+const ensureBatch = async (callOffId, deliveryId, qty) => {
+  const c = /** @type {CallOff} */ (callOffStore.get(callOffId));
+  if ((c.batches ?? []).some((b) => b.deliveryId === deliveryId && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === deliveryId);
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const batches = lines.map((line, i) => ({
+    poId: line.poId,
+    poLineId: line.poLineId,
+    batchNumber: `LOT-462A-${deliveryId}-${i + 1}`,
+    manufacturingDate: '2026-08-01',
+    quantity: lines.length === 1 ? qty : line.quantity
+  }));
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: callOffId,
+    payload: { deliveryId, batches }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
+/**
  * @param {string} callOffId
  * @param {string | undefined} deliveryId
  * @param {number} qty
  */
-const createAsn = (callOffId, deliveryId, qty) =>
-  svc.dispatch(sup007, {
+const createAsn = async (callOffId, deliveryId, qty) => {
+  await ensureBatch(callOffId, deliveryId ?? 'd1', qty);
+  return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: {
@@ -99,6 +131,7 @@ const createAsn = (callOffId, deliveryId, qty) =>
       lines: [{ materialCode: MAT, shippedQty: qty }]
     }
   });
+};
 
 /**
  * @param {string} asnNumber
@@ -226,7 +259,8 @@ describe('AC-4 · cancelling an ASN opens only its own delivery again', () => {
     expect(viewOf(id)?.deliveries.map((d) => d.state)).toEqual(['shipped', 'shipped']);
     const cancelled = await cancelAsn(a1);
     expect(cancelled.status, cancelled.reason).toBe('done');
-    expect(viewOf(id)?.deliveries.map((d) => d.state)).toEqual(['awaitingAsn', 'shipped']);
+    // BL-463b — the cancelled ASN's batch data is in use again: ready to ship.
+    expect(viewOf(id)?.deliveries.map((d) => d.state)).toEqual(['readyToShip', 'shipped']);
     expect(/** @type {ASN} */ (asnStore.get(a2)).status).toBe('Submitted');
 
     // The first delivery accepts a new ASN while the second keeps its own.
@@ -304,6 +338,7 @@ describe('AC-7 · a call-off with 1 delivery works with the same steps as before
       needDate: '2026-09-10'
     });
     expect((await confirmAsRequested(id)).status).toBe('done');
+    await ensureBatch(id, 'd1', 2000);
     const shipped = await svc.dispatch(sup007, {
       transitionId: 't_calloff_dispatch',
       entity: 'callOff',
@@ -442,7 +477,7 @@ describe('BL-462a review · what the deliveries must keep', () => {
     expect(c.confirmation?.deliveries.map((d) => d.quantity)).toEqual([5000, 4000]);
     expect(c.deliveries?.map((d) => d.quantity)).toEqual([9000]);
     const view = viewOf(id);
-    expect(view?.deliveries.map((d) => d.state)).toEqual(['closed', 'awaitingAsn']);
+    expect(view?.deliveries.map((d) => d.state)).toEqual(['closed', 'awaitingBatch']);
     expect(view?.results.find((r) => r.seq === 0)).toMatchObject({
       approvedQty: 6000,
       inFull: false

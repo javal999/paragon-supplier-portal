@@ -8,12 +8,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MockCommandService } from './MockCommandService';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { callOffStore } from './stores/callOffStore';
 import { asnStore } from './stores/asnStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { inventoryDeclarationStore } from './stores/inventoryDeclarationStore';
 /** @import { QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
 import { availableBatches } from '../../transitions/fulfilmentRules';
+import { approvedDeliveriesWithIds } from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { NO_PERSON } from '@context/noPerson';
 /** @import { LineEntry } from '@pages-v2/shipments/asnLines' */
 import { openLinesFor, readLines } from '@pages-v2/shipments/asnLines';
@@ -57,13 +60,49 @@ const declare = () =>
     provenance: { source: 'SUPPLIER', liveness: 'SIMULATED', planState: 'committed' }
   });
 
+/**
+ * BL-463b — save batch data for a call-off delivery (one batch per line)
+ * through the new verb, when the delivery has none open yet.
+ * @param {string} callOffId
+ */
+const ensureBatchFor = async (callOffId) => {
+  const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
+  if (!c) return;
+  if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: callOffId,
+    payload: {
+      deliveryId: 'd1',
+      batches: lines.map((line, i) => ({
+        poId: line.poId,
+        poLineId: line.poLineId,
+        batchNumber: `LOT-SEED-${i + 1}`,
+        manufacturingDate: '2026-08-01',
+        quantity: line.quantity
+      }))
+    }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {Record<string, unknown>} payload */
-const createAsn = (payload) =>
-  svc.dispatch(sup007, {
+const createAsn = async (payload) => {
+  const callOffId =
+    typeof payload.callOffId === 'string' && payload.callOffId !== ''
+      ? payload.callOffId
+      : 'co-0006';
+  await ensureBatchFor(callOffId);
+  return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: { poReference: PO, callOffId: 'co-0006', ...payload }
   });
+};
 /**
  * @param {string} entityId
  * @param {Record<string, unknown>} [payload]
@@ -99,6 +138,7 @@ const formRead = (entry, overShipReason = '') =>
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   goodsReceiptStore.reset();
   inventoryDeclarationStore.reset();

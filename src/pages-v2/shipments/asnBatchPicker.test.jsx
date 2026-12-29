@@ -7,8 +7,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderWithProviders, SUPPLIER, BUYER } from '@test/test-utils';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
+import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { inventoryDeclarationStore } from '@services/data/mock/stores/inventoryDeclarationStore';
-import { commandAuditSink } from '@services/data/mock/MockCommandService';
+import { MockCommandService, commandAuditSink } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import SupplierShipments from '../SupplierShipments';
 import BuyerShipments from '../BuyerShipments';
 
@@ -42,8 +45,40 @@ const declareWithOneShipped = () => {
   });
 };
 
+const svc = new MockCommandService();
+/** BL-463b — batch data for co-0006: the ASN requires it. */
+const seedCo0006Batch = async () => {
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-38',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
+
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   inventoryDeclarationStore.reset();
   commandAuditSink.clear();
@@ -89,6 +124,7 @@ describe('supplier ASN form — batch from declared stock', () => {
 
   it("BR-03 — a line above the batch's available quantity warns on the confirm step, and the ASN still submits", async () => {
     declareWithOneShipped();
+    await seedCo0006Batch();
     renderWithProviders(<SupplierShipments />, { identity: SUPPLIER });
     expect(await screen.findByText('ASN-2025-00215')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Create ASN/ }));

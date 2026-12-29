@@ -145,6 +145,28 @@ describe('BL-476 · AC-6 — "Cancelled ASNs" on My tasks', () => {
     const shippedDate = '2026-08-31';
     const expectedArrival = c.needDate;
     const quantity = 10_000;
+    // BL-463b — a call-off delivery ships only with batch data.
+    expect(
+      (
+        await svc.dispatch(sup007, {
+          transitionId: 't_calloff_batch',
+          entity: 'callOff',
+          entityId: c.id,
+          payload: {
+            deliveryId: 'd1',
+            batches: [
+              {
+                poId: 'po-007',
+                poLineId: 'li-007a',
+                batchNumber: 'LOT-476-B',
+                manufacturingDate: '2026-08-01',
+                quantity
+              }
+            ]
+          }
+        })
+      ).status
+    ).toBe('done');
     await svc.dispatch(sup007, {
       transitionId: 't_calloff_dispatch',
       entity: 'callOff',

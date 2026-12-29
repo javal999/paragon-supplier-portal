@@ -502,6 +502,46 @@ export class DataError extends Error {
  */
 
 /**
+ * BL-463b (CLO-4, task 12B) — one batch the supplier gave for one line of a
+ * delivery of a call-off (batch data between the confirmation and the ASN).
+ * `deliveryId`:  The delivery the batch belongs to (`d1`, `d2`, …).
+ * `poId` / `poLineId`:  The delivery line the batch is for; two lines of a
+ *   delivery can carry the same material, so the pair is the line key.
+ * `manufacturingDate`:  `YYYY-MM-DD`, not after the hub's today.
+ * `expiryDate`:  `YYYY-MM-DD`; required for a shelf-life material.
+ * `source`:  `declared` — the batch number is in the supplier's latest
+ *   declared stock for the material; `typed` — not in declared stock.
+ * `asnNumber`:  Set when the batch left on a submitted ASN; absent while the
+ *   batch is open (the supplier can still change it). Cleared when the ASN is
+ *   cancelled, so the batch data can be used again.
+ *
+ * @typedef {{
+ *   readonly deliveryId: string;
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate: string;
+ *   readonly expiryDate?: string;
+ *   readonly quantity: number;
+ *   readonly source: 'declared' | 'typed';
+ *   readonly asnNumber?: string;
+ * }} CallOffBatch
+ */
+
+/**
+ * BL-463b — one batch as the supplier enters it for a delivery line.
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate: string;
+ *   readonly expiryDate?: string;
+ *   readonly quantity: number;
+ * }} CallOffBatchInput
+ */
+
+/**
  * BL-462a — the planner's decision on a delivery delivered short: "Wait for the
  * rest" keeps the open remainder for a new ASN; "Close the rest" returns it to
  * the PO line. `quantity` is the open quantity the decision covered.
@@ -628,6 +668,7 @@ export class DataError extends Error {
  * `agreedDeliveries`: The deliveries last agreed by BOTH sides (BL-66 (2); REQ-E10-01 edge case "measure against the latest date agreed by both sides"). Kept when the planner changes a call-off the supplier had confirmed and that confirmation was accepted; OTIF measures against these until the supplier confirms the change and it is accepted. Absent when nothing was ever agreed.
  * `deliveries`:  BL-462a (CLO-3 BR-01) — the deliveries the call-off was released with, each a date and a quantity per line. Absent on an older record (read as 1 delivery on `needDate` for `quantity`).
  * `shortfallDecisions`:  BL-462a — the planner's answers to a delivery shipped short: `wait` (keep the open remainder for a new ASN) or `close` (the remainder went back to the PO line). Oldest first.
+ * `batches`:  BL-463b — the batch data the supplier gave per delivery line, oldest first. A batch that left on a submitted ASN carries `asnNumber`; the open ones (no `asnNumber`) cover the next shipment.
  * `rejectionReason`:  The supplier's reason when it rejected the call-off.
  * `origin`: Where the call-off came from, when not typed by the planner. `'poOnHold'`: PEX-8 — created by the end-of-grace execution of a PO On Hold line (confirmed by the supplier's choice; the execution ledger names it). `'engine'`: a draft the Order plan created from a forecast-engine recommendation (REQ-E14-05 BR-05). While the engine dataset is not live, such a draft is refused on release (X-03, owner decision 2026-09-23). `'ropFisik'`: BL-199 (DRC-13) — a draft the hub created when PTI SOH reached ROP Fisik, for the planner to approve. Absent for every call-off created on the Call-offs page.
  * `trigger`: BL-199 (DRC-13) — on a `'ropFisik'` draft only: the figures behind it (SOH, ROP Fisik, Max, quantity), stamped with their inputs and rules version (DRC-D16). PTI only: a supplier's read never carries it.
@@ -658,6 +699,7 @@ export class DataError extends Error {
  *   readonly confirmation?: CallOffConfirmation;
  *   readonly agreedDeliveries?: readonly CallOffDelivery[];
  *   readonly deliveries?: readonly CallOffDelivery[];
+ *   readonly batches?: readonly CallOffBatch[];
  *   readonly shortfallDecisions?: readonly CallOffShortfallDecision[];
  *   readonly rejectionReason?: string;
  *   readonly origin?: CallOffOrigin;

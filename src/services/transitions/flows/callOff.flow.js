@@ -261,6 +261,23 @@ export const callOffFlow = {
       version: 1
     },
     {
+      // BL-463b (CLO-4, task 12B) — the supplier gives the batch data of one
+      // delivery: after the confirmation is accepted and before the ASN. Same
+      // shape as the dispatch heads-up: state-preserving from the confirmed
+      // states; the policy refuses while the confirmation waits for the
+      // planner and once the delivery shipped on a submitted ASN.
+      id: 't_calloff_batch',
+      from: CONFIRMED,
+      to: 'Confirmed',
+      statePreserving: true,
+      trigger: 'user',
+      requiredRole: 'calloff:dispatch',
+      requiredFields: ['batches'],
+      policyHooks: [POLICY_HOOKS.CALLOFF_BATCH_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
       // BL-462a (CLO-3, task 13A) — a delivery the supplier shipped short: the
       // planner chooses "Wait for the rest" (the open remainder stays open for
       // a new ASN) or "Close the rest" (the remainder goes back to the PO line).

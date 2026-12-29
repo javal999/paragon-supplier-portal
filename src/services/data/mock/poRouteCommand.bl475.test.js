@@ -120,6 +120,25 @@ describe('AC-3 — an ASN without a call-off on a callOffs PO is refused by the 
     expect(refused.reason).toMatch(/PO-2025-00107/);
     expect(refused.reason).toMatch(/call-off/i);
 
+    // BL-463b — the confirmed delivery needs its batch data before an ASN.
+    const batched = await svc.dispatch(sup007, {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-1',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    });
+    expect(batched.status, batched.reason).toBe('done');
     const accepted = await createAsn('PO-2025-00107', {
       callOffId: 'co-0006',
       lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 1000, batchNumber: 'LOT-1' }]

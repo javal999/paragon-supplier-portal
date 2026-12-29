@@ -14,6 +14,7 @@ import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStor
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
 /** @import { CallOff } from '@services/data/types' */
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
 import { NO_PERSON } from '@context/noPerson';
 import { PTI_NAV, SUPPLIER_NAV } from '@components/layout-v2/navConfig';
 import { callOffsEn, callOffsId } from '@lib/i18n/callOffs';
@@ -41,6 +42,36 @@ const PLANNER = { ...BUYER, businessRoles: SEEDED_SEAT_ROLES.buyer };
 
 const panel = () =>
   within(/** @type {HTMLElement} */ (document.querySelector('aside[role="dialog"]')));
+const svc = new MockCommandService();
+/** BL-463b — batch data for co-0006: the mark step requires it. */
+const seedCo0006Batch = async () => {
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: SEEDED_SEAT_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-363',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
 
 /**
  * P-12 — opens one of the Call-offs tabs, by its visible name.
@@ -326,6 +357,7 @@ describe('Supplier Call-offs page (REQ-E09-03, REQ-E09-04)', () => {
   // opens ONE draft ASN with the same values — never the PO's open quantity
   // (UCX-F9), and never a second record for the same shipment (UCX-F10).
   it('Mark as shipped sends the notice and opens the draft ASN from the call-off’s values', async () => {
+    await seedCo0006Batch();
     renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER });
     fireEvent.click(
       within(await screen.findByTestId('supplier-calloff-row-co-0004')).getByRole('button', {

@@ -16,6 +16,7 @@
 import { NO_PERSON } from '@context/noPerson';
 import { ChannelType, POStatus } from '../../../types';
 import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
+import { withShippedBatchData } from '../shippedBatchData';
 
 const SUPPLIER = Object.freeze({
   id: 'sup-002',
@@ -97,9 +98,7 @@ const callOff = (po, quantity, needDate) => {
 };
 
 /** @type {readonly CallOff[]} */
-export const SCENARIO_S3_CALL_OFFS = Object.freeze([
-  callOff(SCENARIO_S3_PURCHASE_ORDERS[0], 5_000, '2026-12-10')
-]);
+const S3_CALL_OFF_RAW = [callOff(SCENARIO_S3_PURCHASE_ORDERS[0], 5_000, '2026-12-10')];
 
 /** @type {readonly ASN[]} */
 export const SCENARIO_S3_ASNS = Object.freeze([
@@ -134,6 +133,15 @@ export const SCENARIO_S3_ASNS = Object.freeze([
       }
     ]
   }
+]);
+
+/** BL-463b — the batch data of the ASN that already shipped. */
+/** @type {readonly CallOff[]} */
+export const SCENARIO_S3_CALL_OFFS = Object.freeze([
+  withShippedBatchData(S3_CALL_OFF_RAW[0], SCENARIO_S3_ASNS[0], {
+    manufacturingDate: '2026-11-20',
+    expiryDate: '2027-09-30'
+  })
 ]);
 
 /** @type {readonly GoodsReceipt[]} */

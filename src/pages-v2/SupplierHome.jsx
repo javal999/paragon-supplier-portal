@@ -46,7 +46,8 @@ import { supplierAlertTasks } from './home/supplierAlertTasks';
 import { responseDeadline } from '@services/data/poResponseProjection';
 import { effectiveDeadline } from '@services/transitions/rfxRules';
 import { awaitsSupplierAnswer } from '@services/transitions/fulfilmentRules';
-import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
+import { isDueWithoutHeadsUp, deliveriesAwaitingBatch } from '@services/transitions/callOffRules';
+import { formatDate } from '@lib/format';
 import {
   poRoute,
   singleDeliveryActiveAsn,
@@ -179,6 +180,8 @@ const SupplierHome = () => {
         (v) => v.callOff.status === 'Awaiting Confirmation'
       );
       const dueCallOffs = callOffs.views.filter((v) => isDueWithoutHeadsUp(v, callOffs.nowIso));
+      // BL-463b (task 12B) — confirmed deliveries without batch data, earliest first.
+      const batchDue = deliveriesAwaitingBatch(callOffs.views);
       // AIB-3 (BL-351) — the chases PTI raises on this supplier's own call-offs
       // (the read is scoped to the seat's supplier, so no filter here).
       const missingAsnChases = (missingAsn.data?.items ?? []).filter((r) => r.state === 'open');
@@ -354,6 +357,32 @@ const SupplierHome = () => {
           deadlines: dueCallOffs.map((v) => v.dueDate),
           stock: coverOf(dueCallOffs.map((v) => v.callOff.materialCode)),
           to: deepLink('/supplier/call-offs', { status: 'dueSoon' })
+        },
+        {
+          // BL-463b (task 12B) — confirmed deliveries without batch data, the
+          // earliest date first. One delivery opens its call-off; several open
+          // the call-off list.
+          id: 'calloffs-batch',
+          act: 'calloff:dispatch',
+          lane: 'orders',
+          label: t('hub.home.task.sup.callOffsBatch'),
+          count: batchDue.length,
+          deadlines: batchDue.map((d) => d.date),
+          stock: coverOf(batchDue.map((d) => d.materialCode)),
+          subjectsLine: batchDue
+            .map((d) =>
+              t('hub.home.task.sup.callOffsBatchLine', {
+                number: d.callOffNumber,
+                n: d.n,
+                date: formatDate(d.date)
+              })
+            )
+            .join(', '),
+          to: oneRecordOrFiltered(
+            batchDue,
+            (d) => deepLink('/supplier/call-offs', { callOff: d.callOffId }),
+            () => '/supplier/call-offs'
+          )
         },
         {
           // AIB-3 (BL-351) — PTI has sent a call-off and no ASN is on it; the

@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService } from '../data/mock/MockCommandService';
 import { asnStore } from '../data/mock/stores/asnStore';
+import { callOffStore } from '../data/mock/stores/callOffStore';
 import { purchaseOrderStore } from '../data/mock/stores/purchaseOrderStore';
 import { goodsReceiptStore } from '../data/mock/stores/goodsReceiptStore';
 import { PERSONA_SYSTEM_ROLES } from './businessRoles';
@@ -23,6 +24,7 @@ const sup = {
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   goodsReceiptStore.reset();
 });
@@ -176,9 +178,34 @@ describe('submit — the hub assigns the sequence while the SJ and line rules st
   const nextNumber = () =>
     nextFreeSequence(asnStore.all().filter((a) => a.supplierId === 'sup-007'));
 
+  /** BL-463b — batch data for co-0013's delivery, through the new verb. */
+  const seedBatch = async () => {
+    const c = callOffStore.get('co-0013');
+    if ((c?.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+    const res = await svc.dispatch(sup, {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0013',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-008',
+            poLineId: 'li-008a',
+            batchNumber: 'LOT-13',
+            manufacturingDate: '2026-08-01',
+            quantity: 1000
+          }
+        ]
+      }
+    });
+    expect(res.status, res.reason).toBe('done');
+  };
+
   /** @param {Record<string, unknown>} patch */
   const create = async (patch = {}) => {
     await confirmPo();
+    await seedBatch();
     return svc.dispatch(sup, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',

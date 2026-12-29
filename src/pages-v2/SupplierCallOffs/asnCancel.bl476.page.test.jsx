@@ -37,6 +37,25 @@ describe('BL-476 · AC-3 — the call-off can be shipped again after a cancellat
       supplierId: 'sup-007',
       businessRoles: PERSONA_SYSTEM_ROLES.supplier
     };
+    // BL-463b — batch data first: the mark step requires it.
+    const batched = await mockDataService.commands.dispatch(supScope, {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-476',
+            manufacturingDate: '2026-08-01',
+            quantity: 10_000
+          }
+        ]
+      }
+    });
+    expect(batched.status, batched.reason).toBe('done');
     const first = renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER });
     const row = await screen.findByTestId('supplier-calloff-row-co-0006');
     fireEvent.click(within(row).getByRole('button', { name: /View/ }));
