@@ -36,7 +36,7 @@
 **Business rules.**
 - BR-01. Both Zone Liability and DA are published on Friday; Zone Liability is derived from the DA, so the 2 read the same publication. [MoM 11 Nov; Owner, 2026-11-18, Q-2]
 - BR-02. The confirmation is due by 23:59 WIB on the Wednesday after the Friday publication, on the hub working calendar. [Owner, 2026-11-18, Q-3, Q-4]
-- BR-03. New stock data uses the Thursday 23:59 cutoff (REQ-E08-02 BR-14, BR-18); the DA page shows both deadlines. [Owner, 2026-11-18, Q-3]
+- BR-03. New stock data uses the Thursday 23:59 cutoff (REQ-E08-02 BR-14, BR-18); the DA page shows both deadlines. [Owner, 2026-11-18, Q-3] **Amended 2026-12-28:** the stock cutoff is Tuesday 23:59 WIB [Owner, 2026-12-28; CLO-6 BR-02].
 - BR-04. The DA page is the one-time confirmation surface. The first cycle is confirmed explicitly; later weeks carry the last confirmation forward; the supplier submits only a change. A week with no submit counts as unchanged and is recorded as "carried forward". [Owner, 2026-11-18, Q-5; amends REQ-E06-02 BR-09, BR-13 and REQ-E08-04 BR-11]
 - BR-05. The capacity (REQ-E08-04), PO response (REQ-E07-02) and Foresight (REQ-E06-02) records and their verbs stay underneath. A changed week writes the record; a carried-forward week writes no new record and keeps the last confirmed values in force. An approved, unchanged PO needs no new response; a changed PO reopens it (REQ-E07-02 BR-01). [Owner, 2026-11-18, Q-5] The shipping notice is included read-only from the first ASN. [Owner, 2026-11-18, BL-356]
 - BR-06. SOH is 1 figure. The DA confirmation pre-fills the stock page; the supplier confirms or edits it on the stock page; the stock record is the single source, written through the stock verb with its batch rules (REQ-E08-02 BR-06 as amended 2026-11-10; MAT-D21). There is no second stock entry point (REQ-E08-02 BR-09). The DA page's current week reads the stock record. [Owner, 2026-11-18, Q-6; REQ-E08-02 BR-06, BR-09]
@@ -44,8 +44,13 @@
 - BR-08. An API supplier's figures pre-fill the confirmation; the supplier confirms only the differences, and the changed fields are recorded as supplier changes. [Owner, 2026-11-18, Q-7]
 - BR-09. The DA is published weekly for every material. The Foresight commitment follows REQ-E06-01 BR-02: weekly for packaging, monthly for raw material. The Wednesday deadline applies to the DA confirmation and to a Foresight period only when that period is published. [REQ-E06-01 BR-02; Owner, 2026-11-18, Q-3]
 - BR-10. The page lists every material with a published DA for the week, the open POs with a due response, the capacity groups in the horizon and the feedstock rows for the supplier. The confirmation record is per supplier × week. [Proposed]
-- BR-11. The DA figure is LTP A plus the week-1 safety order (DRC-2 BR-02). The buffers enter ROP Order, not DA (PSC-4 BR-06). [Owner, 2026-11-18, Q-13; DRC-2 BR-02]
+- BR-11. The DA figure is LTP A plus the week-1 safety order (DRC-2 BR-02). The buffers enter ROP Order, not DA (PSC-4 BR-06). [Owner, 2026-11-18, Q-13; DRC-2 BR-02] **Amended 2026-12-28:** the safety order in week 1 is not mandatory every week [Owner, 2026-12-28; CLO-7 BR-01].
 - BR-12. Zone Liability is the published DA inside the lead time; Zone Capacity is the demand after it (PEX-1). [PEX-1; Owner, 2026-11-18, Q-2]
+- BR-13. **Supplier weekly page [Owner, 2026-12-18, approved as built], MR !246.** The supplier confirms the week on one page with one "Confirm weekly data" tap. The tap writes every material not yet confirmed from the figures on screen, then the week. A row that is invalid saves nothing; a partial refusal stays on its row. No new verb is added.
+- BR-14. The supplier can confirm by uploading a `.xlsx` file made from a downloadable template. The upload goes through the same material confirm and dates it today.
+- BR-15. A material can carry several production runs (none, one, or more shown collapsed).
+- BR-16. Save as draft keeps unsaved edits in the browser for each supplier and week and sends nothing. Quantity fields show a thousands separator (3,000 in English, 3.000 in Indonesian).
+- BR-17. Feedstock is optional. A blank feedstock leaves the figure on record, and a material counts as confirmed on its stock alone. This amends UCX-D17, which counted a packaging material as confirmed only after its feedstock was confirmed. [Code: `weeklyConfirmationRules.js`, `weeklyConfirmationForm.js`, `weeklyDraft.js`, `weeklyTemplate.js`]
 
 **Edge cases.**
 - The Friday or the Wednesday is not a working day: the deadline moves by the same working-day count on the hub calendar. [Proposed]
@@ -55,13 +60,14 @@
 - A raw material has no Foresight publication that week: the Foresight item reads "Not published this week" and the DA confirmation still applies. [REQ-E06-01 BR-02]
 
 **Acceptance criteria.**
-- AC-01. The Friday publication shows both Zone Liability and DA, and the Wednesday 23:59 WIB confirmation deadline; the stock page shows the Thursday 23:59 cutoff. [Q-2, Q-3, Q-4]
+- AC-01. The Friday publication shows both Zone Liability and DA, and the Wednesday 23:59 WIB confirmation deadline; the stock page shows the Thursday 23:59 cutoff. [Q-2, Q-3, Q-4] **Amended 2026-12-28:** Tuesday 23:59 [CLO-6 BR-02].
 - AC-02. The DA confirmation pre-fills SOH 1,200; the stock page shows 1,200; the supplier edits it there; the DA page's current week reads 1,200. No second entry point exists. [Q-6; REQ-E08-02 BR-09]
 - AC-03. The first confirmation is explicit; the next week with no change is recorded "carried forward"; a week with a change records the change in the capacity, PO response or Foresight record and who made it. [Q-5]
 - AC-04. An API supplier sees pre-filled figures; changing 1 field and submitting records that field as a supplier change and leaves the unchanged fields as pre-filled. [Q-7]
 - AC-05. A first week with no submit is not a confirmation; after a first confirmation, a week with no submit is carried forward. [Q-5]
 - AC-06. A raw material with a monthly Foresight cadence shows the Foresight item only in its publication week. [REQ-E06-01 BR-02; Q-3]
 - AC-07. The page lists the materials with a published DA, the due POs, the capacity groups and the feedstock rows. [BR-10]
+- AC-08. One tap on a page of 3 unconfirmed materials writes all 3 and then the week; one invalid row among them saves nothing for that row and names its cause. A material with feedstock left blank counts as confirmed. A draft sends no command. [Owner, 2026-12-18, approved as built].
 
 **Data and integration.** Weekly confirmation per supplier × week: publication date, deadlines, the carried-forward values, the changed fields and who changed them, links to the stock, capacity, PO response and Foresight records.
 
@@ -147,6 +153,7 @@
 - BR-04. A material with no upload reads the computed total; a material with no FG plan and no upload reads "Not available". [Proposed]
 - BR-05. The 3 series are separate; the buffers read LTP A, LTP B and LTP Festive (PSC-4). [PSC-4; PEX-5 BR-01]
 - BR-06. A new upload marks the published DA out of date with its cause (PEX-6). [PEX-6]
+- BR-07. **SAP wide file [Owner, 2026-12-18, approved as built], MR !241 (build only).** Each LTP screen also reads an SAP wide CSV export: the material is `Component Code`, each `ww.yyyy` column is the Monday of that ISO week, and a component's rows add up per week. A bad quantity, week column, cell count or missing component code refuses the file and names the cause; unknown components and components with 2 units are listed as skipped. The reading rules after the component and quantity columns stay [Proposed] until the planner confirms them (BL-429; DECISION-GUIDE SAP-2 to SAP-5). [Code: `services/transitions/ltpSapFile.js`]
 
 **Edge cases.**
 - A material is used by an FG with no plan: the computed total leaves that FG out and says so. [Proposed]
@@ -186,13 +193,13 @@
 
 **Business rules.**
 - BR-01. LTP A is the baseline for DA and ROP Order. The LTP choice (A, Festive or B) is retired as a DA input. [Owner, 2026-11-18, Q-13; model A]
-- BR-02. DA(w) = LTP A(w); week 1 also carries the safety order (DRC-2 BR-02 unchanged). [Owner, 2026-11-18; DRC-2 BR-02]
-- BR-03. Protection Buffer = max(0, [AVG(LTP B over the lead-time weeks) − AVG(LTP A over them)]) × P, where P is a per-material cover setting, default 4 weeks. [M2-A13; Q-13]
+- BR-02. DA(w) = LTP A(w); week 1 also carries the safety order (DRC-2 BR-02 unchanged). [Owner, 2026-11-18; DRC-2 BR-02] **Amended 2026-12-28:** the safety order in week 1 is not mandatory every week [Owner, 2026-12-28; CLO-7 BR-01].
+- BR-03. Protection Buffer = max(0, [AVG(LTP B over the lead-time weeks) − AVG(LTP A over them)]) × P, where P is a per-material cover setting, default 4 weeks. [M2-A13; Q-13] **Amended 2026-12-28:** every page uses this formula, also Capacity [Owner, 2026-12-28; CLO-8 BR-06].
 - BR-04. Strategic Buffer, festive component = the sum over the lead-time weeks of max(0, LTP Festive(w) − LTP A(w)). [M2-A14; Q-14]
 - BR-05. Material Buffer = the coverage weeks × the average weekly LTP A over the coverage window. It is the event-driven component of the Strategic Buffer. [M2-A15, M2-A16; Q-15]
 - BR-06. Strategic Buffer total = BR-04 + BR-05. ROP Order = LTP A × the lead time + safety order + Protection Buffer + Strategic Buffer total. Each component is added once; there is no per-week LTP B − LTP A adder. [Q-13; QF-1]
 - BR-07. The event calendar carries CNY and Typhoon; ADM maintains it. The Material Buffer switches on in the window and off after it; the planner can override the switch with a reason (PEX-13 BR-02). [M2-A17; Q-16; PEX-13 BR-04 lifted] The default Typhoon window is 2 weeks before landfall. [Owner, 2026-11-18, BL-332]
-- BR-08. When LTP B or Festive is missing, the buffer reads "Not available" and is not added; DRC-9a and DRC-9c stay as fallback displays on the Capacity page, labelled fallback, and are not the buffer definition. [Q-13; QF-39]
+- BR-08. When LTP B or Festive is missing, the buffer reads "Not available" and is not added; DRC-9a and DRC-9c stay as fallback displays on the Capacity page, labelled fallback, and are not the buffer definition. [Q-13; QF-39] **Amended 2026-12-28:** for the Protection Buffer, Capacity uses the BR-03 formula, not DRC-9c [Owner, 2026-12-28; CLO-8 BR-06].
 - BR-09. The DA grid shows LTP A, LTP B and Festive as inputs and DA; the chosen-LTP marker is removed. [model A; PEX-5 BR-03 amended]
 - BR-10. A change that moves DA writes a DA version with its cause: LTP A, LTP B, LTP Festive, the safety stock or protection buffer switch (PEX-13). A change that moves only ROP Order (the cover setting, the event window, the Material Buffer switch) is recorded with the ROP Order figure's stored inputs and rules version (DRC-D16) and does not write a DA version. [PEX-6; Q-13; QF-5]
 - BR-11. The sandbox's 4 demand presets are PSC-5's (SKU revamp, SKU off/retired, one-shot material uplift, material level transition). [Q-10; PEX-15 BR-05]
@@ -206,7 +213,7 @@
 **Acceptance criteria.**
 - AC-01. Lead time 3 weeks, LTP A 100/week, LTP B 120/week, LTP Festive 130/week, P = 4, coverage 2 weeks: Protection 80, Strategic festive 90, Material 200, Strategic total 290. [Q-13 to Q-16]
 - AC-02. ROP Order adds Protection 80 and Strategic 290 once each; no per-week LTP B − LTP A line exists. [Q-13; BR-06]
-- AC-03. With no LTP B, the Protection Buffer reads "Not available" and ROP Order excludes it; the Capacity page's fallback display is labelled fallback. [Q-13; BR-08]
+- AC-03. With no LTP B, the Protection Buffer reads "Not available" and ROP Order excludes it; the Capacity page's fallback display is labelled fallback. [Q-13; BR-08] **Amended 2026-12-28:** see BR-08 [CLO-8 BR-06].
 - AC-04. CNY in W5-W6 switches the Material Buffer on in those weeks and off outside; a manual override records a reason. [Q-16]
 - AC-05. The DA grid has no chosen-LTP marker and shows LTP A, B and Festive. [Q-13; BR-09]
 - AC-06. A cover-setting change moves ROP Order and is recorded with the ROP Order figure's stored inputs and rules version (DRC-D16), not as a DA version; an LTP A change writes a DA version. [BR-10]
@@ -262,6 +269,8 @@
 
 ### PSC-6 Feedstock reconcile and grace
 
+> **Amended 2026-12-03 (MFU-3, `SC-HUB-MOM-FOLLOW-UP-REQUIREMENTS-2026-12.md`).** The owner ruled that the grace starts at the end of liability, not on the day the quantity first appears, and that the reconcile is weekly. BR-01, BR-06 and AC-01 below read from the end of liability. The 14-calendar-day length (PSC-D2) is unchanged. The reading of "end of liability" is question MFU-Q1 (BL-446), and the build still follows the first-appearance start until BL-438 lands. **Answered 2026-12-29:** the end of liability is the PO end date (MFU-3 BR-07) [Owner, 2026-12-29].
+
 | Maps to | Phase | Priority | Business owner | Users | Status |
 |---|---|---|---|---|---|
 | M1-A14 to M1-A17; PEX-7 BR-01, BR-02, BR-05; PEX-8 PEX-D27; PEX-9; DRC-15a | MVP | P1 | Material Planner | MP, SUP | Validated (owner, 2026-11-18) |
@@ -281,7 +290,7 @@
 - BR-01. The feedstock grace is the PO On Hold grace: 1 14-calendar-day clock that starts when the PO On Hold quantity first appears [Proposed]. The no-movement period stays 14 working days. [M1-A14; Q-21; Owner, 2026-11-18, BL-331; PEX-7 BR-02; PEX-7 BR-03]
 - BR-02. During the grace the feedstock quantity shows In grace; at the end it moves to PO On Hold or leaves the row by the decision. [M1-A14; Q-21; Owner, 2026-11-18, BL-331]
 - BR-03. The page shows PO ordered, DA, called off, DA not yet called off, ASNs requested, the 2 remainders, In grace, PO On Hold and Total OSPO, per supplier × material. [M1-A15; DRC-15a BR-01]
-- BR-04. Total OSPO = min(OSPO, DA not yet called off) + PO On Hold. [M1-A16; PEX-7 BR-01]
+- BR-04. Total OSPO = min(OSPO, DA not yet called off) + PO On Hold. [M1-A16; PEX-7 BR-01] **Amended 2026-12-28:** here and in BR-03, PO On Hold reads the plan up to the PO end date, with DA inside the lead time and LTP A after it [Owner, 2026-12-28; CLO-7 BR-04].
 - BR-05. In grace and PO On Hold are 2 columns, each with its date. "Not yet called off" links to the PO On Hold line and shows its option and status (PEX-9 BR-02). [M1-A17; Q-17; PEX-9 BR-02]
 - BR-06. Grace days are counted as days 1 to 14 inclusive; the quantity moves to PO On Hold on day 15. [Q-21; Proposed]
 - BR-07. A decision recorded before the grace ends takes effect at the end; the quantity stays in PO On Hold until then (PEX-8 BR-05). [PEX-8 BR-05]
@@ -312,7 +321,7 @@
 |---|---|---|---|
 | PSC-D1 | Buffer model | Model A: LTP A baseline; Protection + Strategic (festive + material) once in ROP Order; the per-week LTP B − LTP A adder is retired | Owner, 2026-11-18 |
 | PSC-D2 | Grace unit | 14 calendar days for the feedstock and PO On Hold graces; the no-movement period stays working days | Owner, 2026-11-18 |
-| PSC-D3 | Weekly cycle | Both Zone Liability and DA published Friday; confirmation by Wednesday 23:59; new stock data uses the Thursday cutoff | Owner, 2026-11-18 |
+| PSC-D3 | Weekly cycle | Both Zone Liability and DA published Friday; confirmation by Wednesday 23:59; new stock data uses the Thursday cutoff. **Amended 2026-12-28 by CLO-6:** Tuesday | Owner, 2026-11-18 |
 | PSC-D4 | Confirmation and stock entry | One-time confirmation on the DA page, change-only after the first week; the DA confirmation pre-fills the stock page; the stock page remains the single entry point | Owner, 2026-11-18 |
 | PSC-D5 | Firm deadline | 1 Wednesday deadline for the weekly Foresight/DA confirmation; CR-26 stays outside the weekly cycle | Owner, 2026-11-18 (BL-327) |
 | PSC-D6 | Shipping notice | Included read-only in the one-time confirmation, from the first ASN | Owner, 2026-11-18 (BL-356) |
