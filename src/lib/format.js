@@ -161,3 +161,28 @@ export function formatDateTime(value) {
   }).format(d);
   return `${formatDate(d)}, ${time} WIB`;
 }
+
+/**
+ * The short deadline form the weekly status uses: "Tue 1 Sept 23:59 WIB"
+ * (EN) / "Sel, 1 Sep 23:59 WIB" (ID). Invalid/empty → "—".
+ * @param {string | number | Date | null} [value]
+ * @returns {string}
+ */
+export function formatDeadlineShort(value) {
+  if (value == null || value === '') return EMPTY;
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return EMPTY;
+  const day = new Intl.DateTimeFormat(isID() ? 'id-ID' : 'en-GB', {
+    timeZone: JAKARTA,
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short'
+  }).format(d);
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: JAKARTA,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  }).format(d);
+  return `${day} ${time} WIB`;
+}

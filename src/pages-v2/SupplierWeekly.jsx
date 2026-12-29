@@ -803,6 +803,7 @@ const SupplierWeekly = () => {
 
   const confirmationDue = pub === null ? null : daConfirmationDueAt(pub.publishedAt, calendar);
   const stockCutoff = daStockCutoffAt(nowIso, calendar, settings);
+  const stockDay = t(`adminSet.unit.weekday.${settings.cutoffDay}`);
 
   return (
     <AppShellV2>
@@ -846,7 +847,7 @@ const SupplierWeekly = () => {
             </span>
           )}
           <span className="inline-flex items-center rounded-sm border border-border-subtle bg-bg-hover px-2 py-0.5 text-xs text-text-secondary">
-            {t('wk.due.stock')} · <Data>{formatDateTime(stockCutoff)}</Data>
+            {t('wk.due.stock', { day: stockDay })} · <Data>{formatDateTime(stockCutoff)}</Data>
           </span>
         </div>
 
