@@ -7,7 +7,7 @@ import Data from '@components/ui-v2/Data';
 import LivenessPill from '@components/ui-v2/LivenessPill';
 import { formatDateTime, formatDeadlineShort } from '@lib/format';
 /** @import { CapacityPlan, InventoryPosition } from '@services/data/types' */
-import { useCapacityPlans, useSupplierWeeklyPublication } from '@services/query/hooks';
+import { useCapacityPlans, useLatestWeeklyPublication } from '@services/query/hooks';
 import { daConfirmationDueAt } from '@services/transitions/daConfirmationRules';
 import { planStatus } from '@services/transitions/capacityRules';
 import { feedstockCycleStatus } from '@services/transitions/feedstockRules';
@@ -390,7 +390,9 @@ const ApiPanel = ({ positions }) => {
 
 /** @type {React.FC<WeeklyUpdatePanelProps>} */
 const WeeklyUpdatePanel = ({ supplierId, positions, nowIso }) => {
-  const publication = useSupplierWeeklyPublication();
+  // CLO-6 — the capacity deadline is the newest weekly plan in the hub, whichever
+  // supplier's materials it holds; no plan in the hub means no date.
+  const publication = useLatestWeeklyPublication();
   const own = positions.filter((p) => p.supplierId === supplierId);
   if (own.length === 0) return null;
   if (own.some((p) => p.apiConnected)) return <ApiPanel positions={own} />;

@@ -152,9 +152,7 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
     expect((await within(panel).findByTestId('weekly-capacity')).textContent).toContain(
       'due Tue 8 Sept 23:59 WIB'
     );
-    expect(within(panel).getByTestId('weekly-also-due').textContent).toContain(
-      'Also due this week'
-    );
+    expect(within(panel).getByTestId('weekly-also-due').textContent).toContain('Also to confirm');
     expect(within(panel).getByTestId('weekly-also-due').textContent).not.toContain(
       'Also due by the same cutoff'
     );

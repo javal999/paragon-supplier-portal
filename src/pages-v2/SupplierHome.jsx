@@ -27,7 +27,7 @@ import {
   useAwards,
   useRfpAwards,
   useRfqEngagement,
-  useSupplierWeeklyPublication
+  useLatestWeeklyPublication
 } from '@services/query/hooks';
 import {
   outcomeShareText,
@@ -105,8 +105,9 @@ const SupplierHome = () => {
   const stock = useInventory();
   const capacity = useCapacityPlans();
   const alerts = useInventoryAlerts();
-  // The weekly plan publication carries the Wednesday capacity deadline.
-  const weeklyPublication = useSupplierWeeklyPublication();
+  // The newest weekly plan in the hub carries the Wednesday capacity deadline,
+  // whichever supplier's materials it holds (CLO-6).
+  const latestPublication = useLatestWeeklyPublication();
   // REQ-E06-01 / REQ-E06-03 BR-06 — new versions and commitment reminders.
   const forecastLines = useForecastCommitments();
   const forecastVersions = useForecastVersions();
@@ -192,7 +193,7 @@ const SupplierHome = () => {
         weekly !== null && (weekly.reminder !== null || stalePositions.length > 0);
       const weeklyMissing = weeklyShown ? weekly.status.missing : [];
       const weeklyText = weekly ? weeklyStatusText(weekly.status, positions, inventoryNow()) : null;
-      const publication = weeklyPublication.data ?? null;
+      const publication = latestPublication.data ?? null;
       const capacityDeadline =
         publication === null
           ? null
@@ -397,21 +398,17 @@ const SupplierHome = () => {
         },
         {
           // REQ-E08-04 — a material group with no current capacity confirmation.
-          // CLO-6: capacity is due on the Wednesday the weekly plan uses (via
-          // `daConfirmationDueAt`), not at the stock cutoff. Without a
-          // publication no Wednesday deadline is defined and the first week the
-          // plan does not cover stands in.
+          // CLO-6: capacity is due on the Wednesday the newest weekly plan in
+          // the hub uses (via `daConfirmationDueAt`), not at the stock cutoff.
+          // Without any plan in the hub there is no date to show.
           id: 'capacity-due',
           act: 'capacity:confirm',
           lane: 'stock',
+          // BL-242 (U-06) — the line names the due date, not the stock cover.
+          preferDue: true,
           label: t('hub.home.task.sup.capacityDue'),
           count: capacityDue.length,
-          deadlines:
-            capacityDeadline !== null
-              ? capacityDue.map(() => capacityDeadline)
-              : capacityDue.map(
-                  (p) => p.weeks.find((w) => w.entry === null || w.needsReEntry === true)?.week
-                ),
+          deadlines: capacityDue.map(() => capacityDeadline),
           ...(capacityDeadline !== null ? { dueLabel: formatDeadlineShort(capacityDeadline) } : {}),
           stock: coverOf(capacityDue.flatMap((p) => p.materials)),
           // UCX-P1 / UCX-F23 — the group that is Not started, else a group
@@ -653,7 +650,7 @@ const SupplierHome = () => {
       alerts.data,
       groupLabel,
       capacity.data,
-      weeklyPublication.data,
+      latestPublication.data,
       forecastLines.data,
       forecastVersions.data,
       rfiEvents.data,
