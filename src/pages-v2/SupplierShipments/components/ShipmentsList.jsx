@@ -1,11 +1,24 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
+import MaterialSearch, {
+  bestLineMatch,
+  documentNumberMatches,
+  useMaterialMatcher
+} from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import { useVerbAvailabilities } from '@hooks/useVerbAvailability';
 import { statusLabelKey } from '@lib/statusLabel';
-/** @import { ASN, PurchaseOrder } from '@services/data/types' */
+/** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { StatusFilter } from '../const' */
+import { asnCoversPo, asnPoNumbers, isActiveAsn } from '@services/transitions/fulfilmentRules';
+import {
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished
+} from '@services/transitions/poDeliveryRoute';
 import { PicFilter, usePicFilter } from '../../materials/picDisplay';
 import AsnDetailRow from './AsnDetailRow';
 import AsnRow from './AsnRow';
@@ -20,7 +33,10 @@ import PendingAsnPanel from './PendingAsnPanel';
  * @property {(asnNumber: string) => void} onSubmitAsn
  * @property {(asnNumber: string) => void} onCancelAsn
  * @property {(poId: string) => void} onCreateAsnForPO
+ * @property {(po: PurchaseOrder) => void} onGoToCallOffs
  * @property {PurchaseOrder[]} confirmedPOs
+ * @property {readonly CallOff[]} callOffs
+ * @property {readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'status'>[]} receipts
  */
 
 /**
@@ -37,12 +53,19 @@ const ShipmentsList = ({
   onSubmitAsn,
   onCancelAsn,
   onCreateAsnForPO,
-  confirmedPOs
+  onGoToCallOffs,
+  confirmedPOs,
+  callOffs,
+  receipts
 }) => {
   const { t } = useTranslation();
   // Material C4 — the PIC filter (by name: a supplier never sees the code). An
   // ASN is kept when any of its lines is that controller's material.
   const pic = usePicFilter();
+  // BL-473 — one search box finds an ASN, PO or tracking number, or an item of
+  // its lines (material code, material name, or the supplier's own trade name).
+  const [search, setSearch] = useState('');
+  const matchOf = useMaterialMatcher();
   // ⚠️ TWO VERBS, TWO SLOTS — never one notice speaking for both (§76). They
   // are co-reachable on this page: a supplier with a confirmed PO and a draft
   // ASN sees the create row and the submit cell at the same time, so a single
@@ -63,19 +86,48 @@ const ShipmentsList = ({
       cancel: 'asn:cancel'
     })
   );
-  const filtered = useMemo(
-    () =>
-      (statusFilter === 'All' ? asns : asns.filter((a) => a.status === statusFilter)).filter(
-        (a) => pic.filter === '' || a.lineItems.some((li) => pic.matches(li.mrpController))
-      ),
+  const filtered = useMemo(() => {
+    const inFilter = (
+      statusFilter === 'All' ? asns : asns.filter((a) => a.status === statusFilter)
+    ).filter((a) => pic.filter === '' || a.lineItems.some((li) => pic.matches(li.mrpController)));
+    const q = search.trim();
+    if (q === '')
+      return inFilter.map((asn) => ({ asn, match: /** @type {LineMatch | null} */ (null) }));
+    /** @type {Array<{ asn: ASN; match: LineMatch | null }>} */
+    const out = [];
+    for (const asn of inFilter) {
+      if (
+        documentNumberMatches(q, [
+          asn.asnNumber,
+          asn.poReference,
+          ...asnPoNumbers(asn),
+          asn.trackingNumber
+        ])
+      ) {
+        out.push({ asn, match: null });
+        continue;
+      }
+      const hit = bestLineMatch(
+        q,
+        (asn.lineItems ?? []).map((li) => ({ code: li.materialCode, description: li.description })),
+        asn.supplierId,
+        matchOf
+      );
+      if (hit !== null) out.push({ asn, match: hit });
+    }
+    return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the two members read are listed; `pic` itself is rebuilt each render
-    [statusFilter, asns, pic.filter, pic.matches]
-  );
+  }, [statusFilter, asns, pic.filter, pic.matches, search, matchOf]);
 
   const pendingPOs = useMemo(() => {
-    const asnPoRefs = new Set(asns.map((a) => a.poReference));
-    return confirmedPOs.filter((po) => !asnPoRefs.has(po.poNumber));
-  }, [confirmedPOs, asns]);
+    return confirmedPOs.filter((po) => {
+      if (poRoute(po, callOffs) === 'callOffs') {
+        return !asns.some((a) => asnCoversPo(a, po.poNumber) && isActiveAsn(a));
+      }
+      if (singleDeliveryFinished(po, callOffs, receipts)) return false;
+      return !singleDeliveryActiveAsn(po, callOffs, asns, receipts);
+    });
+  }, [confirmedPOs, asns, callOffs, receipts]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -84,6 +136,8 @@ const ShipmentsList = ({
           pendingPOs={pendingPOs}
           create={asnVerbs.create}
           onCreateAsnForPO={onCreateAsnForPO}
+          onGoToCallOffs={onGoToCallOffs}
+          callOffs={callOffs}
         />
       )}
 
@@ -110,6 +164,17 @@ const ShipmentsList = ({
             myCode={pic.myCode}
           />
         </div>
+        {/* BL-473 — one search box finds an ASN, PO or tracking number and its items. */}
+        <div className="px-5 pb-3">
+          <MaterialSearch
+            mode="filter"
+            query={search}
+            onQueryChange={setSearch}
+            placeholder={t('supplierShipments.search.placeholder')}
+            ariaLabel={t('supplierShipments.search.label')}
+            testId="supplier-shipments-search"
+          />
+        </div>
         <Table>
           <TableHeader>
             <TableHeaderCell pin="left">{t('supplierShipments.col.asn')}</TableHeaderCell>
@@ -126,12 +191,13 @@ const ShipmentsList = ({
             </TableHeaderCell>
           </TableHeader>
           <tbody>
-            {filtered.map((asn) => {
+            {filtered.map(({ asn, match }) => {
               const isOpen = expanded.has(asn.asnNumber);
               return (
                 <React.Fragment key={asn.asnNumber}>
                   <AsnRow
                     asn={asn}
+                    match={match}
                     isOpen={isOpen}
                     asnVerbs={asnVerbs}
                     onToggleExpand={onToggleExpand}

@@ -337,12 +337,16 @@ describe('IA evaluation 2026-10 — menu homes, folded sections, one name per ob
   it('P-02 / P-09 — Order collaboration has no Order summary and holds Call-offs', () => {
     expect(itemsOf(navFor('buyer', 'MP'), 'orders')).toEqual([
       ['hub.nav.pti.purchaseOrders', '/buyer/orders'],
+      // BL-480 (OAG-3) — PO changes sits below Purchase orders.
+      ['hub.nav.pti.poChanges', '/buyer/po-changes'],
       ['hub.nav.pti.callOffs', '/buyer/call-offs'],
       ['hub.nav.pti.shipments', '/buyer/shipments'],
       // AIB-2 (BL-350) — the Expeditor's inbound review sits with the receipts.
       ['hub.nav.pti.inbound', '/buyer/inbound'],
       ['hub.nav.pti.goodsReceipts', '/buyer/goods-receipt']
     ]);
+    expect(hubEn['hub.nav.pti.poChanges']).toBe('PO changes');
+    expect(hubId['hub.nav.pti.poChanges']).toBe('Perubahan PO');
     const all = [...PTI_NAV, ...SUPPLIER_NAV].flatMap((s) => s.items.map((i) => i.path));
     expect(all).not.toContain('/buyer/order-summary');
     expect(all).not.toContain('/supplier/order-summary');

@@ -13,6 +13,7 @@ import { fmtDate } from '../utils';
  * @property {string} deliveryDate  The confirmed delivery date (ISO).
  * @property {number | null} totalConfirmedQty  The confirmed total, or null when a cell did not read.
  * @property {string} notes  The note sent with the confirm.
+ * @property {'callOffs' | 'viewAsn' | 'createAsn' | 'view'} [routeAction] BL-475 — the next step follows the PO's route.
  * @property {TFunction} t
  */
 
@@ -23,7 +24,15 @@ import { fmtDate } from '../utils';
  * (no behaviour change).
  * @type {React.FC<ConfirmedSummaryProps>}
  */
-const ConfirmedSummary = ({ selected, confirmedAt, deliveryDate, totalConfirmedQty, notes, t }) => (
+const ConfirmedSummary = ({
+  selected,
+  confirmedAt,
+  deliveryDate,
+  totalConfirmedQty,
+  notes,
+  routeAction = 'createAsn',
+  t
+}) => (
   <section className="bg-success-soft border-l-2 border-success rounded px-4 py-3">
     <div className="flex items-center gap-2 mb-2">
       <CheckCircle2 size={16} className="text-success" />
@@ -63,7 +72,10 @@ const ConfirmedSummary = ({ selected, confirmedAt, deliveryDate, totalConfirmedQ
           {t('supplierOrders.panel.next')}
         </dt>
         <dd className="text-sm font-bold text-teal-hover inline-flex items-center gap-1">
-          {t('supplierOrders.action.createAsn')} <ChevronRight size={12} />
+          {routeAction === 'callOffs'
+            ? t('supplierOrders.action.goToCallOffs')
+            : t('supplierOrders.action.createAsn')}{' '}
+          <ChevronRight size={12} />
         </dd>
       </div>
     </dl>

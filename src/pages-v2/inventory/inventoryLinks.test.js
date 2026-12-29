@@ -29,6 +29,11 @@ describe('inventoryLinks — one address per action on a supplier × material pa
     const url = new URL(callOffHref('sup a&b', 'M/1?x=2'), 'http://x');
     expect(url.searchParams.get('newFor')).toBe('sup a&b');
     expect(url.searchParams.get('material')).toBe('M/1?x=2');
+    // BL-487 — no line named: the page picks one; a named line travels with the link.
+    expect(url.searchParams.get('line')).toBeNull();
+    expect(
+      new URL(callOffHref('sup a&b', 'M/1?x=2', 'li-1&2'), 'http://x').searchParams.get('line')
+    ).toBe('li-1&2');
     expect(new URL(stockSimulationHref('s&1', 'm#2'), 'http://x').searchParams.get('q')).toBe(
       'm#2'
     );

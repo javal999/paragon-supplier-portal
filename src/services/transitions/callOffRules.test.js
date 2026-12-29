@@ -11,7 +11,7 @@ import { mockGoodsReceipts } from '@data/mockGoodsReceipts';
 import { MOCK_ASNS } from '../data/mock/fixtures/supplierShipments';
 import { SDC_SIMULATED_NOW } from '../sdc/clock';
 import { DECLARED_PRESENT } from '../data/fixturePresent';
-import { callOffTolerance } from './callOffTolerance';
+import { HUB_SETTINGS } from './hubSettings';
 /** @import { ReceiptEvent } from './callOffRules' */
 import {
   callOffOtif,
@@ -180,57 +180,44 @@ describe('CR-04 BR-05 · series generator (the delivery generator, reused)', () 
   });
 });
 
-describe('REQ-E09-03 · confirmation answers and tolerance (CR-05 revised 2026-09-21; BL-47, BL-56)', () => {
-  // ⚠️ PREMISE CHANGED AT BL-47. These specs pinned the pre-decision rule —
-  // forecast 10% over, JIT no limit, and ANY shortfall to approval while PQ-08
-  // was open. The owner decided CR-05 on 2026-09-21: 5% over for every type,
-  // a shortfall is a visible partial (accepted), later always to approval,
-  // earlier to approval until the warehouse answers (BL-56). Rewritten to the
-  // decided rule, each boundary probed on BOTH sides.
-  it('the defaults: 5% over for every type, early allowance 0 days (BL-56, decided)', () => {
-    // BL-32: the values are read in force from the administrator's settings;
-    // with nothing changed they are the decided defaults.
-    expect(callOffTolerance()).toEqual({ overPct: 5, earlyDays: 0 });
+describe('REQ-E09-03 · confirmation answers, no tolerance (CLO-4 BR-05, BL-463a)', () => {
+  // ⚠️ PREMISE CHANGED AT BL-463a (CLO-4 BR-05, owner 2026-12-28): CR-05 and
+  // its tolerance are retired. Exactly the requested quantity on the need
+  // date is accepted at once; any other quantity or date, higher or lower,
+  // earlier or later, waits for the planner.
+  it('there is no call-off tolerance setting in the registry any more', () => {
+    const keys = HUB_SETTINGS.map((d) => d.key);
+    expect(keys).not.toContain('callOff.overPct');
+    expect(keys).not.toContain('callOff.earlyAllowanceDays');
   });
 
   it.each(/** @type {const} */ (['forecast', 'jit']))(
-    '%s: exactly +5%% is accepted; one unit more waits for the planner',
+    '%s: any quantity above the request waits for the planner — one unit is enough',
     (type) => {
       const c = { ...base, type };
-      const atLimit = checkTolerance(c, [{ quantity: 1050, date: base.needDate }]);
-      expect(atLimit).toMatchObject({ within: true, overQty: false });
-      expect(atLimit.findings).toEqual([
-        { kind: 'overWithin', needsApproval: false, qty: 50, pct: 5, limit: 5 }
-      ]);
-      const beyond = checkTolerance(c, [{ quantity: 1051, date: base.needDate }]);
-      expect(beyond).toMatchObject({ within: false, overQty: true });
-      expect(beyond.findings).toEqual([
-        { kind: 'overBeyond', needsApproval: true, qty: 51, pct: 5.1, limit: 5 }
-      ]);
+      const over = checkTolerance(c, [{ quantity: 1001, date: base.needDate }]);
+      expect(over).toMatchObject({ within: false, overQty: true, short: false });
+      expect(over.findings).toEqual([{ kind: 'over', needsApproval: true, qty: 1, pct: 0.1 }]);
+      // Known-good: the exact quantity on the date is accepted.
+      expect(checkTolerance(c, [{ quantity: 1000, date: base.needDate }]).within).toBe(true);
     }
   );
 
-  it('the 5% boundary is exact on quantities where 1.05 is not (no floating-point drift)', () => {
-    // 15,000 × 1.05 in floating point is 15750.000000000002; the rule must not
-    // depend on that.
-    expect(
-      checkTolerance({ ...base, quantity: 15000 }, [{ quantity: 15750, date: base.needDate }])
-        .within
-    ).toBe(true);
-    expect(
-      checkTolerance({ ...base, quantity: 15000 }, [{ quantity: 15751, date: base.needDate }])
-        .within
-    ).toBe(false);
+  it('no floating-point boundary: 15,000 is accepted; 15,001 and 14,999 wait', () => {
+    const c = { ...base, quantity: 15000 };
+    expect(checkTolerance(c, [{ quantity: 15000, date: base.needDate }]).within).toBe(true);
+    expect(checkTolerance(c, [{ quantity: 15001, date: base.needDate }]).within).toBe(false);
+    expect(checkTolerance(c, [{ quantity: 14999, date: base.needDate }]).within).toBe(false);
   });
 
-  it('any shortfall is a visible partial: accepted, flagged short, never a reason to wait', () => {
+  it('any shortfall waits for the planner and is still flagged short', () => {
     const one = checkTolerance(base, [{ quantity: 999, date: base.needDate }]);
-    expect(one).toMatchObject({ within: true, short: true, overQty: false });
-    expect(one.findings).toEqual([{ kind: 'short', needsApproval: false, qty: 1, pct: 0.1 }]);
+    expect(one).toMatchObject({ within: false, short: true, overQty: false });
+    expect(one.findings).toEqual([{ kind: 'short', needsApproval: true, qty: 1, pct: 0.1 }]);
     /** @type {CallOff} */
     const jit = { ...base, type: 'jit' };
     const half = checkTolerance(jit, [{ quantity: 500, date: base.needDate }]);
-    expect(half).toMatchObject({ within: true, short: true });
+    expect(half).toMatchObject({ within: false, short: true });
     // …and the requested quantity is not short.
     expect(checkTolerance(base, [{ quantity: 1000, date: base.needDate }]).short).toBe(false);
   });
@@ -247,22 +234,13 @@ describe('REQ-E09-03 · confirmation answers and tolerance (CR-05 revised 2026-0
     });
   });
 
-  it('an earlier date goes to the planner: the early allowance is 0 days (BL-56)', () => {
+  it('an earlier date goes to the planner: any earlier date waits', () => {
     const early = checkTolerance(base, [{ quantity: 1000, date: '2026-09-09' }]);
     expect(early).toMatchObject({ within: false, early: true });
     expect(early.findings).toEqual([
-      { kind: 'early', needsApproval: true, days: 1, date: '2026-09-09', limit: 0 }
+      { kind: 'early', needsApproval: true, days: 1, date: '2026-09-09' }
     ]);
-  });
-
-  it('the early allowance is honoured if an administrator sets one: inside it accepted, one day past it not', () => {
-    const tol = { ...callOffTolerance(), earlyDays: 2 };
-    const inside = checkTolerance(base, [{ quantity: 1000, date: '2026-09-08' }], tol);
-    expect(inside).toMatchObject({ within: true, early: false });
-    expect(inside.findings).toEqual([
-      { kind: 'early', needsApproval: false, days: 2, date: '2026-09-08', limit: 2 }
-    ]);
-    expect(checkTolerance(base, [{ quantity: 1000, date: '2026-09-07' }], tol)).toMatchObject({
+    expect(checkTolerance(base, [{ quantity: 1000, date: '2026-09-08' }])).toMatchObject({
       within: false,
       early: true
     });
@@ -280,13 +258,19 @@ describe('REQ-E09-03 · confirmation answers and tolerance (CR-05 revised 2026-0
     expect(c.findings).toEqual([{ kind: 'asRequested', needsApproval: false }]);
   });
 
-  it('a short split with one later delivery: partial AND later — the later date decides', () => {
+  it('an answer in several deliveries always waits, even when the total and the date match', () => {
     const c = checkTolerance(base, [
       { quantity: 600, date: '2026-09-10' },
       { quantity: 300, date: '2026-09-17' }
     ]);
     expect(c).toMatchObject({ within: false, short: true, late: true });
-    expect(c.findings.map((f) => f.kind)).toEqual(['short', 'late']);
+    expect(c.findings.map((f) => f.kind)).toEqual(['short', 'late', 'split']);
+    const sameDate = checkTolerance(base, [
+      { quantity: 500, date: base.needDate },
+      { quantity: 500, date: base.needDate }
+    ]);
+    expect(sameDate.within).toBe(false);
+    expect(sameDate.findings.map((f) => f.kind)).toEqual(['split']);
   });
 
   it('confirmedShortfall reads the answer against the released quantity; 0 before an answer', () => {
@@ -341,9 +325,11 @@ describe('REQ-E09-03 · confirmation answers and tolerance (CR-05 revised 2026-0
         { quantity: 400, date: '2026-09-17' }
       ]
     });
+    // BL-462a (task 13A): one delivery is a valid answer; an empty list is refused.
     expect(
       proposedDeliveries(base, 'partial', { deliveries: [{ quantity: 1000, date: '2026-09-10' }] })
-    ).toEqual({
+    ).toEqual({ deliveries: [{ quantity: 1000, date: '2026-09-10' }] });
+    expect(proposedDeliveries(base, 'partial', { deliveries: [] })).toEqual({
       refusal: 'splitCount'
     });
     expect(
@@ -357,11 +343,13 @@ describe('REQ-E09-03 · confirmation answers and tolerance (CR-05 revised 2026-0
   });
 });
 
-describe('BL-47 · every seeded confirmation stores the verdict CR-05 gives it today', () => {
-  // A stored `approval` is decided once, when the supplier answers. A seed
-  // written under the old rule would keep claiming `auto` for an answer the
-  // revised rule sends to the planner — CO-2026-0005 did (+10% on a JIT
-  // call-off) until BL-47. `approved` means the rule said "needs approval".
+describe('BL-47 / BL-463a · every seeded confirmation stores the verdict the rule gives it, with the retired-tolerance acceptances named', () => {
+  // A stored `approval` is decided once, when the supplier answers. Under the
+  // retired CR-05 tolerance (up to 5% over, or any shortfall) three sample
+  // answers were accepted automatically; CLO-4 BR-05 (BL-463a) keeps their
+  // state and the rule now sends any difference to the planner. They are the
+  // only autos that disagree with the rule today.
+  const LEGACY_ACCEPTED = ['co-0005', 'co-0015', 'co-0017'];
   /** @param {readonly CallOff[]} rows */
   const disagreeing = (rows) =>
     rows
@@ -376,20 +364,26 @@ describe('BL-47 · every seeded confirmation stores the verdict CR-05 gives it t
         );
       })
       .map((c) => c.id);
+  /** @param {readonly CallOff[]} rows */
+  const unexpected = (rows) => disagreeing(rows).filter((id) => !LEGACY_ACCEPTED.includes(id));
 
   it('population control: named confirmations of both verdicts are in the seed', () => {
     const answered = CALL_OFF_SEED.filter((c) => c.confirmation).map((c) => c.id);
-    expect(answered).toContain('co-0005'); // auto
+    expect(answered).toContain('co-0005'); // legacy auto
     expect(answered).toContain('co-0004'); // awaiting
   });
 
-  it('no seeded confirmation disagrees with the rule', () => {
-    expect(disagreeing(CALL_OFF_SEED)).toEqual([]);
+  it('no seeded confirmation disagrees with the rule, except the 3 kept acceptances under the retired tolerance', () => {
+    expect(unexpected(CALL_OFF_SEED)).toEqual([]);
+    expect(disagreeing(CALL_OFF_SEED)).toEqual(LEGACY_ACCEPTED);
+    for (const id of LEGACY_ACCEPTED) {
+      expect(CALL_OFF_SEED.find((c) => c.id === id)?.confirmation?.approval, id).toBe('auto');
+    }
   });
 
-  it('known-bad: the pre-BL-47 CO-2026-0005 (+10% stored as auto) is caught by name', () => {
+  it('known-bad: an exact auto row with its answer changed to +10% is caught by name', () => {
     const stale = CALL_OFF_SEED.map((c) =>
-      c.id === 'co-0005'
+      c.id === 'co-0006'
         ? {
             ...c,
             confirmation: {
@@ -399,7 +393,7 @@ describe('BL-47 · every seeded confirmation stores the verdict CR-05 gives it t
           }
         : c
     );
-    expect(disagreeing(stale)).toEqual(['co-0005']);
+    expect(unexpected(stale)).toEqual(['co-0006']);
   });
 });
 
@@ -685,14 +679,14 @@ describe('the seeded demo at the declared present — named call-offs, derived s
     ]);
   });
 
-  // ── BL-47 · each CR-05 case, pinned by NAMED call-off through its derived rule
-  it('exactly +5% is accepted on BOTH types: CO-2026-0005 (JIT) and CO-2026-0017 (forecast)', () => {
+  // ── BL-47 / BL-463a · each case, pinned by NAMED call-off through its derived rule
+  it('the +5% answers of CO-2026-0005 (JIT) and CO-2026-0017 (forecast) keep their recorded acceptance; the rule now sends them to the planner', () => {
     for (const n of ['CO-2026-0005', 'CO-2026-0017']) {
       const v = byNumber(n);
       expect(v.tolerance?.findings).toEqual([
-        expect.objectContaining({ kind: 'overWithin', pct: 5, needsApproval: false })
+        expect.objectContaining({ kind: 'over', pct: 5, needsApproval: true })
       ]);
-      expect(v.tolerance?.within).toBe(true);
+      expect(v.tolerance?.within).toBe(false);
       expect(v.callOff.confirmation?.approval).toBe('auto');
     }
     expect(byNumber('CO-2026-0005').callOff.type).toBe('jit');
@@ -702,17 +696,18 @@ describe('the seeded demo at the declared present — named call-offs, derived s
   it('+5.1% waits for the planner: CO-2026-0014', () => {
     const v = byNumber('CO-2026-0014');
     expect(v.tolerance?.findings).toEqual([
-      expect.objectContaining({ kind: 'overBeyond', pct: 5.1, needsApproval: true })
+      expect.objectContaining({ kind: 'over', pct: 5.1, needsApproval: true })
     ]);
     expect(v.confirmation).toBe('Awaiting Approval');
   });
 
-  it('a shortfall is a visible partial, accepted: CO-2026-0015', () => {
+  it('a shortfall waits under the rule now; CO-2026-0015 keeps its recorded acceptance and visible shortfall', () => {
     const v = byNumber('CO-2026-0015');
     expect(v.tolerance?.findings).toEqual([
-      expect.objectContaining({ kind: 'short', qty: 600, needsApproval: false })
+      expect.objectContaining({ kind: 'short', qty: 600, needsApproval: true })
     ]);
     expect(v.shortfall).toBe(600);
+    expect(v.callOff.confirmation?.approval).toBe('auto');
     expect(v.confirmation).toBe('Confirmed with Changes');
   });
 
@@ -721,7 +716,7 @@ describe('the seeded demo at the declared present — named call-offs, derived s
       expect.objectContaining({ kind: 'late', days: 2, needsApproval: true })
     ]);
     expect(byNumber('CO-2026-0016').tolerance?.findings).toEqual([
-      expect.objectContaining({ kind: 'early', days: 4, limit: 0, needsApproval: true })
+      expect.objectContaining({ kind: 'early', days: 4, needsApproval: true })
     ]);
   });
 

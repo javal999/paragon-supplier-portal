@@ -1,5 +1,6 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import TableRow from '@components/ui-v2/TableRow';
@@ -9,7 +10,9 @@ import StatusPill from '@components/ui-v2/StatusPill';
 import { formatDate, formatNumber } from '@lib/format';
 import { useRopFisikPrRecommendations } from '@services/query/hooks';
 import BasisLine from '@components/forecast/BasisLine';
+import { callOffHref } from '../../inventory/inventoryLinks';
 import {
+  RopFisikNoNeedDate,
   RopFisikNotYet,
   TriggerProvisional,
   TriggerRefreshNote
@@ -28,7 +31,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @type {React.FC} */
-const RopFisikPrSection = () => {
+const PrRecommendations = () => {
   const { t } = useTranslation();
   const query = useRopFisikPrRecommendations();
   const items = query.data?.items ?? [];
@@ -66,9 +69,30 @@ const RopFisikPrSection = () => {
                 </TableCell>
                 <TableCell className="align-top text-right">
                   <Data>{f.ropFisik === null ? '—' : formatNumber(f.ropFisik)}</Data>
+                  {/* BL-482c — PTI's event stock part, as stored on the recommendation. */}
+                  {(f.eventStock ?? []).map((part) => (
+                    <span
+                      key={`${part.supplierId}-${part.kind}`}
+                      className="block text-xs text-text-tertiary"
+                      data-testid={`op-rop-fisik-pr-event-stock-${r.materialCode}-${part.kind}`}
+                    >
+                      {t('eventStock.includes', {
+                        quantity: formatNumber(part.pti),
+                        event: t(`eventStock.kind.${part.kind}`)
+                      })}
+                    </span>
+                  ))}
                 </TableCell>
                 <TableCell className="align-top text-right">
                   <Data>{f.max === null ? '—' : formatNumber(f.max)}</Data>
+                  {f.maxSource === 'calculated' ? (
+                    <span
+                      className="block text-xs text-text-tertiary"
+                      data-testid={`op-rop-fisik-pr-max-source-${r.materialCode}`}
+                    >
+                      {t('co.trigger.maxCalculated')}
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="align-top">
                   <StatusPill variant="warning">
@@ -84,6 +108,22 @@ const RopFisikPrSection = () => {
         </tbody>
       </Table>
     </section>
+  );
+};
+
+/** @type {React.FC} */
+const RopFisikPrSection = () => {
+  const navigate = useNavigate();
+  return (
+    <>
+      {/* BL-487 — a PO line with no draft, because its need date could not be calculated. */}
+      <RopFisikNoNeedDate
+        testId="op-no-need-date"
+        className="mb-6"
+        onCreate={(l) => navigate(callOffHref(l.supplierId, l.materialCode, l.lineId))}
+      />
+      <PrRecommendations />
+    </>
   );
 };
 

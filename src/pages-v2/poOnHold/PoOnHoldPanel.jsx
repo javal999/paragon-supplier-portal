@@ -1,6 +1,7 @@
 /** @import React from 'react' */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import TableRow from '@components/ui-v2/TableRow';
@@ -43,8 +44,10 @@ import { inputClass, labelClass } from '../inventory/inventoryDisplay';
 // material class thresholds that are EMPTY until a planner sets them; nothing
 // runs by itself. The planner can ask to cancel a PO and the supplier
 // acknowledges: a request only, never sent to SAP.
-// What the hub does not hold (PIPO flag, Max PTI, a stock movement) is said on
-// the line, never guessed.
+// What the hub does not hold (PIPO flag, a stock movement) is said on the
+// line, never guessed. BL-482d (CLO-8 BR-03): Max PTI is PTI's max stock, one
+// value per material (entered, else calculated and marked), shown with a link
+// to Safety stock targets where the Material Planner changes it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const fieldClass = `${inputClass} ${FIELD_FOCUS_RING}`;
@@ -73,7 +76,6 @@ const PoOnHoldPanel = ({ persona }) => {
   const [graceDraft, setGraceDraft] = useState('');
   const [noMoveDraft, setNoMoveDraft] = useState('');
   const [pipoDraft, setPipoDraft] = useState('unset');
-  const [maxPtiDraft, setMaxPtiDraft] = useState('');
   const [absorbDraft, setAbsorbDraft] = useState('');
   const [carryDraft, setCarryDraft] = useState('');
   const cancelRequest = usePoCancelRequestCommand();
@@ -102,6 +104,7 @@ const PoOnHoldPanel = ({ persona }) => {
     const result = await suggest.mutateAsync({
       supplierId: r.supplierId,
       materialCode: r.materialCode,
+      poLineId: r.lineId,
       option
     });
     if (result.status === 'failed') return refused(result);
@@ -113,7 +116,9 @@ const PoOnHoldPanel = ({ persona }) => {
   // (no decision yet, or an executed round with a remainder left on hold), and
   // their option is the planner's pick or the hub's preselect — unchanged rule.
   /** @param {PoOnHoldRow} r */
-  const suggestView = (r) => !r.decision || (r.execution.status === 'executed' && !r.closed);
+  const suggestView = (r) =>
+    r.leftoverState !== 'expected' &&
+    (!r.decision || (r.execution.status === 'executed' && !r.closed));
   const sendable = rows.filter((r) => suggestView(r) && (picked[r.key] ?? r.suggestion));
 
   /** Sends every preselected (or picked) suggestion; each line stays editable. */
@@ -125,6 +130,7 @@ const PoOnHoldPanel = ({ persona }) => {
       const result = await suggest.mutateAsync({
         supplierId: r.supplierId,
         materialCode: r.materialCode,
+        poLineId: r.lineId,
         option
       });
       if (result.status === 'failed') return refused(result);
@@ -147,7 +153,6 @@ const PoOnHoldPanel = ({ persona }) => {
     setGraceDraft(String(r.grace.graceDays));
     setNoMoveDraft(String(r.noMoveDays));
     setPipoDraft(r.pipoIsDefault ? 'unset' : r.pipo ? 'yes' : 'no');
-    setMaxPtiDraft(r.maxPti === null ? '' : String(r.maxPti));
     setAbsorbDraft(r.thresholds.absorbMaxPct === null ? '' : String(r.thresholds.absorbMaxPct));
     setCarryDraft(r.thresholds.carryMaxPct === null ? '' : String(r.thresholds.carryMaxPct));
     setEditing(r.key);
@@ -156,8 +161,7 @@ const PoOnHoldPanel = ({ persona }) => {
   const parsed = (/** @type {string} */ v) => (v.trim() === '' ? NaN : Number(v.trim()));
   const settingsInvalid =
     osipParamRefusal('grace', parsed(graceDraft)) !== null ||
-    osipParamRefusal('noMove', parsed(noMoveDraft)) !== null ||
-    (maxPtiDraft.trim() !== '' && osipParamRefusal('maxPti', parsed(maxPtiDraft)) !== null);
+    osipParamRefusal('noMove', parsed(noMoveDraft)) !== null;
   const thresholdsInvalid =
     (absorbDraft.trim() !== '' &&
       osipParamRefusal('autoAbsorbMaxPct', parsed(absorbDraft)) !== null) ||
@@ -180,7 +184,8 @@ const PoOnHoldPanel = ({ persona }) => {
       });
       if (result.status === 'failed') return refused(result);
     }
-    // PEX-8 FG data [Proposed]: PIPO per material, Max PTI per supplier × material.
+    // PEX-8 FG data [Proposed]: PIPO per material. BL-482d: Max PTI is PTI's
+    // max stock per material, changed on Safety stock targets, not here.
     const pipo = pipoDraft === 'yes' ? true : pipoDraft === 'no' ? false : null;
     if (!(pipo === null ? r.pipoIsDefault : !r.pipoIsDefault && pipo === r.pipo)) {
       const result = await setParam.mutateAsync({
@@ -188,16 +193,6 @@ const PoOnHoldPanel = ({ persona }) => {
         supplierId: r.supplierId,
         materialCode: r.materialCode,
         value: pipo
-      });
-      if (result.status === 'failed') return refused(result);
-    }
-    const maxPti = maxPtiDraft.trim() === '' ? null : parsed(maxPtiDraft);
-    if (maxPti !== r.maxPti) {
-      const result = await setParam.mutateAsync({
-        param: 'maxPti',
-        supplierId: r.supplierId,
-        materialCode: r.materialCode,
-        value: maxPti
       });
       if (result.status === 'failed') return refused(result);
     }
@@ -221,21 +216,34 @@ const PoOnHoldPanel = ({ persona }) => {
     setEditing(null);
   };
 
-  /** @param {PoOnHoldRow} r */
+  /**
+   * BL-481c — the state of the leftover (Expected leftover, In grace or
+   * PO On Hold), then the grace dates. Expected leftover has no waiting period:
+   * no due date and no days left.
+   * @param {PoOnHoldRow} r
+   */
   const graceCell = (r) => (
     <>
-      <span className="block text-sm" data-testid={`poh-due-${r.key}`}>
-        {r.grace.ended ? (
-          t('poh.graceEnded')
-        ) : (
-          <>
-            {t('poh.dueBy')} <Data className="whitespace-nowrap">{formatDate(r.grace.dueDay)}</Data>
-          </>
-        )}
+      <span
+        className="block text-sm font-medium"
+        data-testid={`poh-state-${r.key}`}
+        data-state={r.leftoverState}
+      >
+        {t(`poh.state.${r.leftoverState}`)}
       </span>
-      {!r.grace.ended && (
-        <span className={note} data-testid={`poh-left-${r.key}`}>
-          {t('poh.daysLeft', { count: r.grace.daysLeft })}
+      {r.leftoverState === 'inGrace' && (
+        <>
+          <span className="block text-sm" data-testid={`poh-due-${r.key}`}>
+            {t('poh.dueBy')} <Data className="whitespace-nowrap">{formatDate(r.grace.dueDay)}</Data>
+          </span>
+          <span className={note} data-testid={`poh-left-${r.key}`}>
+            {t('poh.daysLeft', { count: r.grace.daysLeft })}
+          </span>
+        </>
+      )}
+      {r.leftoverState === 'onHold' && (
+        <span className={note} data-testid={`poh-held-${r.key}`}>
+          {t('poh.onHoldSince')} <Data>{formatDate(r.grace.dueDay)}</Data>
         </span>
       )}
       <span className={note}>
@@ -285,16 +293,6 @@ const PoOnHoldPanel = ({ persona }) => {
                   <option value="yes">{t('poh.settings.pipo.yes')}</option>
                   <option value="no">{t('poh.settings.pipo.no')}</option>
                 </select>
-              </label>
-              <label className="block">
-                <span className={labelClass}>{t('poh.settings.maxPti')}</span>
-                <input
-                  className={fieldClass}
-                  inputMode="numeric"
-                  value={maxPtiDraft}
-                  onChange={(e) => setMaxPtiDraft(e.target.value)}
-                  data-testid={`poh-maxpti-input-${r.key}`}
-                />
               </label>
               {r.materialClass && (
                 <fieldset className="space-y-2" data-testid={`poh-thresholds-${r.key}`}>
@@ -370,6 +368,47 @@ const PoOnHoldPanel = ({ persona }) => {
     </>
   );
 
+  /**
+   * BL-481c — the PO line's end date and where it comes from (validity end
+   * date, delivery date or estimated), the reconciliation date, and up to which
+   * week the plan was compared. When the plan has no figures up to the end
+   * date the row says so: the hub uses the weeks it has.
+   * @param {PoOnHoldRow} r
+   */
+  const endCell = (r) => (
+    <>
+      <span className="block text-sm" data-testid={`poh-end-${r.key}`}>
+        <Data className="whitespace-nowrap">{formatDate(r.endDate)}</Data>
+      </span>
+      <span className={note} data-testid={`poh-end-source-${r.key}`} data-source={r.endDateSource}>
+        {t(`poh.end.source.${r.endDateSource}`)}
+      </span>
+      <span className={note} data-testid={`poh-recon-${r.key}`}>
+        {t('poh.reconciliation')}{' '}
+        <Data className="whitespace-nowrap">{formatDate(r.reconciliationDate)}</Data>
+      </span>
+      {r.planThroughWeek !== null && (
+        <span className={note} data-testid={`poh-plan-week-${r.key}`}>
+          {t('poh.plan.through')}{' '}
+          <Data className="whitespace-nowrap">{formatDate(r.planThroughWeek)}</Data>
+        </span>
+      )}
+      {r.planShort && (
+        <span className={note} data-testid={`poh-plan-short-${r.key}`}>
+          {t('poh.plan.short')}
+        </span>
+      )}
+    </>
+  );
+
+  /** BL-481c — the decision's own last day to choose, shown on both sides. @param {PoOnHoldRow} r */
+  const lastChoiceLine = (r) =>
+    r.status === 'awaitingSupplier' && r.lastChoiceDay !== null ? (
+      <span className={note} data-testid={`poh-last-choice-${r.key}`}>
+        {t('poh.lastChoice')} <Data>{formatDate(r.lastChoiceDay)}</Data>
+      </span>
+    ) : null;
+
   /** What the hub does not hold, said on the line (PTI view). @param {PoOnHoldRow} r */
   const missingFacts = (r) =>
     isPti ? (
@@ -382,11 +421,6 @@ const PoOnHoldPanel = ({ persona }) => {
         {r.daysSinceMovement === null && (
           <span className={note} data-testid={`poh-fact-movement-${r.key}`}>
             {t('poh.fact.movement')}
-          </span>
-        )}
-        {r.maxPti === null && (
-          <span className={note} data-testid={`poh-fact-maxpti-${r.key}`}>
-            {t('poh.fact.maxPti')}
           </span>
         )}
       </>
@@ -448,7 +482,7 @@ const PoOnHoldPanel = ({ persona }) => {
   const fulfilBy = (r) => {
     const chosen = r.decision?.history.find((h) => h.kind === 'chosen');
     if (!chosen) return null;
-    const w = fulfilmentWindow(chosen.at, r.leadTimeDays);
+    const w = fulfilmentWindow(r.execution.plan?.confirmedOn ?? chosen.at, r.leadTimeDays);
     return (
       <span className={note} data-testid={`poh-fulfil-${r.key}`}>
         {w ? (
@@ -574,8 +608,8 @@ const PoOnHoldPanel = ({ persona }) => {
           {t(`poh.rec.action.${rec.action}`)}
           {': '}
           {t(`poh.rec.reason.${rec.reason}`, {
-            pct: rec.sharePct === null ? '' : Math.round(rec.sharePct * 10) / 10,
-            limit: limit ?? ''
+            pct: rec.sharePct === null ? '' : formatNumber(Math.round(rec.sharePct * 10) / 10),
+            limit: limit == null ? '' : formatNumber(limit)
           })}
         </span>
         <span className={note}>{t(isPti ? 'poh.rec.proposed' : 'poh.rec.proposedSupplier')}</span>
@@ -710,6 +744,15 @@ const PoOnHoldPanel = ({ persona }) => {
         {r.round > 1 ? ` · ${t('poh.round', { round: r.round })}` : ''}
       </span>
     );
+    // BL-481c — an Expected leftover has no waiting period: nobody can
+    // suggest or choose an option for it before its end date.
+    if (r.leftoverState === 'expected') {
+      return (
+        <span className={note} data-testid={`poh-expected-note-${r.key}`}>
+          {t('poh.expected.note')}
+        </span>
+      );
+    }
     if (isPti) {
       // [Proposed] "Suggest again": an executed decision that left a remainder
       // on hold shows the picker again, with the hub's fresh suggestion.
@@ -718,6 +761,7 @@ const PoOnHoldPanel = ({ persona }) => {
         return (
           <>
             {status}
+            {lastChoiceLine(r)}
             {execView(r)}
             {outcomeLines(r)}
             {fulfilBy(r)}
@@ -787,6 +831,7 @@ const PoOnHoldPanel = ({ persona }) => {
     return (
       <>
         {status}
+        {lastChoiceLine(r)}
         {execView(r)}
         {chooseAvail.kind === 'held' ? (
           <div className="mt-2 space-y-2">
@@ -796,7 +841,11 @@ const PoOnHoldPanel = ({ persona }) => {
               onPick={(o) => setPicked((p) => ({ ...p, [r.key]: o }))}
               legend={t('poh.choose.label')}
             />
-            <span className={note}>{t('poh.choose.final')}</span>
+            {/* BL-481c — on a row that is PO On Hold the choice applies on the
+                day the supplier chooses; the form says so before the confirm. */}
+            <span className={note} data-testid={`poh-choose-final-${r.key}`}>
+              {t(r.leftoverState === 'onHold' ? 'poh.choose.finalNow' : 'poh.choose.final')}
+            </span>
             <Button
               variant="outline"
               disabled={choose.isPending}
@@ -847,8 +896,9 @@ const PoOnHoldPanel = ({ persona }) => {
             {isPti ? <TableHeaderCell>{t('poh.col.supplier')}</TableHeaderCell> : null}
             <TableHeaderCell>{t('poh.col.material')}</TableHeaderCell>
             <TableHeaderCell>{t('poh.col.ospo')}</TableHeaderCell>
-            <TableHeaderCell>{t('poh.col.da')}</TableHeaderCell>
+            <TableHeaderCell>{t('poh.col.plan')}</TableHeaderCell>
             <TableHeaderCell>{t('poh.col.qty')}</TableHeaderCell>
+            <TableHeaderCell>{t('poh.col.end')}</TableHeaderCell>
             <TableHeaderCell>{t('poh.col.grace')}</TableHeaderCell>
             <TableHeaderCell>{t('poh.col.decision')}</TableHeaderCell>
           </TableHeader>
@@ -869,22 +919,48 @@ const PoOnHoldPanel = ({ persona }) => {
                 <TableCell className="align-top max-w-[10rem]">
                   <Data className="whitespace-nowrap">{r.materialCode}</Data>
                   <span className={note}>{r.materialLabel}</span>
+                  {/* BL-481c — one row per PO line, with the PO number. */}
+                  <span className={note}>
+                    <Data data-testid={`poh-po-${r.key}`}>{r.poNumber}</Data>
+                  </span>
+                  {/* BL-482d (CLO-8 BR-03) — PTI's max stock in force: the one
+                      value of the material (entered, else calculated and
+                      marked), changed on Safety stock targets. */}
+                  {isPti ? (
+                    <span className={note} data-testid={`poh-maxpti-${r.key}`}>
+                      {t('poh.maxPti.label')}{' '}
+                      {r.maxPti === null ? (
+                        t('poh.maxPti.none')
+                      ) : (
+                        <Qty value={r.maxPti} uom={r.uom} />
+                      )}
+                      {r.maxPti !== null && r.maxPtiSource === 'calculated'
+                        ? ` · ${t('poh.maxPti.calculated')}`
+                        : ''}
+                      {' · '}
+                      <Link
+                        to={`/buyer/safety-stock?material=${encodeURIComponent(r.materialCode)}`}
+                        className="text-action hover:underline"
+                        data-testid={`poh-maxpti-link-${r.key}`}
+                      >
+                        {t('poh.maxPti.change')}
+                      </Link>
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="align-top">
                   <Qty value={r.ospo} uom={r.uom} testId={`poh-ospo-${r.key}`} />
                 </TableCell>
                 <TableCell className="align-top">
-                  <Qty value={r.daNotCalledOff} uom={r.uom} testId={`poh-da-${r.key}`} />
-                  {/* BL-324 (owner, 2026-11-19) — the cell keeps the decision-4
-                      reading; the note says what it leaves out, so it does not
-                      read as a contradiction of the week's room. */}
-                  <span className={note} data-testid={`poh-da-note-${r.key}`}>
-                    {t('poh.da.note')}
+                  <Qty value={r.planUsed} uom={r.uom} testId={`poh-plan-${r.key}`} />
+                  <span className={note} data-testid={`poh-plan-note-${r.key}`}>
+                    {t('poh.plan.note')}
                   </span>
                 </TableCell>
                 <TableCell className="align-top">
                   <Qty value={r.qty} uom={r.uom} testId={`poh-qty-${r.key}`} />
                 </TableCell>
+                <TableCell className="align-top max-w-[14rem]">{endCell(r)}</TableCell>
                 <TableCell className="align-top max-w-[16rem]">{graceCell(r)}</TableCell>
                 <TableCell className="align-top max-w-[22rem]">
                   {decisionCell(r)}
@@ -896,7 +972,7 @@ const PoOnHoldPanel = ({ persona }) => {
             {rows.length === 0 && (
               <tr>
                 <td
-                  colSpan={isPti ? 7 : 6}
+                  colSpan={isPti ? 8 : 7}
                   className="text-center text-sm text-text-tertiary py-8"
                   data-testid="poh-empty"
                 >

@@ -48,11 +48,13 @@ export const labelClass = 'block text-label text-text-tertiary uppercase mb-1';
  * @property {string} packingList
  * @property {string} notes
  * @property {boolean} confirmed
- * @property {Record<string, LineEntry>} lines -  Keyed by material code.
+ * @property {Record<string, LineEntry[]>} lines -  Keyed by material code; one entry per batch (BL-462b).
  * @property {string} overShipReason
  * @property {string} callOffId -  REQ-E09-03 BR-06 — the confirmed call-off this ASN ships, or '' for a PO-level ASN.
+ * @property {string} deliveryId -  BL-462a — the delivery of that call-off this ASN is for (`d1`, `d2`, …), or '' for a call-off with 1 delivery.
  * @property {boolean} callOffFinal -  MR-6 BR-10 — the last ASN for the call-off (a shortfall then warns).
  * @property {string} exceptionReason -  MR-6 BR-08 — the supplier's reason when shelf life blocks the submission.
+ * @property {boolean} [batchDataNotice] -  BL-462b — the call-off's batch data changed under the draft; the lines were filled from the latest batch data.
  */
 
 /**
@@ -65,10 +67,11 @@ export const labelClass = 'block text-label text-text-tertiary uppercase mb-1';
  * @property {string} eta
  * @property {string} shipDate
  * @property {string} externalId
- * @property {Record<string, LineEntry>} lines
+ * @property {Record<string, LineEntry[]>} lines
  * @property {string} overShipReason
  * @property {boolean} callOffFinal
  * @property {string} exceptionReason -  MR-6 BR-08 — the supplier's reason when shelf life blocks the submission.
+ * @property {boolean} [batchDataNotice] -  BL-462b — the call-off's batch data changed under the draft; the lines were filled from the latest batch data.
  */
 
 /** @type {AsnForm} */
@@ -92,8 +95,10 @@ export const EMPTY_FORM = {
   lines: {},
   overShipReason: '',
   callOffId: '',
+  deliveryId: '',
   callOffFinal: false,
-  exceptionReason: ''
+  exceptionReason: '',
+  batchDataNotice: false
 };
 
 /** Value of the batch picker's "type a batch" choice (edge case 4). */

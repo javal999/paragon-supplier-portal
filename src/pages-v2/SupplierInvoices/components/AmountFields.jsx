@@ -7,6 +7,7 @@ import { fmtIdr } from '../../invoices/InvoiceCollaboration';
 // GL-1 - the glossary destination for this surface's refusals.
 import GlossaryTermChip from '@components/ui-v2/GlossaryTermChip';
 import { inputCls, labelCls } from '../const';
+import { formatNumber } from '@lib/format';
 
 // The amount fields of each invoice form, and the refusal map they read. The map
 // and every use of it sit in this one file because GL-1's chip-coverage guard
@@ -107,8 +108,8 @@ export const NewTotalField = ({ total, t }) => (
     <div className="mt-1 text-xs text-text-tertiary">{t('supplierInvoices.new.totalNote')}</div>
     <div className="mt-1 text-xs text-text-tertiary">
       {t('fc.inv.new.tolerance', {
-        contractPct: invoicePriceTolerance().contractPricePct,
-        pct: invoicePriceTolerance().standardPct,
+        contractPct: formatNumber(invoicePriceTolerance().contractPricePct),
+        pct: formatNumber(invoicePriceTolerance().standardPct),
         cap: fmtIdr(invoicePriceTolerance().standardCapIdr)
       })}
     </div>

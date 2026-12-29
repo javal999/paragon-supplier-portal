@@ -8,6 +8,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService } from './MockCommandService';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { callOffStore } from './stores/callOffStore';
 import { asnStore } from './stores/asnStore';
 /** @import { PoLineResponse, QueryScope } from '../types' */
 import { POStatus } from '../types';
@@ -48,6 +49,8 @@ const po = (id) => /** @type {import('../types').PurchaseOrder} */ (purchaseOrde
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
+  asnStore.reset();
 });
 
 describe('premise — the fixtures and lanes these specs stand on', () => {
@@ -287,10 +290,29 @@ describe('shipping notice (REQ-E07-05)', () => {
   // date and a batch per line (BR-04), and shipment started is recorded with
   // THAT date rather than the day of submission.
   it('BR-03 — submitting the first ASN records shipment started on its PO, with the ASN ship date', async () => {
+    // BL-463b — batch data first: co-0006's delivery has none in the seed.
+    const batched = await svc.dispatch(supplier, {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-36',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    });
+    expect(batched.status, batched.reason).toBe('done');
     const created = await svc.dispatch(supplier, {
       transitionId: 't_asn_create',
       entity: 'advanceShipNotice',
-      payload: { poReference: 'PO-2025-00107' }
+      payload: { poReference: 'PO-2025-00107', callOffId: 'co-0006' }
     });
     expect(created.status).not.toBe('failed');
     const asnNumber = /** @type {NonNullable<typeof created.entityId>} */ (created.entityId);
@@ -310,7 +332,9 @@ describe('shipping notice (REQ-E07-05)', () => {
           (l) => ({
             materialCode: l.materialCode,
             shippedQty: l.shippedQty,
-            batchNumber: 'BATCH-1'
+            // BL-462b — the ASN keeps the batch data's lot (LOT-36); another lot
+            // would be a changed batch and need a reason.
+            batchNumber: 'LOT-36'
           })
         )
       }

@@ -80,8 +80,16 @@ const useCompleteReceipt = ({
 
     try {
       // 1) Create — the store assigns the number; lines are recorded at receipt.
+      // BL-462c — a several-PO ASN is received one PO per receipt: its source
+      // id carries the PO (`asn:<number>:<PO>`). A one-PO ASN / shipment keeps
+      // the payload as before (the ASN's header PO is used).
+      const multiPoSource =
+        activeSource !== undefined &&
+        activeSource.id.startsWith('asn:') &&
+        activeSource.id.split(':').length > 2;
       const createRes = await createGR.mutateAsync({
         asnReference,
+        ...(multiPoSource ? { poReference: activeSource.poNumber } : {}),
         inspectionResults,
         receivedDate,
         receivedBy,

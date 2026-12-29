@@ -8,7 +8,8 @@ import StatusPill from '@components/ui-v2/StatusPill';
 import TableCell from '@components/ui-v2/TableCell';
 import TableRow from '@components/ui-v2/TableRow';
 import TrackingNumber from '@components/ui-v2/TrackingNumber';
-import { ASN_CANCELLABLE_STATES } from '@services/transitions/fulfilmentRules';
+import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
+import { ASN_CANCELLABLE_STATES, asnPoNumbers } from '@services/transitions/fulfilmentRules';
 /** @import { ASN } from '@services/data/types' */
 /** @import { AsnVerbs } from '../const' */
 import { STATUS_VARIANT } from '../const';
@@ -19,19 +20,30 @@ import { fmtDate } from '../utils';
  * the action cell, and the expand toggle pinned on the right. The action cell
  * holds Submit on a Draft, the dock's notice on a Discrepancy, and Cancel
  * while cancellable, each verb in its own slot.
- * @type {React.FC<{ asn: ASN; isOpen: boolean; asnVerbs: AsnVerbs; onToggleExpand: (asnNumber: string) => void; onSubmitAsn: (asnNumber: string) => void; onCancelAsn: (asnNumber: string) => void }>}
+ * @type {React.FC<{ asn: ASN; match?: import('@components/ui-v2/MaterialSearch').LineMatch | null; isOpen: boolean; asnVerbs: AsnVerbs; onToggleExpand: (asnNumber: string) => void; onSubmitAsn: (asnNumber: string) => void; onCancelAsn: (asnNumber: string) => void }>}
  */
-const AsnRow = ({ asn, isOpen, asnVerbs, onToggleExpand, onSubmitAsn, onCancelAsn }) => {
+const AsnRow = ({
+  asn,
+  match = null,
+  isOpen,
+  asnVerbs,
+  onToggleExpand,
+  onSubmitAsn,
+  onCancelAsn
+}) => {
   const { t } = useTranslation();
+  // BL-476 — once in transit the ASN can no longer be cancelled; the row says so.
+  const pastCancel = !ASN_CANCELLABLE_STATES.includes(asn.status) && asn.status !== 'Cancelled';
   return (
     <TableRow>
       <TableCell pin="left">
         <Data className="text-xs font-bold text-text-primary whitespace-nowrap">
           {asn.asnNumber}
         </Data>
+        <MatchedItemNote match={match} testId={`supplier-asn-match-${asn.asnNumber}`} />
       </TableCell>
       <TableCell pin="left" className="text-xs text-text-secondary whitespace-nowrap">
-        <Data>{asn.poReference}</Data>
+        <Data>{asnPoNumbers(asn).join(', ') || asn.poReference}</Data>
       </TableCell>
       <TableCell pin="left">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -101,8 +113,14 @@ const AsnRow = ({ asn, isOpen, asnVerbs, onToggleExpand, onSubmitAsn, onCancelAs
           ) : (
             <HandoffNotice availability={asnVerbs.cancel} testId="handoff-asn-cancel" />
           ))}
-        {!ASN_CANCELLABLE_STATES.includes(asn.status) && asn.status !== 'Discrepancy' && (
-          <span className="text-text-tertiary text-xs">—</span>
+        {asn.status === 'Cancelled' && <span className="text-text-tertiary text-xs">—</span>}
+        {pastCancel && (
+          <span
+            className="inline-block max-w-[240px] whitespace-normal text-text-tertiary text-xs"
+            data-testid={`asn-in-transit-note-${asn.asnNumber}`}
+          >
+            {t('fc.asn.cancel.tooLate')}
+          </span>
         )}
       </TableCell>
       <TableCell pin="right">

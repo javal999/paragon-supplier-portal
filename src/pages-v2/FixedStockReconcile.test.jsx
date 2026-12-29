@@ -84,12 +84,17 @@ describe('Feedstock reconcile — planner', () => {
     expect(screen.queryByTestId(`fsr-liability-${K8801}`)).toBeNull();
     expect(screen.queryByTestId(`fsr-proposed-${K8801}`)).toBeNull();
     expect(screen.queryByTestId('fsr-remainder-note')).toBeNull();
+    // BL-481c — the link sums the pair's PO lines (15,000 + 13,400 + 70,000).
     const link = await screen.findByTestId(`fsr-hold-${K8801}`);
-    expect(link).toHaveTextContent(`PO On Hold: ${pcs(155_700)}`);
+    expect(link).toHaveTextContent(`Leftover: ${pcs(98_400)}`);
     expect(screen.getByTestId(`fsr-hold-status-${K8801}`)).toHaveTextContent('No suggestion yet');
+    // A pair with an expected leftover only is not on hold and waits for no suggestion.
+    const expectedOnly = screen.getByTestId('fsr-hold-status-sup-016|AI-PANTO-6640');
+    expect(expectedOnly).toHaveTextContent('Expected leftover');
+    expect(expectedOnly).not.toHaveTextContent('No suggestion yet');
   });
 
-  it('PSC-6 BR-03 to BR-05 (BL-347): DA, DA not yet called off, In grace, PO On Hold and Total OSPO', async () => {
+  it('BL-481c: DA, DA not yet called off, Expected leftover, In grace, PO On Hold and Total open PO', async () => {
     renderWithProviders(<BuyerFixedStockReconcile />, {
       identity: BUYER,
       route: '/buyer/fs-reconcile'
@@ -98,9 +103,10 @@ describe('Feedstock reconcile — planner', () => {
     for (const label of [
       'Demand anticipation (DA)',
       'DA not yet called off',
+      'Expected leftover',
       'In grace',
       'PO On Hold',
-      'Total OSPO'
+      'Total open PO'
     ])
       expect(
         within(screen.getByTestId('fsr-table')).getByRole('columnheader', {
@@ -108,44 +114,45 @@ describe('Feedstock reconcile — planner', () => {
         }),
         label
       ).toBeInTheDocument();
-    // The hub day is 2026-08-31 and the quantity first appears today, so it is
-    // In grace until day 15: 14 CALENDAR days later (PSC-6 BR-06).
-    expect(screen.getByTestId(`fsr-ingrace-${K8801}`)).toHaveTextContent(pcs(155_700));
+    // Hub day 2026-08-31: PO-2025-00107 ended 2026-08-21 → In grace until
+    // 2026-09-04 (day 14); PO-2026-00124 and PO-2026-00127 end in September →
+    // Expected leftover 83,400. Total open PO = the plan still to use (61,600)
+    // + the 3 columns = the open PO quantity (160,000).
+    expect(screen.getByTestId(`fsr-expected-${K8801}`)).toHaveTextContent(pcs(83_400));
+    expect(screen.getByTestId(`fsr-expected-date-${K8801}`)).toHaveTextContent(
+      `end ${formatDate('2026-09-16')}`
+    );
+    expect(screen.getByTestId(`fsr-ingrace-${K8801}`)).toHaveTextContent(pcs(15_000));
     expect(screen.getByTestId(`fsr-ingrace-date-${K8801}`)).toHaveTextContent(
-      `until ${formatDate('2026-09-14')}`
+      `until ${formatDate('2026-09-04')}`
     );
     expect(screen.getByTestId(`fsr-onhold-${K8801}`)).toHaveTextContent(pcs(0));
     expect(screen.queryByTestId(`fsr-onhold-date-${K8801}`)).toBeNull();
-    // Total OSPO = min(OSPO, DA not yet called off) + PO On Hold, on the same
-    // figures the PO On Hold panel below reads.
-    /** @param {string} testId */
-    const num = (testId) =>
-      Number((screen.getByTestId(testId).textContent ?? '').replace(/[^\d]/g, ''));
-    const ospo = num(`poh-ospo-${K8801}`);
-    const daOff = num(`poh-da-${K8801}`);
-    const hold = num(`poh-qty-${K8801}`);
-    expect(screen.getByTestId(`fsr-da-uncalled-${K8801}`)).toHaveTextContent(pcs(daOff));
-    expect(screen.getByTestId(`fsr-total-ospo-${K8801}`)).toHaveTextContent(
-      pcs(Math.min(ospo, daOff) + hold)
+    expect(screen.getByTestId(`fsr-total-ospo-${K8801}`)).toHaveTextContent(pcs(160_000));
+    const plan = Number(
+      (screen.getByTestId(`poh-plan-${K8801}|li-024a`).textContent ?? '').replace(/[^\d]/g, '')
     );
+    expect(plan).toBe(23_600);
     expect(row).toHaveTextContent('PK-PETB-8801');
   });
 
-  it('PSC-6 BR-07: a decision recorded during the grace keeps the quantity In grace, PO On Hold 0', async () => {
+  it('BL-481c: a decision recorded during the grace keeps the quantity In grace, PO On Hold 0', async () => {
+    const K = `${K8801}|li-007a`;
     renderWithProviders(<BuyerFixedStockReconcile />, {
       identity: BUYER,
       route: '/buyer/fs-reconcile'
     });
     await screen.findByTestId(`fsr-hold-${K8801}`);
-    fireEvent.click(screen.getByTestId(`poh-suggest-send-${K8801}`));
+    fireEvent.click(screen.getByTestId(`poh-suggest-send-${K}`));
     await waitFor(() =>
-      expect(screen.getByTestId(`poh-status-${K8801}`)).toHaveAttribute(
+      expect(screen.getByTestId(`poh-status-${K}`)).toHaveAttribute(
         'data-status',
         'awaitingSupplier'
       )
     );
     // The decision takes effect at the end of the grace, so the bucket does not move.
-    expect(screen.getByTestId(`fsr-ingrace-${K8801}`)).toHaveTextContent(pcs(155_700));
+    expect(screen.getByTestId(`fsr-ingrace-${K8801}`)).toHaveTextContent(pcs(15_000));
+    expect(screen.getByTestId(`fsr-expected-${K8801}`)).toHaveTextContent(pcs(83_400));
     expect(screen.getByTestId(`fsr-onhold-${K8801}`)).toHaveTextContent(pcs(0));
     expect(screen.queryByTestId(`fsr-onhold-date-${K8801}`)).toBeNull();
   });
@@ -156,7 +163,7 @@ describe('Feedstock reconcile — planner', () => {
       route: '/buyer/fs-reconcile'
     });
     await screen.findByTestId(`fsr-hold-${K8801}`);
-    fireEvent.click(screen.getByTestId(`poh-suggest-send-${K8801}`));
+    fireEvent.click(screen.getByTestId(`poh-suggest-send-${K8801}|li-007a`));
     await waitFor(() =>
       expect(screen.getByTestId(`fsr-hold-status-${K8801}`)).toHaveTextContent(
         'Suggested: FS + spread. Waiting for the supplier.'
@@ -237,14 +244,18 @@ describe('Feedstock reconcile — supplier', () => {
     expect(screen.queryByTestId(`fsr-liability-${KUNASSIGNED}`)).toBeNull();
   });
 
-  it('PSC-6 BR-03: the supplier sees In grace and PO On Hold on its own rows', async () => {
+  it('BL-481c: the supplier sees Expected leftover, In grace and PO On Hold on its own rows', async () => {
     renderWithProviders(<SupplierFixedStockReconcile />, {
       identity: SUPPLIER,
       route: '/supplier/fs-reconcile'
     });
     await screen.findByTestId(`fsr-row-${K8801}`);
+    expect(
+      screen.getByRole('columnheader', { name: headerNamed('Expected leftover') })
+    ).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: headerNamed('In grace') })).toBeInTheDocument();
-    expect(screen.getByTestId(`fsr-ingrace-${K8801}`)).toHaveTextContent(pcs(155_700));
+    expect(screen.getByTestId(`fsr-expected-${K8801}`)).toHaveTextContent(pcs(83_400));
+    expect(screen.getByTestId(`fsr-ingrace-${K8801}`)).toHaveTextContent(pcs(15_000));
     expect(screen.getByTestId(`fsr-onhold-${K8801}`)).toHaveTextContent(pcs(0));
     expect(screen.queryByTestId(`fsr-onhold-date-${K8801}`)).toBeNull();
   });

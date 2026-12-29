@@ -17,8 +17,16 @@ import { useToast } from '@hooks/useToast';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
+import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import { POStatus } from '@services/data/types';
-import { isConfirmedAndAccepted, approvedDeliveries } from '@services/transitions/callOffRules';
+import {
+  approvedDeliveries,
+  callOffViews,
+  isConfirmedAndAccepted
+} from '@services/transitions/callOffRules';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import i18n from '@lib/i18n';
 import { supplierOrdersEn, supplierOrdersId } from '@lib/i18n/supplierOrders';
 import { supplierShipmentsEn, supplierShipmentsId } from '@lib/i18n/supplierShipments';
@@ -51,16 +59,72 @@ beforeEach(() => {
   asnStore.reset();
 });
 
-/** A Confirmed order the seeded supplier seat can see, read from the store. */
+/**
+ * A Confirmed one-delivery order the seeded supplier seat can see, read from
+ * the store. BL-475 — a callOffs PO (mrp / directMaterial) offers Go to
+ * call-offs, not Create ASN, so the Create-ASN entrances are probed on a
+ * single-route PO (PO-2026-00127, capex).
+ */
 const confirmedPo = () => {
   const po = purchaseOrderStore
     .all()
-    .find((p) => p.supplierId === SUPPLIER.supplierId && p.status === POStatus.CONFIRMED);
-  if (!po) throw new Error('fixture premise: sup-007 has a Confirmed order');
+    .find(
+      (p) =>
+        p.supplierId === SUPPLIER.supplierId &&
+        p.status === POStatus.CONFIRMED &&
+        p.documentType !== undefined &&
+        p.documentType !== 'mrp' &&
+        p.documentType !== 'directMaterial'
+    );
+  if (!po) throw new Error('fixture premise: sup-007 has a Confirmed one-delivery order');
   return po;
 };
 
-/** A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against. */
+const svc = new MockCommandService();
+/**
+ * BL-463b — save batch data for a call-off's first delivery through the new
+ * verb, so the mark step is offered.
+ * @param {import('@services/data/types').CallOff} c
+ */
+const seedBatch = async (c) => {
+  const line = c.lines?.[0] ?? {
+    poId: c.poId,
+    poLineId: c.poLineId,
+    materialCode: c.materialCode
+  };
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: c.supplierId,
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: c.id,
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: line.poId,
+            poLineId: line.poLineId,
+            batchNumber: 'LOT-UCX',
+            manufacturingDate: '2026-08-01',
+            expiryDate: '2027-08-31',
+            quantity: c.quantity
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
+
+/**
+ * A confirmed, accepted call-off of sup-007 on a PO an ASN may ship against, with
+ * nothing shipped or received yet: such a delivery takes no mark (BL-462a).
+ */
 const confirmedCallOff = () => {
   const shippable = new Set(
     purchaseOrderStore
@@ -72,7 +136,17 @@ const confirmedCallOff = () => {
       )
       .map((p) => p.id)
   );
-  const c = callOffStore.all().find((x) => shippable.has(x.poId) && isConfirmedAndAccepted(x));
+  const c = callOffViews(
+    callOffStore.all(),
+    asnStore.all(),
+    goodsReceiptStore.all(),
+    `${DECLARED_PRESENT}T00:00:00.000Z`
+  ).find(
+    (v) =>
+      shippable.has(v.callOff.poId) &&
+      isConfirmedAndAccepted(v.callOff) &&
+      v.deliveries.every((d) => d.state === 'awaitingBatch')
+  )?.callOff;
   if (!c) throw new Error('fixture premise: sup-007 has a confirmed call-off on a shippable PO');
   return c;
 };
@@ -182,6 +256,7 @@ describe('Shipments & ASN — `tab=create&po=` starts the wizard for that PO', (
 describe('Call-offs — a confirmed call-off offers the one shipment step (UCX-P3)', () => {
   it('offers Mark as shipped, prefilled from the call-off, and not the old ASN link', async () => {
     const c = confirmedCallOff();
+    await seedBatch(c);
     renderWithProviders(<SupplierCallOffs />, { identity: SUPPLIER, route: '/supplier/call-offs' });
     fireEvent.click(
       within(await screen.findByTestId(`supplier-calloff-row-${c.id}`)).getByRole('button')
@@ -204,6 +279,7 @@ describe('Call-offs — a confirmed call-off offers the one shipment step (UCX-P
 
   it('a seat without the ASN atoms reads the wait instead', async () => {
     const c = confirmedCallOff();
+    await seedBatch(c);
     renderWithProviders(<SupplierCallOffs />, {
       identity: COMMERCIAL_ONLY,
       route: '/supplier/call-offs'
@@ -217,6 +293,7 @@ describe('Call-offs — a confirmed call-off offers the one shipment step (UCX-P
 
   it('reads in Indonesian', async () => {
     const c = confirmedCallOff();
+    await seedBatch(c);
     try {
       await i18n.changeLanguage('id');
       renderWithProviders(<SupplierCallOffs />, {

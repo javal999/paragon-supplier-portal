@@ -17,6 +17,7 @@ import Data from '@components/ui-v2/Data';
 import { useTranslation } from 'react-i18next';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { useVerbAvailability, useNextAct } from '@hooks/useVerbAvailability';
+import { waitingLineVerbs } from '@services/transitions/callOffRules';
 import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import { POStatus } from '@services/data/types';
 import { formatNumber } from '@lib/format';
@@ -24,16 +25,30 @@ import NoSupplierIdentity from '@components/ui-v2/NoSupplierIdentity';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
 import EmptyState from '@components/ui-v2/EmptyState';
-import { useASNs, useCurrentSupplier, usePurchaseOrders } from '@services/query/hooks';
+import {
+  useASNs,
+  useCallOffs,
+  useCurrentSupplier,
+  useGoodsReceipts,
+  usePurchaseOrders
+} from '@services/query/hooks';
 /** @import { PoRejectionCause, PurchaseOrder } from '@services/data/types' */
 import { ordersNow } from '../orders/PoCollaboration';
 import { useActiveReasonCodes, useReasonLabel } from '../admin/reasonCodeDisplay';
 import { seedConfirmQty } from '../orders/poConfirmModel';
 import { createAsnHref, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
+import { goToCallOffsHref, poOrderAction, viewAsnHref } from '../orders/poRouteControls';
+import SingleDeliveryFacts from '../orders/SingleDeliveryFacts';
 /** @import { AdjustDraft, PanelMode, RejectDraft, TabKey } from './const' */
 import { ACTION_STATUSES, COMPLETED_STATUSES, PROGRESS_STATUSES } from './const';
 import { filterByTab, fmtDate, readPanelDrafts } from './utils';
 import { usePoCommands } from './hooks/usePoCommands';
+import MaterialSearch, {
+  bestLineMatch,
+  documentNumberMatches,
+  useMaterialMatcher
+} from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import BulkReviewDialog from '../orders/BulkReviewDialog';
 import { asRequestedConfirm, poBulkEligible, poNeedsDecision } from './bulkConfirm';
 import OrdersKpis from './components/OrdersKpis';
@@ -86,6 +101,9 @@ const SupplierOrdersList = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState(/** @type {TabKey} */ ('all'));
+  // BL-473 — one search box finds a PO number or an item of its lines
+  // (material code, material name, or the supplier's own trade name).
+  const [search, setSearch] = useState('');
   // Deep-link read: `?tab=action` lands "purchase orders to respond to" on
   // the Action tab.
   useUrlEnumParam(
@@ -178,6 +196,9 @@ const SupplierOrdersList = () => {
   const supplierQuery = useCurrentSupplier();
   const posQuery = usePurchaseOrders();
   const asnsQuery = useASNs();
+  const callOffsQuery = useCallOffs();
+  const receiptsQuery = useGoodsReceipts();
+  const matchOf = useMaterialMatcher();
   const nowIso = ordersNow();
 
   const mySupplier = supplierQuery.data ?? null;
@@ -209,7 +230,7 @@ const SupplierOrdersList = () => {
     [MY_POS]
   );
 
-  const displayPOs = useMemo(() => filterByTab(activeTab, MY_POS), [activeTab, MY_POS]);
+  const tabPOs = useMemo(() => filterByTab(activeTab, MY_POS), [activeTab, MY_POS]);
 
   // UCX-P2 v2 (BL-363) — the bulk "confirm as requested" selection. Nothing
   // starts ticked; only records a bulk confirm may take are tickable.
@@ -219,6 +240,41 @@ const SupplierOrdersList = () => {
   const [bulkResult, setBulkResult] = useState(
     /** @type {import('../orders/BulkReviewDialog').BulkReviewResult | null} */ (null)
   );
+
+  /**
+   * BL-473 — the POs of a tab that a query finds, with the line match when an
+   * item is what found them. A PO number match is visible in the row itself;
+   * an empty query keeps every PO of the tab.
+   * @param {string} query
+   * @param {readonly PurchaseOrder[]} pos
+   * @returns {Array<{ po: PurchaseOrder; match: LineMatch | null }>}
+   */
+  const searchTabPOs = (query, pos) => {
+    const q = query.trim();
+    if (q === '') return pos.map((po) => ({ po, match: null }));
+    /** @type {Array<{ po: PurchaseOrder; match: LineMatch | null }>} */
+    const hits = [];
+    for (const po of pos) {
+      if (documentNumberMatches(q, [po.poNumber])) {
+        hits.push({ po, match: null });
+        continue;
+      }
+      const hit = bestLineMatch(
+        q,
+        po.lineItems.map((li) => ({ code: li.materialCode, description: li.description })),
+        po.supplierId,
+        matchOf
+      );
+      if (hit !== null) hits.push({ po, match: hit });
+    }
+    return hits;
+  };
+  const searchHits = searchTabPOs(search, tabPOs);
+  const displayPOs = searchHits.map((h) => h.po);
+  /** @type {Map<string, LineMatch>} */
+  const itemMatchByPoId = new Map();
+  for (const hit of searchHits) if (hit.match !== null) itemMatchByPoId.set(hit.po.id, hit.match);
+
   /** @param {PurchaseOrder} po */
   const eligiblePo = (po) => poBulkEligible(po, nowIso);
   const tickedPOs = displayPOs.filter((po) => bulkTicked.has(po.id) && eligiblePo(po));
@@ -236,6 +292,19 @@ const SupplierOrdersList = () => {
   };
   const toggleAll = () =>
     setBulkTicked(allTicked ? new Set() : new Set(eligiblePOs.map((po) => po.id)));
+  // BL-473 AC-5 — a ticked order that the search hides is no longer ticked:
+  // nothing the supplier cannot see is confirmed by the bulk action.
+  /** @param {string} next */
+  const changeSearch = (next) => {
+    setSearch(next);
+    const visible = new Set(searchTabPOs(next, tabPOs).map((h) => h.po.id));
+    const inTab = new Set(tabPOs.map((po) => po.id));
+    setBulkTicked((prev) =>
+      [...prev].some((id) => inTab.has(id) && !visible.has(id))
+        ? new Set([...prev].filter((id) => !inTab.has(id) || visible.has(id)))
+        : prev
+    );
+  };
   /** Why a row cannot be ticked, for its checkbox title ('' when it can). */
   /** @param {PurchaseOrder} po */
   const bulkReasonOf = (po) => {
@@ -276,10 +345,8 @@ const SupplierOrdersList = () => {
   // "Rendered more hooks than during the previous render", which is how this was
   // caught. `selectedLive` is computed after those returns and cannot move; the
   // STATE STRING is all the hook needs, so it is derived here instead.
-  const liveStatus = selected
-    ? (MY_POS.find((p) => p.id === selected.id) ?? selected).status
-    : undefined;
-  const nextAct = useNextAct('purchaseOrder', liveStatus);
+  const nextActPO = selected ? (MY_POS.find((p) => p.id === selected.id) ?? selected) : undefined;
+  const nextAct = useNextAct('purchaseOrder', nextActPO?.status, waitingLineVerbs(nextActPO));
 
   // A link from the order summary opens that PO (`?po=<id>`). Above the early
   // returns for the same reason as the hook above.
@@ -305,16 +372,37 @@ const SupplierOrdersList = () => {
   }, [linkedPoId, MY_POS]);
 
   if (!supplierId) return <NoSupplierIdentity />;
-  if (supplierQuery.isPending || posQuery.isPending)
+  if (
+    supplierQuery.isPending ||
+    posQuery.isPending ||
+    asnsQuery.isPending ||
+    callOffsQuery.isPending ||
+    receiptsQuery.isPending
+  )
     return <LoadingState breadcrumb={ORDERS_CRUMB} />;
-  if (supplierQuery.isError || posQuery.isError)
+  if (
+    supplierQuery.isError ||
+    posQuery.isError ||
+    asnsQuery.isError ||
+    callOffsQuery.isError ||
+    receiptsQuery.isError
+  )
     return (
       <ErrorState
         breadcrumb={ORDERS_CRUMB}
-        error={supplierQuery.error ?? posQuery.error}
+        error={
+          supplierQuery.error ??
+          posQuery.error ??
+          asnsQuery.error ??
+          callOffsQuery.error ??
+          receiptsQuery.error
+        }
         onRetry={() => {
           supplierQuery.refetch();
           posQuery.refetch();
+          asnsQuery.refetch();
+          callOffsQuery.refetch();
+          receiptsQuery.refetch();
         }}
       />
     );
@@ -339,6 +427,13 @@ const SupplierOrdersList = () => {
   // same class as the KPI staleness. Falls back to the snapshot if the row left
   // the current view.
   const selectedLive = selected ? (MY_POS.find((p) => p.id === selected.id) ?? selected) : null;
+  const callOffs = callOffsQuery.data?.items ?? [];
+  const asns = asnsQuery.data?.items ?? [];
+  const receipts = receiptsQuery.data?.items ?? [];
+  /** @param {PurchaseOrder} po */
+  const routeActionOf = (po) => poOrderAction(po, { callOffs, asns, receipts });
+  const selectedPo = selectedLive ?? selected;
+  const selectedRouteAction = selectedPo ? routeActionOf(selectedPo) : 'view';
 
   // A hoisted declaration, so the `?po=` effect above the early returns can call it.
   /**
@@ -431,11 +526,28 @@ const SupplierOrdersList = () => {
     e.stopPropagation();
     if (ACTION_STATUSES.includes(po.status)) {
       openOrderPanel(po, 'editing');
-    } else if (po.status === POStatus.CONFIRMED && asnWizard.held) {
-      openAsnWizard(po);
-    } else {
-      openOrderPanel(po, 'detail');
+      return;
     }
+    const action = routeActionOf(po);
+    if (action === 'callOffs') {
+      navigate(goToCallOffsHref(po));
+      return;
+    }
+    if (action === 'viewAsn') {
+      navigate(viewAsnHref(po));
+      return;
+    }
+    if (action === 'createAsn' && asnWizard.held) {
+      openAsnWizard(po);
+      return;
+    }
+    openOrderPanel(po, 'detail');
+  };
+  const goToCallOffs = () => {
+    if (selectedPo) navigate(goToCallOffsHref(selectedPo));
+  };
+  const viewAsn = () => {
+    if (selectedPo) navigate(viewAsnHref(selectedPo));
   };
 
   const panelTitle = selected
@@ -552,6 +664,20 @@ const SupplierOrdersList = () => {
         </div>
       )}
 
+      {/* BL-473 — one search box finds a PO number and its items. */}
+      <div className="flex flex-wrap items-center gap-3 mb-4">
+        <div className="flex-1 min-w-[240px]">
+          <MaterialSearch
+            mode="filter"
+            query={search}
+            onQueryChange={changeSearch}
+            placeholder={t('supplierOrders.search.placeholder')}
+            ariaLabel={t('supplierOrders.search.label')}
+            testId="supplier-orders-search"
+          />
+        </div>
+      </div>
+
       {canConfirmHere && counts.action > 0 && (
         <div className="flex flex-wrap items-center gap-3 mb-3" data-testid="orders-bulk-bar">
           <label className="flex items-center gap-2 text-sm text-text-primary">
@@ -583,6 +709,7 @@ const SupplierOrdersList = () => {
 
       <OrdersTable
         displayPOs={displayPOs}
+        itemMatchByPoId={itemMatchByPoId}
         nowIso={nowIso}
         canConfirmHere={canConfirmHere}
         asnWizard={asnWizard}
@@ -592,6 +719,7 @@ const SupplierOrdersList = () => {
         bulkTickedIds={bulkTicked}
         onToggleBulk={toggleBulk}
         bulkReasonOf={bulkReasonOf}
+        routeActionOf={routeActionOf}
         t={t}
       />
 
@@ -641,6 +769,9 @@ const SupplierOrdersList = () => {
               submitAdjust={submitAdjust}
               submitReject={submitReject}
               goToASN={goToASN}
+              routeAction={selectedRouteAction}
+              goToCallOffs={goToCallOffs}
+              viewAsn={viewAsn}
               allQtysOk={allQtysOk}
               adjustReady={adjustReady}
               rejectCauses={rejectCauses}
@@ -657,6 +788,12 @@ const SupplierOrdersList = () => {
               nowIso={nowIso}
               nextAct={nextAct}
               t={t}
+            />
+
+            <SingleDeliveryFacts
+              po={selectedLive ?? selected}
+              callOffs={callOffs}
+              receipts={receipts}
             />
 
             <LineItemsSection
@@ -726,7 +863,7 @@ const SupplierOrdersList = () => {
                 setCompletionDate={setCompletionDate}
                 saveCompletionDate={saveCompletionDate}
                 shippingMutation={shippingMutation}
-                asns={asnsQuery.data?.items ?? []}
+                asns={asns}
                 t={t}
               />
             )}
@@ -734,6 +871,7 @@ const SupplierOrdersList = () => {
             {effectivePanelMode === 'confirmed' && (
               <ConfirmedSummary
                 selected={selected}
+                routeAction={selectedRouteAction}
                 confirmedAt={confirmedAt}
                 deliveryDate={deliveryDate}
                 totalConfirmedQty={totalConfirmedQty}

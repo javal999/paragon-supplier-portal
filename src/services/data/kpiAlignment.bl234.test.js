@@ -120,7 +120,7 @@ const po = (decision) =>
 /**
  * @param {PurchaseOrder} p
  */
-const cfot = (p) => /** @type {import('./performanceRules').PoCfot} */ (poCfot(p)).pct;
+const cfot = (p) => /** @type {import('./performanceRules').PoCfot} */ (poCfot(p, NOW)).pct;
 
 describe('BL-234 · KPI-2 amended — early receipts in OTIF; CFOT reads the supplier answer (BL-477)', () => {
   it(`early + confirmed: ${E + 7} days before the need date, on the date the planner approved → OTIF on time; CFOT 100`, () => {

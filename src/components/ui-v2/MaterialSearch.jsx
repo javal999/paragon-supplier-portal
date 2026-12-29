@@ -33,6 +33,50 @@ import { matchMaterial, searchMaterials } from '@services/transitions/matchMater
  */
 
 /**
+ * One line of a document row as the item search sees it.
+ * @typedef {{ code: string; description: string }} ItemSearchLine
+ */
+
+/**
+ * The line of a document row that a search matched, and why.
+ * @typedef {{ line: ItemSearchLine; match: ReasonedMatch }} LineMatch
+ */
+
+/**
+ * BL-473 — whether the typed query appears in any of a row's document numbers
+ * or names (case-insensitive; spaces around the query are ignored). An empty
+ * query matches every row.
+ * @param {string} query
+ * @param {readonly (string | null | undefined)[]} texts
+ * @returns {boolean}
+ */
+export function documentNumberMatches(query, texts) {
+  const q = query.trim().toLowerCase();
+  if (q === '') return true;
+  return texts.some((t) => (t ?? '').toLowerCase().includes(q));
+}
+
+/**
+ * BL-473 — the best line-level match among a document row's lines, or null
+ * when none matches. `supplierId` binds the trade names to that row's supplier,
+ * so a row never matches another supplier's trade name.
+ * @param {string} query
+ * @param {readonly ItemSearchLine[]} lines
+ * @param {string} supplierId
+ * @param {MaterialMatcher} matchOf
+ * @returns {LineMatch | null}
+ */
+export function bestLineMatch(query, lines, supplierId, matchOf) {
+  /** @type {LineMatch | null} */
+  let best = null;
+  for (const line of lines) {
+    const match = matchOf(query, { code: line.code, description: line.description, supplierId });
+    if (match !== null && (best === null || match.rank < best.match.rank)) best = { line, match };
+  }
+  return best;
+}
+
+/**
  * The matcher over the approved names this reader may see.
  * @returns {MaterialMatcher}
  */
@@ -115,10 +159,28 @@ export const MaterialMatchReason = ({ match, testId }) => {
 };
 
 /**
+ * BL-473 — the matched line of a document row, shown when the row itself does
+ * not show the item: names the item (code and description) and why it matched,
+ * as the Call-offs row does. Renders nothing when no line matched.
+ * @param {{ match: LineMatch | null; testId?: string }} props
+ * @returns {React.ReactElement | null}
+ */
+export const MatchedItemNote = ({ match, testId }) => {
+  const text = useMatchReasonText();
+  if (match === null) return null;
+  return (
+    <div className="text-xs text-text-tertiary" data-testid={testId}>
+      <Data>{match.line.code}</Data> · {match.line.description} — {text(match.match)}
+    </div>
+  );
+};
+
+/**
  * @typedef {object} SearchProps
  * @property {string} query
  * @property {(next: string) => void} onQueryChange
  * @property {string} [placeholder]
+ * @property {string} [ariaLabel]
  * @property {string} [className]
  * @property {string} [testId]
  */
@@ -155,7 +217,7 @@ const MaterialSearch = (props) => {
         value={props.query}
         onChange={props.onQueryChange}
         placeholder={placeholder}
-        ariaLabel={t('matSearch.label')}
+        ariaLabel={props.ariaLabel ?? t('matSearch.label')}
         className={props.className}
       />
     </div>

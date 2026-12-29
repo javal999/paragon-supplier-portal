@@ -28,6 +28,7 @@ import { matchesGroup, isOpen, isOverdue } from '../utils';
  * @param {RangeFilter} args.range  The selected order-date range.
  * @param {string} args.search  The search text.
  * @param {string} [args.supplier]  The selected supplier name, '' for all.
+ * @param {import('@components/ui-v2/MaterialSearch').MaterialMatcher} [args.matchOf]  BL-473 — the shared item matcher (code, description, approved trade name), so a trade name finds its orders.
  */
 export function useOrdersWorklist({
   orders,
@@ -36,7 +37,8 @@ export function useOrdersWorklist({
   group,
   range,
   search,
-  supplier = ''
+  supplier = '',
+  matchOf
 }) {
   // Country flags are a cosmetic cross-supplier join — best-effort off the
   // suppliers list (empty for a supplier persona; the page still renders).
@@ -97,11 +99,26 @@ export function useOrdersWorklist({
             li.materialCode.toLowerCase().includes(q) || li.description.toLowerCase().includes(q)
         );
         const hay = `${po.poNumber} ${po.supplierName}`.toLowerCase();
-        if (!hay.includes(q) && !matMatch) return false;
+        // BL-473 — the supplier's approved trade name for the material, bound
+        // to this order's own supplier (a trade name never matches another
+        // supplier's order).
+        const nameMatch =
+          !hay.includes(q) &&
+          !matMatch &&
+          matchOf !== undefined &&
+          po.lineItems.some(
+            (li) =>
+              matchOf(search, {
+                code: li.materialCode,
+                description: li.description,
+                supplierId: po.supplierId
+              }) !== null
+          );
+        if (!hay.includes(q) && !matMatch && !nameMatch) return false;
       }
       return true;
     });
-  }, [orders, group, range, search, supplier, maxOrderDate, nowIso]);
+  }, [orders, group, range, search, supplier, maxOrderDate, nowIso, matchOf]);
 
   return { supplierCountryById, maxOrderDate, counts, kpis, filtered };
 }

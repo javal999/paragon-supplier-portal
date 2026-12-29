@@ -10,6 +10,8 @@
 
 /** @import { ASN, CallOff, PurchaseOrder } from '../../../types' */
 import { ChannelType, POStatus } from '../../../types';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
+import { withShippedBatchData } from '../shippedBatchData';
 import {
   SCENARIO_S1_ASNS,
   SCENARIO_S1_CALL_OFFS,
@@ -63,37 +65,32 @@ const SUP_012_CALL_OFF = (() => {
   const line = SUP_012_PO.lineItems[0];
   const quantity = 9_000;
   const needDate = '2026-12-16';
-  return {
-    id: 'co-s2-12',
-    callOffNumber: 'CO-2026-0057',
-    poId: SUP_012_PO.id,
-    poNumber: SUP_012_PO.poNumber,
-    poLineId: line.id,
-    supplierId: SUP_012_PO.supplierId,
-    supplierName: SUP_012_PO.supplierName,
-    materialCode: line.materialCode,
-    description: line.description,
-    uom: line.uom,
-    unitPrice: line.unitPrice,
-    currency: 'IDR',
-    quantity,
-    needDate,
-    type: 'forecast',
-    status: 'Confirmed',
-    releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
-    confirmation: {
-      kind: 'confirm',
-      deliveries: [{ quantity, date: needDate }],
-      confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
-      approval: 'auto'
+  return withCallOffLines(
+    {
+      id: 'co-s2-12',
+      callOffNumber: 'CO-2026-0057',
+      supplierId: SUP_012_PO.supplierId,
+      supplierName: SUP_012_PO.supplierName,
+      description: line.description,
+      uom: line.uom,
+      unitPrice: line.unitPrice,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
     },
-    dispatches: [],
-    notes: []
-  };
+    [callOffLineOf(SUP_012_PO, line, quantity)]
+  );
 })();
-
-/** @type {readonly CallOff[]} */
-export const SCENARIO_S2_CALL_OFFS = Object.freeze([SUP_012_CALL_OFF]);
 
 /** @type {readonly ASN[]} */
 export const SCENARIO_S2_ASNS = Object.freeze([
@@ -128,6 +125,15 @@ export const SCENARIO_S2_ASNS = Object.freeze([
       }
     ]
   }
+]);
+
+/** BL-463b — the batch data of the ASN that is in transit. */
+/** @type {readonly CallOff[]} */
+export const SCENARIO_S2_CALL_OFFS = Object.freeze([
+  withShippedBatchData(SUP_012_CALL_OFF, SCENARIO_S2_ASNS[0], {
+    manufacturingDate: '2026-11-25',
+    expiryDate: '2027-11-30'
+  })
 ]);
 
 /**

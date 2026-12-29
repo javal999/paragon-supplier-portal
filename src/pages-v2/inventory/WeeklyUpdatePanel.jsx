@@ -7,9 +7,8 @@ import Data from '@components/ui-v2/Data';
 import LivenessPill from '@components/ui-v2/LivenessPill';
 import { formatDateTime, formatDeadlineShort } from '@lib/format';
 /** @import { CapacityPlan, InventoryPosition } from '@services/data/types' */
-import { useCapacityPlans, useLatestWeeklyPublication } from '@services/query/hooks';
-import { daConfirmationDueAt } from '@services/transitions/daConfirmationRules';
-import { planStatus } from '@services/transitions/capacityRules';
+import { useCapacityPlans } from '@services/query/hooks';
+import { isCapacityConfirmationDue } from '@services/transitions/capacityRules';
 import { feedstockCycleStatus } from '@services/transitions/feedstockRules';
 import { stockSyncIntervalHours, updateCycleSettings } from '@services/transitions/inventoryConfig';
 import { stockFreshness } from '@services/transitions/inventoryRules';
@@ -32,10 +31,10 @@ import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
 //     Sept 23:59 WIB", then "2 out of date since 13 Aug" when any figure is
 //     past its update SLA. No SOP line (BL-149), no "Missed" strip.
 //     BL-236 (MR-1 BR-07, owner 2026-11-02): the weekly confirmation is the
-//     supplier's stock, capacity and feedstock in one visit. Since CLO-6 each
-//     item shows its own deadline: capacity on the weekly plan's Wednesday
-//     deadline (`daConfirmationDueAt`), and feedstock with the stock update
-//     (daily for a supplier on a pull agreement, BR-b of `feedstockRules.js`).
+//     supplier's stock, capacity and feedstock in one visit. Capacity has no
+//     weekly deadline (the supplier updates it only when it changes); feedstock
+//     follows the stock update (daily for a supplier on a pull agreement,
+//     BR-b of `feedstockRules.js`).
 //     Capacity shows groups confirmed (a group with no submission, or one not
 //     covering the horizon, is still to confirm, as the To do counts it).
 //     Below them, the materials still to send this cycle — each opening the
@@ -150,7 +149,8 @@ export function useWeeklyStatusText() {
 /**
  * BL-236 — the two confirmations in the weekly visit: capacity groups and
  * feedstock materials, each as confirmed of total. `null` when there is nothing
- * of that kind to confirm; each item's own deadline is rendered beside it.
+ * of that kind to confirm; feedstock's deadline is rendered beside it, while
+ * capacity has no weekly deadline.
  * @typedef {{
  *     readonly capacity: { readonly confirmed: number; readonly total: number } | null;
  *     readonly feedstock: { readonly confirmed: number; readonly total: number; readonly daily: boolean } | null;
@@ -167,9 +167,7 @@ export function useWeeklyStatusText() {
  */
 export function alsoDue(supplierId, plans, positions, nowIso) {
   const own = plans.filter((p) => p.supplierId === supplierId);
-  const toConfirm = own.filter(
-    (p) => planStatus(p) === 'notStarted' || planStatus(p) === 'outdated'
-  );
+  const toConfirm = own.filter(isCapacityConfirmationDue);
   const daily = positions.some((p) => p.pullAgreement === true);
   const fs = feedstockCycleStatus(
     supplierId,
@@ -190,8 +188,8 @@ export function alsoDue(supplierId, plans, positions, nowIso) {
   };
 }
 
-/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; nowIso: string; stockCutoff: string; capacityDue: string | null }>} */
-const AlsoDueLines = ({ supplierId, positions, nowIso, stockCutoff, capacityDue }) => {
+/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; nowIso: string; stockCutoff: string }>} */
+const AlsoDueLines = ({ supplierId, positions, nowIso, stockCutoff }) => {
   const { t } = useTranslation();
   const plans = useCapacityPlans();
   const due = alsoDue(supplierId, plans.data?.items ?? [], positions, nowIso);
@@ -207,13 +205,6 @@ const AlsoDueLines = ({ supplierId, positions, nowIso, stockCutoff, capacityDue 
           >
             <span>
               {t('inv.weekly.capacity')} · {t('inv.weekly.capacityCount', due.capacity)}
-              {capacityDue !== null && (
-                <>
-                  {' · '}
-                  {t('inv.weekly.dueOn')}{' '}
-                  <Data data-testid="weekly-capacity-due">{formatDeadlineShort(capacityDue)}</Data>
-                </>
-              )}
             </span>
             {due.capacity.confirmed < due.capacity.total && (
               <Link to="/supplier/capacity" className="text-sm text-action-hover hover:underline">
@@ -263,8 +254,8 @@ const AlsoDueLines = ({ supplierId, positions, nowIso, stockCutoff, capacityDue 
   );
 };
 
-/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; view: WeeklyUpdateView; nowIso: string; capacityDue: string | null }>} */
-const ManualPanel = ({ supplierId, positions, view, nowIso, capacityDue }) => {
+/** @type {React.FC<{ supplierId: string; positions: readonly InventoryPosition[]; view: WeeklyUpdateView; nowIso: string }>} */
+const ManualPanel = ({ supplierId, positions, view, nowIso }) => {
   const { t } = useTranslation();
   const statusText = useWeeklyStatusText();
   const { status, reminder } = view;
@@ -302,7 +293,6 @@ const ManualPanel = ({ supplierId, positions, view, nowIso, capacityDue }) => {
         positions={positions}
         nowIso={nowIso}
         stockCutoff={status.cycle.cutoff}
-        capacityDue={capacityDue}
       />
       {reminder !== null && (
         <div
@@ -390,23 +380,15 @@ const ApiPanel = ({ positions }) => {
 
 /** @type {React.FC<WeeklyUpdatePanelProps>} */
 const WeeklyUpdatePanel = ({ supplierId, positions, nowIso }) => {
-  // CLO-6 — the capacity deadline is the newest weekly plan in the hub, whichever
-  // supplier's materials it holds; no plan in the hub means no date.
-  const publication = useLatestWeeklyPublication();
   const own = positions.filter((p) => p.supplierId === supplierId);
   if (own.length === 0) return null;
   if (own.some((p) => p.apiConnected)) return <ApiPanel positions={own} />;
-  const capacityDue =
-    publication.data === null || publication.data === undefined
-      ? null
-      : daConfirmationDueAt(publication.data.publishedAt, hubWorkingCalendar());
   return (
     <ManualPanel
       supplierId={supplierId}
       positions={own}
       view={weeklyUpdateView(supplierId, own, nowIso)}
       nowIso={nowIso}
-      capacityDue={capacityDue}
     />
   );
 };

@@ -1,8 +1,11 @@
 /** @import { PurchaseOrder } from '@services/data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 /** @import { StatusFilter } from '../utils' */
 import { useMemo } from 'react';
-import { deliveryDrift, umbrellaRemaining } from '@services/transitions/callOffRules';
+import { deliveryDrift } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
+import { umbrellaRemainingFor } from '@services/transitions/poDeliveryRoute';
 import { callOffsForPo } from '../../orders/orderSummaryModel';
 import { needsAction } from '../utils';
 
@@ -13,6 +16,7 @@ import { needsAction } from '../utils';
  * @property {string | null} drilledPo REQ-E07-03 — the PO a drill-through names, or `null`.
  * @property {boolean} onToAct Whether the To act tab is open.
  * @property {StatusFilter} statusFilter The To act status chip.
+ * @property {readonly Pick<GoodsReceipt, 'poNumber' | 'status'>[]} [receipts] BL-475 — a finished one-delivery PO reads 0 open.
  */
 
 /**
@@ -24,7 +28,14 @@ import { needsAction } from '../utils';
  * `BuyerCallOffs.jsx` by the Phase 5 page split (no behaviour change).
  * @param {CallOffSectionsInput} input
  */
-export function useCallOffSections({ views, posData, drilledPo, onToAct, statusFilter }) {
+export function useCallOffSections({
+  views,
+  posData,
+  drilledPo,
+  onToAct,
+  statusFilter,
+  receipts = []
+}) {
   const driftKeys = useMemo(
     () => new Set(deliveryDrift(views).map((d) => `${d.supplierId}|${d.materialCode}`)),
     [views]
@@ -60,13 +71,18 @@ export function useCallOffSections({ views, posData, drilledPo, onToAct, statusF
       .flatMap((po) =>
         po.lineItems.map((line) => {
           const rows = (drilledViews ?? views)
-            .filter((v) => v.callOff.poLineId === line.id)
+            .filter((v) => callOffLines(v.callOff).some((l) => l.poLineId === line.id))
             .sort((a, b) => a.callOff.needDate.localeCompare(b.callOff.needDate));
-          return { po, line, remaining: umbrellaRemaining(line, all), rows };
+          return {
+            po,
+            line,
+            remaining: umbrellaRemainingFor(po, line, all, receipts),
+            rows
+          };
         })
       )
       .filter((s) => drilledPo === null || s.po.id === drilledPo);
-  }, [posData, views, drilledViews, drilledPo]);
+  }, [posData, views, drilledViews, drilledPo, receipts]);
 
   // P-12 — what the current tab lists. All call-offs: every line. To act: the
   // lines with a row to act on (only those rows) and the drifting lines (all

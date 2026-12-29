@@ -47,6 +47,12 @@ describe('BL-326 · the Create-ASN tab does not skip a heading level', () => {
 
     // Step 2 carries h3 section headings, which themselves sit under the h2.
     fireEvent.click(screen.getAllByRole('button', { name: /PO-/ })[0]);
+    // BL-475 — if the first offered PO is on the call-off route, pick a confirmed call-off.
+    const callOffPicker = /** @type {HTMLSelectElement} */ (
+      await screen.findByLabelText('Call-off (optional)')
+    );
+    const firstCallOff = [...callOffPicker.options].find((o) => o.value);
+    if (firstCallOff) fireEvent.change(callOffPicker, { target: { value: firstCallOff.value } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('heading', { level: 2, name: 'Shipment details' });
     const headings = assertNoSkippedLevels(container);

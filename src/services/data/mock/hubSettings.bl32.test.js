@@ -38,7 +38,7 @@ import {
   settingValue,
   stalePeriodFor
 } from '../../transitions/hubSettingsStore';
-import { checkTolerance, isCallOffEscalated } from '../../transitions/callOffRules';
+import { isCallOffEscalated } from '../../transitions/callOffRules';
 import { checkPrice } from '../../transitions/invoiceRollup';
 import { receiptQtyOutcome, shelfLifeLineView } from '../../transitions/fulfilmentRules';
 import { commitmentDueAt, gapColour, toleranceOutcome } from '../../transitions/forecastRules';
@@ -277,8 +277,6 @@ describe('BL32-POP · the population of rule values is derived from the config m
   it('BL32-POP-04 · the registry holds the values the brief names at minimum (known-true members)', () => {
     const keys = HUB_SETTINGS.map((d) => d.key);
     for (const k of [
-      'callOff.overPct',
-      'callOff.earlyAllowanceDays',
       'invoice.contractPricePct',
       'invoice.standardPct',
       'invoice.standardCapIdr',
@@ -299,6 +297,9 @@ describe('BL32-POP · the population of rule values is derived from the config m
     ]) {
       expect(keys, k).toContain(k);
     }
+    // BL-463a (CLO-4 BR-06) — the two call-off tolerance settings are retired.
+    expect(keys).not.toContain('callOff.overPct');
+    expect(keys).not.toContain('callOff.earlyAllowanceDays');
     // The placeholders say whose decision they wait on.
     const ph = Object.fromEntries(
       HUB_SETTINGS.filter((d) => d.placeholder).map((d) => [
@@ -354,11 +355,6 @@ describe('BL32-READ · every reader of a value reads it through its accessor, at
   it('BL32-READ-02 · the readers of each accessor, pinned by name', () => {
     /** @type {Record<string, string[]>} */
     const table = {
-      callOffTolerance: [
-        'src/pages-v2/BuyerCallOffs/components/NewCallOffPanel.jsx',
-        'src/services/transitions/callOffRules.js',
-        'src/services/transitions/callOffTolerance.js'
-      ],
       callOffConfirmWorkingDays: [
         'src/pages-v2/BuyerCallOffs/components/CallOffBanner.jsx',
         'src/services/transitions/callOffRules.js',
@@ -379,6 +375,7 @@ describe('BL32-READ · every reader of a value reads it through its accessor, at
       // MR-6 BR-06 (D2) — the ASN line rule reads the minimum through the master.
       shelfLifeDefaultMonths: ['src/services/transitions/fulfilmentConfig.js'],
       shelfLifeRuleFor: [
+        'src/services/transitions/callOffBatches.js',
         'src/services/transitions/fulfilmentConfig.js',
         'src/services/transitions/fulfilmentRules/asn.js',
         'src/services/transitions/fulfilmentRules/shelfLife.js'
@@ -528,7 +525,6 @@ describe('BL32-READ · every reader of a value reads it through its accessor, at
 
 // ── 3 · Every value flips a rule outcome, and reset flips it back ─────────────
 
-const CALL_OFF = { quantity: 1000, needDate: '2026-09-10' };
 /**
  * ENG-D13's flip: the floor (Comb) against a better-filling but less stable Theta.
  * @param {CandidateScore['candidate']} candidate
@@ -736,18 +732,6 @@ const FLIPS = {
     read: () => compliancePill(55, complianceThresholds()),
     atDefault: 'red',
     afterChange: 'amber'
-  },
-  'callOff.overPct': {
-    to: 10,
-    read: () => checkTolerance(CALL_OFF, [{ quantity: 1070, date: CALL_OFF.needDate }]).within,
-    atDefault: false,
-    afterChange: true
-  },
-  'callOff.earlyAllowanceDays': {
-    to: 2,
-    read: () => checkTolerance(CALL_OFF, [{ quantity: 1000, date: '2026-09-08' }]).within,
-    atDefault: false,
-    afterChange: true
   },
   'callOff.confirmWorkingDays': {
     to: 2,
@@ -1153,16 +1137,16 @@ describe('BL32-GOV · t_setting_set — the recorded act and who may perform it'
   });
 
   it('BL32-GOV-03 · admin can change a value; planning, procurement and finance are refused at the ROLE gate', async () => {
-    expect((await svc.dispatch(seat('admin'), setCmd('callOff.overPct', 6))).status).toBe('done');
+    expect((await svc.dispatch(seat('admin'), setCmd('receipt.overPct', 6))).status).toBe('done');
     for (const lane of ['planning', 'procurement', 'finance']) {
-      const r = await svc.dispatch(seat(lane), setCmd('callOff.overPct', 50));
+      const r = await svc.dispatch(seat(lane), setCmd('receipt.overPct', 50));
       expect(r.reason, lane).toMatch(/^ROLE_NOT_PERMITTED/);
     }
-    expect(settingValue('callOff.overPct')).toBe(6);
+    expect(settingValue('receipt.overPct')).toBe(6);
   });
 
   it('BL32-GOV-04 · a supplier is refused at SCOPE, and nothing is recorded', async () => {
-    expect(await outcomeOf(supplier, setCmd('callOff.overPct', 50))).toBe('throw/SCOPE_DENIED');
+    expect(await outcomeOf(supplier, setCmd('receipt.overPct', 50))).toBe('throw/SCOPE_DENIED');
     expect(hubSettingsStore.changes()).toHaveLength(0);
   });
 
@@ -1183,9 +1167,9 @@ describe('BL32-GOV · t_setting_set — the recorded act and who may perform it'
 
 describe('BL32-POL · nonsense is refused and the refusal names it', () => {
   it.each([
-    ['negative %', 'callOff.overPct', -1, /callOff\.overPct cannot be negative, got -1/],
+    ['negative %', 'receipt.overPct', -1, /receipt\.overPct cannot be negative, got -1/],
     ['over 100%', 'invoice.standardPct', 101, /at most 100/],
-    ['fractional days', 'callOff.earlyAllowanceDays', 1.5, /whole number/],
+    ['fractional days', 'callOff.confirmWorkingDays', 1.5, /whole number/],
     ['a zero deadline', 'commitment.firmDeadlineWorkingDays', 0, /at least 1/],
     ['not a number', 'invoice.standardCapIdr', 'lots', /must be a number, got "lots"/],
     ['a number for a yes/no', 'gate.noHistoryPasses', 1, /must be true or false/],
@@ -1224,7 +1208,7 @@ describe('BL32-POL · nonsense is refused and the refusal names it', () => {
   });
 
   it('BL32-POL-GOOD · the same keys accept a sensible value (the guard probed both ways)', async () => {
-    await set('callOff.overPct', 0);
+    await set('receipt.overPct', 1);
     await set('bands.criticalBelowDays', 20);
     await set('gap.amberFromPct', 99.5);
     await set('commitment.firmShortfallPct', 10);
@@ -1262,11 +1246,11 @@ describe('BL32-POL · nonsense is refused and the refusal names it', () => {
     const r = await svc.dispatch(seat('compliance'), {
       transitionId: 't_setting_set',
       entity: 'hubSetting',
-      entityId: 'callOff.overPct',
+      entityId: 'receipt.overPct',
       payload: { setBy: NOBODY }
     });
-    expect(r.reason).toMatch(/value is required for callOff\.overPct/);
-    const nullOnFixed = await svc.dispatch(seat('compliance'), setCmd('callOff.overPct', null));
+    expect(r.reason).toMatch(/value is required for receipt\.overPct/);
+    const nullOnFixed = await svc.dispatch(seat('compliance'), setCmd('receipt.overPct', null));
     expect(nullOnFixed.reason).toMatch(/must be a number, got null/);
   });
 });
@@ -1297,11 +1281,15 @@ describe('BL32-STORE · the changes survive a reload and are re-checked on read'
       HUB_SETTINGS_KEY,
       JSON.stringify({
         v: 1,
-        changes: [row('callOff.overPct', 8), row('invoice.standardPct', -3), row('no.such', 1)]
+        changes: [
+          row('bands.criticalBelowDays', 20),
+          row('invoice.standardPct', -3),
+          row('no.such', 1)
+        ]
       })
     );
     hubSettingsStore.rehydrate();
-    expect(settingValue('callOff.overPct')).toBe(8);
+    expect(settingValue('bands.criticalBelowDays')).toBe(20);
     expect(settingValue('invoice.standardPct')).toBe(2);
     const rs = hubSettingsStore.readState();
     expect(rs.rejected.map((r) => r.row)).toEqual(['invoice.standardPct', 'row 2']);
@@ -1342,7 +1330,7 @@ describe('BL32-STORE · the changes survive a reload and are re-checked on read'
     window.localStorage.setItem(HUB_SETTINGS_KEY, '{not json');
     hubSettingsStore.rehydrate();
     expect(hubSettingsStore.readState().unreadable).toBe(true);
-    expect(settingValue('callOff.overPct')).toBe(5);
+    expect(settingValue('invoice.standardPct')).toBe(2);
     hubSettingsStore.reset();
     expect(hubSettingsStore.readState().unreadable).toBe(false);
   });
@@ -1350,7 +1338,7 @@ describe('BL32-STORE · the changes survive a reload and are re-checked on read'
   it('BL32-STORE-05 · the store itself refuses a change the rule would refuse (no back door)', () => {
     expect(
       hubSettingsStore.append({
-        key: 'callOff.overPct',
+        key: 'receipt.overPct',
         value: -5,
         setBy: NOBODY,
         setAt: '2026-09-21T00:00:00.000Z'

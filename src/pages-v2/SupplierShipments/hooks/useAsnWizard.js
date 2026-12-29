@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '@hooks/useToast';
 import { useRefusalText } from '@hooks/useRefusalText';
-/** @import { ASN, PurchaseOrder } from '@services/data/types' */
+/** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { useAdvanceShipNoticeCreate, useAdvanceShipNoticeRequestException, useAdvanceShipNoticeSubmit } from '@services/query/commandHooks' */
 /** @import { AsnLinesRead, LineEntry } from '../../shipments/asnLines' */
 /** @import { AsnForm, TabKey } from '../const' */
+import { asnBatchChanges, storedBatchRefs } from '@services/transitions/asnBatchChange';
+import { openBatches, poNumberOf } from '@services/transitions/callOffBatches';
 import { EMPTY_LINE } from '../../shipments/asnLines';
-import { draftForm, newAsnForm } from '../utils';
+import { deliveryPatch, draftForm, newAsnForm } from '../utils';
 
 /**
  * The Create-ASN wizard's state and its commit. Holds the step and the form;
@@ -46,28 +48,67 @@ export function useAsnWizard({
 
   /**
    * Open the wizard on an existing draft ASN, at the delivery-details step.
+   * BL-462b — when the call-off's batch data moved under the draft (a change
+   * against the current batch data with no reason recorded on the draft), the
+   * lines are filled from the current batch data and the form says so; the
+   * draft never submits the old batch data without a notice.
    * @param {ASN} asn
    * @param {PurchaseOrder | undefined} po
+   * @param {CallOff | undefined} [callOff]
+   * @param {readonly ASN[]} [asns]
    */
-  const startFromDraft = (asn, po) => {
+  const startFromDraft = (asn, po, callOff, asns = []) => {
     setDraftAsn(asn.asnNumber);
-    setForm({ ...newAsnForm(), ...draftForm(asn, po) });
+    const base = { ...newAsnForm(), ...draftForm(asn, po) };
+    let next = base;
+    if (callOff && asn.callOffId === callOff.id) {
+      const stored = openBatches(callOff, asn.deliveryId || 'd1');
+      if (stored.length > 0) {
+        const draftLines = asn.lineItems.map((li) => ({
+          materialCode: li.materialCode,
+          ...(li.poReference ? { poReference: li.poReference } : {}),
+          lotNumber: li.lotNumber,
+          manufacturingDate: li.manufacturingDate,
+          expiryDate: li.expiryDate,
+          batchChangeReason: (asn.batchChanges ?? []).find(
+            (c) =>
+              c.materialCode === li.materialCode &&
+              (c.poReference ?? li.poReference) === (li.poReference ?? c.poReference) &&
+              c.newBatch.batchNumber === li.lotNumber
+          )?.reason
+        }));
+        const { changes } = asnBatchChanges(
+          draftLines,
+          storedBatchRefs(stored, poNumberOf(callOff)),
+          asn.batchChanges ?? []
+        );
+        if (changes.some((c) => c.reason === '')) {
+          next = {
+            ...base,
+            ...deliveryPatch(callOff, asn.deliveryId ?? '', base, asns),
+            batchDataNotice: true
+          };
+        }
+      }
+    }
+    setForm(next);
     setStep(1);
   };
 
   /**
-   * One line's entry patched, keyed by material code.
+   * One batch line's entry patched, keyed by material code and its index in
+   * that material's entries (BL-462b: a material can hold several batches).
    * @param {string} code
    * @param {Partial<LineEntry>} patch
+   * @param {number} [index]
    */
-  const setLine = (code, patch) =>
-    setForm((f) => ({
-      ...f,
-      lines: {
-        ...f.lines,
-        [code]: { ...(f.lines[code] ?? EMPTY_LINE), ...patch }
-      }
-    }));
+  const setLine = (code, patch, index = 0) =>
+    setForm((f) => {
+      const list = f.lines[code] ?? [EMPTY_LINE];
+      const next = list.length === 0 ? [EMPTY_LINE] : [...list];
+      next[index] = { ...(next[index] ?? EMPTY_LINE), ...patch };
+      return { ...f, lines: { ...f.lines, [code]: next } };
+    });
 
   /** Back to step one with a fresh form, on the list tab. */
   const resetWizard = () => {
@@ -103,12 +144,21 @@ export function useAsnWizard({
       let createdNumber = draftAsn;
       if (createdNumber === null) {
         const createRes = await createAsnMutation.mutateAsync({
-          poReference: selectedPO.poNumber,
+          // BL-462c — the header PO is the first PO of the lines sent.
+          poReference:
+            wizardRead.lines.find((l) => l.input.poReference)?.input.poReference ??
+            selectedPO.poNumber,
           ...detail,
           lines: wizardRead.lines.map((l) => l.input),
           ...(form.packingList ? { packingListFile: form.packingList } : {}),
           ...(form.overShipReason.trim() ? { overShipReason: form.overShipReason.trim() } : {}),
-          ...(form.callOffId ? { callOffId: form.callOffId, callOffFinal: form.callOffFinal } : {})
+          ...(form.callOffId
+            ? {
+                callOffId: form.callOffId,
+                callOffFinal: form.callOffFinal,
+                ...(form.deliveryId ? { deliveryId: form.deliveryId } : {})
+              }
+            : {})
         });
         if (createRes.status === 'failed' || !createRes.entityId) {
           toast({

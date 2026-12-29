@@ -26,6 +26,8 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { DECLARED_PRESENT } from '../../fixturePresent';
+import { callOffLineOf, withCallOffLines } from '../../../transitions/callOffLines';
+import { withShippedBatchData } from './shippedBatchData';
 /** @import { ASN, CallOff, PurchaseOrder } from '../../types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { ChannelType, POStatus } from '../../types';
@@ -73,7 +75,7 @@ export const SSTP = Object.freeze({
  * The pair's purchasing figures from the sheet. The app reads them where it
  * reads every pair's: lead time and MOQ/MPQ from the engine source, koli from
  * the engine's units per pallet, SOH and ROP Fisik (SAP's ROP) from PTI stock,
- * Max PTI from the OSIP values ledger (`maxPti`).
+ * PTI's max stock (`t_ptimaxstock_set`, BL-482d).
  */
 export const SSTP_FIGURES = Object.freeze({
   /** Excel B29 — 5 weeks. */
@@ -209,33 +211,32 @@ export const SSTP_PURCHASE_ORDER = {
  * @param {number} releasedOffset
  * @returns {CallOff}
  */
-const callOff = (id, callOffNumber, quantity, needOffset, releasedOffset) => ({
-  id,
-  callOffNumber,
-  poId: SSTP_PURCHASE_ORDER.id,
-  poNumber: SSTP_PURCHASE_ORDER.poNumber,
-  poLineId: 'li-1910a',
-  supplierId: SSTP.supplierId,
-  supplierName: SSTP.supplierName,
-  materialCode: SSTP.materialCode,
-  description: SSTP.label,
-  uom: SSTP.uom,
-  unitPrice: SSTP_UNIT_PRICE_IDR,
-  currency: 'IDR',
-  quantity,
-  needDate: day(needOffset),
-  type: 'forecast',
-  status: 'Confirmed',
-  releasedAt: at(releasedOffset, 2),
-  confirmation: {
-    kind: 'confirm',
-    deliveries: [{ quantity, date: day(needOffset) }],
-    confirmedAt: at(releasedOffset + 1, 4),
-    approval: 'auto'
-  },
-  dispatches: [],
-  notes: []
-});
+const callOff = (id, callOffNumber, quantity, needOffset, releasedOffset) =>
+  withCallOffLines(
+    {
+      id,
+      callOffNumber,
+      supplierId: SSTP.supplierId,
+      supplierName: SSTP.supplierName,
+      description: SSTP.label,
+      uom: SSTP.uom,
+      unitPrice: SSTP_UNIT_PRICE_IDR,
+      currency: 'IDR',
+      needDate: day(needOffset),
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: at(releasedOffset, 2),
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: day(needOffset) }],
+        confirmedAt: at(releasedOffset + 1, 4),
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
+    },
+    [callOffLineOf(SSTP_PURCHASE_ORDER, SSTP_PURCHASE_ORDER.lineItems[0], quantity)]
+  );
 
 /**
  * Numbered into the free numbers above the base seed's last row (CO-2026-0046,
@@ -247,7 +248,7 @@ const callOff = (id, callOffNumber, quantity, needOffset, releasedOffset) => ({
  *   · CO-2026-0048 — 32,256 due Monday 7 September (W47), confirmed, in transit.
  * @type {readonly CallOff[]}
  */
-export const SSTP_CALL_OFFS = [
+const SSTP_CALL_OFFS_RAW = [
   callOff('co-0047', 'CO-2026-0047', SSTP_FIGURES.pastCallOff, -5, -16),
   callOff('co-0048', 'CO-2026-0048', SSTP_FIGURES.openCallOff, 7, -4)
 ];
@@ -297,11 +298,25 @@ const asn = (asnNumber, c, status, shipOffset, etaOffset, lot) => ({
 });
 
 /** The ASNs: the past call-off delivered, the open one in transit. */
-/** @type {readonly ASN[]} */
-export const SSTP_ASNS = [
-  asn('ASN-2026-01910', SSTP_CALL_OFFS[0], 'Delivered', -6, -5, 'SSTP-2608A'),
-  asn('ASN-2026-01911', SSTP_CALL_OFFS[1], 'In Transit', 0, 7, 'SSTP-2608B')
+const SSTP_ASNS_RAW = [
+  asn('ASN-2026-01910', SSTP_CALL_OFFS_RAW[0], 'Delivered', -6, -5, 'SSTP-2608A'),
+  asn('ASN-2026-01911', SSTP_CALL_OFFS_RAW[1], 'In Transit', 0, 7, 'SSTP-2608B')
 ];
+
+/**
+ * BL-463b — the call-offs carry the batch data of the ASN that already
+ * shipped (one batch per ASN line, linked to its ASN).
+ * @type {readonly CallOff[]}
+ */
+export const SSTP_CALL_OFFS = SSTP_CALL_OFFS_RAW.map((c, i) =>
+  withShippedBatchData(c, SSTP_ASNS_RAW[i], {
+    manufacturingDate: day(i === 0 ? -20 : -15),
+    expiryDate: day(365)
+  })
+);
+
+/** @type {readonly ASN[]} */
+export const SSTP_ASNS = SSTP_ASNS_RAW;
 
 /** The goods receipt of the past call-off, posted and accepted in full on its date. */
 /** @type {readonly GoodsReceipt[]} */

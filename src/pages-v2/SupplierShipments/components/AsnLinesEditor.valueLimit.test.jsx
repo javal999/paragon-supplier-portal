@@ -30,12 +30,15 @@ const readOf = (refusal = null) =>
             {
               line: OPEN[0],
               input: { materialCode: MAT, shippedQty: 10 },
+              entryIndex: 0,
               refusal,
               qtyOk: true,
               over: false,
               batchSource: 'typed',
               aboveAvailable: null,
-              shelfLife: null
+              shelfLife: null,
+              batchChange: null,
+              batchChangeMissing: false
             }
           ],
     overCount: 0,
@@ -58,7 +61,18 @@ const renderEditor = ({ callOff, refusal = null } = {}) =>
   renderWithProviders(
     <AsnLinesEditor
       open={OPEN}
-      entries={{ [MAT]: { qty: '10', batch: 'LOT-1', expiry: '', batchSource: 'typed' } }}
+      entries={{
+        [MAT]: [
+          {
+            qty: '10',
+            batch: 'LOT-1',
+            manufacturingDate: '',
+            expiry: '',
+            batchSource: 'typed',
+            changeReason: ''
+          }
+        ]
+      }}
       read={readOf(refusal)}
       batches={{}}
       onChange={() => {}}

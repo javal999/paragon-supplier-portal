@@ -50,6 +50,37 @@ export function formatNumber(value, opts) {
 }
 
 /**
+ * A percentage in the UI language: "2.10%" in English, "2,10%" in Indonesian
+ * (BL-138). `value` is in percent already (2.1 is 2.1%), not a fraction.
+ * `digits` fixes the decimals; without it the value keeps its own (4 at most).
+ * null/undefined/NaN → "—".
+ * @param {number | null} [value]
+ * @param {number} [digits]
+ * @returns {string}
+ */
+export function formatPercent(value, digits) {
+  if (value == null || Number.isNaN(value)) return EMPTY;
+  // `toFixed` first, so the digits stay the ones these screens showed before.
+  const n = digits === undefined ? value : Number(value.toFixed(digits));
+  const text = new Intl.NumberFormat(isID() ? 'id-ID' : 'en-US', {
+    minimumFractionDigits: digits ?? 0,
+    maximumFractionDigits: digits ?? 4
+  }).format(n);
+  return `${text}%`;
+}
+
+/**
+ * A figure that a feed sends as text ("97.8%", "42 hrs"): a percentage follows
+ * the UI language, any other text stays as it came.
+ * @param {string} text
+ * @returns {string}
+ */
+export function formatPercentText(text) {
+  const m = /^(-?\d+(?:\.(\d+))?)%$/.exec(text);
+  return m ? formatPercent(Number(m[1]), m[2]?.length ?? 0) : text;
+}
+
+/**
  * Rupiah. Full: "Rp 1.250.000.000". Compact ({ compact: true }) auto-scales:
  *   >=1e12 → "Rp 1.0T"  >=1e9 → "Rp 14.0B" (EN) / "Rp 14.0M" (ID, miliar)
  *   >=1e6 → "Rp 1.5jt"  >=1e3 → "Rp 5.0rb"

@@ -40,11 +40,15 @@
 
 /** @import { BlanketBalance } from './supplyBelowDemandRules' */
 /** @import { CallOff } from '../data/types' */
+/** @import { CallOffLineSource } from './callOffLines' */
 /** @import { DeliveryResult } from './callOffRules' */
+/** @import { NeedDateGap } from './callOffNeedDate' */
 /** @import { Stamped } from './osipRules' */
 import { oldestFirst } from './blanketPoRules';
 import { isReleased } from './callOffRules';
-import { ceilingTo } from './osipRules';
+import { callOffLines } from './callOffLines';
+import { OSIP_RULES, calculatedMaxStock, ceilingTo } from './osipRules';
+/** @import { OsipRules, SupplyArea } from './osipRules' */
 
 /** DRC-D12 — the plants a PTI SOH record names. */
 /** @typedef {'J6' | 'J2'} PtiPlant */
@@ -183,8 +187,21 @@ export function sohCheck(records, ropFisik, rules = CALL_OFF_TRIGGER_RULES) {
 
 /**
  * One supplier's ROP Fisik and Max for the material, as `osipRops` gives them
- * (null when that figure is not available for the supplier).
- * @typedef {{ readonly supplierId: string; readonly ropFisik: number | null; readonly max: number | null }} SupplierRop
+ * (null when that figure is not available for the supplier). CLO-8 BR-03
+ * (BL-482d): `minimumDelivery`, the supply area and the rounding sizes feed
+ * the material's calculated max stock (`calculatedMaxStock`, osipRules).
+ * @typedef {{
+ *   readonly supplierId: string;
+ *   readonly ropFisik: number | null;
+ *   readonly max: number | null;
+ *   readonly minimumDelivery?: number | null;
+ *   readonly supplyArea?: SupplyArea | null;
+ *   readonly koli?: number | null;
+ *   readonly moq?: number;
+ *   readonly cycleStock?: number | null;
+ *   readonly ropFisikBase?: number | null;
+ *   readonly eventStock?: import('./eventStockSplitRules').EventStockEffect | null;
+ * }} SupplierRop
  */
 
 /**
@@ -193,15 +210,33 @@ export function sohCheck(records, ropFisik, rules = CALL_OFF_TRIGGER_RULES) {
  * (CAP-D11, DRC-B25), so the sum is the material's. A supplier without a
  * figure adds nothing and flags `PARTIAL_ROP`; with no figure at all the
  * material is not checked (null).
+ * CLO-8 BR-03 (BL-482d) — `max` is the calculated max stock of the material in
+ * one function (`calculatedMaxStock`): the sum of ROP Fisik plus the largest
+ * minimum delivery once, with that supplier's rounding — NOT the sum of the
+ * suppliers' own max figures.
  * @param {readonly SupplierRop[]} suppliers
+ * @param {OsipRules} [rules]
  * @returns {{ readonly ropFisik: number; readonly max: number; readonly flags: readonly TriggerFlag[] } | null}
  */
-export function materialRop(suppliers) {
-  const held = suppliers.filter((s) => s.ropFisik !== null && s.max !== null);
+export function materialRop(suppliers, rules = OSIP_RULES) {
+  const held = suppliers.filter((s) => s.ropFisik !== null);
   if (held.length === 0) return null;
+  const max = calculatedMaxStock(
+    held.map((s) => ({
+      supplierId: s.supplierId,
+      // BL-482c — PTI's event stock part is left out of the calculated max.
+      rop: s.ropFisikBase ?? s.ropFisik,
+      minDelivery: s.minimumDelivery ?? null,
+      area: s.supplyArea ?? null,
+      koli: s.koli ?? null,
+      moq: s.moq ?? 0,
+      cycleStock: s.cycleStock ?? null
+    })),
+    rules
+  );
   return {
     ropFisik: held.reduce((n, s) => n + /** @type {number} */ (s.ropFisik), 0),
-    max: held.reduce((n, s) => n + /** @type {number} */ (s.max), 0),
+    max: /** @type {number} */ (max),
     flags: held.length < suppliers.length ? ['PARTIAL_ROP'] : []
   };
 }
@@ -212,19 +247,23 @@ export function materialRop(suppliers) {
  * BR-01b — the material's call-offs released and not yet received: per
  * released call-off, its quantity less what goods receipts counted against it
  * (`deliveryResults`, basis 'receipt'), never below 0.
- * @param {readonly Pick<CallOff, 'id' | 'materialCode' | 'quantity' | 'status'>[]} callOffs
+ * @param {readonly (Pick<CallOff, 'id' | 'status'> & CallOffLineSource)[]} callOffs
  * @param {readonly Pick<DeliveryResult, 'callOffId' | 'basis' | 'quantity'>[]} results
  * @param {string} materialCode
  * @returns {number}
  */
 export function releasedNotReceived(callOffs, results, materialCode) {
   return callOffs
-    .filter((c) => c.materialCode === materialCode && isReleased(c))
+    .filter((c) => isReleased(c))
     .reduce((n, c) => {
+      const qty = callOffLines(c)
+        .filter((l) => l.materialCode === materialCode)
+        .reduce((s, l) => s + l.quantity, 0);
+      if (qty <= 0) return n;
       const received = results
         .filter((r) => r.callOffId === c.id && r.basis === 'receipt')
         .reduce((s, r) => s + (r.quantity ?? 0), 0);
-      return n + Math.max(0, c.quantity - received);
+      return n + Math.max(0, qty - received);
     }, 0);
 }
 
@@ -309,6 +348,7 @@ export function cappedQuantity(room, mpq, rules = CALL_OFF_TRIGGER_RULES) {
  *         `ROOM_BELOW_MPQ`.
  * @param {{
  *   readonly max: number;
+ *   readonly ropFisik?: number | null;
  *   readonly soh: number;
  *   readonly openSupply: number;
  *   readonly lines: readonly TriggerLine[];
@@ -323,9 +363,30 @@ export function allocateCallOffs(input, rules = CALL_OFF_TRIGGER_RULES) {
 }
 
 /**
+ * BL-461b (CLO-2 BR-05) — the allocation's lines grouped into the drafts the
+ * trigger creates: lines of one supplier become ONE call-off with several
+ * lines, and a rest on another supplier stays a separate call-off. Groups keep
+ * the allocation's order (the supplier's first line decides where it sits);
+ * within a group the lines keep the oldest-first order the allocation gave.
+ * @param {readonly TriggerCallOff[]} rows
+ * @returns {{ readonly supplierId: string; readonly lines: readonly TriggerCallOff[] }[]}
+ */
+export function triggerDraftGroups(rows) {
+  /** @type {Map<string, { supplierId: string; lines: TriggerCallOff[] }>} */
+  const groups = new Map();
+  for (const row of rows) {
+    const g = groups.get(row.supplierId);
+    if (g) g.lines.push(row);
+    else groups.set(row.supplierId, { supplierId: row.supplierId, lines: [row] });
+  }
+  return [...groups.values()];
+}
+
+/**
  * [Team F5] one call-off's quantity on a line: its MDQ rounded up to the max
- * stock rounding unit; null when the line has no MDQ.
- * @param {TriggerLine} line
+ * stock rounding unit; null when the line has no MDQ. `mdq` and `roundTo` only:
+ * the calculated PTI max stock reads it too (CLO-8 BR-03).
+ * @param {{ readonly mdq?: number | null; readonly roundTo?: number }} line
  * @returns {number | null}
  */
 export function deliveryQuantity(line) {
@@ -342,8 +403,13 @@ export function deliveryQuantity(line) {
  * (BR-02). A line with no MDQ falls back to the room rounded to its MPQ
  * (`fillToMax`'s quantity), flagged `NO_MDQ`. No line with balance: the PR is
  * the room, as before.
+ * CLO-8 BR-03 (BL-482d), owner 2026-12-29 — when stock plus open call-offs is
+ * at or below ROP Fisik (`ropFisik`), the hub still drafts 1 minimum delivery,
+ * also when max stock leaves no room (room 0): the minimum delivery decides
+ * the size of a delivery, also above max stock.
  * @param {{
  *   readonly max: number;
+ *   readonly ropFisik?: number | null;
  *   readonly soh: number;
  *   readonly openSupply: number;
  *   readonly lines: readonly TriggerLine[];
@@ -351,12 +417,13 @@ export function deliveryQuantity(line) {
  * @param {CallOffTriggerRules} rules
  * @returns {TriggerAllocation}
  */
-function minimumDelivery({ max, soh, openSupply, lines }, rules) {
+function minimumDelivery({ max, ropFisik = null, soh, openSupply, lines }, rules) {
   const room = Math.max(0, max - (soh + openSupply));
+  const atOrBelowRop = typeof ropFisik === 'number' && soh + openSupply <= ropFisik;
   /** @type {TriggerFlag[]} */
   const flags = [];
   const open = [...lines].sort(oldestFirst).filter((l) => l.balance > 0);
-  if (room <= 0) return { room, callOffs: [], prQty: 0, flags };
+  if (room <= 0 && !atOrBelowRop) return { room, callOffs: [], prQty: 0, flags };
   const first = open[0];
   if (!first) return { room, callOffs: [], prQty: room, flags };
   if (first.f === null) flags.push('NO_SUPPLY_AREA');
@@ -478,8 +545,10 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   covered     — at or below, but released call-offs already fill up to Max.
  *   belowMpq    — at or below, room left but less than an MPQ.
  *   drafted     — drafts created (and a PR recommendation when `prQty` > 0).
+ *   noNeedDate  — a call-off is needed, but no PO line has a need date: no draft,
+ *                 a message per line (BL-487) and any PR recommendation.
  *   prRecommended — no blanket balance at all: only the PR recommendation.
- * @typedef {'noRop' | 'above' | 'pending' | 'waiting' | 'covered' | 'belowMpq' | 'drafted' | 'prRecommended'} TriggerState
+ * @typedef {'noRop' | 'above' | 'pending' | 'waiting' | 'covered' | 'belowMpq' | 'drafted' | 'noNeedDate' | 'prRecommended'} TriggerState
  */
 
 /**
@@ -495,6 +564,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   readonly plants: readonly { readonly plant: PtiPlant; readonly soh: number }[];
  *   readonly ropFisik: number | null;
  *   readonly max: number | null;
+ *   readonly maxSource?: 'entered' | 'calculated';
  *   readonly openSupply: number;
  *   readonly room: number;
  *   readonly quantity: number;
@@ -502,8 +572,35 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   readonly demandPerDay: number | null;
  *   readonly leadTimeDays: number | null;
  *   readonly minDelivery?: number | null;
+ *   readonly eventStock?: readonly EventStockTriggerPart[];
  *   readonly flags: readonly TriggerFlag[];
  * }} TriggerFigures
+ */
+
+/**
+ * BL-482c — PTI's event stock part inside a trigger's ROP Fisik, per supplier
+ * and kind of event, stored with the figure of its own moment.
+ * @typedef {{
+ *   readonly supplierId: string;
+ *   readonly kind: import('./eventStockSplitRules').EventStockEventKind;
+ *   readonly pti: number;
+ * }} EventStockTriggerPart
+ */
+
+/**
+ * BL-487 — a PO line the check would have drafted on, but no need date could be
+ * calculated for it, so no draft exists. `callOffIdsAtCheck`: the call-offs on
+ * that line at the check; a call-off has no creation date, so a later one is
+ * known by its absence here.
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poNumber: string;
+ *   readonly lineId: string;
+ *   readonly supplierId: string;
+ *   readonly quantity: number;
+ *   readonly reason: NeedDateGap;
+ *   readonly callOffIdsAtCheck: readonly string[];
+ * }} UndraftedLine
  */
 
 /**
@@ -511,6 +608,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  * `armed`: whether the next drop may draft. Under `reArm: 'everyCheck'`
  * (FSR-D6) it is true after a draft or a PR recommendation too; under
  * 'aboveRopFisik' (DRC-B37) it is false until SOH is seen above ROP Fisik.
+ * `undrafted` (BL-487): the lines left without a draft for want of a need date.
  * @typedef {{
  *   readonly materialCode: string;
  *   readonly observedAt: string;
@@ -520,6 +618,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  *   readonly callOffIds: readonly string[];
  *   readonly prQty: number;
  *   readonly figures: Stamped<TriggerFigures>;
+ *   readonly undrafted?: readonly UndraftedLine[];
  * }} TriggerRow
  */
 
@@ -527,11 +626,14 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  * `ropAvailable`: the material has a ROP Fisik.
  * `pendingDraft`: a call-off of the material is in Draft (any origin).
  * `allocation`: what drafting would do now (read only when it drafts).
+ * `datedCallOffs` (BL-487): how many of the allocation's call-offs have a need
+ * date. Omitted, all of them do.
  * @typedef {{
  *   readonly ropAvailable: boolean;
  *   readonly atOrBelow: boolean;
  *   readonly pendingDraft: boolean;
  *   readonly allocation: TriggerAllocation;
+ *   readonly datedCallOffs?: number;
  * }} TriggerStepInput
  */
 
@@ -545,6 +647,8 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  * keeps the trigger armed after a draft or a PR recommendation, so a still-low
  * SOH drafts again on the next check and `waiting` is never produced;
  * 'aboveRopFisik' (DRC-B37) disarms it until an `above` row.
+ * BL-487 [Owner, 2026-12-29]: when no line has a need date nothing is drafted;
+ * the state is `noNeedDate`, and the trigger is not used up.
  * @param {Pick<TriggerRow, 'armed'> | undefined} prev
  * @param {TriggerStepInput} input
  * @param {CallOffTriggerRules} [rules]
@@ -552,7 +656,7 @@ function fillToMax({ max, soh, openSupply, lines }, rules) {
  */
 export function triggerStep(
   prev,
-  { ropAvailable, atOrBelow, pendingDraft, allocation },
+  { ropAvailable, atOrBelow, pendingDraft, allocation, datedCallOffs = allocation.callOffs.length },
   rules = CALL_OFF_TRIGGER_RULES
 ) {
   const everyCheck = rules.reArm === 'everyCheck';
@@ -561,9 +665,13 @@ export function triggerStep(
   if (!atOrBelow) return { state: 'above', armed: true, draft: false, prQty: 0 };
   if (pendingDraft) return { state: 'pending', armed, draft: false, prQty: 0 };
   if (!armed) return { state: 'waiting', armed, draft: false, prQty: 0 };
-  if (allocation.room <= 0) return { state: 'covered', armed, draft: false, prQty: 0 };
+  // CLO-8 BR-03 (BL-482d) — a call-off can be drafted with room 0 (at or below
+  // ROP Fisik and max stock leaves no room), so the call-offs are read first.
+  if (allocation.callOffs.length > 0 && datedCallOffs === 0)
+    return { state: 'noNeedDate', armed, draft: false, prQty: allocation.prQty };
   if (allocation.callOffs.length > 0)
     return { state: 'drafted', armed: everyCheck, draft: true, prQty: allocation.prQty };
+  if (allocation.room <= 0) return { state: 'covered', armed, draft: false, prQty: 0 };
   if (allocation.prQty > 0)
     return { state: 'prRecommended', armed: everyCheck, draft: false, prQty: allocation.prQty };
   return { state: 'belowMpq', armed, draft: false, prQty: 0 };
@@ -590,10 +698,12 @@ export function triggerStep(
 
 /**
  * The open PR recommendations, with the trigger's last check per material
- * (U-04, BL-252), so an empty list can say whether the trigger has run.
+ * (U-04, BL-252), so an empty list can say whether the trigger has run, and
+ * the PO lines left without a draft for want of a need date (BL-487).
  * @typedef {{
  *   readonly items: PrRecommendationView[];
  *   readonly lastChecks: readonly TriggerLastCheck[];
+ *   readonly noNeedDate: readonly NoNeedDateView[];
  *   readonly cursor?: string | null;
  *   readonly total?: number;
  * }} RopFisikPrPage
@@ -627,4 +737,51 @@ export function openPrRecommendations(ledger) {
       figures: r.figures
     }))
     .sort((a, b) => a.materialCode.localeCompare(b.materialCode));
+}
+
+/**
+ * BL-487 — an open "no draft, enter a need date" message, one per PO line.
+ * @typedef {UndraftedLine & { readonly materialCode: string }} NoNeedDateLine
+ */
+
+/**
+ * That message as PTI reads it, with the supplier's name and the unit.
+ * @typedef {NoNeedDateLine & { readonly supplierName: string; readonly uom: string }} NoNeedDateView
+ */
+
+/**
+ * The states whose check looked at the PO lines, so its list of undrafted lines
+ * replaces the material's earlier one.
+ * @type {readonly TriggerState[]}
+ */
+const LINES_CHECKED = ['drafted', 'noNeedDate', 'prRecommended', 'belowMpq'];
+
+/**
+ * BL-487 [Owner, 2026-12-29] — the open messages: the lines the latest check
+ * that looked at the PO lines left without a draft. They close when SOH is seen
+ * above ROP Fisik (`above`), when released call-offs cover the need
+ * (`covered`), when a later check drafts the line, or when a call-off exists on
+ * the line that was not there at the check.
+ * @param {readonly TriggerRow[]} ledger  Oldest first.
+ * @param {readonly (Pick<CallOff, 'id'> & CallOffLineSource)[]} callOffs
+ * @returns {NoNeedDateLine[]}
+ */
+export function openNoNeedDateLines(ledger, callOffs) {
+  /** @type {Map<string, readonly UndraftedLine[]>} */
+  const open = new Map();
+  for (const row of ledger) {
+    if (LINES_CHECKED.includes(row.state)) open.set(row.materialCode, row.undrafted ?? []);
+    else if (row.state === 'above' || row.state === 'covered') open.delete(row.materialCode);
+  }
+  return [...open]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([materialCode, lines]) => lines.map((l) => ({ ...l, materialCode })))
+    .filter(
+      (l) =>
+        !callOffs.some((c) =>
+          callOffLines(c).some(
+            (ln) => ln.poLineId === l.lineId && !l.callOffIdsAtCheck.includes(c.id)
+          )
+        )
+    );
 }

@@ -110,6 +110,19 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_po_accept_counter: { purposeKey: 'processFlows.purpose.t_po_accept_counter' },
   t_po_reject_counter: { purposeKey: 'processFlows.purpose.t_po_reject_counter' },
   t_po_shipping_notice: { purposeKey: 'processFlows.purpose.t_po_shipping_notice' },
+  t_po_switch_delivery_route: {
+    purposeKey: 'processFlows.purpose.t_po_switch_delivery_route'
+  },
+  // BL-479 — Procurement decides on a rejected line; the supplier answers back.
+  t_po_line_rejection_approve: {
+    purposeKey: 'processFlows.purpose.t_po_line_rejection_approve'
+  },
+  t_po_line_rejection_refuse: {
+    purposeKey: 'processFlows.purpose.t_po_line_rejection_refuse'
+  },
+  t_po_line_answer: { purposeKey: 'processFlows.purpose.t_po_line_answer' },
+  // BL-480 — the planner records the follow-up on a closed PO line.
+  t_po_line_followup: { purposeKey: 'processFlows.purpose.t_po_line_followup' },
   t_po_partial_deliver: { purposeKey: 'processFlows.purpose.t_po_partial_deliver' },
   t_po_deliver: { purposeKey: 'processFlows.purpose.t_po_deliver' },
   t_po_close: { purposeKey: 'processFlows.purpose.t_po_close' },
@@ -332,6 +345,8 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_setting_set: { purposeKey: 'processFlows.purpose.t_setting_set' },
   t_reasoncode_set: { purposeKey: 'processFlows.purpose.t_reasoncode_set' },
   t_maxstock_set: { purposeKey: 'processFlows.purpose.t_maxstock_set' },
+  t_ptimaxstock_set: { purposeKey: 'processFlows.purpose.t_ptimaxstock_set' },
+  t_eventstocksplit_set: { purposeKey: 'processFlows.purpose.t_eventstocksplit_set' },
 
   // ── supplierApplication ────────────────────────────────────────────────────
   t_application_submit: { purposeKey: 'processFlows.purpose.t_application_submit' },
@@ -348,6 +363,7 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_calloff_release: { purposeKey: 'processFlows.purpose.t_calloff_release' },
   t_calloff_draft: { purposeKey: 'processFlows.purpose.t_calloff_draft' },
   t_calloff_edit_draft: { purposeKey: 'processFlows.purpose.t_calloff_edit_draft' },
+  t_calloff_combine_drafts: { purposeKey: 'processFlows.purpose.t_calloff_combine_drafts' },
   t_calloff_release_draft: { purposeKey: 'processFlows.purpose.t_calloff_release_draft' },
   t_calloff_dismiss: { purposeKey: 'processFlows.purpose.t_calloff_dismiss' },
   t_calloff_change: { purposeKey: 'processFlows.purpose.t_calloff_change' },
@@ -361,6 +377,10 @@ export const TRANSITION_PURPOSE = Object.freeze({
     purposeKey: 'processFlows.purpose.t_calloff_reject_confirmation'
   },
   t_calloff_dispatch: { purposeKey: 'processFlows.purpose.t_calloff_dispatch' },
+  t_calloff_batch: { purposeKey: 'processFlows.purpose.t_calloff_batch' },
+  t_calloff_shortfall_decision: {
+    purposeKey: 'processFlows.purpose.t_calloff_shortfall_decision'
+  },
   t_stockaccess_grant: { purposeKey: 'processFlows.purpose.t_stockaccess_grant' },
   t_stockaccess_change: { purposeKey: 'processFlows.purpose.t_stockaccess_change' },
   t_stockaccess_remove: { purposeKey: 'processFlows.purpose.t_stockaccess_remove' },
@@ -493,6 +513,8 @@ export const ENTITY_PURPOSE = Object.freeze({
   hubSetting: { purposeKey: 'processFlows.purpose.entity.hubSetting' },
   reasonCode: { purposeKey: 'processFlows.purpose.entity.reasonCode' },
   maxStock: { purposeKey: 'processFlows.purpose.entity.maxStock' },
+  ptiMaxStock: { purposeKey: 'processFlows.purpose.entity.ptiMaxStock' },
+  eventStockSplit: { purposeKey: 'processFlows.purpose.entity.eventStockSplit' },
   supplierApplication: { purposeKey: 'processFlows.purpose.entity.supplierApplication' },
   receiptDiscrepancy: { purposeKey: 'processFlows.purpose.entity.receiptDiscrepancy' },
   callOff: { purposeKey: 'processFlows.purpose.entity.callOff' },

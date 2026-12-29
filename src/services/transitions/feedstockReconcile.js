@@ -39,7 +39,8 @@
 
 /** @import { ASN, CallOff, PurchaseOrder } from '../data/types' */
 import { POStatus } from '../data/types';
-import { SHIPPED_ASN_STATES, isReleased } from './callOffRules';
+import { SHIPPED_ASN_STATES, countsAsSupply, isReleased } from './callOffRules';
+import { callOffLines } from './callOffLines';
 
 /**
  * DRC-15a BR-01 — PO states whose quantity is NOT "PO ordered". The PO model
@@ -52,7 +53,7 @@ export const FEEDSTOCK_PO_EXCLUDED_STATES = [POStatus.REJECTED];
 
 /**
  * @typedef {Pick<PurchaseOrder, 'poNumber' | 'supplierId' | 'supplierName' | 'status' | 'lineItems'>} FsPoInput
- * @typedef {Pick<CallOff, 'id' | 'callOffNumber' | 'supplierId' | 'supplierName' | 'materialCode' | 'description' | 'uom' | 'status' | 'quantity'>} FsCallOffInput
+ * @typedef {Pick<CallOff, 'id' | 'callOffNumber' | 'supplierId' | 'supplierName' | 'materialCode' | 'description' | 'uom' | 'status' | 'quantity'> & import('./callOffLines').CallOffLineSource} FsCallOffInput
  * @typedef {Pick<ASN, 'asnNumber' | 'status' | 'callOffId' | 'lineItems'>} FsAsnInput
  */
 
@@ -83,9 +84,11 @@ export const FEEDSTOCK_PO_EXCLUDED_STATES = [POStatus.REJECTED];
  *   BR-03 keeps the 2 remainders) though PEX-9 BR-01 removed its column.
  * `da`:  PSC-6 BR-03 — the pair's demand anticipation over the horizon; null when the hub holds none.
  * `daNotCalledOff`:  PSC-6 BR-03 — Σ over the horizon of max(0, DA − call-offs released for that week).
- * `inGraceQty`, `inGraceUntil`:  The PO On Hold quantity while its grace runs (PSC-6 BR-02) and the grace-end date; 0 and null otherwise.
- * `onHoldQty`, `onHoldSince`:  The PO On Hold quantity once the grace has ended, and the date it moved there; 0 and null otherwise.
- * `totalOspo`:  PSC-6 BR-04 — min(OSPO, DA not yet called off) + PO On Hold; null when the hub holds no DA for the pair.
+ * `planUsedQty`:  BL-481c — the plan the open PO lines will still use up to their end dates (summed over the lines).
+ * `expectedQty`, `expectedFrom`:  BL-481c — the Expected leftover quantity of the PO lines whose end date is today or later, and the earliest end date among them; 0 and null otherwise.
+ * `inGraceQty`, `inGraceUntil`:  BL-481c — the PO On Hold quantity of the lines In grace (days 1..14 after their end date), and the earliest last day of their 14 days; 0 and null otherwise.
+ * `onHoldQty`, `onHoldSince`:  BL-481c — the quantity of the lines from day 15 after their end date, and the earliest date they moved there; 0 and null otherwise.
+ * `totalOspo`:  BL-481c — Total open PO = the plan the open PO lines will still use + Expected leftover + In grace + PO On Hold = the open PO quantity; null when the hub holds no figures for the pair.
  *
  * @typedef {{
  *   readonly key: string;
@@ -110,6 +113,9 @@ export const FEEDSTOCK_PO_EXCLUDED_STATES = [POStatus.REJECTED];
  *   readonly maxStockSettable: boolean;
  *   readonly da: number | null;
  *   readonly daNotCalledOff: number | null;
+ *   readonly planUsedQty: number;
+ *   readonly expectedQty: number;
+ *   readonly expectedFrom: string | null;
  *   readonly inGraceQty: number;
  *   readonly inGraceUntil: string | null;
  *   readonly onHoldQty: number;
@@ -132,29 +138,39 @@ export function feedstockRemainders(f) {
 }
 
 /**
- * PSC-6 BR-04 (AC-03, AC-04) — Total OSPO = min(OSPO, DA not yet called off) +
- * PO On Hold. With OSPO 470k, DA not yet called off 92k and PO On Hold 170k it
- * reads 262k; with OSPO 50k, DA not yet called off 92k and no hold, 50k.
- * @param {{ readonly ospo: number; readonly daNotCalledOff: number; readonly poOnHold: number }} f
+ * BL-481c — Total open PO = the plan the open PO lines will still use + the 3
+ * columns (Expected leftover, In grace, PO On Hold). That equals the open PO
+ * quantity: every open PO line's open quantity is the plan it uses plus its
+ * leftover, one of the three columns.
+ * @param {{ readonly planUsed: number; readonly expected: number; readonly inGrace: number; readonly onHold: number }} f
  * @returns {number}
  */
 export function totalOspo(f) {
-  return Math.min(Math.max(0, f.ospo), Math.max(0, f.daNotCalledOff)) + Math.max(0, f.poOnHold);
+  return (
+    Math.max(0, f.planUsed) +
+    Math.max(0, f.expected) +
+    Math.max(0, f.inGrace) +
+    Math.max(0, f.onHold)
+  );
 }
 
 /**
- * PSC-6 BR-03 / BR-04 — one row's take on its pair's PO On Hold figures: the DA
- * columns, the quantity split into In grace and PO On Hold (one 14-CALENDAR-day
- * clock, PSC-6 BR-01), and Total OSPO. A pair with no PO On Hold line leaves the
- * DA columns empty and Total OSPO unknown: `min(OSPO, 0)` would read 0, and 0 is
- * not what an unknown DA means.
+ * BL-481c — one row's take on its pair's PO line figures: the DA columns, the
+ * plan the open PO lines will still use, the three columns (Expected leftover,
+ * In grace, PO On Hold) with their earliest dates, and Total open PO. The
+ * read model (`allPoOnHoldFigures`) sums the PO lines; this rule holds no store.
  * @param {FsRow} row
  * @param {{
  *   readonly ospo: number;
  *   readonly daNotCalledOff: number;
  *   readonly demand: number;
- *   readonly qty: number;
- *   readonly grace: { readonly dueDay: string; readonly ended: boolean };
+ *   readonly planUsedQty: number;
+ *   readonly expectedQty: number;
+ *   readonly expectedFrom: string | null;
+ *   readonly inGraceQty: number;
+ *   readonly inGraceUntil: string | null;
+ *   readonly onHoldQty: number;
+ *   readonly onHoldSince: string | null;
  * } | undefined} fig
  * @returns {FsRow}
  */
@@ -164,28 +180,31 @@ export function withHoldColumns(row, fig) {
       ...row,
       da: null,
       daNotCalledOff: null,
+      planUsedQty: 0,
+      expectedQty: 0,
+      expectedFrom: null,
       inGraceQty: 0,
       inGraceUntil: null,
       onHoldQty: 0,
       onHoldSince: null,
       totalOspo: null
     };
-  // PSC-6 BR-02 — ONE bucket at a time: during the grace the quantity is In
-  // grace, after it it is PO On Hold (or it left the row with the decision).
-  const inGrace = !fig.grace.ended && fig.qty > 0;
-  const onHold = fig.grace.ended && fig.qty > 0;
   return {
     ...row,
     da: fig.demand,
     daNotCalledOff: fig.daNotCalledOff,
-    inGraceQty: inGrace ? fig.qty : 0,
-    inGraceUntil: inGrace ? fig.grace.dueDay : null,
-    onHoldQty: onHold ? fig.qty : 0,
-    onHoldSince: onHold ? fig.grace.dueDay : null,
+    planUsedQty: fig.planUsedQty,
+    expectedQty: fig.expectedQty,
+    expectedFrom: fig.expectedFrom,
+    inGraceQty: fig.inGraceQty,
+    inGraceUntil: fig.inGraceUntil,
+    onHoldQty: fig.onHoldQty,
+    onHoldSince: fig.onHoldSince,
     totalOspo: totalOspo({
-      ospo: fig.ospo,
-      daNotCalledOff: fig.daNotCalledOff,
-      poOnHold: fig.qty
+      planUsed: fig.planUsedQty,
+      expected: fig.expectedQty,
+      inGrace: fig.inGraceQty,
+      onHold: fig.onHoldQty
     })
   };
 }
@@ -255,6 +274,9 @@ export function buildFeedstockReconcile(input) {
   for (const po of input.purchaseOrders) {
     if (FEEDSTOCK_PO_EXCLUDED_STATES.includes(po.status)) continue;
     for (const li of po.lineItems) {
+      // BL-479 — a rejected line that waits for Procurement, or is closed, is
+      // left out of PO ordered; a refusal counts again.
+      if (!countsAsSupply(li)) continue;
       const acc = accFor(po.supplierId, po.supplierName, li.materialCode, li.description, li.uom);
       // A value-limit line commits a value, not a quantity (CR-04): `quantity`
       // is 0 there and means "no quantity", so it is counted apart.
@@ -265,27 +287,35 @@ export function buildFeedstockReconcile(input) {
   }
 
   // Called off — released call-offs only (drafts, dismissed, rejected count nothing).
+  // BL-461b — summed per material from the lines: 2 lines of one material add
+  // both lines once; another material has its own row.
   const released = /** @type {Map<string, FsCallOffInput>} */ (new Map());
   for (const c of input.callOffs) {
     if (!isReleased(c)) continue;
     released.set(c.id, c);
-    const acc = accFor(c.supplierId, c.supplierName, c.materialCode, c.description, c.uom);
-    acc.calledOff += c.quantity;
-    acc.callOffNumbers.add(c.callOffNumber);
+    for (const line of callOffLines(c)) {
+      const acc = accFor(c.supplierId, c.supplierName, line.materialCode, c.description, c.uom);
+      acc.calledOff += line.quantity;
+      acc.callOffNumbers.add(c.callOffNumber);
+    }
   }
 
-  // ASN requested — shipped ASNs against those call-offs, the call-off's material only.
+  // ASN requested — shipped ASNs against those call-offs, per material of the
+  // call-off's lines.
   for (const a of input.asns) {
     if (!a.callOffId || !SHIPPED_ASN_STATES.includes(a.status)) continue;
     const c = released.get(a.callOffId);
     if (!c) continue;
-    const qty = a.lineItems
-      .filter((l) => l.materialCode === c.materialCode)
-      .reduce((s, l) => s + l.shippedQty, 0);
-    if (qty === 0) continue;
-    const acc = /** @type {Acc} */ (groups.get(pairKey(c.supplierId, c.materialCode)));
-    acc.asnRequested += qty;
-    acc.asnNumbers.add(a.asnNumber);
+    for (const materialCode of new Set(callOffLines(c).map((l) => l.materialCode))) {
+      const qty = a.lineItems
+        .filter((l) => l.materialCode === materialCode)
+        .reduce((s, l) => s + l.shippedQty, 0);
+      if (qty === 0) continue;
+      const acc = groups.get(pairKey(c.supplierId, materialCode));
+      if (!acc) continue;
+      acc.asnRequested += qty;
+      acc.asnNumbers.add(a.asnNumber);
+    }
   }
 
   /** @type {FsRow[]} */
@@ -313,6 +343,9 @@ export function buildFeedstockReconcile(input) {
       // service seam (`withHoldColumns`); the rule itself holds no stores.
       da: null,
       daNotCalledOff: null,
+      planUsedQty: 0,
+      expectedQty: 0,
+      expectedFrom: null,
       inGraceQty: 0,
       inGraceUntil: null,
       onHoldQty: 0,

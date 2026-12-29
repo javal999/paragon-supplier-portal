@@ -18,6 +18,7 @@ import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { poOnHoldStore } from './stores/poOnHoldStore';
 import { allPoOnHold } from './poOnHoldReadModel';
 import { executionKey } from '../../transitions/poOnHoldExecution';
+import { callOffLineOf, withCallOffLines } from '../../transitions/callOffLines';
 
 /** The confirmation instant for a grace-end day: noon WIB, so the day reads the same in WIB and UTC. */
 const confirmedInstant = (/** @type {string} */ day) => `${day}T05:00:00.000Z`;
@@ -49,34 +50,34 @@ export function executePoOnHold(decisionId) {
     const line = po?.lineItems.find((l) => l.id === c.lineId);
     if (!po || !line) continue;
     const identity = callOffStore.nextIdentity();
-    callOffStore.add({
-      ...identity,
-      poId: po.id,
-      poNumber: po.poNumber,
-      poLineId: line.id,
-      supplierId: po.supplierId,
-      supplierName: po.supplierName,
-      materialCode: line.materialCode,
-      description: line.description,
-      uom: line.uom,
-      unitPrice: line.unitPrice,
-      currency: po.currency,
-      quantity: c.qty,
-      needDate: c.needDate,
-      type: 'forecast',
-      status: 'Confirmed',
-      origin: 'poOnHold',
-      releasedAt: confirmedAt,
-      confirmation: {
-        kind: 'confirm',
-        deliveries: [{ quantity: c.qty, date: c.needDate }],
-        comment: `PO On Hold ${decisionId}`,
-        confirmedAt,
-        approval: 'auto'
-      },
-      dispatches: [],
-      notes: []
-    });
+    callOffStore.add(
+      withCallOffLines(
+        {
+          ...identity,
+          supplierId: po.supplierId,
+          supplierName: po.supplierName,
+          description: line.description,
+          uom: line.uom,
+          unitPrice: line.unitPrice,
+          currency: po.currency,
+          needDate: c.needDate,
+          type: 'forecast',
+          status: 'Confirmed',
+          origin: 'poOnHold',
+          releasedAt: confirmedAt,
+          confirmation: {
+            kind: 'confirm',
+            deliveries: [{ quantity: c.qty, date: c.needDate }],
+            comment: `PO On Hold ${decisionId}`,
+            confirmedAt,
+            approval: 'auto'
+          },
+          dispatches: [],
+          notes: []
+        },
+        [callOffLineOf(po, line, c.qty)]
+      )
+    );
     callOffIds.push(identity.id);
     if (!lineKeys.includes(key)) lineKeys.push(key);
   }
@@ -90,6 +91,8 @@ export function executePoOnHold(decisionId) {
       decisionId,
       supplierId: row.supplierId,
       materialCode: row.materialCode,
+      poId: row.poId,
+      poLineId: row.lineId,
       firstDay: row.grace.firstDay,
       option: row.effective,
       standing,

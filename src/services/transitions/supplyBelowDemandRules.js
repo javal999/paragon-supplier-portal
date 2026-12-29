@@ -44,9 +44,18 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { CallOff, PurchaseOrder } from '../data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { DemandAnticipationRow, DemandAnticipationWeekView } from './demandAnticipationRules' */
 import { oldestFirst } from './blanketPoRules';
-import { CALL_OFF_PO_STATES, isReleased, umbrellaRemaining } from './callOffRules';
+import {
+  CALL_OFF_PO_STATES,
+  countsAsSupply,
+  isLineOpen,
+  isReleased,
+  umbrellaRemaining
+} from './callOffRules';
+import { poRefusesCallOffs, singleDeliveryFinished } from './poDeliveryRoute';
+import { callOffLines } from './callOffLines';
 import { dayOf, mondayOf } from './inventoryRules';
 
 /**
@@ -58,8 +67,9 @@ const supplyKey = (supplierId, materialCode, week) => `${supplierId}|${materialC
 
 /**
  * Open supply per supplier × material × week (the Monday of each released
- * call-off's need date).
- * @param {readonly Pick<CallOff, 'supplierId' | 'materialCode' | 'needDate' | 'quantity' | 'status'>[]} callOffs
+ * call-off's need date). BL-461b — summed from the call-off's LINES, so 2 lines
+ * of one material add both lines once, and 2 materials each get their own.
+ * @param {readonly (Pick<CallOff, 'supplierId' | 'needDate' | 'status'> & import('./callOffLines').CallOffLineSource)[]} callOffs
  * @returns {Map<string, number>} keyed `supplierId|materialCode|monday`
  */
 export function openSupplyIndex(callOffs) {
@@ -67,8 +77,11 @@ export function openSupplyIndex(callOffs) {
   const out = new Map();
   for (const c of callOffs) {
     if (!isReleased(c)) continue;
-    const key = supplyKey(c.supplierId, c.materialCode, mondayOf(dayOf(c.needDate)));
-    out.set(key, (out.get(key) ?? 0) + c.quantity);
+    const week = mondayOf(dayOf(c.needDate));
+    for (const l of callOffLines(c)) {
+      const key = supplyKey(c.supplierId, l.materialCode, week);
+      out.set(key, (out.get(key) ?? 0) + l.quantity);
+    }
   }
   return out;
 }
@@ -117,41 +130,53 @@ export function carryForward(weeks) {
  *   readonly orderDate: string;
  *   readonly lineId: string;
  *   readonly balance: number;
+ *   readonly open?: boolean;
  * }} BlanketBalance
  */
 
 /**
  * The supplier × material's blanket lines (open POs in a call-off state),
- * oldest first as CAP-9 orders them, each with its balance.
- * @param {readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'orderDate' | 'supplierId' | 'status' | 'lineItems'>[]} pos
+ * oldest first as CAP-9 orders them, each with its balance. A one-delivery PO
+ * finished by its goods receipt has 0 open (BL-475); until then its open
+ * quantity still counts here on every page — only new call-offs skip it.
+ * @param {readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'orderDate' | 'supplierId' | 'status' | 'documentType' | 'deliveryRoute' | 'lineItems'>[]} pos
  * @param {readonly CallOff[]} callOffs
  * @param {string} supplierId
  * @param {string} materialCode
+ * @param {readonly Pick<GoodsReceipt, 'poNumber' | 'status'>[]} [receipts]
  * @returns {BlanketBalance[]}
  */
-export function blanketBalances(pos, callOffs, supplierId, materialCode) {
+export function blanketBalances(pos, callOffs, supplierId, materialCode, receipts = []) {
   return pos
     .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
-    .flatMap((po) =>
-      po.lineItems
-        .filter((l) => l.materialCode === materialCode)
-        .map((line) => {
-          const r = umbrellaRemaining(line, callOffs);
-          const units =
-            r.basis === 'quantity'
-              ? (r.remainingQty ?? 0)
-              : line.unitPrice > 0
-                ? Math.floor(r.remainingValue / line.unitPrice)
-                : 0;
-          return {
-            poId: po.id,
-            poNumber: po.poNumber,
-            orderDate: po.orderDate,
-            lineId: line.id,
-            balance: Math.max(0, units)
-          };
-        })
-    )
+    .flatMap((po) => {
+      const finished = singleDeliveryFinished(po, callOffs, receipts);
+      return (
+        po.lineItems
+          // BL-479 — a rejected line that waits for Procurement, or is closed,
+          // does not count as supply; a refusal counts again.
+          .filter((l) => l.materialCode === materialCode && countsAsSupply(l))
+          .map((line) => {
+            const r = umbrellaRemaining(line, callOffs);
+            const units =
+              r.basis === 'quantity'
+                ? (r.remainingQty ?? 0)
+                : line.unitPrice > 0
+                  ? Math.floor(r.remainingValue / line.unitPrice)
+                  : 0;
+            return {
+              poId: po.id,
+              poNumber: po.poNumber,
+              orderDate: po.orderDate,
+              lineId: line.id,
+              balance: finished ? 0 : Math.max(0, units),
+              // BL-479 — after a refusal the line is supply again, but it waits
+              // for the supplier's new answer and no call-off may pick it.
+              open: isLineOpen(line)
+            };
+          })
+      );
+    })
     .sort(oldestFirst);
 }
 
@@ -194,6 +219,8 @@ export function proposeForGaps(gaps, lines) {
     const callOffs = [];
     lines.forEach((line, i) => {
       const balance = left[i] ?? 0;
+      // BL-479 — a line that is not open is never picked for a call-off.
+      if (line.open === false) return;
       if (rest <= 0 || balance <= 0) return;
       const qty = Math.min(rest, balance);
       callOffs.push({
@@ -236,15 +263,19 @@ export function proposeForGaps(gaps, lines) {
 
 /**
  * CAP-12 — every row's weeks with open supply, the gap and its proposal.
+ * `receipts`: BL-475 — a one-delivery PO finished by its receipt has no
+ * balance to propose; a one-delivery PO takes no new call-off either.
  * @param {readonly DemandAnticipationRow[]} rows
  * @param {{
- *   readonly pos: readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'orderDate' | 'supplierId' | 'status' | 'lineItems'>[];
+ *   readonly pos: readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'orderDate' | 'supplierId' | 'status' | 'documentType' | 'deliveryRoute' | 'lineItems'>[];
  *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts?: readonly Pick<GoodsReceipt, 'poNumber' | 'status'>[];
  * }} supply
  * @returns {DemandAnticipationSupplyRow[]}
  */
-export function withOpenSupply(rows, { pos, callOffs }) {
+export function withOpenSupply(rows, { pos, callOffs, receipts = [] }) {
   const index = openSupplyIndex(callOffs);
+  const callOffPos = pos.filter((po) => !poRefusesCallOffs(po));
   return rows.map((row) => {
     const supplied = row.weeks.map((w) => ({
       w,
@@ -263,7 +294,10 @@ export function withOpenSupply(rows, { pos, callOffs }) {
     const proposals =
       gaps.length === 0
         ? new Map()
-        : proposeForGaps(gaps, blanketBalances(pos, callOffs, row.supplierId, row.materialCode));
+        : proposeForGaps(
+            gaps,
+            blanketBalances(callOffPos, callOffs, row.supplierId, row.materialCode, receipts)
+          );
     return {
       ...row,
       weeks: measured.map(({ w, openSupply, carriedIn, gap }) => ({

@@ -6,6 +6,8 @@
 /** @import { useModeLabel } from '@hooks/useModeLabel' */
 import { ChevronRight } from 'lucide-react';
 import Data from '@components/ui-v2/Data';
+import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import StatusPill from '@components/ui-v2/StatusPill';
 import TableRow from '@components/ui-v2/TableRow';
 import TableCell from '@components/ui-v2/TableCell';
@@ -17,6 +19,7 @@ import { formatDate, formatNumber } from '../utils';
 /**
  * @typedef {object} ShipmentRowProps
  * @property {Shipment} s
+ * @property {LineMatch | null} [match]  BL-473 — the item a search matched, shown when it is not visible in the row.
  * @property {Supplier | undefined} sup  The shipment's supplier, for the country cell.
  * @property {{ asn: ASN; warnings: CallOffWarning[] } | undefined} asnEntry
  *   The shipment's ASN with its CURRENT call-off warnings, when there is one.
@@ -32,7 +35,7 @@ import { formatDate, formatNumber } from '../utils';
  * `BuyerShipments.jsx` by the Phase 5 page split (no behaviour change).
  * @type {React.FC<ShipmentRowProps>}
  */
-const ShipmentRow = ({ s, sup, asnEntry, displayOf, onSelect, ml, t }) => {
+const ShipmentRow = ({ s, match = null, sup, asnEntry, displayOf, onSelect, ml, t }) => {
   const Icon = MODE_ICON[s.mode];
   // ⚠️ THE PAGE'S SECOND `is it late?` PREDICATE IS GONE. This read
   // `(s.delayDays ?? 0) > 0` — a stored field answering the same
@@ -50,6 +53,7 @@ const ShipmentRow = ({ s, sup, asnEntry, displayOf, onSelect, ml, t }) => {
         <Data as="div" className="text-xs text-text-tertiary">
           {s.poNumber}
         </Data>
+        <MatchedItemNote match={match} testId={`shipment-match-${s.id}`} />
         {asnEntry ? (
           <div className="mt-1">
             <AsnPlannerMarkers asn={asnEntry.asn} warnings={asnEntry.warnings} />

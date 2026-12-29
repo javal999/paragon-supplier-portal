@@ -6,6 +6,7 @@ import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
 import { MaterialMatchReason } from '@components/ui-v2/MaterialSearch';
 import { formatDate, formatDateTime } from '@lib/format';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { ConfirmationPill, DeliveryPill, ToleranceTags, qty } from '../../callOffs/callOffDisplay';
 import { PicCell } from '../../materials/picDisplay';
@@ -49,7 +50,9 @@ const CallOffRow = ({ v, match, onOpen, bulk }) => {
           as="div"
           className="text-[length:var(--fs-label-3)] text-text-secondary whitespace-nowrap"
         >
-          {c.poNumber}
+          {callOffLines(c)
+            .map((l) => l.poNumber)
+            .join(', ')}
         </Data>
         {/* PEX-8 — a call-off the end of a PO On Hold grace period created. */}
         {c.origin === 'poOnHold' && (

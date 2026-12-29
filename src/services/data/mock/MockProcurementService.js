@@ -21,17 +21,21 @@ import { allDemandAnticipationWithSupply } from './supplyBelowDemandReadModel';
 import { withLtpFgDemandRead } from './ltpFgDemandReadModel';
 import { osipSafetyInputs } from './osipSafetyReadModel';
 import { npdReviews, osipRopInputs, systemRopFigures } from './osipRopReadModel';
+import { ptiMaxStockValues, systemMaxOf } from './ptiMaxStockReadModel';
+import { supplierEventStock } from './eventStockSplitReadModel';
 import { whatIfPairs, whatIfSandbox } from './whatIfSandboxReadModel';
-import { protectionBufferInputs } from './protectionBufferReadModel';
-/** @import { ProtectionBufferInput } from '../../transitions/drcBufferRules' */
 /** @import { WhatIfPair, WhatIfSandbox } from './whatIfSandboxReadModel' */
-import { ropFisikLastChecks, ropFisikPrRecommendations } from './callOffTriggerReadModel';
+import {
+  ropFisikLastChecks,
+  ropFisikNoNeedDate,
+  ropFisikPrRecommendations
+} from './callOffTriggerReadModel';
 /** @import { RopFisikPrPage } from '../../transitions/callOffTriggerRules' */
 /** @import { DemandAnticipationSupplyRow } from '../../transitions/supplyBelowDemandRules' */
 /** @import { DaHistoryRow } from '../../transitions/demandAnticipationHistory' */
 import { allDemandAnticipationHistory } from './demandAnticipationHistoryReadModel';
-/** @import { LatestWeeklyPublication, SupplierWeeklyPublication } from './daConfirmationReadModel' */
-import { latestWeeklyPublication, supplierWeeklyPublication } from './daConfirmationReadModel';
+/** @import { SupplierWeeklyPublication } from './daConfirmationReadModel' */
+import { supplierWeeklyPublication } from './daConfirmationReadModel';
 /** @import { SupplierDaRow } from './demandAnticipationReadModel' */
 import { allCapacityHeadsUp } from './capacityHeadsUpReadModel';
 import { allStrategicBufferInputs } from './strategicBufferInputsReadModel';
@@ -516,6 +520,18 @@ export class MockProcurementService {
     if (scope.personaType === 'supplier') {
       const grant = scope.supplierId ? grantFor(scope.supplierId) : undefined;
       rows = rows.map((p) => maskForSupplier(p, grant));
+      // BL-482c (CLO-8 BR-04) — the events the supplier keeps stock for, for
+      // its own materials only (the rows are the supplier's own).
+      if (scope.supplierId && rows.length > 0) {
+        const eventStock = supplierEventStock(
+          scope.supplierId,
+          rows.map((r) => r.materialCode)
+        );
+        rows = rows.map((r) => {
+          const items = eventStock.get(r.materialCode);
+          return items && items.length > 0 ? { ...r, eventStock: items } : r;
+        });
+      }
     }
     if (filter?.supplierId) rows = rows.filter((r) => r.supplierId === filter.supplierId);
     if (filter?.materialCode) rows = rows.filter((r) => r.materialCode === filter.materialCode);
@@ -525,12 +541,15 @@ export class MockProcurementService {
     // the ROP-level view and the `ptiAtOrAboveMax` alert's basis read it here.
     if (scope.personaType === 'buyer' && rows.length > 0) {
       const system = systemRopFigures();
+      // CLO-8 BR-03 (BL-482d) — `systemMax` is PTI's max stock of the MATERIAL
+      // (entered, else calculated), the one value every reader uses.
+      const ptiMax = ptiMaxStockValues();
       rows = rows.map((r) => {
         const f = system.get(`${r.supplierId}|${r.materialCode}`) ?? null;
         return {
           ...r,
           systemRopSupplier: f?.supplier.ropSupplier ?? null,
-          systemMax: f?.max ?? null
+          ...systemMaxOf(ptiMax.get(r.materialCode))
         };
       });
     }
@@ -658,18 +677,6 @@ export class MockProcurementService {
   async getSupplierWeeklyPublication(scope) {
     if (scope.personaType !== 'supplier' || !scope.supplierId) return null;
     return supplierWeeklyPublication(scope.supplierId);
-  }
-
-  /**
-   * BL-465 (CLO-6) — the newest weekly plan publication in the hub, whichever
-   * supplier holds its materials, so the capacity deadline is the same for every
-   * supplier. Identity only (week, publication id, published date): no demand
-   * figures (DRC-D10). Null when the hub holds no publication with any material.
-   * @param {QueryScope} _scope
-   * @returns {Promise<LatestWeeklyPublication | null>}
-   */
-  async getLatestWeeklyPublication(_scope) {
-    return latestWeeklyPublication();
   }
 
   /**
@@ -1257,6 +1264,9 @@ export class MockProcurementService {
     const osip = osipSafetyInputs();
     // BL-196 (DRC-D11) / BL-198 (DRC-12a) — each material's level and NPD tags.
     const rop = osipRopInputs(run.materials.map((m) => m.materialCode));
+    // BL-482d (CLO-8 BR-03) — PTI's max stock per material: the value in force
+    // (entered, else calculated), marked with its source, and its history.
+    const ptiMax = ptiMaxStockValues();
     return {
       ...run,
       previousAsOf,
@@ -1272,7 +1282,18 @@ export class MockProcurementService {
         ),
         rop: /** @type {import('../../transitions/osipRopRules').MaterialRopInputs} */ (
           rop.get(m.materialCode)
-        )
+        ),
+        ptiMax: ptiMax.get(m.materialCode) ?? {
+          value: null,
+          source: /** @type {const} */ ('calculated'),
+          calculated: null,
+          ropFisik: null,
+          minimumDelivery: null,
+          threshold: null,
+          warning: false,
+          inForce: null,
+          history: []
+        }
       }))
     };
   }
@@ -1286,8 +1307,13 @@ export class MockProcurementService {
     // is left at ROP Fisik. A recommendation only: the hub posts nothing to
     // SAP. PTI only (X-03). U-04 (BL-252): with the trigger's last check per
     // material, so an empty list can say whether the trigger has run.
-    if (scope.personaType !== 'buyer') return { items: [], lastChecks: [] };
-    return { items: ropFisikPrRecommendations(), lastChecks: ropFisikLastChecks() };
+    if (scope.personaType !== 'buyer') return { items: [], lastChecks: [], noNeedDate: [] };
+    // BL-487: and the PO lines left without a draft for want of a need date.
+    return {
+      items: ropFisikPrRecommendations(),
+      lastChecks: ropFisikLastChecks(),
+      noNeedDate: ropFisikNoNeedDate()
+    };
   }
 
   /**
@@ -1299,18 +1325,6 @@ export class MockProcurementService {
     // raised once when a material's NPD tag drops. PTI only (X-03).
     if (scope.personaType !== 'buyer') return { items: [] };
     return { items: npdReviews() };
-  }
-
-  /**
-   * @param {QueryScope} scope
-   * @returns {Promise<Page<ProtectionBufferInput>>}
-   */
-  async getProtectionBufferInputs(scope) {
-    // DRC-9c (BL-205) [Proposed] — level and production MPQ per supplier ×
-    // material; the page applies the rule. PTI's planning read: a supplier
-    // persona reads nothing.
-    if (scope.personaType !== 'buyer') return { items: [] };
-    return { items: protectionBufferInputs() };
   }
 
   /**

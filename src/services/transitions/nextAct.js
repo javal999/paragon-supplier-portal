@@ -169,12 +169,17 @@ function settlementOut(entity, state) {
  * @param {string} entity
  * @param {string} state
  * @param {readonly BusinessRoleId[]} seatRoles
+ * @param {readonly TransitionId[]} [waiting] The `onException` verbs that wait on
+ *   THIS document. The state cannot say it, so a caller that does not pass them
+ *   gets the answer for a document without an exception.
  * @returns {NextAct}
  */
-export function nextActFor(entity, state, seatRoles) {
+export function nextActFor(entity, state, seatRoles, waiting = []) {
   if (isTerminalState(entity, state)) return { kind: 'ended' };
 
-  const offered = userVerbsFrom(entity, state);
+  const offered = userVerbsFrom(entity, state).filter(
+    (v) => !v.onException || waiting.includes(v.id)
+  );
   if (offered.length > 0) {
     const mine = offered.filter(
       (v) => availabilityOfAtom(v.requiredRole, seatRoles).kind === 'held'

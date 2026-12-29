@@ -50,10 +50,10 @@ import {
 } from '../../transitions/demandAnticipationRules';
 import { withConsumption } from '../../transitions/consumptionRules';
 import { blanketBalances, openSupplyIndex } from '../../transitions/supplyBelowDemandRules';
-import { addDays } from '../../transitions/inventoryRules';
 import { groupWeekLtp } from '../../transitions/capacityRules';
 import { ltpWeeks, materialLtpInputs } from '../../transitions/ltpInputRules';
 import { bufferModelAFor } from './bufferModelARead';
+import { protectionAdder } from '../../transitions/bufferModelA';
 import { ltpInputStore } from './stores/ltpInputStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { safetyOrderChoiceStore } from './stores/safetyOrderChoiceStore';
@@ -62,6 +62,10 @@ import { daCauses, daMoved } from '../../transitions/daCauseRules';
 import { consumptionStore } from './stores/consumptionStore';
 import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { goodsReceiptStore } from './stores/goodsReceiptStore';
+import { asnStore } from './stores/asnStore';
+import { inventoryDeclarationStore } from './stores/inventoryDeclarationStore';
+import { incomingFor } from '../../transitions/callOffRules';
 import { allCommitmentLines } from './forecastReadModel';
 import { engineDataset } from './fixtures/engineDataset';
 import { ptiStockStore } from './stores/ptiStockStore';
@@ -71,7 +75,7 @@ import { standingAgreements } from '../../transitions/daAgreementRules';
 import { osipSafetySizes } from './osipSafetyReadModel';
 /** @import { SupplierDaRowCore } from '../../transitions/supplierDaView' */
 import { supplierDaRows } from '../../transitions/supplierDaView';
-import { daConfirmationDueAt } from '../../transitions/daConfirmationRules';
+import { daConfirmationDueAt, daDeadlinePublication } from '../../transitions/daConfirmationRules';
 /** @import { DaConfirmationView } from './daConfirmationReadModel' */
 import { daConfirmationView } from './daConfirmationReadModel';
 import { hubWorkingCalendar } from '../../transitions/workingCalendarStore';
@@ -190,6 +194,8 @@ function pairInputs(publications, nowIso, agreed) {
   const planningWeek = hubWeeks(nowIso, 1)[0];
   const pos = purchaseOrderStore.all();
   const callOffs = callOffStore.all();
+  const receipts = goodsReceiptStore.all();
+  const asns = asnStore.all();
   const supply = openSupplyIndex(callOffs);
   const sizes = osipSafetySizes(nowIso);
   const lines = allCommitmentLines(null);
@@ -197,12 +203,24 @@ function pairInputs(publications, nowIso, agreed) {
     const chain = chainFor(publications, p.supplierId, p.materialCode, planningWeek);
     /** @param {string} week */
     const calledOff = (week) => supply.get(`${p.supplierId}|${p.materialCode}|${week}`) ?? 0;
+    // BL-481b (CLO-7) — call-offs on their way (released, not received yet) and
+    // their stages.
+    const incoming = incomingFor({
+      callOffs,
+      receipts,
+      asns,
+      pos,
+      supplierId: p.supplierId,
+      materialCode: p.materialCode,
+      nowIso
+    });
     const src = sourceOf(p.supplierId, p.materialCode);
     // BL-210 — ROP Order's own consumption, MOQ and koli; none for a pair with no source.
     const size = sizes.get(pairKey(p.supplierId, p.materialCode));
     // PSC-4 (BL-339) — model A's buffers: Protection and the Strategic total,
     // each added to ROP Order once (BR-06); a buffer whose input is missing
-    // adds nothing (BR-08). LTP A is the baseline (BR-01, BR-02).
+    // adds nothing (BR-08), and so does a protection buffer the planner switched
+    // off (PEX-13 BR-05). LTP A is the baseline (BR-01, BR-02).
     const lw = ltpWeeksOf(p, p.weeks, lines);
     const leadTimeWeeks = src ? leadTimeBreakdown(src).totalWeeks : null;
     const choice = safetyOrderChoiceFor(
@@ -219,6 +237,7 @@ function pairInputs(publications, nowIso, agreed) {
       ltpFestive: lw.hasUpload ? lw.festive : null,
       leadTimeWeeks
     });
+    const protection = protectionAdder(buffers);
     return {
       ...p,
       inputs: {
@@ -227,12 +246,14 @@ function pairInputs(publications, nowIso, agreed) {
         leadTimeWeeks,
         mpq: src ? src[DEMAND_ANTICIPATION_RULES.mpqField] : 0,
         soh: p.soh,
-        ospoOpen: blanketBalances(pos, callOffs, p.supplierId, p.materialCode).reduce(
+        ospoOpen: blanketBalances(pos, callOffs, p.supplierId, p.materialCode, receipts).reduce(
           (n, l) => n + l.balance,
           0
         ),
         previous: chain.previous,
-        callOffPrev: calledOff(addDays(planningWeek, -7)),
+        // BL-481b — the open PO of every planning week comes from the PO
+        // records (`ospoOpen`), not a chain from last week's shortage.
+        callOffPrev: 0,
         carries: chain.carries,
         callOff: calledOff(planningWeek),
         agreedFirstOutside: agreed
@@ -242,10 +263,12 @@ function pairInputs(publications, nowIso, agreed) {
         salesOrderQty4w: null,
         // The hub's PRs carry no material code: no open PR quantity per pair.
         ospr: null,
+        // BL-481b — SAP does not send the process order yet: not known, counts 0.
+        processOrder: null,
+        incoming: incoming.total,
+        incomingParts: incoming,
         // PSC-4 BR-06 — the two model A quantities ROP Order adds, once each.
-        ...(buffers.protection.value !== null && buffers.protection.value > 0
-          ? { protectionBuffer: buffers.protection.value }
-          : {}),
+        ...(protection !== null && protection > 0 ? { protectionBuffer: protection } : {}),
         ...(buffers.strategic.value !== null && buffers.strategic.value > 0
           ? { strategicBuffer: buffers.strategic.value }
           : {}),
@@ -393,11 +416,19 @@ export function allDemandAnticipation(nowIso = sdcClock.now()) {
       r.supplierId,
       r.materialCode
     );
+    // BL-481b (CLO-7) — what the supplier last reported in production for the
+    // material; information only, never a stage or the PR quantity.
+    const declaration = inventoryDeclarationStore.latestFor(r.supplierId, r.materialCode);
+    const inProduction =
+      declaration && typeof declaration.inProductionQty === 'number'
+        ? { qty: declaration.inProductionQty, reportedAt: declaration.declaredAt }
+        : null;
     return {
       ...r,
       supplierName: nameOf(r.supplierId),
       materialLabel: entry?.label ?? r.materialCode,
       uom: entry?.canonicalUom ?? '',
+      inProduction,
       agreement: standing.get(pairKey(r.supplierId, r.materialCode)) ?? null,
       safetyOrderChoice: {
         calculated: r.today.safetyOrder,
@@ -455,7 +486,14 @@ export function demandAnticipationUnabsorbed(nowIso = sdcClock.now()) {
  */
 export function supplierDemandAnticipation() {
   const calendar = hubWorkingCalendar();
-  return supplierDaRows(demandAnticipationStore.all()).map((r) => {
+  const publications = demandAnticipationStore.all();
+  const rows = supplierDaRows(publications);
+  if (rows.length === 0) return [];
+  // BL-483 — the one deadline: the first publication of a weekly plan sets it.
+  const deadline = daDeadlinePublication(publications, sdcClock.now(), calendar);
+  if (deadline === null) return [];
+  const dueAt = daConfirmationDueAt(deadline.publishedAt, calendar);
+  return rows.map((r) => {
     const entry = materialEntry(r.materialCode);
     return {
       ...r,
@@ -465,7 +503,7 @@ export function supplierDemandAnticipation() {
       // PSC-1 — the confirmation is per supplier × week (BR-10).
       confirmation: {
         ...daConfirmationView(r.supplierId, r.planningWeek),
-        dueAt: daConfirmationDueAt(r.publishedAt, calendar),
+        dueAt,
         publishedAt: r.publishedAt
       }
     };

@@ -15,6 +15,8 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { NO_PERSON } from '@context/noPerson';
 import { ChannelType, POStatus } from '../../../types';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
+import { withShippedBatchData } from '../shippedBatchData';
 
 const SUPPLIER = Object.freeze({
   id: 'sup-002',
@@ -68,39 +70,35 @@ export const SCENARIO_S3_PURCHASE_ORDERS = Object.freeze([
  */
 const callOff = (po, quantity, needDate) => {
   const line = po.lineItems[0];
-  return {
-    id: 'co-s3-1',
-    callOffNumber: 'CO-2026-0058',
-    poId: po.id,
-    poNumber: po.poNumber,
-    poLineId: line.id,
-    supplierId: po.supplierId,
-    supplierName: po.supplierName,
-    materialCode: line.materialCode,
-    description: line.description,
-    uom: line.uom,
-    unitPrice: line.unitPrice,
-    currency: 'IDR',
-    quantity,
-    needDate,
-    type: 'forecast',
-    status: 'Confirmed',
-    releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
-    confirmation: {
-      kind: 'confirm',
-      deliveries: [{ quantity, date: needDate }],
-      confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
-      approval: 'auto'
+  return withCallOffLines(
+    {
+      id: 'co-s3-1',
+      callOffNumber: 'CO-2026-0058',
+      supplierId: po.supplierId,
+      supplierName: po.supplierName,
+      description: line.description,
+      uom: line.uom,
+      unitPrice: line.unitPrice,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
     },
-    dispatches: [],
-    notes: []
-  };
+    [callOffLineOf(po, line, quantity)]
+  );
 };
 
 /** @type {readonly CallOff[]} */
-export const SCENARIO_S3_CALL_OFFS = Object.freeze([
-  callOff(SCENARIO_S3_PURCHASE_ORDERS[0], 5_000, '2026-12-10')
-]);
+const S3_CALL_OFF_RAW = [callOff(SCENARIO_S3_PURCHASE_ORDERS[0], 5_000, '2026-12-10')];
 
 /** @type {readonly ASN[]} */
 export const SCENARIO_S3_ASNS = Object.freeze([
@@ -135,6 +133,15 @@ export const SCENARIO_S3_ASNS = Object.freeze([
       }
     ]
   }
+]);
+
+/** BL-463b — the batch data of the ASN that already shipped. */
+/** @type {readonly CallOff[]} */
+export const SCENARIO_S3_CALL_OFFS = Object.freeze([
+  withShippedBatchData(S3_CALL_OFF_RAW[0], SCENARIO_S3_ASNS[0], {
+    manufacturingDate: '2026-11-20',
+    expiryDate: '2027-09-30'
+  })
 ]);
 
 /** @type {readonly GoodsReceipt[]} */

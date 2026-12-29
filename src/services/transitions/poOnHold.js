@@ -32,8 +32,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { WorkingCalendar } from '@lib/workingCalendar' */
+/** @import { CallOff, PurchaseOrder } from '../data/types' */
 import { isWorkingDay } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
+import { poRoute } from './poDeliveryRoute';
+import { addDays, dayOf, mondayOf } from './inventoryRules';
 
 /**
  * PEX-D7 — 14 days each, per supplier × material, editable (`t_osipparam_set`,
@@ -133,6 +136,150 @@ export function graceState(asOf, firstDay, graceDays) {
     daysLeft: Math.max(0, Math.round(daysLeft)),
     ended: asOf >= dueDay
   };
+}
+
+/**
+ * BL-481c — the key of one PO line row (supplier × material × PO line).
+ * @param {string} supplierId
+ * @param {string} materialCode
+ * @param {string} lineId
+ * @returns {string}
+ */
+export const poLineKey = (supplierId, materialCode, lineId) =>
+  `${supplierId}|${materialCode}|${lineId}`;
+
+/**
+ * BL-481c — what a PO line's end date is, and which date it comes from.
+ * Route `callOffs`: the validity end date (the last day PTI can still call
+ * off), else the confirmed delivery date, else the requested delivery date.
+ * Route `single`: the confirmed delivery date, else the requested delivery
+ * date (a validity end date is not used). With none of them, the order date +
+ * the lead time, marked `estimated`.
+ * @param {Pick<PurchaseOrder, 'id' | 'orderDate' | 'requestedDeliveryDate' | 'confirmedDeliveryDate' | 'documentType' | 'deliveryRoute' | 'validityEndDate'>} po
+ * @param {readonly Pick<CallOff, 'poId' | 'status'>[]} callOffs
+ * @param {number | null | undefined} leadTimeDays
+ * @returns {{ readonly date: string; readonly source: 'validity' | 'delivery' | 'estimated' }}
+ */
+export function poEndDate(po, callOffs, leadTimeDays) {
+  const route = poRoute(po, callOffs);
+  if (route === 'callOffs' && typeof po.validityEndDate === 'string' && po.validityEndDate) {
+    return { date: dayOf(po.validityEndDate), source: 'validity' };
+  }
+  if (typeof po.confirmedDeliveryDate === 'string' && po.confirmedDeliveryDate) {
+    return { date: dayOf(po.confirmedDeliveryDate), source: 'delivery' };
+  }
+  if (typeof po.requestedDeliveryDate === 'string' && po.requestedDeliveryDate) {
+    return { date: dayOf(po.requestedDeliveryDate), source: 'delivery' };
+  }
+  const days = typeof leadTimeDays === 'number' && Number.isFinite(leadTimeDays) ? leadTimeDays : 0;
+  return { date: addDays(dayOf(po.orderDate), days), source: 'estimated' };
+}
+
+/**
+ * BL-481c — which of the three states a leftover is in on `day`:
+ * `expected` (the end date is today or later, and the 14 days have not
+ * started), `inGrace` (days 1..graceDays after the end date: day 1 is the day
+ * after the end date) or `onHold` (from day graceDays + 1).
+ * Once the 14 days have started, `firstDay` is frozen and a later change of
+ * the end date does not move them.
+ * @param {string} day
+ * @param {string} endDate
+ * @param {string} firstDay  The end date + 1, or the frozen start day.
+ * @param {number} graceDays
+ * @returns {'expected' | 'inGrace' | 'onHold'}
+ */
+export function leftoverState(day, endDate, firstDay, graceDays) {
+  if (day < firstDay && day <= endDate) return 'expected';
+  return graceState(day, firstDay, graceDays).ended ? 'onHold' : 'inGrace';
+}
+
+/**
+ * BL-481c — the reconciliation date of a PO line: the last day of its 14
+ * calendar days (end date + the grace setting, 14 by default). Once the
+ * waiting period has started it is taken from the frozen first day, so a later
+ * end-date change does not move it.
+ * @param {string} firstDay  The first day of the 14 days (end date + 1, or the frozen one).
+ * @param {number} graceDays
+ * @returns {string}
+ */
+export const reconciliationDay = (firstDay, graceDays) => addDays(firstDay, graceDays - 1);
+
+/**
+ * BL-481c — split the plan over the open PO lines of one supplier × material:
+ * the line with the earliest end date takes first, from the weeks up to its
+ * end date; what it does not need goes to the next line, only from weeks up to
+ * that next line's end date. When the end date has passed (`endDate < day`),
+ * no plan week is left for that line: its whole open quantity is the leftover.
+ * A week's room is its plan less the released call-offs of that week, never
+ * below 0.
+ * @param {readonly { readonly lineId: string; readonly open: number; readonly endDate: string }[]} lines
+ * @param {readonly { readonly week: string; readonly plan: number; readonly calledOff: number }[]} weeks
+ * @param {string} day  `YYYY-MM-DD`
+ * @returns {Map<string, { readonly planUsed: number; readonly leftover: number }>}
+ */
+export function splitPlanOverLines(lines, weeks, day) {
+  const ordered = [...weeks].sort((a, b) => a.week.localeCompare(b.week));
+  const room = ordered.map((w) => Math.max(0, w.plan - w.calledOff));
+  const byEnd = [...lines].sort(
+    (a, b) => a.endDate.localeCompare(b.endDate) || a.lineId.localeCompare(b.lineId)
+  );
+  /** @type {Map<string, { readonly planUsed: number; readonly leftover: number }>} */
+  const out = new Map();
+  for (const line of byEnd) {
+    const open = Math.max(0, line.open);
+    let used = 0;
+    if (line.endDate >= day) {
+      const endWeek = mondayOf(line.endDate);
+      for (let i = 0; i < ordered.length && used < open; i += 1) {
+        if (ordered[i].week > endWeek) break;
+        const take = Math.min(room[i], open - used);
+        room[i] -= take;
+        used += take;
+      }
+    }
+    out.set(line.lineId, { planUsed: used, leftover: Math.max(0, open - used) });
+  }
+  return out;
+}
+
+/**
+ * BL-481c — the last day the supplier may choose on a decision: day 1 is the
+ * first day of the window. A suggestion made while the row is In grace closes
+ * on the last day of grace (day 14 with the default setting); one made on a
+ * PO On Hold row gives `graceDays` calendar days from the suggestion day, so
+ * with 0 it is over at once. `firstDay` is the (frozen) first day of the 14 days.
+ * @param {{ readonly suggestionDay: string; readonly inGrace: boolean; readonly firstDay: string; readonly graceDays: number }} f
+ * @returns {string}
+ */
+export function lastChoiceDayFor(f) {
+  return f.inGrace
+    ? reconciliationDay(f.firstDay, f.graceDays)
+    : addDays(f.suggestionDay, Math.max(0, f.graceDays) - 1);
+}
+
+/**
+ * BL-481c — the day a decision applies (its execution runs): the choice day
+ * when the supplier chooses on a row that was PO On Hold when suggested, else
+ * the day after the last day to choose (the grace end, day 15, for a
+ * suggestion made In grace).
+ * @param {{ readonly onHoldAtSuggestion: boolean; readonly chosenDay: string | null; readonly lastChoiceDay: string }} d
+ * @returns {string}
+ */
+export function decisionApplyDay(d) {
+  return d.onHoldAtSuggestion && d.chosenDay !== null ? d.chosenDay : addDays(d.lastChoiceDay, 1);
+}
+
+/**
+ * BL-481c — the day a decision's new call-offs count their dates from: the day
+ * after the choice on a PO On Hold row, else the day after the last day to
+ * choose. Never the old PO end date.
+ * @param {{ readonly onHoldAtSuggestion: boolean; readonly chosenDay: string | null; readonly lastChoiceDay: string }} d
+ * @returns {string}
+ */
+export function decisionCallOffBaseDay(d) {
+  return d.onHoldAtSuggestion && d.chosenDay !== null
+    ? addDays(d.chosenDay, 1)
+    : addDays(d.lastChoiceDay, 1);
 }
 
 /**
@@ -273,9 +420,15 @@ export function outcomeOf(option, qty, cap) {
  */
 
 /**
+ * BL-481c — the decision's own last day to choose decides when a suggestion on
+ * a row that is already PO On Hold stops waiting for the supplier; a row In
+ * grace still closes at the end of its grace (the last day to choose is day 14).
+ * `graceEnded` stays for a line with no suggestion yet (has its grace ended).
  * @param {{
  *   readonly suggested: PoOnHoldOption | null;
  *   readonly chosen: PoOnHoldOption | null;
+ *   readonly lastChoiceDay?: string | null;
+ *   readonly day?: string;
  *   readonly graceEnded: boolean;
  * }} d
  * @returns {{ readonly status: DecisionStatus; readonly effective: PoOnHoldOption | null }}
@@ -284,7 +437,11 @@ export function decisionStanding(d) {
   if (d.chosen !== null) return { status: 'chosen', effective: d.chosen };
   if (d.suggested === null)
     return { status: d.graceEnded ? 'backToPlanner' : 'noSuggestion', effective: null };
-  return d.graceEnded
+  const over =
+    d.day !== undefined
+      ? d.lastChoiceDay === null || d.lastChoiceDay === undefined || d.day > d.lastChoiceDay
+      : d.graceEnded;
+  return over
     ? { status: 'noSupplierResponse', effective: d.suggested }
     : { status: 'awaitingSupplier', effective: null };
 }
@@ -299,4 +456,15 @@ export function poOnHoldOptionRefusal(option) {
   return typeof option === 'string' && PO_ON_HOLD_OPTIONS.includes(/** @type {any} */ (option))
     ? null
     : 'PO_ON_HOLD_OPTION_INVALID: FS only, FS + spread or FG is expected';
+}
+
+/**
+ * BL-481c — a suggestion or a choice is refused on a PO line that is still an
+ * Expected leftover: the end date is today or later, no waiting period runs.
+ * The text names the end date.
+ * @param {string} endDate
+ * @returns {string}
+ */
+export function poOnHoldExpectedRefusal(endDate) {
+  return `PO_ON_HOLD_EXPECTED_LEFTOVER: the end date is ${endDate}; an expected leftover has no waiting period and no option can be suggested or chosen before the end date passes`;
 }

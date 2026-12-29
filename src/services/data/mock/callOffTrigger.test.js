@@ -5,16 +5,19 @@
 //
 // RM-STEAR-7300 on the sample data: one supplier (sup-002, outside
 // Jabodetabek, f = 2 days, MPQ = orderMultiple 25), ROP Fisik 1,400 (1,275 before BL-282: the safety stock reads the LTP weeks, now weekly), Max
-// 1,400, one blanket line PO-2025-00116 with 15,000 KG of balance, and no
-// released call-off on the way. Its seed SOH is 900 (J6).
+// 2,800 (BL-482d: calculated = ROP Fisik 1,400 + 1 minimum delivery 1,400),
+// one blanket line PO-2025-00116 with 15,000 KG of balance, and no released
+// call-off on the way. Its seed SOH is 900 (J6).
 //
 // [Team F5, 2026-10-28] the call-off quantity is the supplier's minimum
 // delivery: MDQ = MOQ 1,250, rounded like Max to the pallet (700) → 1,400.
-// That never fits under Max at the trigger (Max 1,400 − SOH ≥ 0 < 1,400),
-// so it is called off anyway, flagged ABOVE_MAX [Owner, 2026-10-28, BL-230].
+// BL-482d (CLO-8 BR-03): with Max 2,800 the 1,400 fits below Max at the
+// trigger (room 2,800 − 1,010 = 1,790), so it is no longer flagged ABOVE_MAX;
+// above Max stock it would still be called off, flagged ABOVE_MAX [Owner
+// BL-230].
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService, applyPtiStockRefresh } from './MockCommandService';
 import { MockProcurementService } from './MockProcurementService';
 import { callOffStore } from './stores/callOffStore';
@@ -49,6 +52,12 @@ const sup002 = {
   businessRoles: PERSONA_SYSTEM_ROLES.supplier,
   actor: NO_PERSON
 };
+
+beforeEach(() => {
+  // BL-475 — the sample PO-2025-00116 is a one-delivery PO with a receipt; this
+  // spec walks the call-off trigger on it, so it stands as an mrp call-offs PO.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+});
 
 afterEach(() => {
   callOffStore.reset();
@@ -94,8 +103,9 @@ describe('BR-01 — SOH dropping to ROP Fisik drafts a call-off, once', () => {
     const drafts = triggered();
     expect(drafts).toHaveLength(1);
     const d = /** @type {CallOff} */ (drafts[0]);
-    // Room Max 1,400 − (1,010 + 0) = 390; the call-off is the minimum delivery
-    // CEILING(MOQ 1,250, pallet 700) = 1,400 [Team F5], above the room [Proposed].
+    // BL-482d: Max 2,800 − (1,010 + 0) = room 1,790; the call-off is the
+    // minimum delivery CEILING(MOQ 1,250, pallet 700) = 1,400 [Team F5], which
+    // now fits under Max.
     expect(d).toMatchObject({
       status: 'Draft',
       poNumber: 'PO-2025-00116',
@@ -108,12 +118,13 @@ describe('BR-01 — SOH dropping to ROP Fisik drafts a call-off, once', () => {
     expect(d.trigger?.value).toMatchObject({
       soh: 1010,
       ropFisik: 1400,
-      max: 1400,
+      max: 2800,
+      maxSource: 'calculated',
       openSupply: 0,
-      room: 390,
+      room: 1790,
       quantity: 1400
     });
-    expect(d.trigger?.value.flags).toContain('ABOVE_MAX');
+    expect(d.trigger?.value.flags).not.toContain('ABOVE_MAX');
     expect(d.trigger?.rulesVersion).toBe(RULES_VERSION);
     expect(d.trigger?.inputs).toMatchObject({ materialCode: MAT, sohSeq: expect.any(Number) });
   });
@@ -198,10 +209,13 @@ describe('BR-01 — one open draft per material', () => {
     const d = /** @type {CallOff} */ (triggered()[0]);
     expect((await verb('t_calloff_release_draft', d.id)).status).toBe('done');
     expect(callOffStore.get(d.id)?.status).toBe('Awaiting Confirmation');
-    // Released and not received: it is supply now (1,400 on its way), so the
-    // next drop has no room below Max and is covered — under 'everyCheck' the
-    // trigger is still armed, and this is what keeps the chain at Max (BR-03).
-    setSoh(1000);
+    // Released and not received: it is supply now (1,400 on its way). With SOH
+    // at 1,400 (stock + open 2,800 = Max, above ROP Fisik) the next drop has no
+    // room below Max and is covered — under 'everyCheck' the trigger is still
+    // armed, and this is what keeps the chain at Max (BR-03). (At SOH 1,000
+    // there would be 400 room below Max, and BL-482d drafts the minimum
+    // delivery again, above Max stock.)
+    setSoh(1400);
     expect(triggered()).toHaveLength(1);
     expect(callOffTriggerStore.lastFor(MAT)).toMatchObject({ state: 'covered', armed: true });
     expect(callOffTriggerStore.lastFor(MAT)?.figures.value).toMatchObject({
@@ -227,7 +241,8 @@ describe('BR-02 — no umbrella PO balance: a PR recommendation, no draft', () =
     setSoh(1010);
     expect(triggered()).toEqual([]);
     const page = await reads.getRopFisikPrRecommendations(buyer);
-    expect(page.items.map((r) => [r.materialCode, r.prQty, r.uom])).toEqual([[MAT, 390, 'KG']]);
+    // BL-482d: the room is Max 2,800 − SOH 1,010 = 1,790 (was 390 under Max 1,400).
+    expect(page.items.map((r) => [r.materialCode, r.prQty, r.uom])).toEqual([[MAT, 1790, 'KG']]);
     expect(page.items[0]?.figures.rulesVersion).toBe(RULES_VERSION);
     expect((await reads.getRopFisikPrRecommendations(sup002)).items).toEqual([]);
     // Still low: the same recommendation, not a second one.
@@ -248,18 +263,20 @@ describe('BR-05 / DRC-D12 — plant stored, SOH compared all plants combined', (
   });
 
   it('J6 alone below ROP Fisik does not trigger when J6 + J2 is above it', async () => {
+    // BL-482d: with Max 2,800 an SOH of exactly 1,400 (at ROP Fisik) now drafts
+    // the minimum delivery, so the combined stock sits above ROP Fisik (1,500).
     applyPtiStockRefresh([
       { materialCode: MAT, plant: 'J6', ptiSoh: 1200 },
-      { materialCode: MAT, plant: 'J2', ptiSoh: 200 }
+      { materialCode: MAT, plant: 'J2', ptiSoh: 300 }
     ]);
     expect(triggered()).toEqual([]);
     expect(ptiStockStore.forMaterial(MAT).map((r) => [r.plant, r.ptiSoh])).toEqual([
       ['J6', 1200],
-      ['J2', 200]
+      ['J2', 300]
     ]);
     // The inventory read takes the combined figure too.
     const inv = await reads.getInventory(buyer, { materialCode: MAT });
-    expect(inv.items.map((p) => p.ptiSoh)).toEqual([1400]);
+    expect(inv.items.map((p) => p.ptiSoh)).toEqual([1500]);
   });
 
   it('the two plants together at or below ROP Fisik trigger, each plant kept in the figures', () => {

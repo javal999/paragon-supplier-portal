@@ -163,10 +163,14 @@ describe('DRC-4 — the plan vs execution check on each card', () => {
     expect(within(check).getByTestId(`dant-check-gap-${KEY}`)).toHaveTextContent(
       formatNumber(plan.gap)
     );
-    // Total DA − Total OSPO: a shortfall is a PR to raise, the same as the additional PO.
-    expect(plan.prRecommendation).toBe(plan.additionalPo);
+    // BL-481b — the PR recommendation is the PR quantity from ROP Order; the gap is information.
+    expect(plan.prRecommendation).toBe(plan.pr);
     expect(within(check).getByTestId(`dant-check-result-${KEY}`)).toHaveTextContent(
-      plan.gap > 0 ? 'Shortfall' : plan.gap < 0 ? 'Surplus' : 'Balanced'
+      plan.gap > 0
+        ? 'Shortage against the plan'
+        : plan.gap < 0
+          ? 'Surplus against the plan'
+          : 'Balanced'
     );
     // Design rule 5 — built on [Default] A8b and A9 (A1, A2 answered).
     expect(within(check).getByTestId(`dant-check-provisional-${KEY}`)).toHaveTextContent(
@@ -185,14 +189,14 @@ describe('DRC-4 — the plan vs execution check on each card', () => {
     await openAllWeeks();
     const check = await screen.findByTestId(`dant-check-${key}`);
     expect(within(check).getByTestId(`dant-check-result-${key}`)).toHaveTextContent(
-      `Surplus: ${formatNumber(plan.absorbedLastWeek)} absorbed in W37; ${formatNumber(plan.unabsorbed)} more than that week can take`
+      `Surplus against the plan: ${formatNumber(plan.absorbedLastWeek)} absorbed in W37; ${formatNumber(plan.unabsorbed)} more than that week can take`
     );
     expect(screen.getByTestId(`dant-absorbed-${key}-${W37}`)).toHaveTextContent(
       `−${formatNumber(plan.absorbedLastWeek)} supply above demand anticipation`
     );
   });
 
-  it('a shortfall reads as a PR recommendation in warning tone; the hub posts nothing', async () => {
+  it('a shortage reads against the plan as information; no PR is recommended', async () => {
     // At W37 the W36 remainder of sup-005 × RM-EMUL-9410 is carried into its
     // horizon, so the total exceeds ROP Order and the supply behind it.
     sdcClock.set('2026-09-08T03:00:00.000Z');
@@ -201,9 +205,8 @@ describe('DRC-4 — the plan vs execution check on each card', () => {
     expect(plan.gap).toBeGreaterThan(0);
     renderWithProviders(<BuyerDemandAnticipation />, { identity: PLANNER, route: ROUTE });
     const result = await screen.findByTestId(`dant-check-result-${key}`);
-    expect(result).toHaveTextContent(
-      `Shortfall: recommend a PR of ${formatNumber(plan.prRecommendation)} (raise it in SAP)`
-    );
+    expect(result).toHaveTextContent(`Shortage against the plan: ${formatNumber(plan.gap)}`);
+    expect(result).not.toHaveTextContent(/PR|recommend|raise/i);
     expect(result.querySelector('[data-tone="warning"]')).not.toBeNull();
     expect(screen.getByTestId(`dant-check-source-${key}`)).toHaveTextContent(
       'W37 · today’s figures, not published'

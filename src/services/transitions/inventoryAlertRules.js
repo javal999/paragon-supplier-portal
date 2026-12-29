@@ -52,13 +52,15 @@
 // remaining amount. PTI-only. Medium by rule (a surplus is stock PTI will not
 // need yet, not a shortage); impact at the end of the horizon's last week.
 //
-// PSC-5 BR-02 (BL-341) — `ptiAtOrAboveMax`: PTI SOH has reached the DRC-10 Max
-// (`osipRops`'s `max`, read as `systemMax` on the position). One alert per
-// supplier × material, subject = the material. PTI-only: the Max is PTI's own
-// figure, and a supplier cannot act on excess at PTI. Low by rule with no days
-// to impact — a surplus has no day it bites. The Safety stock targets page's
-// ROP-level view reads the same predicate (`isPtiAtOrAboveMax`) and the same
-// Max, so the view and the alert agree.
+// PSC-5 BR-02 (BL-341) — `ptiAtOrAboveMax`: PTI SOH has reached PTI's max stock
+// (`systemMax` on the position; BL-482d: one value per material, entered or
+// calculated). ONE alert per MATERIAL, subject = the material (CLO-8 BR-03,
+// BL-482d: its suppliers share the one value, so a material with two suppliers
+// raises one alert, not two). PTI-only: the max stock is PTI's own figure, and
+// a supplier cannot act on excess at PTI. Low by rule with no days to impact —
+// a surplus has no day it bites. The Safety stock targets page's ROP-level view
+// reads the same predicate (`isPtiAtOrAboveMax`) and the same value, so the
+// view and the alert agree.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { CapacityPlan, ForecastCommitmentLine, InventoryAlert, InventoryAlertRule, InventoryPosition, RiskBasis, RiskClass } from '../data/types' */
@@ -381,8 +383,9 @@ export function deriveAlertConditions(
    * @param {Risk} risk
    * @param {number} [daysToImpact]
    * @param {InventoryAlert['unabsorbed']} [unabsorbedExcess]
+   * @param {string} [runOutWeek]
    */
-  const push = (rule, p, subject, label, risk, daysToImpact = 0, unabsorbedExcess) => {
+  const push = (rule, p, subject, label, risk, daysToImpact = 0, unabsorbedExcess, runOutWeek) => {
     const key = alertKey(rule, subject, p.supplierId);
     if (!out.has(key)) {
       out.set(key, {
@@ -395,7 +398,8 @@ export function deriveAlertConditions(
         riskClass: risk.riskClass,
         riskBasis: risk.basis,
         daysToImpact,
-        ...(unabsorbedExcess ? { unabsorbed: unabsorbedExcess } : {})
+        ...(unabsorbedExcess ? { unabsorbed: unabsorbedExcess } : {}),
+        ...(runOutWeek ? { runOutWeek } : {})
       });
     }
   };
@@ -404,6 +408,10 @@ export function deriveAlertConditions(
    * @returns {Risk}
    */
   const byRule = (riskClass) => ({ riskClass, basis: { kind: 'rule' } });
+  // BL-482d (CLO-8 BR-03) — the max stock alert is one per material: the
+  // material's suppliers share the one value, and PTI stock is material-level.
+  /** @type {Set<string>} */
+  const atMaxRaised = new Set();
   for (const p of positions) {
     const risk = positionRisk(p);
     const dailyDemand = materialDailyDemand(positions, p.materialCode);
@@ -412,8 +420,10 @@ export function deriveAlertConditions(
       push('ptiBelowRop', p, p.materialCode, p.materialLabel, risk, coverDays(p));
     // PSC-5 BR-02 (BL-341) — PTI SOH has reached the DRC-10 Max: excess stock,
     // Low by rule, and no days to impact (a surplus has no day it bites).
-    if (isPtiAtOrAboveMax(p))
+    if (!atMaxRaised.has(p.materialCode) && isPtiAtOrAboveMax(p)) {
+      atMaxRaised.add(p.materialCode);
       push('ptiAtOrAboveMax', p, p.materialCode, p.materialLabel, byRule('low'), NO_DAYS_TO_IMPACT);
+    }
     // REQ-E08-05 — supplier stock below the SYSTEM ROP Supplier (owner,
     // 2026-10-19; DRC-D15: the supplier-typed ROP is display only and no
     // calculation reads it). No system figure → no alert for the pair.
@@ -502,9 +512,18 @@ export function deriveAlertConditions(
   for (const d of discontinued) {
     push('supplyDiscontinued', d, d.materialCode, d.materialLabel, byRule('high'), d.daysToImpact);
   }
-  // CAP-9 BR-05 — a blanket PO needs its next PO within 4 weeks: raise it.
+  // CAP-9 BR-05 — a blanket PO runs out soon; the alert says in which week.
   for (const b of blanketRunOuts) {
-    push('blanketPoRunOut', b, b.poId, b.label, byRule(b.riskClass), b.daysToImpact);
+    push(
+      'blanketPoRunOut',
+      b,
+      b.poId,
+      b.label,
+      byRule(b.riskClass),
+      b.daysToImpact,
+      undefined,
+      b.runOutWeek
+    );
   }
   // DRC-4 BR-02 / DRC-B7 — a surplus the horizon's last week could not absorb, with what is left.
   for (const u of unabsorbed) {

@@ -24,6 +24,7 @@ import {
   Inbox,
   Route,
   FileCheck,
+  FileClock,
   FileQuestion,
   FileSearch,
   FileText,
@@ -106,6 +107,9 @@ export const PTI_NAV = [
       // IA P-02 — Order summary is the default view of Purchase orders
       // (`/buyer/orders?view=summary`), so it has no menu item of its own.
       { labelKey: 'hub.nav.pti.purchaseOrders', icon: ShoppingCart, path: '/buyer/orders' },
+      // BL-480 (OAG-3) — the planner's follow-ups on closed PO lines, below
+      // Purchase orders.
+      { labelKey: 'hub.nav.pti.poChanges', icon: FileClock, path: '/buyer/po-changes' },
       // IA P-09 — Call-offs left its one-item section and sits beside the
       // orders it calls off, as on the supplier menu.
       { labelKey: 'hub.nav.pti.callOffs', icon: CalendarClock, path: '/buyer/call-offs' },

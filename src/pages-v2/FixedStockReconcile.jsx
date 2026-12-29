@@ -90,8 +90,15 @@ const FixedStockReconcile = ({ persona }) => {
     return <ErrorState breadcrumb={crumb} error={query.error} onRetry={() => query.refetch()} />;
 
   const rows = query.data?.items ?? [];
-  const cols = isPti ? 12 : 11;
-  const holdByKey = new Map((onHold.data?.items ?? []).map((h) => [h.key, h]));
+  const cols = isPti ? 13 : 12;
+  // BL-481c — the panel reads one row per PO line; the reconcile row is per
+  // supplier and material, so its link sums the pair's PO lines.
+  /** @type {Map<string, import('@services/data/types').PoOnHoldRow[]>} */
+  const holdByPair = new Map();
+  for (const h of onHold.data?.items ?? []) {
+    const k = `${h.supplierId}|${h.materialCode}`;
+    holdByPair.set(k, [...(holdByPair.get(k) ?? []), h]);
+  }
   const draftQty = draft.trim() === '' ? null : Number(draft.trim());
   const draftInvalid =
     draft.trim() !== '' && (Number.isNaN(draftQty) || maxStockRefusal(draftQty) !== null);
@@ -151,8 +158,14 @@ const FixedStockReconcile = ({ persona }) => {
    * @param {FixedStockReconcileRow} r
    */
   const holdLink = (r) => {
-    const h = holdByKey.get(r.key);
-    if (!h) return null;
+    const all = holdByPair.get(r.key);
+    if (!all || all.length === 0) return null;
+    // A closed row says what an earlier round did: its quantity is in the live row.
+    const live = all.filter((x) => !x.closed);
+    const lines = live.length > 0 ? live : all.slice(-1);
+    // The status is of the first line that waits for a decision, when there is one.
+    const h = lines.find((x) => x.leftoverState !== 'expected') ?? lines[0];
+    const total = lines.reduce((n, x) => n + x.qty, 0);
     const option = h.effective ?? h.decision?.suggested ?? null;
     return (
       <span className={note} data-testid={`fsr-hold-${r.key}`}>
@@ -160,20 +173,22 @@ const FixedStockReconcile = ({ persona }) => {
           type="button"
           className={`text-action-hover hover:underline ${TOUCH_TARGET}`}
           onClick={() => {
-            const el = document.getElementById(`poh-row-${r.key}`);
+            const el = document.getElementById(`poh-row-${h.key}`);
             el?.scrollIntoView({ block: 'center' });
             el?.focus();
           }}
           aria-label={`${t('poh.link.go')}: ${r.materialCode}`}
           data-testid={`fsr-hold-go-${r.key}`}
         >
-          {t('poh.link')} <Qty value={h.qty} uom={r.uom} />
+          {t('poh.link')} <Qty value={total} uom={r.uom} />
         </button>
         <span data-testid={`fsr-hold-status-${r.key}`}>
           {' · '}
-          {t(`poh.status.${h.status}`, {
-            option: t(`poh.opt.${option ?? 'fsOnly'}`)
-          })}
+          {h.leftoverState === 'expected'
+            ? t('poh.state.expected')
+            : t(`poh.status.${h.status}`, {
+                option: t(`poh.opt.${option ?? 'fsOnly'}`)
+              })}
         </span>
       </span>
     );
@@ -247,10 +262,12 @@ const FixedStockReconcile = ({ persona }) => {
             <TableHeaderCell term="daNotYetCalledOff" />
             <TableHeaderCell term="asnRequested" />
             <TableHeaderCell term="notYetCalledOff" />
-            {/* PSC-6 BR-03/BR-05 (BL-347) — the PO On Hold quantity as 2
-                buckets, each with its date; Total OSPO as the rule computes it
-                (PSC-6 BR-04). PEX-9 BR-01 keeps "Called off, not yet shipped"
-                off the page; its remainder stays on the row. */}
+            {/* BL-481c — the PO lines add up in 3 columns, each with the
+                earliest date among its lines; Total open PO = the plan the open
+                PO lines will still use + the 3 columns. PEX-9 BR-01 keeps
+                "Called off, not yet shipped" off the page; its remainder stays
+                on the row. */}
+            <TableHeaderCell term="expectedLeftover" />
             <TableHeaderCell term="inGrace" />
             <TableHeaderCell term="poOnHold" />
             <TableHeaderCell term="totalOspo" />
@@ -321,6 +338,14 @@ const FixedStockReconcile = ({ persona }) => {
                     </span>
                   )}
                   {holdLink(r)}
+                </TableCell>
+                <TableCell className="align-top">
+                  <Qty value={r.expectedQty} uom={r.uom} testId={`fsr-expected-${r.key}`} />
+                  {r.expectedFrom !== null && (
+                    <span className={note} data-testid={`fsr-expected-date-${r.key}`}>
+                      {t('fsr.expected.date', { date: formatDate(r.expectedFrom) })}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="align-top">
                   <Qty value={r.inGraceQty} uom={r.uom} testId={`fsr-ingrace-${r.key}`} />

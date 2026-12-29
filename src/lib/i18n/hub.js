@@ -38,6 +38,8 @@ export const hubEn = {
   'hub.nav.pti.replies': 'Supplier follow-ups',
   'hub.nav.pti.orderSummary': 'Order summary',
   'hub.nav.pti.purchaseOrders': 'Purchase orders',
+  // BL-480 (OAG-3) — the Material Planner's PO changes page, below Purchase orders.
+  'hub.nav.pti.poChanges': 'PO changes',
   'hub.nav.pti.shipments': 'Shipments & ASN',
   // AIB-2 (BL-350) — the Expeditor's inbound list.
   'hub.nav.pti.inbound': 'Inbound acknowledgments',
@@ -156,10 +158,14 @@ export const hubEn = {
 
   'hub.home.task.escalatedPo': 'Escalated purchase orders',
   'hub.home.task.rejectedPo': 'Rejected purchase orders',
+  // BL-479 — Procurement decides on a rejected PO line; the planner is told when one closes.
+  'hub.home.task.rejectedLineDecisions': 'Rejected order lines to decide',
+  'hub.home.task.closedPoLines': 'Order lines closed',
   'hub.home.task.counterOffers': 'Supplier counter-offers to review',
   'hub.home.task.completionMoved': 'Orders whose expected completion moved later',
   'hub.home.task.receipts': 'Goods receipts to review',
   'hub.home.task.inboundAsn': 'Inbound shipments to receive',
+  'hub.home.task.cancelledAsns': 'Cancelled ASNs',
   // AIB-2 BR-05 (BL-350) — the Expeditor's missing acknowledgment.
   'hub.home.task.inboundAcknowledgment': 'Inbounds awaiting acknowledgment',
   'hub.home.task.chase': 'Suppliers to follow up on forecasts or deliveries',
@@ -185,8 +191,10 @@ export const hubEn = {
   'hub.home.task.npdRopReview':
     'Review ROP after first order: materials no longer NPD, review on CO and IR (real demand)',
   // BL-199 (DRC-13 BR-02) — no umbrella PO balance left at ROP Fisik.
-  'hub.home.task.ropFisikPr':
-    'Create a PR in SAP: materials at ROP Fisik with no umbrella PO balance left',
+  'hub.home.task.ropFisikPr': 'At ROP Fisik: quantity not covered by open POs',
+  // BL-487 — at ROP Fisik, a PO line whose need date could not be calculated.
+  'hub.home.task.callOffNoNeedDate':
+    'Call-offs to create by hand: no draft because the need date is missing',
   'hub.home.task.missingCommitments': 'Missing forecast commitments',
   'hub.home.task.commitmentExceptions': 'Forecast commitments outside tolerance to review',
   // IA P-03 — UC1 step 2 and UC5 step 3 start from My tasks.
@@ -206,6 +214,7 @@ export const hubEn = {
   'hub.home.task.sup.confirmOrders': 'Purchase orders to respond to',
   'hub.home.task.sup.shippingNotice': 'Confirmed orders without an expected completion date',
   'hub.home.task.sup.createAsn': 'Confirmed orders ready to ship: create the ASN',
+  'hub.home.task.sup.goToCallOffs': 'Go to call-offs: confirmed orders delivered by call-off',
   // RFx UX X-01 (owner ruling Q8, 2026-10-19) — one name per module: the
   // acronym the menu uses, in the To do rows too.
   'hub.home.task.sup.rfq': 'RFQ invitations to answer',
@@ -219,8 +228,11 @@ export const hubEn = {
   'hub.home.task.sup.callOffsDue': 'Call-offs due within 7 days with no ASN or dispatch notice',
   // AIB-3 (BL-351) — PTI is chasing this supplier for an ASN.
   'hub.home.task.sup.callOffsMissingAsn': 'Call-offs PTI has sent: the ASN is still missing',
+  // BL-463b (task 12B) — deliveries without batch data, earliest date first.
+  'hub.home.task.sup.callOffsBatch': 'Deliveries without batch data',
+  'hub.home.task.sup.callOffsBatchLine': '{{number}} · delivery {{n}} · {{date}}',
   'hub.home.task.sup.staleStock': 'Stock figures to update',
-  'hub.home.task.sup.capacityDue': 'Capacity confirmations due',
+  'hub.home.task.sup.capacityDue': 'Capacity updates needed',
   'hub.home.task.sup.newForecast': 'New forecast version to review',
   'hub.home.task.sup.commitmentsDueSoon': 'Forecast commitments due soon',
   'hub.home.task.sup.commitmentsOverdue': 'Forecast commitments overdue',
@@ -291,6 +303,7 @@ export const hubId = {
   'hub.nav.pti.replies': 'Tindak lanjut pemasok',
   'hub.nav.pti.orderSummary': 'Ringkasan pesanan',
   'hub.nav.pti.purchaseOrders': 'Pesanan pembelian',
+  'hub.nav.pti.poChanges': 'Perubahan PO',
   'hub.nav.pti.shipments': 'Pengiriman & ASN',
   'hub.nav.pti.inbound': 'Konfirmasi inbound',
   'hub.nav.pti.goodsReceipts': 'Penerimaan barang',
@@ -391,10 +404,14 @@ export const hubId = {
 
   'hub.home.task.escalatedPo': 'Pesanan pembelian yang dieskalasi',
   'hub.home.task.rejectedPo': 'Pesanan pembelian yang ditolak',
+  // BL-479 — Pengadaan memutuskan baris PO yang ditolak; planner diberi tahu saat ditutup.
+  'hub.home.task.rejectedLineDecisions': 'Baris pesanan yang ditolak untuk diputuskan',
+  'hub.home.task.closedPoLines': 'Baris pesanan ditutup',
   'hub.home.task.counterOffers': 'Penawaran balik pemasok untuk ditinjau',
   'hub.home.task.completionMoved': 'Pesanan yang perkiraan selesainya mundur',
   'hub.home.task.receipts': 'Penerimaan barang untuk ditinjau',
   'hub.home.task.inboundAsn': 'Pengiriman masuk untuk diterima',
+  'hub.home.task.cancelledAsns': 'ASN dibatalkan',
   'hub.home.task.inboundAcknowledgment': 'Inbound menunggu konfirmasi',
   'hub.home.task.chase': 'Pemasok yang perlu ditindaklanjuti untuk prakiraan atau pengiriman',
   'hub.home.task.rfqAward': 'RFQ siap ditetapkan pemenangnya',
@@ -415,7 +432,9 @@ export const hubId = {
   'hub.home.task.capacityGaps': 'Pemasok dengan kapasitas di bawah kebutuhan',
   'hub.home.task.npdRopReview':
     'Tinjau ROP setelah pesanan pertama: material bukan NPD lagi, tinjau berdasarkan CO dan IR (permintaan nyata)',
-  'hub.home.task.ropFisikPr': 'Buat PR di SAP: material pada ROP Fisik tanpa saldo PO induk',
+  'hub.home.task.ropFisikPr': 'Pada ROP Fisik: kuantitas yang tidak tertutup PO terbuka',
+  'hub.home.task.callOffNoNeedDate':
+    'Call-off yang harus dibuat manual: tidak ada draf karena tanggal kebutuhan belum tersedia',
   'hub.home.task.missingCommitments': 'Komitmen prakiraan yang belum masuk',
   'hub.home.task.commitmentExceptions': 'Komitmen prakiraan di luar toleransi untuk ditinjau',
   'hub.home.task.requisitionsToApprove': 'Permintaan pembelian untuk disetujui',
@@ -437,6 +456,8 @@ export const hubId = {
   'hub.home.task.sup.confirmOrders': 'Pesanan pembelian yang perlu ditanggapi',
   'hub.home.task.sup.shippingNotice': 'Pesanan terkonfirmasi tanpa perkiraan tanggal selesai',
   'hub.home.task.sup.createAsn': 'Pesanan terkonfirmasi siap dikirim: buat ASN',
+  'hub.home.task.sup.goToCallOffs':
+    'Buka call-off: pesanan terkonfirmasi yang dikirim lewat call-off',
   'hub.home.task.sup.rfq': 'Undangan RFQ untuk dijawab',
   'hub.home.task.sup.certs': 'Sertifikat kedaluwarsa atau akan kedaluwarsa',
   'hub.home.task.sup.docsRequested': 'Dokumen yang diminta PTI',
@@ -448,8 +469,11 @@ export const hubId = {
   'hub.home.task.sup.callOffsDue':
     'Call-off yang jatuh tempo dalam 7 hari tanpa ASN atau pemberitahuan pengiriman',
   'hub.home.task.sup.callOffsMissingAsn': 'Call-off dari PTI: ASN-nya belum ada',
+  // BL-463b (task 12B) — pengiriman tanpa data batch, tanggal paling awal dulu.
+  'hub.home.task.sup.callOffsBatch': 'Pengiriman tanpa data batch',
+  'hub.home.task.sup.callOffsBatchLine': '{{number}} · pengiriman {{n}} · {{date}}',
   'hub.home.task.sup.staleStock': 'Angka stok yang perlu diperbarui',
-  'hub.home.task.sup.capacityDue': 'Konfirmasi kapasitas yang jatuh tempo',
+  'hub.home.task.sup.capacityDue': 'Pembaruan kapasitas diperlukan',
   'hub.home.task.sup.newForecast': 'Versi prakiraan baru untuk ditinjau',
   'hub.home.task.sup.commitmentsDueSoon': 'Komitmen prakiraan yang segera jatuh tempo',
   'hub.home.task.sup.commitmentsOverdue': 'Komitmen prakiraan yang lewat tenggat',

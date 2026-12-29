@@ -97,7 +97,8 @@ describe('golden PPT 7 — bottle 2000041501', () => {
       PPT7_RULES
     );
     expect(check.gap).toBe(e.planCheckGap);
-    expect(check.prRecommendation).toBe(0);
+    // BL-481b: the plan check no longer names a PR recommendation.
+    expect('prRecommendation' in check).toBe(false);
     expect(check.absorbedLastWeek).toBe(0);
   });
 
@@ -229,7 +230,7 @@ describe('OSIP_RULES and stamp', () => {
       fisikSafety: 'deck',
       fisikDemandIncludesLtp: true,
       fixedSafetyDays: 1,
-      maxRule: 'deck',
+      maxRule: 'ropPlusMinDelivery',
       replenishmentCycleDays: { import: 7, jabodetabek: 1, outsideJabodetabek: 2 },
       cvThreshold: 0.5,
       cvBucket: 'month',
@@ -452,10 +453,24 @@ describe('ropFisik by level', () => {
 });
 
 describe('maxStock switches', () => {
-  it('deck: local ceiling to koli, import ceiling to MOQ', () => {
+  it('default (CLO-8 BR-03): ROP + 1 minimum delivery, rounded up as today (local koli, import MOQ)', () => {
+    expect(
+      maxStock({ rop: 1050, area: 'jabodetabek', koli: 100, moq: 1000, minDelivery: 500 })
+    ).toBe(1600); // CEILING(1550, 100)
+    expect(maxStock({ rop: 1050, area: 'import', koli: 100, moq: 1000, minDelivery: 500 })).toBe(
+      2000
+    ); // CEILING(1550, 1000)
+    // With no minimum delivery it is the ROP alone, rounded as today.
     expect(maxStock({ rop: 1050, area: 'jabodetabek', koli: 100, moq: 1000 })).toBe(1100);
-    expect(maxStock({ rop: 1050, area: 'outsideJabodetabek', koli: 100, moq: 1000 })).toBe(1100);
-    expect(maxStock({ rop: 1050, area: 'import', koli: 100, moq: 1000 })).toBe(2000);
+  });
+
+  it('deck switch: local ceiling to koli, import ceiling to MOQ', () => {
+    const deck = rulesWith({ maxRule: 'deck' });
+    expect(maxStock({ rop: 1050, area: 'jabodetabek', koli: 100, moq: 1000 }, deck)).toBe(1100);
+    expect(maxStock({ rop: 1050, area: 'outsideJabodetabek', koli: 100, moq: 1000 }, deck)).toBe(
+      1100
+    );
+    expect(maxStock({ rop: 1050, area: 'import', koli: 100, moq: 1000 }, deck)).toBe(2000);
   });
 
   it('sheetGuidance: ROP + cycle stock', () => {
@@ -623,17 +638,14 @@ describe('planCheck', () => {
     expect(planCheck({ ...base, ospr: 7, pr: 9 })).toMatchObject({
       totalDa: 40,
       supply: 20,
-      gap: 20,
-      prRecommendation: 20
+      gap: 20
     });
   });
 
-  it('a shortfall raises a PR recommendation', () => {
-    expect(planCheck(base, full)).toMatchObject({
-      gap: 15,
-      prRecommendation: 15,
-      absorbedLastWeek: 0
-    });
+  it('BL-481b — a shortfall is a gap only; ROP Order decides the new order', () => {
+    const check = planCheck(base, full);
+    expect(check).toMatchObject({ gap: 15, absorbedLastWeek: 0 });
+    expect('prRecommendation' in check).toBe(false);
   });
 
   it("planCheckBasis 'ospoOsprPr' drops SOH from supply", () => {
@@ -648,7 +660,6 @@ describe('planCheck', () => {
   it('a surplus is absorbed in the last week, never below 0', () => {
     expect(planCheck({ ...base, ospo: 43 })).toMatchObject({
       gap: -3,
-      prRecommendation: 0,
       absorbedLastWeek: 3,
       unabsorbed: 0,
       daWeeks: [10, 10, 10, 7]

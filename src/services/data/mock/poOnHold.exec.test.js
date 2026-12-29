@@ -4,7 +4,7 @@
 // then the real command and read services. Every rule is [Proposed].
 // ────────────────────────────────────────────────────────────────────────────
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   MockCommandService,
   commandAuditSink,
@@ -15,8 +15,10 @@ import { executePoOnHold } from './poOnHoldExecutor';
 import { poOnHoldStore } from './stores/poOnHoldStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { callOffStore } from './stores/callOffStore';
+import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { consumptionStore } from './stores/consumptionStore';
 import { maxStockStore } from '../../transitions/maxStock';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { fgCap, optionConditions, suggestOption, outcomeOf } from '../../transitions/poOnHold';
 import { planExecution, spreadAcrossWeeks } from '../../transitions/poOnHoldExecution';
 import { fulfilmentWindow } from '../../transitions/fulfilmentWindow';
@@ -42,13 +44,15 @@ const supplierSeat = (supplierId) => ({
   actor: NO_PERSON
 });
 
-const LINE = { supplierId: 'sup-002', materialCode: 'RM-MYRST-7310' }; // no DA: all 10000 on hold
-const SMALL = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420' }; // 300 on hold
+// BL-481c — one row per PO line: PO-2025-00116 line li-016b, PO-2025-00103 line li-003b.
+const LINE = { supplierId: 'sup-002', materialCode: 'RM-MYRST-7310', poLineId: 'li-016b' }; // 10,000, end 2026-08-10: PO On Hold
+const SMALL = { supplierId: 'sup-003', materialCode: 'FR-EMIN-4420', poLineId: 'li-003b' }; // 300, end 2026-08-07: PO On Hold
 
-/** @param {{supplierId: string; materialCode: string}} p */
+/** @param {{supplierId: string; materialCode: string; poLineId: string}} p */
 const find = async (p) =>
   (await reads.getPoOnHold(planner)).items.find(
-    (r) => r.supplierId === p.supplierId && r.materialCode === p.materialCode
+    (r) =>
+      r.supplierId === p.supplierId && r.materialCode === p.materialCode && r.lineId === p.poLineId
   );
 /** @param {Record<string, unknown>} payload */
 const suggest = (payload) =>
@@ -66,15 +70,34 @@ const setParam = (param, p, value) =>
       param === 'pipo' ? `pipo|${p.materialCode}` : `${param}|${p.supplierId}|${p.materialCode}`,
     payload: { osipParamValue: value }
   });
+// BL-482d (CLO-8 BR-03) — PTI's max stock per material, entered by the planner.
+/** @param {{ materialCode: string }} p @param {number} quantity */
+const setPtiMax = (p, quantity) =>
+  svc.dispatch(planner, {
+    transitionId: 't_ptimaxstock_set',
+    entity: 'ptiMaxStock',
+    entityId: p.materialCode,
+    payload: { quantity, startDate: '2026-08-31', reason: 'FG cap test' }
+  });
 const made = () => callOffStore.all().filter((c) => c.origin === 'poOnHold');
 
 beforeEach(() => {
+  sdcClock.reset();
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; these walks
+  // keep it on the call-off route (mrp) so its balance stays as the PO On Hold
+  // mechanics expect.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+  purchaseOrderStore.update('po-003', (p) => ({ ...p, documentType: 'mrp' }));
   poOnHoldStore.reset();
   callOffStore.reset();
   osipParamStore.reset();
   consumptionStore.reset();
   maxStockStore.reset();
+  ptiMaxStockStore.reset();
   commandAuditSink.clear();
+});
+
+afterEach(() => {
   sdcClock.reset();
 });
 
@@ -262,24 +285,28 @@ describe('FG data settings', () => {
     expect((await setParam('pipo', LINE, 3)).status).toBe('failed');
   });
 
-  it('Max PTI is per supplier × material; until set the cap is not computable', async () => {
+  it('PTI max stock is per material (BL-482d); until set the cap is not computable', async () => {
     expect((await find(SMALL))?.maxPti).toBeNull();
-    expect((await setParam('maxPti', SMALL, 200)).status).not.toBe('failed');
-    expect(osipParamStore.valueOf('maxPti|sup-003|FR-EMIN-4420')).toBe(200);
+    expect((await setPtiMax(SMALL, 200)).status).not.toBe('failed');
+    expect(ptiMaxStockStore.forMaterial('FR-EMIN-4420').map((c) => c.quantity)).toEqual([200]);
     expect((await find(SMALL))?.maxPti).toBe(200);
-    expect((await setParam('maxPti', SMALL, -1)).status).toBe('failed');
+    expect((await find(SMALL))?.maxPtiSource).toBe('entered');
+    expect((await setPtiMax(SMALL, -1)).status).toBe('failed');
   });
 });
 
 describe('the execution through the real services', () => {
-  it('schedules before the date, then the system executes FS only once: one call-off, fulfil-by from the grace end', async () => {
+  it('schedules before the date, then the system executes FS only once: one call-off, fulfil-by from the day after the last day to choose', async () => {
     await suggest({ ...LINE, option: 'fsOnly' });
     const before = await find(LINE);
-    expect(before?.execution).toMatchObject({ status: 'scheduled', runsOn: before?.grace.dueDay });
+    // BL-481c: the suggestion on a PO On Hold row gives 14 days from 2026-08-31;
+    // the decision applies on 2026-09-14 (the day after the last day to choose).
+    expect(before?.execution).toMatchObject({ status: 'scheduled', runsOn: '2026-09-14' });
+    expect(before?.lastChoiceDay).toBe('2026-09-13');
     expect(before?.execution.plan?.callOffs[0]?.qty).toBe(10000); // the planner's preview
     expect(made()).toHaveLength(0);
 
-    await setParam('grace', LINE, 0); // the grace period is over: the next command runs it
+    sdcClock.set('2026-09-14T12:00:00.000Z'); // the waiting period has ended: the next read runs it
     const after = await find(LINE);
     expect(after?.execution.status).toBe('executed');
     expect(after?.execution.record).toMatchObject({
@@ -290,13 +317,14 @@ describe('the execution through the real services', () => {
     expect(made().map((c) => c.quantity)).toEqual([10000]);
     const c = made()[0];
     expect(c?.status).toBe('Confirmed');
-    expect(c?.confirmation?.confirmedAt.slice(0, 10)).toBe(after?.grace.dueDay);
-    expect(c?.needDate).toBe(fulfilmentWindow(after?.grace.dueDay ?? '', after?.leadTimeDays)?.by);
+    expect(c?.confirmation?.confirmedAt.slice(0, 10)).toBe('2026-09-14');
+    expect(c?.needDate).toBe(fulfilmentWindow('2026-09-14', after?.leadTimeDays)?.by);
   });
 
   it('a second run does nothing (the idempotency key)', async () => {
     await suggest({ ...LINE, option: 'fsOnly' });
-    await setParam('grace', LINE, 0);
+    sdcClock.set('2026-09-14T12:00:00.000Z');
+    await find(LINE);
     const count = made().length;
     expect(count).toBeGreaterThan(0);
     expect(await runDuePoOnHoldExecutions()).toBe(0);
@@ -312,7 +340,7 @@ describe('the execution through the real services', () => {
 
   it('the executed line stays on the panel with what it created, after the quantity left hold', async () => {
     await suggest({ ...LINE, option: 'fsOnly' });
-    await setParam('grace', LINE, 0);
+    sdcClock.set('2026-09-14T12:00:00.000Z');
     const rows = (await reads.getPoOnHold(planner)).items.filter(
       (r) => r.supplierId === LINE.supplierId && r.materialCode === LINE.materialCode
     );
@@ -321,17 +349,17 @@ describe('the execution through the real services', () => {
     expect(rows[0]?.execution.record?.callOffIds).toHaveLength(made().length);
   });
 
-  it('PSC-6 BR-09: a rejected execution call-off does not restart the grace', async () => {
+  it('PSC-6 BR-09: a rejected execution call-off does not restart the 14 days', async () => {
     await suggest({ ...LINE, option: 'fsOnly' });
     const episode = (await find(LINE))?.grace.firstDay;
-    await setParam('grace', LINE, 0); // the call-off takes the whole quantity
+    sdcClock.set('2026-09-14T12:00:00.000Z'); // the call-off takes the whole quantity
+    // A read runs the due decision; the quantity is out of hold, the start day stays frozen.
+    expect((await find(LINE))?.execution.status).toBe('executed');
     const co = made()[0];
     expect(co).toBeDefined();
-    // A read while the quantity is out of hold drops the pair's recorded first day.
-    expect((await find(LINE))?.execution.status).toBe('executed');
     // Days later the call-off is rejected: the planner returns it for confirmation
     // (a Confirmed call-off is not changed in place), the supplier rejects it.
-    sdcClock.set('2026-09-10T12:00:00.000Z');
+    sdcClock.set('2026-09-16T12:00:00.000Z');
     const changed = await svc.dispatch(planner, {
       transitionId: 't_calloff_change',
       entity: 'callOff',
@@ -351,7 +379,8 @@ describe('the execution through the real services', () => {
     // had it restarted, firstDay would be the later hub day.
     expect(back?.qty).toBe(10000);
     expect(back?.grace.firstDay).toBe(episode);
-    expect(back?.grace.firstDay).not.toBe('2026-09-10');
+    expect(back?.grace.firstDay).toBe('2026-08-11');
+    expect(back?.leftoverState).toBe('onHold');
   });
 
   it('FG: absorbed up to the cap, recorded on the PO line, no call-off; the rest stays on hold', async () => {
@@ -364,12 +393,12 @@ describe('the execution through the real services', () => {
       setAt: sdcClock.now()
     });
     const probe = await find(SMALL);
-    // cap = maxPti + min(100, sohSupplier) − sohPti; pick maxPti for a cap of 120 (< 300).
+    // cap = maxPti + min(100, sohSupplier) − sohPti; pick PTI's max stock for a cap of 120 (< 300).
     const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
-    await setParam('maxPti', SMALL, 120 - base);
+    await setPtiMax(SMALL, 120 - base);
     expect((await find(SMALL))?.cap).toBe(120);
     await suggest({ ...SMALL, option: 'fg' });
-    await setParam('grace', SMALL, 0);
+    sdcClock.set('2026-09-14T12:00:00.000Z'); // the last day to choose (2026-09-13) is over
     const r = await find(SMALL);
     expect(r?.execution.status).toBe('executed');
     expect(made()).toHaveLength(0);
@@ -381,7 +410,7 @@ describe('the execution through the real services', () => {
 
   it('FG with no Max PTI waits: nothing is absorbed and it is not spent', async () => {
     await suggest({ ...SMALL, option: 'fg' });
-    await setParam('grace', SMALL, 0);
+    sdcClock.set('2026-09-14T12:00:00.000Z');
     const r = await find(SMALL);
     expect(r?.execution.status).toBe('blocked');
     expect(poOnHoldStore.executions()).toHaveLength(0);

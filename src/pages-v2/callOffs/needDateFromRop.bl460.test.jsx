@@ -1,7 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// BL-460 — the default need date on the screens: all five ways to create a
-// call-off give the same default for the same material on the same day, and
-// the form names a missing figure.
+// BL-460 — the default need date on the screens: four ways to create a call-off
+// give the date from ROP Fisik for the same material on the same day, What to
+// order gives the same date when it is later than its row's Monday (CLO-1
+// BR-02), and the form names a missing figure.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState } from 'react';
@@ -42,6 +43,10 @@ beforeEach(() => {
   callOffTriggerStore.reset();
   ptiStockStore.reset();
   purchaseOrderStore.reset();
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; this walk
+  // keeps it on the call-off route (mrp) so its line still offers New call-off
+  // and the draft mechanics are unchanged.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
 });
 afterEach(async () => {
   sdcClock.reset();
@@ -49,7 +54,7 @@ afterEach(async () => {
 });
 
 describe('BL-460 · the default need date on the screens', () => {
-  it('AC-4 · automatic draft, What to order, Stock simulation, manual form and series give the same default date', async () => {
+  it('AC-4 · automatic draft, What to order, Stock simulation, manual form and series give the same default date when the ROP Fisik date is after the row’s Monday', async () => {
     // 1 · automatic draft at ROP Fisik
     applyPtiStockRefresh([{ materialCode: MAT, plant: 'J6', ptiSoh: 900 }]);
     const auto = callOffStore.all().find((c) => c.origin === 'ropFisik' && c.materialCode === MAT);
@@ -129,7 +134,7 @@ describe('BL-460 · the default need date on the screens', () => {
     fireEvent.click(within(line2).getByRole('button', { name: i18n.t('co.action.series') }));
     expect(panel().getByLabelText(i18n.t('co.series.firstDate'))).toHaveValue(EXPECTED);
     series.unmount();
-  });
+  }, 20000);
 
   it('AC-5 · a material without f leaves the date empty, names the replenishment cycle, and still lets the planner type and release', async () => {
     const info = {
@@ -158,7 +163,8 @@ describe('BL-460 · the default need date on the screens', () => {
           needDate: i.needDate,
           type: 'forecast',
           reason: '',
-          comment: ''
+          comment: '',
+          lines: null
         })
       );
       const panelLine = {
@@ -195,7 +201,20 @@ describe('BL-460 · the default need date on the screens', () => {
           previewSeries={() => {}}
           createSeries={async () => {}}
           createOne={(verb) => release({ needDate: form.needDate, verb })}
-          formRelease={() => null}
+          allocation={{
+            lines: [
+              {
+                poId: 'po-test',
+                poNumber: 'PO-TEST',
+                poLineId: 'li-test',
+                materialCode: MAT,
+                quantity: 100
+              }
+            ],
+            covered: 100,
+            missing: 0
+          }}
+          daPlan={null}
           needDateInfo={i}
         />
       );

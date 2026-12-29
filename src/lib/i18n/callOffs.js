@@ -32,7 +32,7 @@ export const callOffsEn = {
   'co.bulk.open': 'Confirm as requested…',
   'co.bulk.dialog.title': 'Confirm {{count}} call-offs as requested',
   'co.bulk.dialog.intro':
-    'Each call-off is confirmed exactly as released, so its own tolerance still decides whether PTI must approve it.',
+    'Each call-off is confirmed exactly as released: an exact match is accepted automatically. Any other quantity or date waits for PTI approval.',
   'co.bulk.confirm': 'Confirm {{count}} call-offs',
   'co.bulk.needBy': 'needed {{date}}',
   'co.bulk.reason.delayPending':
@@ -50,12 +50,11 @@ export const callOffsEn = {
   // CAP-9 (BL-178) — blanket PO run-out and "new PO needed by".
   'co.runOut.title': 'Blanket POs running out',
   'co.runOut.subtitle':
-    'What remains on each blanket PO, drawn down week by week from this week by the LTP (PTI’s latest forecast for the material), as if call-offs follow the plan. Several POs for one supplier and material are used one after another, oldest first. Soonest "new PO needed by" first. "Raise the next PO" marks a line whose "new PO needed by" week is within 4 weeks, so PTI Procurement raises the next blanket PO in SAP before the balance runs out. "Next in line" names the PO that will cover the line once this one is used up.',
+    'What remains on each blanket PO, drawn down week by week from this week by the LTP (PTI’s latest forecast for the material), as if call-offs follow the plan. Several POs for one supplier and material are used one after another, oldest first. Soonest run-out first. "Next in line" names the PO that will cover the line once this one is used up.',
   'co.runOut.empty': 'No blanket PO runs out within the forecast horizon ({{weeks}} wk).',
   'co.runOut.col.po': 'Blanket PO',
   'co.runOut.col.material': 'Material',
   'co.runOut.runOut': 'Runs out',
-  'co.runOut.newPoBy': 'New PO needed by',
   'co.runOut.thisWeek': 'this week',
   'co.runOut.weeksAway': 'in {{count}} wk',
   'co.runOut.passed': 'passed {{count}} wk ago',
@@ -63,7 +62,6 @@ export const callOffsEn = {
   'co.runOut.leadTimeFallback': 'PO lead time {{weeks}} wk (none on record: the default)',
   'co.runOut.weeks': '{{weeks}} wk',
   'co.runOut.weeksFallback': '{{weeks}} wk (default)',
-  'co.runOut.due': 'Raise the next PO',
   'co.runOut.nextInLine': 'Next in line:',
   'co.runOut.drawnFirst':
     'Drawn before the next blanket PO for this supplier and material (oldest first).',
@@ -102,9 +100,9 @@ export const callOffsEn = {
   'co.type.jit': 'JIT',
   'co.type.forecast': 'Forecast-based',
   'co.type.hint.jit':
-    'A firm call-off for a fixed delivery. Up to {{pct}}% over the requested quantity is accepted automatically.',
+    'A firm call-off for a fixed delivery. Exactly the requested quantity on the need date is accepted automatically; any other quantity or date waits for PTI approval.',
   'co.type.hint.forecast':
-    'Released from a forecast-driven schedule. Up to {{pct}}% over the requested quantity is accepted automatically.',
+    'Released from a forecast-driven schedule. Exactly the requested quantity on the need date is accepted automatically; any other quantity or date waits for PTI approval.',
   'co.cadence.weekly': 'Weekly',
   'co.cadence.monthly': 'Monthly',
   'co.cadence.quarterly': 'Quarterly',
@@ -125,42 +123,40 @@ export const callOffsEn = {
   'co.delivery.deliveredOnTime': 'Delivered on time',
   'co.delivery.late': 'Late',
   'co.delivery.missed': 'Missed',
-  'co.approval.auto': 'Within tolerance: accepted automatically.',
-  'co.approval.awaiting': 'Outside tolerance: waiting for PTI approval.',
-  'co.approval.approved': 'Outside tolerance: approved by PTI.',
-  'co.tol.title': 'Tolerance rule applied',
-  'co.tol.asRequested': 'The requested quantity on the need date: accepted automatically.',
-  'co.tol.overWithin':
-    '{{qty}} over the requested quantity ({{pct}}%). Up to {{limit}}% over is accepted automatically.',
-  'co.tol.overBeyond':
-    '{{qty}} over the requested quantity ({{pct}}%). More than {{limit}}% over needs PTI approval.',
+  'co.approval.auto': 'Accepted automatically.',
+  'co.approval.awaiting': 'Waiting for PTI approval.',
+  'co.approval.approved': 'Approved by PTI.',
+  'co.tol.title': 'Rule applied to this confirmation',
+  'co.tol.asRequested': 'Exactly the requested quantity on the need date: accepted automatically.',
+  'co.tol.over':
+    '{{qty}} over the requested quantity ({{pct}}%). Any difference from the request waits for PTI approval.',
   'co.tol.short':
-    '{{qty}} short of the requested quantity ({{pct}}%). Accepted as a partial delivery, and the shortfall stays visible.',
+    '{{qty}} short of the requested quantity ({{pct}}%). A shortfall waits for PTI approval.',
   'co.tol.late':
-    'Delivery on {{date}}, after the need date {{needDate}}. A later date always needs PTI approval.',
+    'Delivery on {{date}}, after the need date {{needDate}}. A later date waits for PTI approval.',
   'co.tol.early':
-    'Delivery on {{date}}, before the need date {{needDate}}. An earlier date needs PTI approval until the warehouse sets how early it can receive.',
-  'co.tol.earlyWithin':
-    'Delivery on {{date}}, before the need date {{needDate}}, within the {{limit}}-day early allowance: accepted automatically.',
+    'Delivery on {{date}}, before the need date {{needDate}}. An earlier date waits for PTI approval.',
+  'co.tol.split': 'An answer in several deliveries waits for PTI approval.',
   'co.tol.tagLine': '{{finding}}, {{verdict}}',
-  'co.tol.tag.overWithin': '{{qty}} over ({{pct}}%)',
-  'co.tol.tag.overBeyond': '{{qty}} over ({{pct}}%)',
+  'co.tol.tag.over': '{{qty}} over ({{pct}}%)',
   'co.tol.tag.short': 'Partial: {{qty}} short',
   'co.tol.tag.late': 'Later date',
   'co.tol.tag.early': 'Earlier date',
+  'co.tol.tag.split': 'Several deliveries',
   'co.tol.verdict.accepted': 'accepted',
   'co.tol.verdict.needsApproval': 'needs approval',
   'co.tol.verdict.approved': 'approved by PTI',
   'co.tol.changedSince.nowAccepted':
-    'Recorded as needing approval when it was sent. Under the tolerance in force now it would be accepted; it stays with the planner until approved or rejected.',
+    'Recorded as needing approval when it was sent. An exact match is accepted automatically now; it stays with the planner until approved or rejected.',
   'co.tol.changedSince.nowNeedsApproval':
-    'Accepted automatically when it was sent. Under the tolerance in force now it would need approval; the recorded acceptance stands.',
+    'Accepted automatically when it was sent. Any difference from the request waits for PTI approval now; the recorded acceptance stands.',
   'co.otif.met': 'Yes',
   'co.otif.missed': 'No',
   'co.panel.title': 'Call-off {{number}}',
   'co.panel.confirmation': 'Supplier confirmation',
   'co.panel.rejection': 'Rejection reason',
   'co.panel.headsUps': 'Dispatch notices',
+  'co.panel.cancelledAsns': 'Cancelled ASNs',
   'co.panel.notes': 'History',
   'co.note.edit': 'Draft edited',
   'co.note.dismiss': 'Draft dismissed',
@@ -181,6 +177,8 @@ export const callOffsEn = {
   // BL-460 — how the default need date was found (CLO-1).
   'co.needDate.reaches': 'Stock reaches the reorder point on {{date}}, plus {{days}} days.',
   'co.needDate.atOrBelow': 'Stock is already at or below the reorder point, plus {{days}} days.',
+  'co.needDate.weekMonday':
+    'Monday of the recommended week, {{monday}}. Stock needs it from {{date}}.',
   'co.needDate.fieldAria': 'Need date for {{material}}, {{week}}, {{po}}',
   'co.needDate.missingSoh': 'No default need date: PTI stock is missing. Enter a date.',
   'co.needDate.missingRopFisik': 'No default need date: ROP Fisik is missing. Enter a date.',
@@ -200,6 +198,44 @@ export const callOffsEn = {
     '{{requested}} is more than the {{remaining}} remaining on this line, which has no quantity. Release is not possible.',
   'co.new.saveDraft': 'Save as draft',
   'co.new.release': 'Release to supplier',
+  // BL-461b (CLO-2 BR-02..BR-05) — several PO lines on one call-off, the
+  // missing quantity and the new PO quantity from ROP Order with its parts.
+  'co.new.lines': 'Lines on this call-off',
+  'co.new.line': '{{poNumber}} · {{quantity}} {{uom}}',
+  'co.new.notCovered': 'The open POs do not cover {{quantity}}',
+  'co.new.newPoNeeded': 'New PO needed: {{quantity}}',
+  'co.new.noNewPoNeeded': 'ROP Order needs no new PO now',
+  'co.new.noRopOrder':
+    'The hub has no ROP Order for this supplier and material, so it shows no new PO quantity.',
+  'co.new.poFormula':
+    'ROP Order {{rop}} + process order {{process}} − PTI stock {{soh}} − open PO {{ospo}} − call-offs on their way {{incoming}} − open PR {{ospr}}',
+  'co.new.part.rop': 'ROP Order: {{quantity}}',
+  'co.new.part.cycle': 'Need over the lead time ({{weeks}} weeks): {{quantity}}',
+  'co.new.part.safety': 'Safety order: {{quantity}}',
+  'co.new.part.buffers': 'Buffers: {{quantity}}',
+  'co.new.part.process': 'Process order: {{quantity}}',
+  'co.new.part.soh': 'PTI stock: {{quantity}}',
+  'co.new.part.ospo': 'Open PO: {{quantity}}',
+  'co.new.part.incoming': 'Call-offs on their way: {{quantity}}',
+  'co.new.part.ospr': 'Open PR: {{quantity}}',
+  'co.new.notAvailable': 'Not available',
+  'co.new.cycleNextWeek': 'The need over the lead time starts next week.',
+  'co.new.openDa': 'Open Demand anticipation',
+  'co.new.stage.notConfirmed': 'Not confirmed yet',
+  'co.new.stage.confirmedNotSent': 'Confirmed, not sent',
+  'co.new.stage.sent': 'Sent',
+  'co.new.stage.waitingQc': 'Waiting for QC',
+  'co.lines.title': 'Lines',
+  'co.lines.line': '{{poNumber}} · {{materialCode}} · {{quantity}} {{uom}}',
+  'co.draft.lineFor': 'PO line for line {{n}}',
+  'co.draft.lineOption': '{{poNumber}} · {{materialCode}}',
+  'co.draft.combine.title': 'Combine drafts of this supplier',
+  'co.draft.combine.hint':
+    'Pick other drafts of {{supplier}} to join into this one. The need date becomes the earliest.',
+  'co.draft.combine.none': 'No other draft of this supplier is open.',
+  'co.draft.combine.option': '{{number}} · {{material}} · {{quantity}} {{uom}} · {{date}}',
+  'co.draft.combine.action': 'Combine into this draft',
+  'co.toast.combined': 'Draft combined',
   'co.series.title': 'Generate call-offs on {{poNumber}}',
   'co.series.total': 'Total quantity',
   'co.series.perCallOff': 'Quantity per call-off',
@@ -211,6 +247,15 @@ export const callOffsEn = {
   'co.series.rowQty': 'Quantity for call-off {{n}}',
   'co.series.rowDate': 'Need date for call-off {{n}}',
   'co.series.create': 'Create {{count}} drafts',
+  // BL-464 (CLO-5) — each call-off of the series with its PO lines, and which
+  // call-offs were saved and which were not when one is refused.
+  'co.series.col.callOff': 'Call-off quantity',
+  'co.series.col.lines': 'PO lines',
+  'co.series.callOffValue': '{{quantity}} {{uom}}',
+  'co.series.savedList': 'Saved as drafts: {{items}}',
+  'co.series.savedNone': 'No draft was saved.',
+  'co.series.notSavedList': 'Not saved: {{items}}',
+  'co.series.item': 'call-off {{n}} ({{date}}, {{quantity}} {{uom}})',
   'co.draft.title': 'Draft',
   'co.draft.save': 'Save changes',
   'co.draft.dismiss': 'Dismiss draft',
@@ -229,17 +274,18 @@ export const callOffsEn = {
   'co.trigger.soh': 'PTI stock on hand (SOH), all plants',
   'co.trigger.ropFisik': 'ROP Fisik',
   'co.trigger.max': 'Max Stock',
+  'co.trigger.maxCalculated': 'Calculated, not yet set',
   'co.trigger.openSupply': 'Released, not yet received',
   'co.trigger.quantity': 'Drafted quantity',
   'co.trigger.quantityBasis':
-    'The supplier’s minimum delivery (MDQ), rounded up like Max, taken from the oldest blanket PO line with balance and the next line when it runs out. What no line covers becomes a PR recommendation.',
+    'The supplier’s minimum delivery (MDQ), rounded up like Max, taken from the oldest blanket PO line with balance and the next line when it runs out. What no line covers is shown as the missing quantity.',
   // BL-232 / BL-230 — the draft's minimum delivery and its two warnings.
   'co.trigger.minDelivery': 'Supplier minimum delivery',
   'co.trigger.belowMinDelivery.pill': 'Below minimum delivery',
   'co.trigger.belowMinDelivery.body':
     'This draft is {{quantity}} {{uom}}, below the supplier’s minimum delivery of {{min}} {{uom}}, because the PO line’s balance ran out. Check with the supplier before you release it.',
   'co.trigger.belowMinDelivery.withPr':
-    'This draft is {{quantity}} {{uom}}, below the supplier’s minimum delivery of {{min}} {{uom}}, because the PO line’s balance ran out. {{pr}} {{uom}} is left as a PR recommendation. Check with the supplier before you release it.',
+    'This draft is {{quantity}} {{uom}}, below the supplier’s minimum delivery of {{min}} {{uom}}, because the PO line’s balance ran out. {{pr}} {{uom}} is left not covered by open POs. Check with the supplier before you release it.',
   'co.trigger.aboveMax.pill': 'Above Max',
   'co.trigger.aboveMax.body':
     'The minimum delivery does not fit under Max, so stock will go above Max when it arrives.',
@@ -252,13 +298,25 @@ export const callOffsEn = {
   'co.trigger.notYet':
     'No call-off drafted at ROP Fisik yet. The trigger runs on PTI stock updates; the eWM feed is not connected.',
   'co.trigger.lastChecked': 'Last checked {{date}}.',
+  // BL-487 — a PO line left without a draft because no need date could be calculated.
+  'co.trigger.noDraft.missingSoh':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. PTI stock is missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.missingRopFisik':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. ROP Fisik is missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.missingF':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. The replenishment cycle is missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.missingBoth':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. ROP Fisik and the replenishment cycle are missing. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.noDemand':
+    'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. Stock is above the reorder point and daily demand is zero. Create the call-off and enter a need date.',
+  'co.trigger.noDraft.action': 'Create call-off',
   // BL-199 (DRC-13 BR-02) — What to order: no umbrella PO balance left.
-  'co.trigger.pr.title': 'Create a PR in SAP: no umbrella PO balance at ROP Fisik',
+  'co.trigger.pr.title': 'At ROP Fisik: quantity not covered by open POs',
   'co.trigger.pr.intro':
-    'PTI stock on hand reached ROP Fisik and no blanket PO line has balance left for what it needs. The hub recommends a PR; you create it in SAP. The hub posts nothing to SAP.',
+    'PTI stock on hand reached ROP Fisik and no blanket PO line has balance left for what it needs. The quantity below is not covered by open POs. The hub posts nothing to SAP.',
   'co.trigger.pr.col.material': 'Material',
   'co.trigger.pr.col.recommendation': 'Recommendation',
-  'co.trigger.pr.create': 'Create a PR in SAP for {{qty}} {{uom}}',
+  'co.trigger.pr.create': 'Not covered: {{qty}} {{uom}}',
   'co.trigger.pr.since': 'Since {{date}}',
   'co.draft.releaseWithheld':
     'Not released to the supplier: this draft comes from an order-plan recommendation calculated on simulated data. It can be released once the Master Data Management team’s SAP feed is live. You can still edit or dismiss it.',
@@ -297,7 +355,7 @@ export const callOffsEn = {
   'co.delay.sup.reject': 'Reject the delay, keep {{from}}',
   'co.toast.delayApproved': '{{number}}: delay approved',
   'co.toast.delayRejected': '{{number}}: delay rejected, the date stays',
-  'co.review.title': 'Confirmation outside tolerance',
+  'co.review.title': 'Confirmation waiting for PTI approval',
   'co.review.intro':
     'Approve to accept the date and quantity the supplier confirmed, or reject with a comment to ask the supplier again.',
   'co.review.comment': 'Comment for the supplier (required to reject)',
@@ -326,22 +384,22 @@ export const callOffsEn = {
   'co.sup.banner.dueSoon':
     'Confirmed call-offs due within 7 days with no ASN or dispatch notice: {{count}}',
   'co.sup.awaitingApproval':
-    'Your confirmation is outside tolerance and is waiting for PTI approval. You can ship once PTI approves it.',
+    'Your confirmation differs from the request and is waiting for PTI approval. You can ship once PTI approves it.',
   'co.sup.fromPti': 'Message from PTI',
   'co.respond.title': 'Your response',
   'co.respond.answer': 'Answer',
   'co.respond.option.confirm': 'Confirm as requested',
   'co.respond.option.newDate': 'Confirm with a new date',
   'co.respond.option.changes': 'Confirm with a different quantity',
-  'co.respond.option.partial': 'Partially confirm in 2 deliveries',
+  'co.respond.option.partial': 'Partially confirm in several deliveries',
   'co.respond.option.reject': 'Reject',
   'co.respond.newDate': 'New delivery date',
   'co.respond.dateOptional': 'Delivery date (optional)',
   'co.respond.deliveryQty': 'Delivery {{n}} quantity',
   'co.respond.deliveryDate': 'Delivery {{n}} date',
   'co.respond.comment': 'Comment (optional)',
-  'co.respond.within': 'Within tolerance: this will be accepted immediately.',
-  'co.respond.outside': 'Outside tolerance: PTI must approve this before you ship.',
+  'co.respond.within': 'Matches the request: this will be accepted immediately.',
+  'co.respond.outside': 'Differs from the request: PTI must approve this before you ship.',
   'co.respond.send': 'Send confirmation',
   'co.respond.sendReject': 'Send rejection',
   // UCX-P3 (BL-364) — ONE step replaces the dispatch notice and the ASN link:
@@ -376,26 +434,24 @@ export const callOffsEn = {
   'co.asn.callOff': 'Call-off (optional)',
   'co.asn.noCallOff': 'Not for a call-off',
   'co.asn.callOffHint': 'Only confirmed call-offs can be shipped with an ASN.',
+  'co.asn.callOffRequired':
+    'This PO is delivered by call-offs: choose a confirmed call-off to continue.',
   // MR-6 BR-10 to BR-12 — the ASN against its call-off (warnings, never a block).
   'co.asn.final.label': 'This is the last ASN for this call-off',
   'co.asn.final.hint':
     'Tick it when nothing more will ship for the call-off, so a shortfall is shown.',
-  'co.asn.warn.qtyOver':
-    'Quantity {{shipped}} vs {{agreed}} called off on {{callOff}} (+{{pct}}%; allowance {{limit}}%)',
+  'co.asn.warn.qtyOver': 'Quantity {{shipped}} vs {{agreed}} called off on {{callOff}} (+{{pct}}%)',
   'co.asn.warn.qtyUnder':
     'Quantity {{shipped}} vs {{agreed}} called off on {{callOff}} (−{{pct}}%) on the last ASN',
-  // BL-159 — real plurals: `count` is the days late or early; the allowance
-  // is worded by `co.asn.warn.days` and passed in as `limit`.
+  // BL-159 — real plurals: `count` is the days late or early.
   'co.asn.warn.late_one':
     'ETA {{eta}} is after the agreed date {{date}} on {{callOff}}: late by {{count}} day',
   'co.asn.warn.late_other':
     'ETA {{eta}} is after the agreed date {{date}} on {{callOff}}: late by {{count}} days',
   'co.asn.warn.early_one':
-    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} day, allowance {{limit}}',
+    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} day',
   'co.asn.warn.early_other':
-    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} days, allowance {{limit}}',
-  'co.asn.warn.days_one': '{{count}} day',
-  'co.asn.warn.days_other': '{{count}} days',
+    'ETA {{eta}} is before the agreed date {{date}} on {{callOff}}: early by {{count}} days',
   'co.asn.warn.material':
     'Material {{material}} is not the call-off material {{expected}} ({{callOff}})',
   'co.asn.warn.unlinked':
@@ -434,7 +490,80 @@ export const callOffsEn = {
   'co.chase.refused': 'The chase was not closed',
   'co.toAct.filter.any': 'Everything to act on',
   'co.toAct.empty': 'Nothing to act on right now. Every call-off is under All call-offs.',
-  'co.highlight.missing': 'The call-off this link names is not on this page.'
+  'co.highlight.missing': 'The call-off this link names is not on this page.',
+  // BL-462a (task 13A) — several deliveries, each with its own ASN.
+  'co.deliveries.title': 'Deliveries',
+  'co.deliveries.line': 'Delivery {{n}}',
+  'co.deliveryState.awaitingBatch': 'Waiting for batch data',
+  'co.deliveryState.readyToShip': 'Ready to ship',
+  'co.deliveryState.draft': 'Draft ASN',
+  'co.deliveryState.shipped': 'Shipped',
+  'co.deliveryState.shortfall': 'Shipped short',
+  'co.deliveryState.waitingRest': 'Waiting for the rest',
+  'co.deliveryState.closed': 'Rest closed',
+  'co.deliveryState.received': 'Received',
+  'co.shortfall.title': 'Short shipment',
+  'co.shortfall.open': '{{quantity}} {{uom}} is still open on delivery {{n}}.',
+  'co.shortfall.wait': 'Wait for the rest',
+  'co.shortfall.close': 'Close the rest',
+  'co.toast.shortfallWait': 'Waiting for the rest — the open quantity stays open for a new ASN.',
+  'co.toast.shortfallClose': 'Rest closed — the open quantity went back to the PO line.',
+  'co.markShipped.forDelivery': 'Mark as shipped — delivery {{n}}',
+  'co.markShipped.delivery': 'Delivery',
+  'co.markShipped.allShipped': 'This call-off is shipped. It needs no other ASN.',
+  'co.markShipped.waitsForPti':
+    'You shipped less than agreed. PTI decides whether to wait for the rest or to close it.',
+  'co.markShipped.deliveryOption': 'Delivery {{n}} · {{quantity}} {{uom}} · {{date}}',
+  'co.respond.addDelivery': 'Add delivery',
+  'co.respond.removeDelivery': 'Remove delivery',
+  'co.respond.splitTotal':
+    'The deliveries must add up to the requested quantity ({{quantity}} {{uom}}).',
+  'co.new.deliveries': 'Deliveries',
+  'co.new.addDelivery': 'Add delivery',
+  'co.new.removeDelivery': 'Remove',
+  'co.new.deliveryDate': 'Delivery {{n}} date',
+  'co.new.deliveryQty': 'Delivery {{n}} quantity ({{uom}})',
+  'co.new.deliveryTotal': 'Total: {{quantity}} {{uom}}',
+  'co.asn.delivery': 'Delivery',
+  'co.asn.deliveryOption': 'Delivery {{n}} · {{quantity}} {{uom}} · {{date}}',
+  // BL-463b (task 12B) — batch data between the confirmation and the ASN.
+  'co.batch.title': 'Batch data',
+  'co.batch.delivery': 'Delivery {{n}}',
+  'co.batch.add': 'Add batch data',
+  'co.batch.edit': 'Edit batch data',
+  'co.batch.save': 'Save batch data',
+  'co.batch.cancel': 'Cancel',
+  'co.batch.addRow': 'Add batch',
+  'co.batch.removeRow': 'Remove batch',
+  'co.batch.lineTitle': 'Line {{n}} · {{material}} · {{quantity}} {{uom}}',
+  'co.batch.batchField': 'Batch number for {{material}} (batch {{n}})',
+  'co.batch.mfgField': 'Manufacturing date for {{material}} (batch {{n}})',
+  'co.batch.expiryField': 'Expiry date for {{material}} (batch {{n}})',
+  'co.batch.qtyField': 'Quantity for {{material}} (batch {{n}})',
+  'co.batch.expiryHint': 'Required for a shelf-life material',
+  'co.batch.missing': '{{quantity}} {{uom}} missing',
+  'co.batch.savedToast': 'Batch data saved for delivery {{n}}',
+  'co.batch.made': 'Made {{date}}',
+  'co.batch.expires': 'Expires {{date}}',
+  'co.batch.noExpiry': 'No expiry date',
+  'co.batch.refusal.BATCH_REQUIRED': 'Line {{line}} ({{material}}) needs at least 1 batch.',
+  'co.batch.refusal.BATCH_NUMBER_REQUIRED': 'Line {{line}} ({{material}}) needs a batch number.',
+  'co.batch.refusal.BATCH_MFG_REQUIRED': 'Line {{line}} ({{material}}) needs a manufacturing date.',
+  'co.batch.refusal.BATCH_MFG_FUTURE':
+    'Line {{line}} ({{material}}) batch {{batch}} has a manufacturing date after today ({{today}}).',
+  'co.batch.refusal.BATCH_EXPIRY_REQUIRED':
+    'Line {{line}} ({{material}}) needs an expiry date for a shelf-life material.',
+  'co.batch.refusal.BATCH_EXPIRY_INVALID':
+    'Line {{line}} ({{material}}) has an expiry date that is not a date.',
+  'co.batch.refusal.BATCH_EXPIRY_BEFORE_MFG':
+    'Line {{line}} ({{material}}) batch {{batch}} has an expiry date that is not after its manufacturing date.',
+  'co.batch.refusal.BATCH_QTY_REQUIRED':
+    'Line {{line}} ({{material}}) needs a quantity above zero.',
+  'co.batch.refusal.BATCH_OVER_LINE':
+    'Line {{line}} ({{material}}) of delivery {{n}} has batches totalling {{sum}}, above the {{cap}} still to ship.',
+  'co.batch.refusal.BATCH_LINE_UNKNOWN': 'Batch {{batch}} is not on a line of delivery {{n}}.',
+  'co.markShipped.needsBatch':
+    'Add batch data first for delivery {{n}} before marking it as shipped.'
 };
 
 /** @type {Record<string, string>} */
@@ -465,7 +594,7 @@ export const callOffsId = {
   'co.bulk.open': 'Konfirmasi sesuai permintaan…',
   'co.bulk.dialog.title': 'Konfirmasi {{count}} call-off sesuai permintaan',
   'co.bulk.dialog.intro':
-    'Setiap call-off dikonfirmasi persis sesuai rilis, sehingga toleransinya sendiri tetap menentukan apakah PTI harus menyetujuinya.',
+    'Setiap call-off dikonfirmasi persis sesuai rilis: kecocokan persis diterima otomatis. Kuantitas atau tanggal lain menunggu persetujuan PTI.',
   'co.bulk.confirm': 'Konfirmasi {{count}} call-off',
   'co.bulk.needBy': 'dibutuhkan {{date}}',
   'co.bulk.reason.delayPending':
@@ -483,12 +612,11 @@ export const callOffsId = {
   // CAP-9 (BL-178) — habisnya PO induk dan "PO baru diperlukan paling lambat".
   'co.runOut.title': 'PO induk yang akan habis',
   'co.runOut.subtitle':
-    'Sisa setiap PO induk, dikurangi LTP (prakiraan terbaru PTI untuk material itu) minggu demi minggu mulai minggu ini, dengan anggapan call-off mengikuti rencana. Beberapa PO untuk satu pemasok dan material dipakai berurutan, yang terlama lebih dulu. "PO baru diperlukan paling lambat" yang paling dekat lebih dulu. "Buat PO berikutnya" menandai baris yang minggu "PO baru diperlukan paling lambat"-nya dalam 4 minggu, sehingga Procurement PTI membuat PO induk berikutnya di SAP sebelum saldonya habis. "Berikutnya" menamai PO yang akan menutup baris itu setelah PO ini terpakai.',
+    'Sisa setiap PO induk, dikurangi LTP (prakiraan terbaru PTI untuk material itu) minggu demi minggu mulai minggu ini, dengan anggapan call-off mengikuti rencana. Beberapa PO untuk satu pemasok dan material dipakai berurutan, yang terlama lebih dulu. Yang paling cepat habis lebih dulu. "Berikutnya" menamai PO yang akan menutup baris itu setelah PO ini terpakai.',
   'co.runOut.empty': 'Tidak ada PO induk yang habis dalam horizon prakiraan ({{weeks}} mgg).',
   'co.runOut.col.po': 'PO induk',
   'co.runOut.col.material': 'Material',
   'co.runOut.runOut': 'Habis',
-  'co.runOut.newPoBy': 'PO baru diperlukan paling lambat',
   'co.runOut.thisWeek': 'minggu ini',
   'co.runOut.weeksAway': '{{count}} mgg lagi',
   'co.runOut.passed': 'lewat {{count}} mgg lalu',
@@ -496,7 +624,6 @@ export const callOffsId = {
   'co.runOut.leadTimeFallback': 'Lead time PO {{weeks}} mgg (belum tercatat: nilai bawaan)',
   'co.runOut.weeks': '{{weeks}} mgg',
   'co.runOut.weeksFallback': '{{weeks}} mgg (bawaan)',
-  'co.runOut.due': 'Buat PO berikutnya',
   'co.runOut.nextInLine': 'Berikutnya:',
   'co.runOut.drawnFirst':
     'Dipakai sebelum PO induk berikutnya untuk pemasok dan material ini (yang terlama lebih dulu).',
@@ -534,9 +661,9 @@ export const callOffsId = {
   'co.type.jit': 'JIT',
   'co.type.forecast': 'Berbasis prakiraan',
   'co.type.hint.jit':
-    'Call-off pasti untuk pengiriman tetap. Kelebihan hingga {{pct}}% dari kuantitas yang diminta diterima otomatis.',
+    'Call-off pasti untuk pengiriman tetap. Kuantitas yang diminta persis pada tanggal kebutuhan diterima otomatis; kuantitas atau tanggal lain menunggu persetujuan PTI.',
   'co.type.hint.forecast':
-    'Dirilis dari jadwal berbasis prakiraan. Kelebihan hingga {{pct}}% dari kuantitas yang diminta diterima otomatis.',
+    'Dirilis dari jadwal berbasis prakiraan. Kuantitas yang diminta persis pada tanggal kebutuhan diterima otomatis; kuantitas atau tanggal lain menunggu persetujuan PTI.',
   'co.cadence.weekly': 'Mingguan',
   'co.cadence.monthly': 'Bulanan',
   'co.cadence.quarterly': 'Triwulanan',
@@ -557,42 +684,40 @@ export const callOffsId = {
   'co.delivery.deliveredOnTime': 'Diterima tepat waktu',
   'co.delivery.late': 'Terlambat',
   'co.delivery.missed': 'Tidak dikirim',
-  'co.approval.auto': 'Dalam toleransi: diterima otomatis.',
-  'co.approval.awaiting': 'Di luar toleransi: menunggu persetujuan PTI.',
-  'co.approval.approved': 'Di luar toleransi: disetujui PTI.',
-  'co.tol.title': 'Aturan toleransi yang berlaku',
-  'co.tol.asRequested': 'Kuantitas yang diminta pada tanggal kebutuhan: diterima otomatis.',
-  'co.tol.overWithin':
-    'Kelebihan {{qty}} dari kuantitas yang diminta ({{pct}}%). Kelebihan hingga {{limit}}% diterima otomatis.',
-  'co.tol.overBeyond':
-    'Kelebihan {{qty}} dari kuantitas yang diminta ({{pct}}%). Kelebihan di atas {{limit}}% memerlukan persetujuan PTI.',
+  'co.approval.auto': 'Diterima otomatis.',
+  'co.approval.awaiting': 'Menunggu persetujuan PTI.',
+  'co.approval.approved': 'Disetujui PTI.',
+  'co.tol.title': 'Aturan untuk konfirmasi ini',
+  'co.tol.asRequested': 'Kuantitas yang diminta persis pada tanggal kebutuhan: diterima otomatis.',
+  'co.tol.over':
+    'Kelebihan {{qty}} dari kuantitas yang diminta ({{pct}}%). Setiap perbedaan dari permintaan menunggu persetujuan PTI.',
   'co.tol.short':
-    'Kurang {{qty}} dari kuantitas yang diminta ({{pct}}%). Diterima sebagai pengiriman sebagian, dan kekurangannya tetap terlihat.',
+    'Kurang {{qty}} dari kuantitas yang diminta ({{pct}}%). Kekurangan menunggu persetujuan PTI.',
   'co.tol.late':
-    'Pengiriman pada {{date}}, setelah tanggal kebutuhan {{needDate}}. Tanggal yang lebih lambat selalu memerlukan persetujuan PTI.',
+    'Pengiriman pada {{date}}, setelah tanggal kebutuhan {{needDate}}. Tanggal yang lebih lambat menunggu persetujuan PTI.',
   'co.tol.early':
-    'Pengiriman pada {{date}}, sebelum tanggal kebutuhan {{needDate}}. Tanggal yang lebih awal memerlukan persetujuan PTI sampai gudang menetapkan berapa hari lebih awal yang dapat diterima.',
-  'co.tol.earlyWithin':
-    'Pengiriman pada {{date}}, sebelum tanggal kebutuhan {{needDate}}, masih dalam kelonggaran {{limit}} hari lebih awal: diterima otomatis.',
+    'Pengiriman pada {{date}}, sebelum tanggal kebutuhan {{needDate}}. Tanggal yang lebih awal menunggu persetujuan PTI.',
+  'co.tol.split': 'Jawaban dalam beberapa pengiriman menunggu persetujuan PTI.',
   'co.tol.tagLine': '{{finding}}, {{verdict}}',
-  'co.tol.tag.overWithin': 'Lebih {{qty}} ({{pct}}%)',
-  'co.tol.tag.overBeyond': 'Lebih {{qty}} ({{pct}}%)',
+  'co.tol.tag.over': 'Lebih {{qty}} ({{pct}}%)',
   'co.tol.tag.short': 'Sebagian: kurang {{qty}}',
   'co.tol.tag.late': 'Tanggal lebih lambat',
   'co.tol.tag.early': 'Tanggal lebih awal',
+  'co.tol.tag.split': 'Beberapa pengiriman',
   'co.tol.verdict.accepted': 'diterima',
   'co.tol.verdict.needsApproval': 'perlu persetujuan',
   'co.tol.verdict.approved': 'disetujui PTI',
   'co.tol.changedSince.nowAccepted':
-    'Tercatat perlu persetujuan saat dikirim. Dengan toleransi yang berlaku sekarang jawaban ini akan diterima; tetap di perencana sampai disetujui atau ditolak.',
+    'Tercatat perlu persetujuan saat dikirim. Kecocokan persis kini diterima otomatis; tetap di perencana sampai disetujui atau ditolak.',
   'co.tol.changedSince.nowNeedsApproval':
-    'Diterima otomatis saat dikirim. Dengan toleransi yang berlaku sekarang jawaban ini akan perlu persetujuan; penerimaan yang tercatat tetap berlaku.',
+    'Diterima otomatis saat dikirim. Setiap perbedaan dari permintaan kini menunggu persetujuan PTI; penerimaan yang tercatat tetap berlaku.',
   'co.otif.met': 'Ya',
   'co.otif.missed': 'Tidak',
   'co.panel.title': 'Call-off {{number}}',
   'co.panel.confirmation': 'Konfirmasi pemasok',
   'co.panel.rejection': 'Alasan penolakan',
   'co.panel.headsUps': 'Pemberitahuan pengiriman',
+  'co.panel.cancelledAsns': 'ASN dibatalkan',
   'co.panel.notes': 'Riwayat',
   'co.note.edit': 'Draf diubah',
   'co.note.dismiss': 'Draf dibatalkan',
@@ -613,6 +738,8 @@ export const callOffsId = {
   'co.needDate.reaches': 'Stok mencapai titik pesan ulang pada {{date}}, ditambah {{days}} hari.',
   'co.needDate.atOrBelow':
     'Stok sudah berada pada atau di bawah titik pesan ulang, ditambah {{days}} hari.',
+  'co.needDate.weekMonday':
+    'Senin pada minggu yang direkomendasikan, {{monday}}. Stok membutuhkannya mulai {{date}}.',
   'co.needDate.fieldAria': 'Tanggal kebutuhan untuk {{material}}, {{week}}, {{po}}',
   'co.needDate.missingSoh':
     'Tidak ada tanggal kebutuhan bawaan: stok PTI belum tersedia. Isi tanggal.',
@@ -635,6 +762,44 @@ export const callOffsId = {
     '{{requested}} melebihi sisa {{remaining}} pada baris ini, yang tidak memiliki kuantitas. Tidak dapat dirilis.',
   'co.new.saveDraft': 'Simpan sebagai draf',
   'co.new.release': 'Rilis ke pemasok',
+  // BL-461b (CLO-2 BR-02..BR-05) — beberapa baris PO pada satu call-off,
+  // kuantitas yang belum tercakup dan kuantitas PO baru dari ROP Order.
+  'co.new.lines': 'Baris pada call-off ini',
+  'co.new.line': '{{poNumber}} · {{quantity}} {{uom}}',
+  'co.new.notCovered': 'PO terbuka tidak mencakup {{quantity}}',
+  'co.new.newPoNeeded': 'PO baru diperlukan: {{quantity}}',
+  'co.new.noNewPoNeeded': 'ROP Order tidak memerlukan PO baru sekarang',
+  'co.new.noRopOrder':
+    'Hub tidak memiliki ROP Order untuk pemasok dan material ini, sehingga tidak menampilkan kuantitas PO baru.',
+  'co.new.poFormula':
+    'ROP Order {{rop}} + process order {{process}} − stok PTI {{soh}} − PO terbuka {{ospo}} − call-off dalam perjalanan {{incoming}} − PR terbuka {{ospr}}',
+  'co.new.part.rop': 'ROP Order: {{quantity}}',
+  'co.new.part.cycle': 'Kebutuhan selama lead time ({{weeks}} minggu): {{quantity}}',
+  'co.new.part.safety': 'Safety order: {{quantity}}',
+  'co.new.part.buffers': 'Buffer: {{quantity}}',
+  'co.new.part.process': 'Process order: {{quantity}}',
+  'co.new.part.soh': 'Stok PTI: {{quantity}}',
+  'co.new.part.ospo': 'PO terbuka: {{quantity}}',
+  'co.new.part.incoming': 'Call-off dalam perjalanan: {{quantity}}',
+  'co.new.part.ospr': 'PR terbuka: {{quantity}}',
+  'co.new.notAvailable': 'Tidak tersedia',
+  'co.new.cycleNextWeek': 'Kebutuhan selama lead time dimulai minggu depan.',
+  'co.new.openDa': 'Buka Demand anticipation',
+  'co.new.stage.notConfirmed': 'Belum dikonfirmasi',
+  'co.new.stage.confirmedNotSent': 'Dikonfirmasi, belum dikirim',
+  'co.new.stage.sent': 'Dikirim',
+  'co.new.stage.waitingQc': 'Menunggu QC',
+  'co.lines.title': 'Baris',
+  'co.lines.line': '{{poNumber}} · {{materialCode}} · {{quantity}} {{uom}}',
+  'co.draft.lineFor': 'Baris PO untuk baris {{n}}',
+  'co.draft.lineOption': '{{poNumber}} · {{materialCode}}',
+  'co.draft.combine.title': 'Gabungkan draf pemasok ini',
+  'co.draft.combine.hint':
+    'Pilih draf lain dari {{supplier}} untuk digabungkan ke draf ini. Tanggal kebutuhan menjadi yang paling awal.',
+  'co.draft.combine.none': 'Tidak ada draf lain dari pemasok ini yang terbuka.',
+  'co.draft.combine.option': '{{number}} · {{material}} · {{quantity}} {{uom}} · {{date}}',
+  'co.draft.combine.action': 'Gabungkan ke draf ini',
+  'co.toast.combined': 'Draf digabungkan',
   'co.series.title': 'Buat rangkaian call-off pada {{poNumber}}',
   'co.series.total': 'Kuantitas total',
   'co.series.perCallOff': 'Kuantitas per call-off',
@@ -646,6 +811,15 @@ export const callOffsId = {
   'co.series.rowQty': 'Kuantitas call-off {{n}}',
   'co.series.rowDate': 'Tanggal kebutuhan call-off {{n}}',
   'co.series.create': 'Buat {{count}} draf',
+  // BL-464 (CLO-5) — setiap call-off rangkaian dengan baris PO-nya, dan
+  // call-off mana yang tersimpan dan mana yang tidak saat salah satu ditolak.
+  'co.series.col.callOff': 'Kuantitas call-off',
+  'co.series.col.lines': 'Baris PO',
+  'co.series.callOffValue': '{{quantity}} {{uom}}',
+  'co.series.savedList': 'Tersimpan sebagai draf: {{items}}',
+  'co.series.savedNone': 'Tidak ada draf yang tersimpan.',
+  'co.series.notSavedList': 'Tidak tersimpan: {{items}}',
+  'co.series.item': 'call-off {{n}} ({{date}}, {{quantity}} {{uom}})',
   'co.draft.title': 'Draf',
   'co.draft.save': 'Simpan perubahan',
   'co.draft.dismiss': 'Batalkan draf',
@@ -663,16 +837,17 @@ export const callOffsId = {
   'co.trigger.soh': 'Stok PTI (SOH), semua pabrik',
   'co.trigger.ropFisik': 'ROP Fisik',
   'co.trigger.max': 'Max Stock',
+  'co.trigger.maxCalculated': 'Dihitung, belum ditetapkan',
   'co.trigger.openSupply': 'Dirilis, belum diterima',
   'co.trigger.quantity': 'Kuantitas draf',
   'co.trigger.quantityBasis':
-    'Pengiriman minimum pemasok (MDQ), dibulatkan ke atas seperti Max, diambil dari baris PO induk tertua yang masih bersaldo lalu baris berikutnya bila saldonya habis. Sisa yang tidak tertutup baris mana pun menjadi rekomendasi PR.',
+    'Pengiriman minimum pemasok (MDQ), dibulatkan ke atas seperti Max, diambil dari baris PO induk tertua yang masih bersaldo lalu baris berikutnya bila saldonya habis. Sisa yang tidak tertutup baris mana pun ditampilkan sebagai kuantitas yang belum tertutup.',
   'co.trigger.minDelivery': 'Pengiriman minimum pemasok',
   'co.trigger.belowMinDelivery.pill': 'Di bawah pengiriman minimum',
   'co.trigger.belowMinDelivery.body':
     'Draf ini {{quantity}} {{uom}}, di bawah pengiriman minimum pemasok {{min}} {{uom}}, karena saldo baris PO habis. Konfirmasi ke pemasok sebelum Anda merilisnya.',
   'co.trigger.belowMinDelivery.withPr':
-    'Draf ini {{quantity}} {{uom}}, di bawah pengiriman minimum pemasok {{min}} {{uom}}, karena saldo baris PO habis. Sisa {{pr}} {{uom}} menjadi rekomendasi PR. Konfirmasi ke pemasok sebelum Anda merilisnya.',
+    'Draf ini {{quantity}} {{uom}}, di bawah pengiriman minimum pemasok {{min}} {{uom}}, karena saldo baris PO habis. Sisa {{pr}} {{uom}} belum tertutup PO terbuka. Konfirmasi ke pemasok sebelum Anda merilisnya.',
   'co.trigger.aboveMax.pill': 'Di atas Max',
   'co.trigger.aboveMax.body':
     'Pengiriman minimum tidak muat di bawah Max, sehingga stok akan melebihi Max saat barang tiba.',
@@ -684,12 +859,24 @@ export const callOffsId = {
   'co.trigger.notYet':
     'Belum ada call-off yang didraf pada ROP Fisik. Trigger berjalan setiap stok PTI diperbarui; data eWM belum terhubung.',
   'co.trigger.lastChecked': 'Terakhir diperiksa {{date}}.',
-  'co.trigger.pr.title': 'Buat PR di SAP: saldo PO induk habis pada ROP Fisik',
+  // BL-487 — baris PO tanpa draf karena tanggal kebutuhan tidak dapat dihitung.
+  'co.trigger.noDraft.missingSoh':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Stok PTI belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.missingRopFisik':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. ROP Fisik belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.missingF':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Siklus pengisian belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.missingBoth':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. ROP Fisik dan siklus pengisian belum tersedia. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.noDemand':
+    'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Stok di atas titik pesan ulang dan permintaan harian nol. Buat call-off dan isi tanggal kebutuhan.',
+  'co.trigger.noDraft.action': 'Buat call-off',
+  'co.trigger.pr.title': 'Pada ROP Fisik: kuantitas yang tidak tertutup PO terbuka',
   'co.trigger.pr.intro':
-    'Stok PTI mencapai ROP Fisik dan tidak ada baris PO induk yang masih bersaldo untuk kebutuhannya. Hub merekomendasikan PR; Anda membuatnya di SAP. Hub tidak mengirim apa pun ke SAP.',
+    'Stok PTI mencapai ROP Fisik dan tidak ada baris PO induk yang masih bersaldo untuk kebutuhannya. Kuantitas di bawah ini tidak tertutup PO terbuka. Hub tidak mengirim apa pun ke SAP.',
   'co.trigger.pr.col.material': 'Material',
   'co.trigger.pr.col.recommendation': 'Rekomendasi',
-  'co.trigger.pr.create': 'Buat PR di SAP untuk {{qty}} {{uom}}',
+  'co.trigger.pr.create': 'Tidak tertutup: {{qty}} {{uom}}',
   'co.trigger.pr.since': 'Sejak {{date}}',
   'co.draft.releaseWithheld':
     'Tidak dirilis ke pemasok: draf ini berasal dari rekomendasi rencana pesanan yang dihitung dengan data simulasi. Draf dapat dirilis setelah data SAP dari tim Master Data Management tersedia. Anda tetap dapat mengubah atau membatalkannya.',
@@ -723,7 +910,7 @@ export const callOffsId = {
   'co.delay.sup.reject': 'Tolak penundaan, tetap {{from}}',
   'co.toast.delayApproved': '{{number}}: penundaan disetujui',
   'co.toast.delayRejected': '{{number}}: penundaan ditolak, tanggal tetap',
-  'co.review.title': 'Konfirmasi di luar toleransi',
+  'co.review.title': 'Konfirmasi menunggu persetujuan PTI',
   'co.review.intro':
     'Setujui untuk menerima tanggal dan kuantitas yang dikonfirmasi pemasok, atau tolak dengan komentar untuk meminta ulang.',
   'co.review.comment': 'Komentar untuk pemasok (wajib untuk menolak)',
@@ -753,22 +940,22 @@ export const callOffsId = {
   'co.sup.banner.dueSoon':
     'Call-off terkonfirmasi yang jatuh tempo dalam 7 hari tanpa ASN atau pemberitahuan pengiriman: {{count}}',
   'co.sup.awaitingApproval':
-    'Konfirmasi Anda di luar toleransi dan menunggu persetujuan PTI. Anda dapat mengirim setelah PTI menyetujuinya.',
+    'Konfirmasi Anda berbeda dari permintaan dan menunggu persetujuan PTI. Anda dapat mengirim setelah PTI menyetujuinya.',
   'co.sup.fromPti': 'Pesan dari PTI',
   'co.respond.title': 'Tanggapan Anda',
   'co.respond.answer': 'Jawaban',
   'co.respond.option.confirm': 'Konfirmasi sesuai permintaan',
   'co.respond.option.newDate': 'Konfirmasi dengan tanggal baru',
   'co.respond.option.changes': 'Konfirmasi dengan kuantitas berbeda',
-  'co.respond.option.partial': 'Konfirmasi sebagian dalam 2 pengiriman',
+  'co.respond.option.partial': 'Konfirmasi sebagian dalam beberapa pengiriman',
   'co.respond.option.reject': 'Tolak',
   'co.respond.newDate': 'Tanggal pengiriman baru',
   'co.respond.dateOptional': 'Tanggal pengiriman (opsional)',
   'co.respond.deliveryQty': 'Kuantitas pengiriman {{n}}',
   'co.respond.deliveryDate': 'Tanggal pengiriman {{n}}',
   'co.respond.comment': 'Komentar (opsional)',
-  'co.respond.within': 'Dalam toleransi: akan langsung diterima.',
-  'co.respond.outside': 'Di luar toleransi: PTI harus menyetujuinya sebelum Anda mengirim.',
+  'co.respond.within': 'Sesuai permintaan: akan langsung diterima.',
+  'co.respond.outside': 'Berbeda dari permintaan: PTI harus menyetujuinya sebelum Anda mengirim.',
   'co.respond.send': 'Kirim konfirmasi',
   'co.respond.sendReject': 'Kirim penolakan',
   // UCX-P3 (BL-364) — satu langkah menggantikan pemberitahuan pengiriman dan
@@ -800,18 +987,19 @@ export const callOffsId = {
   'co.asn.callOff': 'Call-off (opsional)',
   'co.asn.noCallOff': 'Bukan untuk call-off',
   'co.asn.callOffHint': 'Hanya call-off yang sudah dikonfirmasi yang dapat dikirim dengan ASN.',
+  'co.asn.callOffRequired':
+    'PO ini dikirim lewat call-off: pilih call-off yang sudah dikonfirmasi untuk melanjutkan.',
   'co.asn.final.label': 'Ini ASN terakhir untuk call-off ini',
   'co.asn.final.hint':
     'Centang bila tidak ada lagi yang akan dikirim untuk call-off ini, agar kekurangan terlihat.',
   'co.asn.warn.qtyOver':
-    'Kuantitas {{shipped}} vs {{agreed}} yang diminta pada {{callOff}} (+{{pct}}%; toleransi {{limit}}%)',
+    'Kuantitas {{shipped}} vs {{agreed}} yang diminta pada {{callOff}} (+{{pct}}%)',
   'co.asn.warn.qtyUnder':
     'Kuantitas {{shipped}} vs {{agreed}} yang diminta pada {{callOff}} (−{{pct}}%) pada ASN terakhir',
   'co.asn.warn.late_other':
     'ETA {{eta}} setelah tanggal yang disepakati {{date}} pada {{callOff}}: terlambat {{count}} hari',
   'co.asn.warn.early_other':
-    'ETA {{eta}} sebelum tanggal yang disepakati {{date}} pada {{callOff}}: lebih awal {{count}} hari, toleransi {{limit}}',
-  'co.asn.warn.days_other': '{{count}} hari',
+    'ETA {{eta}} sebelum tanggal yang disepakati {{date}} pada {{callOff}}: lebih awal {{count}} hari',
   'co.asn.warn.material':
     'Material {{material}} bukan material call-off {{expected}} ({{callOff}})',
   'co.asn.warn.unlinked':
@@ -852,5 +1040,81 @@ export const callOffsId = {
   'co.toAct.filter.any': 'Semua yang perlu tindakan',
   'co.toAct.empty':
     'Tidak ada yang perlu ditindaklanjuti saat ini. Setiap call-off ada di Semua call-off.',
-  'co.highlight.missing': 'Call-off yang disebut tautan ini tidak ada di halaman ini.'
+  'co.highlight.missing': 'Call-off yang disebut tautan ini tidak ada di halaman ini.',
+  // BL-462a (task 13A) — several deliveries, each with its own ASN.
+  'co.deliveries.title': 'Pengiriman',
+  'co.deliveries.line': 'Pengiriman {{n}}',
+  'co.deliveryState.awaitingBatch': 'Menunggu data batch',
+  'co.deliveryState.readyToShip': 'Siap dikirim',
+  'co.deliveryState.draft': 'Draf ASN',
+  'co.deliveryState.shipped': 'Dikirim',
+  'co.deliveryState.shortfall': 'Dikirim kurang',
+  'co.deliveryState.waitingRest': 'Menunggu sisanya',
+  'co.deliveryState.closed': 'Sisa ditutup',
+  'co.deliveryState.received': 'Diterima',
+  'co.shortfall.title': 'Pengiriman kurang',
+  'co.shortfall.open': '{{quantity}} {{uom}} masih terbuka pada pengiriman {{n}}.',
+  'co.shortfall.wait': 'Tunggu sisanya',
+  'co.shortfall.close': 'Tutup sisanya',
+  'co.toast.shortfallWait': 'Menunggu sisanya — jumlah yang terbuka tetap terbuka untuk ASN baru.',
+  'co.toast.shortfallClose': 'Sisa ditutup — jumlah yang terbuka kembali ke baris PO.',
+  'co.markShipped.forDelivery': 'Tandai sudah dikirim — pengiriman {{n}}',
+  'co.markShipped.delivery': 'Pengiriman',
+  'co.markShipped.allShipped': 'Call-off ini sudah dikirim. Tidak perlu ASN lain.',
+  'co.markShipped.waitsForPti':
+    'Anda mengirim kurang dari yang disepakati. PTI memutuskan untuk menunggu sisanya atau menutupnya.',
+  'co.markShipped.deliveryOption': 'Pengiriman {{n}} · {{quantity}} {{uom}} · {{date}}',
+  'co.respond.addDelivery': 'Tambah pengiriman',
+  'co.respond.removeDelivery': 'Hapus pengiriman',
+  'co.respond.splitTotal':
+    'Pengiriman harus berjumlah sama dengan kuantitas yang diminta ({{quantity}} {{uom}}).',
+  'co.new.deliveries': 'Pengiriman',
+  'co.new.addDelivery': 'Tambah pengiriman',
+  'co.new.removeDelivery': 'Hapus',
+  'co.new.deliveryDate': 'Tanggal pengiriman {{n}}',
+  'co.new.deliveryQty': 'Jumlah pengiriman {{n}} ({{uom}})',
+  'co.new.deliveryTotal': 'Total: {{quantity}} {{uom}}',
+  'co.asn.delivery': 'Pengiriman',
+  'co.asn.deliveryOption': 'Pengiriman {{n}} · {{quantity}} {{uom}} · {{date}}',
+  // BL-463b (task 12B) — data batch antara konfirmasi dan ASN.
+  'co.batch.title': 'Data batch',
+  'co.batch.delivery': 'Pengiriman {{n}}',
+  'co.batch.add': 'Tambah data batch',
+  'co.batch.edit': 'Ubah data batch',
+  'co.batch.save': 'Simpan data batch',
+  'co.batch.cancel': 'Batal',
+  'co.batch.addRow': 'Tambah batch',
+  'co.batch.removeRow': 'Hapus batch',
+  'co.batch.lineTitle': 'Baris {{n}} · {{material}} · {{quantity}} {{uom}}',
+  'co.batch.batchField': 'Nomor batch untuk {{material}} (batch {{n}})',
+  'co.batch.mfgField': 'Tanggal produksi untuk {{material}} (batch {{n}})',
+  'co.batch.expiryField': 'Tanggal kedaluwarsa untuk {{material}} (batch {{n}})',
+  'co.batch.qtyField': 'Kuantitas untuk {{material}} (batch {{n}})',
+  'co.batch.expiryHint': 'Wajib untuk material dengan masa simpan',
+  'co.batch.missing': 'Kurang {{quantity}} {{uom}}',
+  'co.batch.savedToast': 'Data batch disimpan untuk pengiriman {{n}}',
+  'co.batch.made': 'Diproduksi {{date}}',
+  'co.batch.expires': 'Kedaluwarsa {{date}}',
+  'co.batch.noExpiry': 'Tanpa tanggal kedaluwarsa',
+  'co.batch.refusal.BATCH_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan setidaknya 1 batch.',
+  'co.batch.refusal.BATCH_NUMBER_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan nomor batch.',
+  'co.batch.refusal.BATCH_MFG_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan tanggal produksi.',
+  'co.batch.refusal.BATCH_MFG_FUTURE':
+    'Baris {{line}} ({{material}}) batch {{batch}} memiliki tanggal produksi setelah hari ini ({{today}}).',
+  'co.batch.refusal.BATCH_EXPIRY_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan tanggal kedaluwarsa untuk material dengan masa simpan.',
+  'co.batch.refusal.BATCH_EXPIRY_INVALID':
+    'Baris {{line}} ({{material}}) memiliki tanggal kedaluwarsa yang bukan tanggal.',
+  'co.batch.refusal.BATCH_EXPIRY_BEFORE_MFG':
+    'Baris {{line}} ({{material}}) batch {{batch}} memiliki tanggal kedaluwarsa yang tidak setelah tanggal produksi.',
+  'co.batch.refusal.BATCH_QTY_REQUIRED':
+    'Baris {{line}} ({{material}}) membutuhkan kuantitas di atas nol.',
+  'co.batch.refusal.BATCH_OVER_LINE':
+    'Baris {{line}} ({{material}}) pada pengiriman {{n}} memiliki batch berjumlah {{sum}}, di atas {{cap}} yang masih perlu dikirim.',
+  'co.batch.refusal.BATCH_LINE_UNKNOWN': 'Batch {{batch}} tidak ada pada baris pengiriman {{n}}.',
+  'co.markShipped.needsBatch':
+    'Tambah data batch dulu untuk pengiriman {{n}} sebelum menandai sudah dikirim.'
 };

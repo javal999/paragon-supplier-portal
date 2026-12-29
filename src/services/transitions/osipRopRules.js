@@ -36,9 +36,20 @@
 /** @import { OsipRules, SupplyArea } from './osipRules' */
 /** @import { OsipSafetyFigures, OsipSafetyInput } from './osipSafetyRules' */
 /** @import { LeadTimeStep, LeadTimeStepId } from '../engine/types' */
-import { OSIP_RULES, ceilingTo, cycleStock, maxStock, ropFisik, ropOrder } from './osipRules';
-import { bufferModelA } from './bufferModelA';
+import {
+  OSIP_RULES,
+  ceilingTo,
+  cycleStock,
+  maxRoundingUnit,
+  maxStock,
+  ropFisik,
+  ropOrder
+} from './osipRules';
+import { deliveryQuantity } from './callOffTriggerRules';
+import { bufferModelA, protectionAdder } from './bufferModelA';
 /** @import { BufferModelA } from './bufferModelA' */
+import { eventStockEffect } from './eventStockSplitRules';
+/** @import { EventStockEffect } from './eventStockSplitRules' */
 
 /** @typedef {'firstOrderFulfilled' | 'oneYearAfterLaunch' | '52WeeksHistory'} NpdRule */
 
@@ -182,13 +193,18 @@ export function osipLevelInForce(rows, rules = OSIP_RULES) {
  * `level`: the level the formula used (`levelFallback` when the asked level has none).
  * PSC-4 (BL-339) — `buffers`: model A's three buffers, and the `protection` /
  * `strategic` quantities ROP Order added (null when its inputs cannot support
- * it: BR-08, the figure is "Not available" and nothing is added).
+ * it: BR-08, the figure is "Not available" and nothing is added). `protection`
+ * is 0 when the planner switched the buffer off (PEX-13 BR-05, BL-484).
+ * `ropFisik.base`: BL-482c — ROP Fisik before PTI's event stock part is added
+ * (the same as `value` outside an event); `eventStock`: the split that counts
+ * this week with PTI's part (`pti`), already added to `ropFisik.value` once.
  * @typedef {{
  *   readonly ropOrder: RopFigure & { readonly cycleStock: number | null; readonly protection: number | null; readonly strategic: number | null };
- *   readonly ropFisik: RopFigure & { readonly cycle: number | null; readonly level: number; readonly levelFallback: boolean };
+ *   readonly ropFisik: RopFigure & { readonly cycle: number | null; readonly level: number; readonly levelFallback: boolean; readonly base: number | null };
  *   readonly max: RopFigure;
  *   readonly supplier: Readonly<Record<SupplierRopKey, RopFigure>>;
  *   readonly buffers: BufferModelA;
+ *   readonly eventStock: EventStockEffect;
  *   readonly flags: readonly RopFlag[];
  * }} OsipRopFigures
  */
@@ -196,7 +212,10 @@ export function osipLevelInForce(rows, rules = OSIP_RULES) {
 /**
  * The supplier × material inputs this file reads beyond wave 2's safety inputs.
  * `leadTimeSteps`: DRC-6 steps of the source, empty when the feed carries none.
- * @typedef {OsipSafetyInput & { readonly leadTimeSteps?: readonly LeadTimeStep[] }} OsipRopInput
+ * `processOrder`: BL-481b — what open production orders still need from PTI's
+ * stock; a known process order (a number, 0 included) shifts cycle stock to
+ * start next week, for the full lead time. Absent or null: unknown, as today.
+ * @typedef {OsipSafetyInput & { readonly leadTimeSteps?: readonly LeadTimeStep[]; readonly processOrder?: number | null }} OsipRopInput
  */
 
 /**
@@ -210,6 +229,24 @@ const figure = (value, unavailable) => ({
 });
 
 /**
+ * CLO-8 BR-03 (BL-482d) — the minimum delivery of one supplier, as the hub
+ * drafts it (`deliveryQuantity`): the MDQ — MOQ while the master carries no MDQ
+ * [Default] — rounded up to the box size max stock rounds to (koli local, MOQ
+ * import; none under the sheet rule). Null when the supplier has no MDQ.
+ * @param {Pick<OsipRopInput, 'moq' | 'koli' | 'supplyArea'>} input
+ * @param {OsipRules} [rules]
+ * @returns {number | null}
+ */
+export function minimumDeliveryOf(input, rules = OSIP_RULES) {
+  const mdq = OSIP_ROP_READ.mdqSource === 'moq' && input.moq > 0 ? input.moq : null;
+  const roundTo = maxRoundingUnit(
+    { area: input.supplyArea, koli: input.koli, moq: input.moq },
+    rules
+  );
+  return deliveryQuantity({ mdq, roundTo });
+}
+
+/**
  * DRC-10 — ROP Order, ROP Fisik (by level), Max and the supplier-side ROPs of
  * one supplier × material.
  *
@@ -221,8 +258,13 @@ const figure = (value, unavailable) => ({
  *                6:    CEILING(daily LTP × 1 day, pallet), no safety (DRC-B5);
  *                demand, f and safety are `osipSafety`'s ROP Fisik figures, so
  *                an NPD material's demand is the NPD branch (BL-198).
- *   Max        = `maxStock` on ROP Fisik [Default B8]: local CEILING(ROP,
- *                koli), import CEILING(ROP, MOQ); koli = units per pallet.
+ *   Max        = `maxStock` on ROP Fisik [Default B8]: CLO-8 BR-03 (BL-482d)
+ *                ROP Fisik + this supplier's minimum delivery (MDQ rounded up
+ *                to the box size), rounded up as today: local koli, import
+ *                MOQ. The material's calculated max stock is
+ *                `calculatedMaxStock` (osipRules): the sum of ROP Fisik plus
+ *                the largest minimum delivery once, with its supplier's
+ *                rounding. koli = units per pallet.
  *   ROP Supplier = CEILING(demand × bottleneck lead time days, MPQ) [Team B10];
  *                no bottleneck lead time set: `NO_BOTTLENECK_LEAD_TIME`.
  *   ROP to principal = CEILING(demand × Σ leg days, MPQ), the leg per
@@ -248,11 +290,16 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
     leadTimeWeeks: input.leadTimeWeeks,
     coverWeeks: input.coverWeeks ?? undefined,
     coverageWeeks: input.coverageWeeks ?? undefined,
-    materialOn: input.materialBufferOn === true
+    materialOn: input.materialBufferOn === true,
+    protectionOn: input.protectionOn
   });
-  const cycle = cycleStock(input.ltp, input.leadTimeWeeks);
+  const cycle = cycleStock(
+    input.ltp,
+    input.leadTimeWeeks,
+    typeof input.processOrder === 'number' ? 1 : 0
+  );
   const so = safety.safetyOrder.value;
-  const protection = buffers.protection.value;
+  const protection = protectionAdder(buffers);
   const strategic = buffers.strategic.value;
   const ropOrderFig =
     so === null
@@ -323,7 +370,9 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
         : null;
   const area = /** @type {SupplyArea} */ (input.supplyArea);
   const roundBy = area === 'import' ? input.moq : pallet;
-  if (maxGap === null && rules.maxRule === 'deck' && !(roundBy > 0)) flags.push('NO_MAX_ROUNDING');
+  if (maxGap === null && rules.maxRule !== 'sheetGuidance' && !(roundBy > 0))
+    flags.push('NO_MAX_ROUNDING');
+  const minDelivery = minimumDeliveryOf(input, rules);
   const maxFig =
     maxGap === null
       ? figure(
@@ -333,13 +382,31 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
               area,
               koli: pallet,
               moq: input.moq,
-              cycleStock: ropFisikFig.cycle ?? 0
+              cycleStock: ropFisikFig.cycle ?? 0,
+              minDelivery
             },
             rules
           ),
           null
         )
       : figure(null, maxGap);
+
+  // ── Event stock (CLO-8 BR-04, BL-482c) ──
+  // PTI's part of the strategic buffer is added to ROP Fisik ONCE, while an
+  // event runs, and AFTER max stock is worked out: max stock does not change,
+  // also not when it is still a calculated value (CLO-8 BR-04). ROP Order is
+  // untouched: it already holds the full strategic buffer.
+  const baseRopFisik = ropFisikFig.value;
+  const eventStock = eventStockEffect({
+    buffers,
+    pct: input.eventStockPct ?? null,
+    kind: input.eventStockKind ?? null
+  });
+  const ropFisikOut = {
+    ...ropFisikFig,
+    base: baseRopFisik,
+    value: baseRopFisik === null ? null : baseRopFisik + eventStock.pti
+  };
 
   // ── ROP Supplier [Team B10] ──
   const bottleneck = input.bottleneckLeadTimeDays ?? null;
@@ -370,7 +437,15 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
   /** @type {Record<SupplierRopKey, RopFigure>} */
   const supplier = { ropSupplier: ropSupplierFig, ropToPrincipal: principalFig };
 
-  return { ropOrder: ropOrderFig, ropFisik: ropFisikFig, max: maxFig, supplier, buffers, flags };
+  return {
+    ropOrder: ropOrderFig,
+    ropFisik: ropFisikOut,
+    max: maxFig,
+    supplier,
+    buffers,
+    eventStock,
+    flags
+  };
 }
 
 // ─── NPD (DRC-12a, BL-198) ───────────────────────────────────────────────────
@@ -383,6 +458,7 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
  *   readonly status: string;
  *   readonly quantity: number;
  *   readonly valueOnly: boolean;
+ *   readonly closed?: boolean;
  * }} NpdPoLine
  */
 
@@ -436,8 +512,11 @@ export const NPD_FULFILLED_PO_STATES = Object.freeze(['Delivered', 'Closed']);
  * @returns {FirstOrder}
  */
 export function firstOrder(poLines, receipts) {
+  // BL-479 — a closed line (Procurement approved the rejection) leaves the
+  // PO's totals and does not keep the first order open: when the other lines
+  // are all received, the order counts as complete.
   const standing = poLines
-    .filter((l) => l.status !== 'Rejected')
+    .filter((l) => l.status !== 'Rejected' && !l.closed)
     .sort((a, b) => a.orderDate.localeCompare(b.orderDate) || a.poNumber.localeCompare(b.poNumber));
   if (standing.length === 0)
     return { firstPo: null, ordered: 0, received: 0, fulfilledOn: null, valueOnly: false };

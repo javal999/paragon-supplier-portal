@@ -142,16 +142,6 @@ export const useSupplierWeeklyPublication = () =>
     svc.procurement.getSupplierWeeklyPublication(scope)
   );
 
-/**
- * BL-465 (CLO-6) — the newest weekly plan publication in the hub, whichever
- * supplier's materials it holds. Identity only (no demand figures); under
- * `demandAnticipation` so a publication refreshes it.
- */
-export const useLatestWeeklyPublication = () =>
-  useServiceQuery(['procurement', 'demandAnticipation', 'latestPublication'], (svc, scope) =>
-    svc.procurement.getLatestWeeklyPublication(scope)
-  );
-
 /** Material C5 (MR-8) — the planning groups, their materials and changes. */
 export const usePlanningGroups = () =>
   useServiceQuery(['procurement', 'planningGroups'], (svc, scope) =>
@@ -266,12 +256,6 @@ export const useSafetyStock = () =>
 export const useNpdReviews = () =>
   useServiceQuery(['procurement', 'npdReviews'], (svc, scope) =>
     svc.procurement.getNpdReviews(scope)
-  );
-
-/** DRC-9c (BL-205, [Proposed]) — level and production MPQ per supplier × material (PTI only). */
-export const useProtectionBufferInputs = () =>
-  useServiceQuery(['procurement', 'protectionBufferInputs'], (svc, scope) =>
-    svc.procurement.getProtectionBufferInputs(scope)
   );
 
 /** DRC-17 (BL-202) — the pairs the what-if sandbox offers (PTI only). */

@@ -1,10 +1,15 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
-import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
+import {
+  approvedDeliveriesWithIds,
+  isConfirmedAndAccepted
+} from '@services/transitions/callOffRules';
+import { poRoute } from '@services/transitions/poDeliveryRoute';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { ASN, CallOff, PurchaseOrder } from '@services/data/types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { AsnForm } from '../const' */
-import { fmtDate } from '../utils';
+import { deliveryPatch, firstOpenDeliveryId, fmtDate } from '../utils';
 import { qty } from '../../callOffs/callOffDisplay';
 import CallOffFinalToggle from './CallOffFinalToggle';
 import WizardPoCard from './WizardPoCard';
@@ -25,6 +30,38 @@ const WizardSelectStep = ({
   callOffs
 }) => {
   const { t } = useTranslation();
+  const callOffRequired = selectedPO ? poRoute(selectedPO, callOffs) === 'callOffs' : false;
+  const selectedCallOff = form.callOffId
+    ? callOffs.find((c) => c.id === form.callOffId)
+    : undefined;
+  // BL-462a — a call-off with several deliveries names the delivery this ASN is for.
+  const deliveries = selectedCallOff ? approvedDeliveriesWithIds(selectedCallOff) : [];
+  const multiDelivery = deliveries.length > 1;
+  /** @param {string} id */
+  const onCallOffChange = (id) => {
+    const c = callOffs.find((x) => x.id === id);
+    if (!c) {
+      updateForm({ callOffId: '', deliveryId: '', callOffFinal: false });
+      return;
+    }
+    if (approvedDeliveriesWithIds(c).length > 1) {
+      const deliveryId = firstOpenDeliveryId(c, asns);
+      updateForm({
+        callOffId: id,
+        callOffFinal: false,
+        ...deliveryPatch(c, deliveryId, form, asns),
+        deliveryId
+      });
+    } else {
+      // BL-462b — the one delivery's date and batch data fill the form too.
+      updateForm({
+        callOffId: id,
+        deliveryId: '',
+        callOffFinal: false,
+        ...deliveryPatch(c, '', form, asns)
+      });
+    }
+  };
   return (
     <div className="flex flex-col gap-3">
       {shippablePos.length === 0 ? (
@@ -54,12 +91,17 @@ const WizardSelectStep = ({
           <select
             id="asn-calloff"
             value={form.callOffId}
-            onChange={(e) => updateForm({ callOffId: e.target.value, callOffFinal: false })}
+            onChange={(e) => onCallOffChange(e.target.value)}
             className="w-full px-3 py-2 text-sm text-text-primary bg-white border border-border-input rounded-md focus:outline-none focus:border-action"
           >
-            <option value="">{t('co.asn.noCallOff')}</option>
+            <option value="" disabled={callOffRequired}>
+              {t('co.asn.noCallOff')}
+            </option>
             {callOffs
-              .filter((c) => c.poId === selectedPO.id && isConfirmedAndAccepted(c))
+              .filter(
+                (c) =>
+                  callOffLines(c).some((l) => l.poId === selectedPO.id) && isConfirmedAndAccepted(c)
+              )
               .map((c) => (
                 <option key={c.id} value={c.id}>
                   {`${c.callOffNumber} · ${qty(c.quantity)} ${c.uom} · ${fmtDate(c.needDate)}`}
@@ -67,6 +109,45 @@ const WizardSelectStep = ({
               ))}
           </select>
           <p className="mt-1 text-xs text-text-tertiary">{t('co.asn.callOffHint')}</p>
+          {selectedCallOff && multiDelivery && (
+            <div className="mt-3">
+              <label
+                htmlFor="asn-delivery"
+                className="block text-label text-text-tertiary uppercase mb-1"
+              >
+                {t('co.asn.delivery')}
+              </label>
+              <select
+                id="asn-delivery"
+                data-testid="asn-delivery"
+                value={form.deliveryId}
+                onChange={(e) => {
+                  const deliveryId = e.target.value;
+                  updateForm({
+                    ...deliveryPatch(selectedCallOff, deliveryId, form, asns),
+                    deliveryId
+                  });
+                }}
+                className="w-full px-3 py-2 text-sm text-text-primary bg-white border border-border-input rounded-md focus:outline-none focus:border-action"
+              >
+                {deliveries.map((d, i) => (
+                  <option key={d.id} value={d.id}>
+                    {t('co.asn.deliveryOption', {
+                      n: i + 1,
+                      quantity: qty(d.quantity),
+                      uom: selectedCallOff.uom,
+                      date: fmtDate(d.date)
+                    })}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          {callOffRequired ? (
+            <p className="mt-1 text-xs text-warning-hover" data-testid="asn-calloff-required">
+              {t('co.asn.callOffRequired')}
+            </p>
+          ) : null}
           {form.callOffId ? (
             <CallOffFinalToggle
               id="asn-wizard-calloff-final"

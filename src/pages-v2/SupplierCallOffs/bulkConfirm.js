@@ -5,7 +5,7 @@
 // bulk bar. One with a PTI delay waiting is NOT (safeguard 3): the delay needs
 // the supplier's own answer, and confirming "as requested" would not be one.
 // Every other rule stays the call-off's own: the bulk path calls the same
-// `t_calloff_confirm` verb, so CR-05 and the tolerance run per record.
+// `t_calloff_confirm` verb, so the confirmation rule runs per record.
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { CallOffView } from '@services/transitions/callOffRules' */

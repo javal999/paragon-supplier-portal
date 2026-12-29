@@ -2,7 +2,7 @@
 /** @import { PurchaseOrder } from '@services/data/types' */
 /** @import { GroupTab, RangeFilter } from './const' */
 import { useEffect, useRef, useState } from 'react';
-import { isActiveAsn } from '@services/transitions/fulfilmentRules';
+import { asnCoversPo, isActiveAsn } from '@services/transitions/fulfilmentRules';
 import { useSearchParams } from 'react-router-dom';
 import { OrderNotFound, PoFilterBanner, usePoDrillFilter } from '../orders/PoDrillFilter';
 import OrdersViewSwitch, { useOrdersView } from '../orders/OrdersViewSwitch';
@@ -18,8 +18,15 @@ import BulkActionsBar from '@components/ui-v2/BulkActionsBar';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
 import EmptyState from '@components/ui-v2/EmptyState';
-import { useASNs, usePurchaseOrders, useSuppliers } from '@services/query/hooks';
+import {
+  useASNs,
+  useCallOffs,
+  useGoodsReceipts,
+  usePurchaseOrders,
+  useSuppliers
+} from '@services/query/hooks';
 import { useNextAct, useVerbAvailability } from '@hooks/useVerbAvailability';
+import { waitingLineVerbs } from '@services/transitions/callOffRules';
 import {
   usePurchaseOrderAcceptCounter,
   usePurchaseOrderRejectCounter
@@ -29,6 +36,7 @@ import { useRefusalText } from '@hooks/useRefusalText';
 import { ordersNow } from '../orders/PoCollaboration';
 import { formatDate } from '@lib/format';
 import { useOrdersWorklist } from './hooks/useOrdersWorklist';
+import { useMaterialMatcher } from '@components/ui-v2/MaterialSearch';
 import OrdersKpis from './components/OrdersKpis';
 import OrdersFilters from './components/OrdersFilters';
 import OrdersTable from './components/OrdersTable';
@@ -56,11 +64,15 @@ const BuyerOrdersList = () => {
   // Two verbs, one atom today — asked once per slot so each keeps its own notice.
   const reviewAvailability = useVerbAvailability('po:review-response');
   const asnsQuery = useASNs();
+  const callOffsQuery = useCallOffs();
+  const receiptsQuery = useGoodsReceipts();
   const [searchParams, setParams] = useSearchParams();
   const nowIso = ordersNow();
 
   const ordersQuery = usePurchaseOrders();
   const suppliersQuery = useSuppliers();
+  // BL-473 — the search also reads each line's supplier-approved trade name.
+  const matchOf = useMaterialMatcher();
   const orders = ordersQuery.data?.items ?? [];
   // DRF-12 (BL-395) — the supplier filter, kept in the address like the tabs.
   const supplierFilter = searchParams.get('supplier') ?? '';
@@ -80,7 +92,7 @@ const BuyerOrdersList = () => {
   // WHO ACTS NEXT on the selected PO, from its live status. Unconditional — the
   // hook takes a nullable state and answers `null` when nothing is selected; a
   // conditional hook would be a render-order bug the first time the drawer closes.
-  const nextAct = useNextAct('purchaseOrder', livePO?.status);
+  const nextAct = useNextAct('purchaseOrder', livePO?.status, waitingLineVerbs(livePO));
 
   // A link from the order summary or Home opens that PO (`?po=<id>`) or tab
   // (`?tab=escalated`).
@@ -123,17 +135,23 @@ const BuyerOrdersList = () => {
     group,
     range,
     search,
-    supplier: supplierFilter
+    supplier: supplierFilter,
+    matchOf
   });
 
   // Primary gate is the PO read; the suppliers join is cosmetic and not gated.
-  if (ordersQuery.isPending) return <LoadingState breadcrumb={ORDERS_CRUMB} />;
-  if (ordersQuery.isError)
+  if (ordersQuery.isPending || callOffsQuery.isPending || receiptsQuery.isPending)
+    return <LoadingState breadcrumb={ORDERS_CRUMB} />;
+  if (ordersQuery.isError || callOffsQuery.isError || receiptsQuery.isError)
     return (
       <ErrorState
         breadcrumb={ORDERS_CRUMB}
-        error={ordersQuery.error}
-        onRetry={() => ordersQuery.refetch()}
+        error={ordersQuery.error ?? callOffsQuery.error ?? receiptsQuery.error}
+        onRetry={() => {
+          ordersQuery.refetch();
+          callOffsQuery.refetch();
+          receiptsQuery.refetch();
+        }}
       />
     );
   // AC-08 / AC-07 — an address naming a PO this seat cannot see is refused as
@@ -159,7 +177,7 @@ const BuyerOrdersList = () => {
 
   /** @param {PurchaseOrder} po */
   const asnCountFor = (po) =>
-    (asnsQuery.data?.items ?? []).filter((a) => a.poReference === po.poNumber && isActiveAsn(a))
+    (asnsQuery.data?.items ?? []).filter((a) => asnCoversPo(a, po.poNumber) && isActiveAsn(a))
       .length;
 
   /**
@@ -270,6 +288,8 @@ const BuyerOrdersList = () => {
         reviewOutcome={reviewOutcome}
         commsOpen={commsOpen}
         setCommsOpen={setCommsOpen}
+        callOffs={callOffsQuery.data?.items ?? []}
+        receipts={receiptsQuery.data?.items ?? []}
         t={t}
       />
     </AppShellV2>

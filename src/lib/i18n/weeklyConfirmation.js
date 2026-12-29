@@ -17,6 +17,9 @@ export const weeklyConfirmationEn = {
   'wk.published': 'Published for planning week {{week}} on {{date}}',
   'wk.noPublication': 'No demand anticipation publication holds this week.',
   'wk.due.confirmation': 'Confirmation due (Wednesday 23:59 WIB)',
+  'wk.plan.updated': 'Plan updated on {{date}} · deadline unchanged',
+  'wk.plan.overdue': 'Overdue: the plan of {{date}} was not confirmed',
+  'wk.plan.carriedForward': 'Carried forward from {{week}}',
   'wk.due.stock': 'New stock data cutoff ({{day}} 23:59 WIB)',
   'wk.count': '{{confirmed}} of {{total}} materials confirmed',
   'wk.table.title': 'Stock and feedstock',
@@ -60,7 +63,7 @@ export const weeklyConfirmationEn = {
   'wk.capacity.open': 'Open capacity',
   'wk.capacity.notYet': 'not yet',
   'wk.capacity.note':
-    'Capacity stays on its own page because it holds 13 weeks per group. This page shows its status and the date of its last change, and opens it in one click. It is never carried forward.',
+    'Capacity stays on its own page because it holds 13 weeks per group. This page shows its status and the date of its last change, and opens it in one click. A new week takes your last figure until you change it.',
   'wk.carry.title': 'Carried forward when you confirm the week',
   'wk.carry.hint':
     'Nothing to type for these. PTI sees them as carried forward, with who confirmed the week and when.',
@@ -148,6 +151,9 @@ export const weeklyConfirmationId = {
   'wk.published': 'Diterbitkan untuk minggu perencanaan {{week}} pada {{date}}',
   'wk.noPublication': 'Tidak ada publikasi antisipasi permintaan yang berlaku minggu ini.',
   'wk.due.confirmation': 'Konfirmasi jatuh tempo (Rabu 23.59 WIB)',
+  'wk.plan.updated': 'Rencana diperbarui pada {{date}} · tenggat tidak berubah',
+  'wk.plan.overdue': 'Terlambat: rencana {{date}} belum dikonfirmasi',
+  'wk.plan.carriedForward': 'Diteruskan dari {{week}}',
   'wk.due.stock': 'Batas data stok baru ({{day}} 23.59 WIB)',
   'wk.count': '{{confirmed}} dari {{total}} material terkonfirmasi',
   'wk.table.title': 'Stok dan bahan baku',
@@ -191,7 +197,7 @@ export const weeklyConfirmationId = {
   'wk.capacity.open': 'Buka kapasitas',
   'wk.capacity.notYet': 'belum',
   'wk.capacity.note':
-    'Kapasitas tetap di halamannya sendiri karena memuat 13 minggu per grup. Halaman ini menampilkan status dan tanggal perubahan terakhirnya, dan membukanya dalam satu klik. Kapasitas tidak pernah dibawa otomatis.',
+    'Kapasitas tetap di halamannya sendiri karena memuat 13 minggu per grup. Halaman ini menampilkan status dan tanggal perubahan terakhirnya, dan membukanya dalam satu klik. Minggu baru memakai angka terakhir Anda sampai Anda mengubahnya.',
   'wk.carry.title': 'Dibawa saat Anda mengonfirmasi minggu',
   'wk.carry.hint':
     'Tidak ada yang perlu diketik untuk ini. PTI melihatnya sebagai dibawa, beserta siapa yang mengonfirmasi minggu dan kapan.',

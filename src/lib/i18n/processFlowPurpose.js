@@ -56,6 +56,16 @@ export const processFlowPurposeEn = {
     'The planner cannot accept the counter-offer and says why. The order goes back to the supplier for a new answer.',
   'processFlows.purpose.t_po_shipping_notice':
     'The supplier states when shipping of an order it has committed to will be complete, and updates it if it moves. The planner sees whether the order is still safe.',
+  'processFlows.purpose.t_po_switch_delivery_route':
+    'Lets Procurement decide that an order is shipped once, before any call-off is released.',
+  'processFlows.purpose.t_po_line_rejection_approve':
+    'Procurement agrees that a supplier cannot supply one line and closes it, so nobody calls it off, ships it or expects it to arrive.',
+  'processFlows.purpose.t_po_line_rejection_refuse':
+    'Procurement does not accept the supplier’s refusal and sends the line back with an explanation, so the supplier can say what it can supply or decline it again.',
+  'processFlows.purpose.t_po_line_answer':
+    'The supplier replies to a line Procurement returned: it names the quantity and date it will supply, or declines it again with a new explanation.',
+  'processFlows.purpose.t_po_line_followup':
+    'The planner records how the missing material will be covered: with a new purchase order, by moving the demand, or with no follow-up. Only the decision is kept here; nothing is ordered or moved.',
   'processFlows.purpose.t_po_partial_deliver':
     'Part of the order has physically arrived. Worth recording because a partly served order still owes something, and the shortfall is what buying chases.',
   'processFlows.purpose.t_po_deliver':
@@ -458,6 +468,14 @@ export const processFlowPurposeEn = {
     'The most a supplier may hold for PTI of one material, agreed with the supplier. It is shown on the feedstock reconcile.',
   'processFlows.purpose.t_maxstock_set':
     'Procurement sets, changes or clears the maximum stock of one supplier and material. Every change is kept with the value before it, so the maximum that stood at any time can be read back.',
+  'processFlows.purpose.entity.ptiMaxStock':
+    'PTI’s maximum stock of one material, entered and adjusted by the Material Planner with a start date and a reason. Until a value is in force, the calculated value (ROP Fisik + 1 minimum delivery) is used and marked calculated. Every change is a new row in a history; nothing is overwritten.',
+  'processFlows.purpose.t_ptimaxstock_set':
+    'The Material Planner enters or changes PTI’s maximum stock of one material, with a start date and a reason. Every reader of PTI’s maximum stock follows it: the call-off draft, the max stock alert, Safety stock targets, PO On Hold and the What-if sandbox. Nothing is sent to SAP or a supplier.',
+  'processFlows.purpose.entity.eventStockSplit':
+    'The share of the strategic buffer PTI keeps for a season or an event, per supplier, material and kind of event (Chinese New Year, Typhoon, Ramadan to Lebaran). PTI’s part is rounded up to a whole unit and the supplier keeps the rest. Every split is a new row with its percentage, reason, time and who; an earlier split is never overwritten.',
+  'processFlows.purpose.t_eventstocksplit_set':
+    'The Material Planner records the percentage of the strategic buffer PTI keeps for one kind of event, supplier and material, with a reason. While the event runs, PTI’s part raises ROP Fisik; max stock does not change. Nothing is sent to SAP or a supplier.',
 
   // ── supplierApplication ──────────────────────────────────────────────
   'processFlows.purpose.entity.supplierApplication':
@@ -489,6 +507,8 @@ export const processFlowPurposeEn = {
     'The planner lays out a call-off without sending it yet, often as one of a series spread over weeks or months, so the plan can be checked before the supplier sees it.',
   'processFlows.purpose.t_calloff_edit_draft':
     'The planner adjusts a planned call-off before sending it and says why, so the explanation for the change stays with the plan.',
+  'processFlows.purpose.t_calloff_combine_drafts':
+    'The planner joins several planned call-offs of one supplier into one, with the earliest need date among them, so one delivery can cover them all.',
   'processFlows.purpose.t_calloff_release_draft':
     'The planner sends a planned call-off to the supplier. The amount still has to fit in what is left on the umbrella order.',
   'processFlows.purpose.t_calloff_dismiss':
@@ -502,7 +522,7 @@ export const processFlowPurposeEn = {
   'processFlows.purpose.t_calloff_confirm_changes':
     'The supplier commits to a different amount. A small increase on a forecast-based call-off, or any increase on a JIT one, is accepted; anything else goes to the planner.',
   'processFlows.purpose.t_calloff_confirm_partial':
-    'The supplier splits the delivery into two, each with its own date and amount. Each part is measured on its own for on-time and in-full.',
+    'The supplier splits the delivery into several parts, each with its own date and amount. Each part is measured on its own for on-time and in-full.',
   'processFlows.purpose.t_calloff_reject':
     'The supplier cannot deliver this call-off and says why, so the planner can find the goods another way.',
   'processFlows.purpose.t_calloff_approve':
@@ -511,6 +531,10 @@ export const processFlowPurposeEn = {
     'The planner does not accept the confirmation from the supplier and explains why. The call-off goes back to the supplier to confirm again.',
   'processFlows.purpose.t_calloff_dispatch':
     'The supplier tells PTI the goods have left, with the expected arrival. It is the heads-up the planner needs; an ASN for the same call-off counts as one.',
+  'processFlows.purpose.t_calloff_batch':
+    'The supplier records the batch numbers, manufacturing dates and quantities for one delivery of a call-off, so the goods can be shipped and the planner reads the batch before they leave.',
+  'processFlows.purpose.t_calloff_shortfall_decision':
+    'The planner answers a delivery the supplier shipped short: wait for the rest, or close it and return the open amount to the umbrella order.',
 
   // ── inventory & capacity ────────────────────────────────────────────
   'processFlows.purpose.entity.stockAccess':
@@ -762,6 +786,16 @@ export const processFlowPurposeId = {
     'Planner tidak dapat menerima penawaran balik dan menyebutkan alasannya. Pesanan kembali ke pemasok untuk jawaban baru.',
   'processFlows.purpose.t_po_shipping_notice':
     'Pemasok menyatakan kapan pengiriman pesanan terkonfirmasi akan selesai, dan memperbaruinya bila bergeser. Planner melihat apakah pesanan masih aman.',
+  'processFlows.purpose.t_po_switch_delivery_route':
+    'Memungkinkan Procurement memilih agar pesanan dikirim sekali, sebelum call-off pertama dirilis.',
+  'processFlows.purpose.t_po_line_rejection_approve':
+    'Pengadaan menyetujui bahwa pemasok tidak dapat memasok satu baris dan menutupnya, sehingga tidak ada yang membuat call-off, mengirim, atau mengharapkan kedatangannya.',
+  'processFlows.purpose.t_po_line_rejection_refuse':
+    'Pengadaan tidak menerima penolakan pemasok dan mengembalikan baris dengan penjelasan, agar pemasok dapat menyebutkan yang sanggup dipasok atau menolaknya lagi.',
+  'processFlows.purpose.t_po_line_answer':
+    'Pemasok membalas baris yang dikembalikan Pengadaan: menyebut jumlah dan tanggal yang akan dipasok, atau menolaknya lagi dengan penjelasan baru.',
+  'processFlows.purpose.t_po_line_followup':
+    'Perencana mencatat cara menutup kekurangan material: dengan pesanan pembelian baru, memindahkan kebutuhan, atau tanpa tindak lanjut. Hanya keputusannya yang disimpan di sini; tidak ada pesanan yang dibuat atau kebutuhan yang dipindahkan.',
   'processFlows.purpose.t_po_partial_deliver':
     'Sebagian pesanan sudah tiba secara fisik. Perlu dicatat karena pesanan yang baru terpenuhi sebagian masih menyisakan kewajiban, dan sisa itulah yang dikejar tim pembelian.',
   'processFlows.purpose.t_po_deliver':
@@ -1148,6 +1182,14 @@ export const processFlowPurposeId = {
     'Jumlah terbanyak yang boleh dipegang pemasok untuk PTI atas satu material, sesuai kesepakatan dengan pemasok. Angka ini ditampilkan pada rekonsiliasi feedstock.',
   'processFlows.purpose.t_maxstock_set':
     'Procurement menetapkan, mengubah, atau menghapus stok maksimum satu pemasok dan material. Setiap perubahan disimpan beserta nilai sebelumnya, sehingga stok maksimum yang berlaku pada waktu mana pun dapat dibaca kembali.',
+  'processFlows.purpose.entity.ptiMaxStock':
+    'Stok maksimum PTI untuk satu material, yang diisi dan disesuaikan Perencana Material dengan tanggal mulai dan alasan. Sampai ada nilai yang berlaku, nilai terhitung (ROP Fisik + 1 minimum delivery) dipakai dan ditandai terhitung. Setiap perubahan menjadi baris baru dalam riwayat; tidak ada yang ditimpa.',
+  'processFlows.purpose.t_ptimaxstock_set':
+    'Perencana Material mengisi atau mengubah stok maksimum PTI untuk satu material, dengan tanggal mulai dan alasan. Semua pembaca stok maksimum PTI mengikutinya: draf call-off, peringatan stok maksimum, target safety stock, PO On Hold, dan sandbox What-if. Tidak ada yang dikirim ke SAP atau pemasok.',
+  'processFlows.purpose.entity.eventStockSplit':
+    'Bagian buffer strategis yang disimpan PTI untuk satu musim atau peristiwa, per pemasok, material dan jenis peristiwa (Tahun Baru Imlek, Topan, Ramadan hingga Lebaran). Bagian PTI dibulatkan ke atas ke unit utuh dan sisanya disimpan pemasok. Setiap pembagian adalah baris baru dengan persentase, alasan, waktu dan pelakunya; pembagian sebelumnya tidak pernah ditimpa.',
+  'processFlows.purpose.t_eventstocksplit_set':
+    'Perencana Material mencatat persentase buffer strategis yang disimpan PTI untuk satu jenis peristiwa, pemasok dan material, dengan alasan. Selama peristiwa berjalan, bagian PTI menaikkan ROP Fisik; stok maksimum tidak berubah. Tidak ada yang dikirim ke SAP atau pemasok.',
 
   // ── supplierApplication ──────────────────────────────────────────────
   'processFlows.purpose.entity.supplierApplication':
@@ -1179,6 +1221,8 @@ export const processFlowPurposeId = {
     'Perencana menyusun call-off tanpa mengirimkannya dulu, sering sebagai bagian dari rangkaian mingguan atau bulanan, agar rencana dapat diperiksa sebelum dilihat pemasok.',
   'processFlows.purpose.t_calloff_edit_draft':
     'Perencana mengubah draf sebelum dikirim dan menyatakan alasannya, sehingga alasan perubahan tetap melekat pada rencana.',
+  'processFlows.purpose.t_calloff_combine_drafts':
+    'Perencana menggabungkan beberapa call-off terencana dari satu pemasok menjadi satu, dengan tanggal kebutuhan paling awal di antara semuanya, agar satu pengiriman dapat mencakup semuanya.',
   'processFlows.purpose.t_calloff_release_draft':
     'Perencana mengirim call-off dari draf kepada pemasok. Kuantitasnya tetap harus muat dalam sisa pesanan induk.',
   'processFlows.purpose.t_calloff_dismiss':
@@ -1192,7 +1236,7 @@ export const processFlowPurposeId = {
   'processFlows.purpose.t_calloff_confirm_changes':
     'Pemasok berkomitmen pada kuantitas yang berbeda. Kenaikan kecil pada call-off berbasis prakiraan, atau kenaikan berapa pun pada JIT, diterima; selebihnya diteruskan ke perencana.',
   'processFlows.purpose.t_calloff_confirm_partial':
-    'Pemasok membagi pengiriman menjadi dua, masing-masing dengan tanggal dan kuantitasnya. Setiap bagian diukur sendiri untuk tepat waktu dan lengkap.',
+    'Pemasok membagi pengiriman menjadi beberapa bagian, masing-masing dengan tanggal dan jumlahnya. Setiap bagian diukur sendiri untuk tepat waktu dan lengkap.',
   'processFlows.purpose.t_calloff_reject':
     'Pemasok tidak dapat memenuhi call-off ini dan menyatakan alasannya, agar perencana dapat mencari barang dengan cara lain.',
   'processFlows.purpose.t_calloff_approve':
@@ -1201,6 +1245,10 @@ export const processFlowPurposeId = {
     'Perencana tidak menerima konfirmasi pemasok dan menjelaskan alasannya. Call-off kembali ke pemasok untuk dikonfirmasi ulang.',
   'processFlows.purpose.t_calloff_dispatch':
     'Pemasok memberi tahu PTI bahwa barang sudah berangkat, beserta perkiraan tiba. Inilah kabar yang dibutuhkan perencana; ASN untuk call-off yang sama juga dihitung.',
+  'processFlows.purpose.t_calloff_batch':
+    'Pemasok mencatat nomor batch, tanggal produksi dan kuantitas untuk satu pengiriman call-off, agar barang dapat dikirim dan perencana membaca batch sebelum barang berangkat.',
+  'processFlows.purpose.t_calloff_shortfall_decision':
+    'Perencana menjawab pengiriman yang dikirim pemasok dengan jumlah kurang: tunggu sisanya, atau tutup dan kembalikan sisa jumlahnya ke pesanan induk.',
 
   // ── inventory & capacity ────────────────────────────────────────────
   'processFlows.purpose.entity.stockAccess':

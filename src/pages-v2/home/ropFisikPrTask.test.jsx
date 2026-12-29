@@ -14,11 +14,13 @@ import { setHubRole } from '@components/layout-v2/hubRole';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BL-199 (DRC-13 BR-02) — when PTI SOH reaches ROP Fisik and no umbrella PO
-// balance is left, the planner's Home shows ONE "Create a PR in SAP" task,
+// balance is left, the planner's Home shows ONE "At ROP Fisik: quantity not
+// covered by open POs" task (BL-481b: no PR wording),
 // rated by `withSeverity`, and it opens What to order, where the
-// recommendation sits beside CAP-12's "New PO needed". RM-STEAR-7300 on the
-// sample data: ROP Fisik 1,400, Max 1,400; with its only blanket PO
-// (PO-2025-00116) closed, an SOH of 1,010 needs a PR for 390 KG.
+// recommendation sits beside CAP-12's below-demand section. RM-STEAR-7300 on the
+// sample data: ROP Fisik 1,400, Max 2,800 (BL-482d: the calculated value,
+// 1,400 + 1 minimum delivery 1,400); with its only blanket PO (PO-2025-00116)
+// closed, an SOH of 1,010 leaves 1,790 KG not covered.
 // ─────────────────────────────────────────────────────────────────────────────
 
 afterEach(() => {
@@ -40,7 +42,7 @@ const noBalanceAtRopFisik = () => {
   applyPtiStockRefresh([{ materialCode: 'RM-STEAR-7300', plant: 'J6', ptiSoh: 1010 }]);
   // A second update while still low: still one recommendation, one task. The
   // trigger recommends again on every check [Owner FSR-D6, BL-261], so the
-  // open recommendation is the latest check's room: 1,400 − 990 = 410 KG.
+  // open recommendation is the latest check's room: 2,800 − 990 = 1,810 KG.
   applyPtiStockRefresh([{ materialCode: 'RM-STEAR-7300', plant: 'J6', ptiSoh: 990 }]);
 };
 
@@ -53,14 +55,15 @@ const renderHome = () =>
     { identity: BUYER, route: '/buyer/home' }
   );
 
-describe('BL-199 — the "Create a PR in SAP" Home task and What to order', () => {
+describe('BL-199 — the ROP Fisik Home task and What to order (BL-481b wording)', () => {
   it('shows one task with a computed severity, and opens the recommendation on What to order', async () => {
     noBalanceAtRopFisik();
     renderHome();
     const tasks = await screen.findByTestId('home-tasks');
     const task = await within(tasks).findByTestId('home-task-rop-fisik-pr', {}, { timeout: 4000 });
     expect(within(tasks).getAllByTestId('home-task-rop-fisik-pr')).toHaveLength(1);
-    expect(task).toHaveTextContent('Create a PR in SAP');
+    expect(task).toHaveTextContent('At ROP Fisik: quantity not covered by open POs');
+    expect(task).not.toHaveTextContent(/Create a PR/i);
     expect(task).toHaveTextContent(/^1/);
     // Rated from its cover against the lead time, not assigned by type: 990 KG
     // at 457 KG a day of ROP Fisik demand is 2 days, inside a 49-day lead time.
@@ -75,10 +78,11 @@ describe('BL-199 — the "Create a PR in SAP" Home task and What to order', () =
       'planOfRecord'
     );
     const row = within(section).getByTestId('op-rop-fisik-pr-RM-STEAR-7300');
-    expect(row).toHaveTextContent('Create a PR in SAP for 410 KG');
+    expect(row).toHaveTextContent('Not covered: 1,810 KG');
+    expect(row).not.toHaveTextContent(/Create a PR/i);
     expect(row).toHaveTextContent('990');
     expect(row).toHaveTextContent('1,400');
-    expect(row).toHaveTextContent('1,400');
+    expect(row).toHaveTextContent('2,800');
     expect(within(section).getByTestId('op-rop-fisik-pr-provisional')).toHaveTextContent(
       'Provisional: rule awaiting Material Planning (F1, B8, B9, F2; MPQ = order multiple until master data)'
     );

@@ -10,21 +10,24 @@ export const ANSWERS = ['confirm', 'newDate', 'changes', 'partial', 'reject'];
 
 /**
  * The empty response-and-dispatch form: the answer being typed in the respond
- * form and the dispatch notice fields. The page resets to it on open and after
- * every accepted command.
+ * form and the dispatch notice fields. A panel starts from it on open and after
+ * every accepted command, with the dispatch fields read from the call-off (BL-467).
  */
 export const EMPTY = {
   answer: /** @type {Answer} */ ('confirm'),
   date: '',
   quantity: '',
-  qty1: '',
-  date1: '',
-  qty2: '',
-  date2: '',
+  // BL-462a — a split answer names 1 or more deliveries; the form starts with
+  // two rows and can add more.
+  deliveries: [
+    { qty: '', date: '' },
+    { qty: '', date: '' }
+  ],
   comment: '',
   reason: '',
   shippedDate: '',
   expectedArrival: '',
   dispatchQty: '',
+  deliveryId: '',
   asnNumber: ''
 };

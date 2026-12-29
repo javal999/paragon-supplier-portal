@@ -26,8 +26,7 @@ import {
   useSupplierInvoices,
   useAwards,
   useRfpAwards,
-  useRfqEngagement,
-  useLatestWeeklyPublication
+  useRfqEngagement
 } from '@services/query/hooks';
 import {
   outcomeShareText,
@@ -47,12 +46,15 @@ import { supplierAlertTasks } from './home/supplierAlertTasks';
 import { responseDeadline } from '@services/data/poResponseProjection';
 import { effectiveDeadline } from '@services/transitions/rfxRules';
 import { awaitsSupplierAnswer } from '@services/transitions/fulfilmentRules';
-import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
+import { isDueWithoutHeadsUp, deliveriesAwaitingBatch } from '@services/transitions/callOffRules';
+import { formatDate } from '@lib/format';
+import {
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished
+} from '@services/transitions/poDeliveryRoute';
 import { useCallOffViews } from './callOffs/callOffDisplay';
-import { planStatus } from '@services/transitions/capacityRules';
-import { daConfirmationDueAt } from '@services/transitions/daConfirmationRules';
-import { hubWorkingCalendar } from '@services/transitions/workingCalendarStore';
-import { formatDeadlineShort } from '@lib/format';
+import { isCapacityConfirmationDue, planStatus } from '@services/transitions/capacityRules';
 import { positionRisk, stockFreshness } from '@services/transitions/inventoryRules';
 import { deadlineState } from '@services/transitions/forecastRules';
 import { forecastNow } from './forecasts/forecastDisplay';
@@ -105,9 +107,6 @@ const SupplierHome = () => {
   const stock = useInventory();
   const capacity = useCapacityPlans();
   const alerts = useInventoryAlerts();
-  // The newest weekly plan in the hub carries the Wednesday capacity deadline,
-  // whichever supplier's materials it holds (CLO-6).
-  const latestPublication = useLatestWeeklyPublication();
   // REQ-E06-01 / REQ-E06-03 BR-06 — new versions and commitment reminders.
   const forecastLines = useForecastCommitments();
   const forecastVersions = useForecastVersions();
@@ -123,6 +122,18 @@ const SupplierHome = () => {
         (po) => po.status === POStatus.SENT || po.status === POStatus.ACKNOWLEDGED
       );
       const readyToShip = poItems.filter((po) => po.status === POStatus.CONFIRMED);
+      const asnItems = asns.data?.items ?? [];
+      const callOffItems = callOffs.views.map((v) => v.callOff);
+      const receiptItems = receipts.data?.items ?? [];
+      // BL-475 — the Create ASN task counts only single-route POs that can still
+      // create their one ASN; a callOffs PO is a Go to call-offs task.
+      const singleReadyToShip = readyToShip.filter(
+        (po) =>
+          poRoute(po, callOffItems) === 'single' &&
+          !singleDeliveryFinished(po, callOffItems, receiptItems) &&
+          !singleDeliveryActiveAsn(po, callOffItems, asnItems, receiptItems)
+      );
+      const callOffsToShip = readyToShip.filter((po) => poRoute(po, callOffItems) === 'callOffs');
       const noNotice = poItems.filter(
         (po) =>
           (po.status === POStatus.CONFIRMED || po.status === POStatus.PARTIALLY_DELIVERED) &&
@@ -156,7 +167,6 @@ const SupplierHome = () => {
       const unpaid = (invoices.data?.items ?? []).filter(
         (i) => i.status !== 'Payment Released' && i.status !== 'Remittance Received'
       );
-      const asnItems = asns.data?.items ?? [];
       // REQ-E07-06 — receipts that differ from what was shipped (or had quantity
       // rejected) and still wait for this supplier's answer. Derived at read time.
       const toAnswer = (receipts.data?.items ?? []).filter((gr) =>
@@ -170,6 +180,8 @@ const SupplierHome = () => {
         (v) => v.callOff.status === 'Awaiting Confirmation'
       );
       const dueCallOffs = callOffs.views.filter((v) => isDueWithoutHeadsUp(v, callOffs.nowIso));
+      // BL-463b (task 12B) — confirmed deliveries without batch data, earliest first.
+      const batchDue = deliveriesAwaitingBatch(callOffs.views);
       // AIB-3 (BL-351) — the chases PTI raises on this supplier's own call-offs
       // (the read is scoped to the seat's supplier, so no filter here).
       const missingAsnChases = (missingAsn.data?.items ?? []).filter((r) => r.state === 'open');
@@ -193,14 +205,7 @@ const SupplierHome = () => {
         weekly !== null && (weekly.reminder !== null || stalePositions.length > 0);
       const weeklyMissing = weeklyShown ? weekly.status.missing : [];
       const weeklyText = weekly ? weeklyStatusText(weekly.status, positions, inventoryNow()) : null;
-      const publication = latestPublication.data ?? null;
-      const capacityDeadline =
-        publication === null
-          ? null
-          : daConfirmationDueAt(publication.publishedAt, hubWorkingCalendar());
-      const capacityDue = (capacity.data?.items ?? []).filter(
-        (p) => planStatus(p) === 'notStarted' || planStatus(p) === 'outdated'
-      );
+      const capacityDue = (capacity.data?.items ?? []).filter(isCapacityConfirmationDue);
       // UCX-P1 / UCX-F23 — "Confirm capacity" opens the group that is Not
       // started, not the first group on the page. The shared value is the
       // fallback when every due plan is merely outdated.
@@ -354,6 +359,32 @@ const SupplierHome = () => {
           to: deepLink('/supplier/call-offs', { status: 'dueSoon' })
         },
         {
+          // BL-463b (task 12B) — confirmed deliveries without batch data, the
+          // earliest date first. One delivery opens its call-off; several open
+          // the call-off list.
+          id: 'calloffs-batch',
+          act: 'calloff:dispatch',
+          lane: 'orders',
+          label: t('hub.home.task.sup.callOffsBatch'),
+          count: batchDue.length,
+          deadlines: batchDue.map((d) => d.date),
+          stock: coverOf(batchDue.map((d) => d.materialCode)),
+          subjectsLine: batchDue
+            .map((d) =>
+              t('hub.home.task.sup.callOffsBatchLine', {
+                number: d.callOffNumber,
+                n: d.n,
+                date: formatDate(d.date)
+              })
+            )
+            .join(', '),
+          to: oneRecordOrFiltered(
+            batchDue,
+            (d) => deepLink('/supplier/call-offs', { callOff: d.callOffId }),
+            () => '/supplier/call-offs'
+          )
+        },
+        {
           // AIB-3 (BL-351) — PTI has sent a call-off and no ASN is on it; the
           // chase is in the hub (email waits on the notification service, BL-26).
           id: 'calloffs-missing-asn',
@@ -398,18 +429,15 @@ const SupplierHome = () => {
         },
         {
           // REQ-E08-04 — a material group with no current capacity confirmation.
-          // CLO-6: capacity is due on the Wednesday the newest weekly plan in
-          // the hub uses (via `daConfirmationDueAt`), not at the stock cutoff.
-          // Without any plan in the hub there is no date to show.
+          // Capacity has no weekly deadline: the supplier updates it only when it
+          // changes, so the row carries no date.
           id: 'capacity-due',
           act: 'capacity:confirm',
           lane: 'stock',
-          // BL-242 (U-06) — the line names the due date, not the stock cover.
-          preferDue: true,
           label: t('hub.home.task.sup.capacityDue'),
           count: capacityDue.length,
-          deadlines: capacityDue.map(() => capacityDeadline),
-          ...(capacityDeadline !== null ? { dueLabel: formatDeadlineShort(capacityDeadline) } : {}),
+          deadlines: [],
+          subjectsLine: capacityDue.map((p) => groupLabel(p.planningGroupId)).join(', '),
           stock: coverOf(capacityDue.flatMap((p) => p.materials)),
           // UCX-P1 / UCX-F23 — the group that is Not started, else a group
           // every due plan shares (D7, PR #74 review).
@@ -497,10 +525,28 @@ const SupplierHome = () => {
           act: 'asn:create',
           lane: 'orders',
           label: t('hub.home.task.sup.createAsn'),
-          count: readyToShip.length,
-          deadlines: readyToShip.map((po) => po.confirmedDeliveryDate || po.requestedDeliveryDate),
-          stock: coverOf(poMaterials(readyToShip)),
+          count: singleReadyToShip.length,
+          deadlines: singleReadyToShip.map(
+            (po) => po.confirmedDeliveryDate || po.requestedDeliveryDate
+          ),
+          stock: coverOf(poMaterials(singleReadyToShip)),
           to: deepLink('/supplier/shipments', { tab: 'create' })
+        },
+        {
+          // BL-475 — a confirmed callOffs PO: the supplier ships from its call-offs.
+          id: 'go-to-calloffs',
+          lane: 'orders',
+          label: t('hub.home.task.sup.goToCallOffs'),
+          count: callOffsToShip.length,
+          deadlines: callOffsToShip.map(
+            (po) => po.confirmedDeliveryDate || po.requestedDeliveryDate
+          ),
+          stock: coverOf(poMaterials(callOffsToShip)),
+          to: oneRecordOrFiltered(
+            callOffsToShip,
+            (po) => deepLink('/supplier/call-offs', { po: po.id }),
+            () => '/supplier/call-offs'
+          )
         },
         {
           id: 'receipt-discrepancies',
@@ -650,7 +696,6 @@ const SupplierHome = () => {
       alerts.data,
       groupLabel,
       capacity.data,
-      latestPublication.data,
       forecastLines.data,
       forecastVersions.data,
       rfiEvents.data,

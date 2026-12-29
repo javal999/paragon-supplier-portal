@@ -102,6 +102,8 @@ export function sstpInputs(weeks) {
     newPoPrev: 0,
     callOffPrev: 0,
     callOff: x.callOffInTransit,
+    incoming: 0,
+    processOrder: null,
     carries: [],
     agreedFirstOutside: false,
     carryOverLimit: null,

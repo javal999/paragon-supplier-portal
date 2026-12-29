@@ -16,6 +16,7 @@ import { SEEDED_SEAT_ROLES } from '../../transitions/businessRoles';
 import { isAwaitingResponse } from '../poResponseProjection';
 import { openQtyForLine } from '../../transitions/fulfilmentRules';
 import { poCfot } from '../performanceRules';
+import { sdcClock } from '../../sdc';
 import { asRequestedConfirm } from '@pages-v2/SupplierOrders/bulkConfirm';
 
 const svc = new MockCommandService();
@@ -196,7 +197,7 @@ describe('BL-478 · supplier rejects one line of a PO', () => {
       }
     });
     expect(asn.status).toBe('failed');
-    expect(String(asn.reason)).toMatch(/rejected/i);
+    expect(String(asn.reason)).toContain('LINE_REJECTED');
     expect(String(asn.reason)).toContain(line2.materialCode);
   });
 
@@ -268,7 +269,7 @@ describe('BL-478 · a rejected PO line counts 0 in CFOT', () => {
 
   /** @returns {import('../performanceRules').PoCfot} */
   const cfotOf = () => {
-    const result = poCfot(po());
+    const result = poCfot(po(), sdcClock.now());
     if (!result) throw new Error(`${PO_ID} has no measurable CFOT`);
     return result;
   };

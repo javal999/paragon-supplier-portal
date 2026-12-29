@@ -34,6 +34,13 @@ import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useUrlEnumParam } from '@hooks/useUrlEnumParam';
 import FilterChipsBar from '@components/ui-v2/FilterChipsBar';
 import SearchBar from '@components/ui-v2/SearchBar';
+import {
+  MatchedItemNote,
+  bestLineMatch,
+  documentNumberMatches,
+  useMaterialMatcher
+} from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import { formatDate, formatDateTime, formatNumber } from '@lib/format';
 import { statusTone } from '@lib/statusTone';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
@@ -101,6 +108,7 @@ const SupplierGoodsReceipts = () => {
   const { identity } = useCurrentIdentity();
   const grQuery = useGoodsReceipts();
   const asnQuery = useASNs();
+  const matchOf = useMaterialMatcher();
   const answer = useReceiptDiscrepancyAnswer();
   const respondAvailability = useVerbAvailability('receiptdiscrepancy:respond');
   const [selectedId, setSelectedId] = useState(/** @type {string | null} */ (null));
@@ -191,16 +199,27 @@ const SupplierGoodsReceipts = () => {
   // `awaiting` and `selected` above keep reading the full `rows`, so the chip
   // count, the warning banner and an open receipt panel do not change while
   // the user searches.
-  const q = search.trim().toLowerCase();
-  const visibleRows = rows.filter((r) => {
-    if (statusFilter === 'awaiting' && !r.awaiting) return false;
-    if (!q) return true;
-    return (
-      r.gr.grNumber.toLowerCase().includes(q) ||
-      r.gr.poNumber.toLowerCase().includes(q) ||
-      (r.gr.asnNumber ?? '').toLowerCase().includes(q)
+  // BL-473 — the one box also finds an item of the receipt's lines: material
+  // code, material name, or the supplier's own trade name.
+  /** @type {Array<(typeof rows)[number] & { match: LineMatch | null }>} */
+  const visibleRows = [];
+  for (const r of rows) {
+    if (statusFilter === 'awaiting' && !r.awaiting) continue;
+    if (documentNumberMatches(search, [r.gr.grNumber, r.gr.poNumber, r.gr.asnNumber])) {
+      visibleRows.push({ ...r, match: null });
+      continue;
+    }
+    const hit = bestLineMatch(
+      search,
+      r.gr.inspectionResults.map((li) => ({
+        code: li.materialCode,
+        description: li.description
+      })),
+      r.gr.supplierId,
+      matchOf
     );
-  });
+    if (hit !== null) visibleRows.push({ ...r, match: hit });
+  }
 
   /** @param {string} id */
   const open = (id) => {
@@ -291,12 +310,13 @@ const SupplierGoodsReceipts = () => {
           </TableHeader>
           <tbody>
             {visibleRows.map(
-              ({ gr, lines, flagged, keptOpen, awaiting: needsAnswer, qc, withoutAsn }) => (
+              ({ gr, lines, flagged, keptOpen, awaiting: needsAnswer, qc, withoutAsn, match }) => (
                 <TableRow key={gr.id} data-testid={`supplier-gr-row-${gr.id}`}>
                   <TableCell>
                     <Data className="text-xs font-bold text-text-primary whitespace-nowrap">
                       {gr.grNumber}
                     </Data>
+                    <MatchedItemNote match={match} testId={`supplier-gr-match-${gr.id}`} />
                   </TableCell>
                   <TableCell>
                     <Data className="text-xs text-text-secondary whitespace-nowrap">

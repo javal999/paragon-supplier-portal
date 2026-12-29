@@ -10,14 +10,16 @@ import TableRow from '@components/ui-v2/TableRow';
 import TableCell from '@components/ui-v2/TableCell';
 import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
-import { POStatus } from '@services/data/types';
+import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import { poDisplayStatus } from '@services/data/poResponseProjection';
 import { ACTION_STATUSES } from '../const';
 import { fmtDate, fmtIDR } from '../utils';
 
 /**
  * @typedef {object} OrdersTableProps
- * @property {PurchaseOrder[]} displayPOs  The POs of the active sub-tab.
+ * @property {PurchaseOrder[]} displayPOs  The POs of the active sub-tab, after the search.
+ * @property {ReadonlyMap<string, LineMatch>} itemMatchByPoId  BL-473 — the item a search matched on each row (when the PO number did not match).
  * @property {string} nowIso  The clock the display status is derived against.
  * @property {boolean} canConfirmHere  The seat holds `po:confirm` (seat-level, see the page's note).
  * @property {{ held: boolean }} asnWizard  Whether the seat holds the Create-ASN wizard's atoms.
@@ -28,6 +30,7 @@ import { fmtDate, fmtIDR } from '../utils';
  * @property {ReadonlySet<string>} bulkTickedIds  The ids ticked in the bar.
  * @property {(po: PurchaseOrder) => void} onToggleBulk  Ticks or unticks one row.
  * @property {(po: PurchaseOrder) => string} bulkReasonOf  Why a row is not tickable ('' when it is).
+ * @property {(po: PurchaseOrder) => import('../../orders/poRouteControls').PoOrderAction} [routeActionOf] BL-475 — what the order-level control offers for this PO.
  * @property {TFunction} t
  */
 
@@ -40,6 +43,7 @@ import { fmtDate, fmtIDR } from '../utils';
  */
 const OrdersTable = ({
   displayPOs,
+  itemMatchByPoId,
   nowIso,
   canConfirmHere,
   asnWizard,
@@ -49,6 +53,7 @@ const OrdersTable = ({
   bulkTickedIds,
   onToggleBulk,
   bulkReasonOf,
+  routeActionOf,
   t
 }) => {
   /**
@@ -58,7 +63,10 @@ const OrdersTable = ({
   const panelActionLabel = (po) => {
     if (ACTION_STATUSES.includes(po.status))
       return canConfirmHere ? t('supplierOrders.action.confirm') : t('supplierOrders.action.view');
-    if (po.status === POStatus.CONFIRMED)
+    const action = routeActionOf ? routeActionOf(po) : 'view';
+    if (action === 'callOffs') return t('supplierOrders.action.goToCallOffs');
+    if (action === 'viewAsn') return t('supplierOrders.action.viewAsn');
+    if (action === 'createAsn')
       return asnWizard.held
         ? t('supplierOrders.action.createAsn')
         : t('supplierOrders.action.view');
@@ -100,6 +108,10 @@ const OrdersTable = ({
               </TableCell>
               <TableCell>
                 <Data className="text-xs font-bold text-text-primary">{po.poNumber}</Data>
+                <MatchedItemNote
+                  match={itemMatchByPoId.get(po.id) ?? null}
+                  testId={`supplier-order-match-${po.id}`}
+                />
               </TableCell>
               <TableCell className="whitespace-nowrap text-text-secondary">
                 <Data>{fmtDate(po.orderDate)}</Data>

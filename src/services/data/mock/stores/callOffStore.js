@@ -19,19 +19,33 @@ import { SCENARIO_S2_CALL_OFFS } from '../fixtures/scenarioPack/s2';
 // Scenario pack S3 — the December 2026 raw-material call-off.
 import { SCENARIO_S3_CALL_OFFS } from '../fixtures/scenarioPack/s3';
 import { Q1 } from '../fixtures/q1/rows';
-/** @import { CallOff } from '../../types' */
+/** @import { CallOff, CallOffDelivery } from '../../types' */
 
+/**
+ * @param {CallOffDelivery} d
+ * @returns {CallOffDelivery}
+ */
+const cloneDelivery = (d) => ({
+  ...d,
+  ...(d.lines ? { lines: d.lines.map((l) => ({ ...l })) } : {})
+});
 /**
  * @param {CallOff} c
  * @returns {CallOff}
  */
 const clone = (c) => ({
   ...c,
+  ...(c.lines ? { lines: c.lines.map((l) => ({ ...l })) } : {}),
+  ...(c.deliveries ? { deliveries: c.deliveries.map(cloneDelivery) } : {}),
+  ...(c.batches ? { batches: c.batches.map((b) => ({ ...b })) } : {}),
+  ...(c.shortfallDecisions
+    ? { shortfallDecisions: c.shortfallDecisions.map((d) => ({ ...d })) }
+    : {}),
   ...(c.confirmation
     ? {
         confirmation: {
           ...c.confirmation,
-          deliveries: c.confirmation.deliveries.map((d) => ({ ...d }))
+          deliveries: c.confirmation.deliveries.map(cloneDelivery)
         }
       }
     : {}),
@@ -82,6 +96,15 @@ export const callOffStore = {
    */
   update(id, next) {
     rows = rows.map((c) => (c.id === id ? next(c) : c));
+  },
+  /**
+   * BL-461b — drop a draft that was combined into another draft. Only the
+   * combine verb removes a row; nothing else deletes a call-off.
+   * @param {string} id
+   * @returns {void}
+   */
+  remove(id) {
+    rows = rows.filter((c) => c.id !== id);
   },
   /**
    * Store-assigned id and number for a new call-off.

@@ -7,6 +7,7 @@ import {
   ToleranceFindings,
   inputClass,
   labelClass,
+  qty,
   refusedField,
   typedQuantityRefusal
 } from '../../callOffs/callOffDisplay';
@@ -92,22 +93,83 @@ const RespondForm = ({ view, form, setForm, busy, check, onSend }) => {
         </div>
       )}
       {form.answer === 'partial' && (
-        <div className="grid grid-cols-2 gap-3">
-          {field('co-part1-qty', t('co.respond.deliveryQty', { n: 1 }), form.qty1, 'qty1', 'qty')}
-          {field(
-            'co-part1-date',
-            t('co.respond.deliveryDate', { n: 1 }),
-            form.date1,
-            'date1',
-            'date'
-          )}
-          {field('co-part2-qty', t('co.respond.deliveryQty', { n: 2 }), form.qty2, 'qty2', 'qty')}
-          {field(
-            'co-part2-date',
-            t('co.respond.deliveryDate', { n: 2 }),
-            form.date2,
-            'date2',
-            'date'
+        <div className="space-y-2">
+          {form.deliveries.map((d, i) => {
+            const n = i + 1;
+            const qtyId = `co-part${n}-qty`;
+            const dateId = `co-part${n}-date`;
+            const refusal = typedQuantityRefusal(d.qty);
+            return (
+              // eslint-disable-next-line react/no-array-index-key -- delivery rows have no id, duplicates are allowed until sent
+              <div key={i} className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor={qtyId} className={labelClass}>
+                    {t('co.respond.deliveryQty', { n })}
+                  </label>
+                  <input
+                    id={qtyId}
+                    inputMode="numeric"
+                    className={inputClass}
+                    value={d.qty}
+                    onChange={(e) =>
+                      set({
+                        deliveries: form.deliveries.map((row, idx) =>
+                          idx === i ? { ...row, qty: e.target.value } : row
+                        )
+                      })
+                    }
+                    {...refusedField(`${qtyId}-refusal`, refusal)}
+                  />
+                  <FieldRefusal id={`${qtyId}-refusal`} refusal={refusal} />
+                </div>
+                <div>
+                  <label htmlFor={dateId} className={labelClass}>
+                    {t('co.respond.deliveryDate', { n })}
+                  </label>
+                  <input
+                    id={dateId}
+                    type="date"
+                    className={inputClass}
+                    value={d.date}
+                    onChange={(e) =>
+                      set({
+                        deliveries: form.deliveries.map((row, idx) =>
+                          idx === i ? { ...row, date: e.target.value } : row
+                        )
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            );
+          })}
+          <div className="flex items-center justify-between gap-2">
+            <Button
+              variant="secondary"
+              data-testid="supplier-partial-add-delivery"
+              onClick={() => set({ deliveries: [...form.deliveries, { qty: '', date: '' }] })}
+            >
+              {t('co.respond.addDelivery')}
+            </Button>
+            {form.deliveries.length > 2 && (
+              <button
+                type="button"
+                data-testid="supplier-partial-remove-delivery"
+                className="text-xs text-action-hover hover:underline"
+                onClick={() => set({ deliveries: form.deliveries.slice(0, -1) })}
+              >
+                {t('co.respond.removeDelivery')}
+              </button>
+            )}
+          </div>
+          {check === null && (
+            <p
+              className="text-xs text-warning-hover"
+              role="alert"
+              data-testid="supplier-calloff-split-refusal"
+            >
+              {t('co.respond.splitTotal', { quantity: qty(c.quantity), uom: c.uom })}
+            </p>
           )}
         </div>
       )}

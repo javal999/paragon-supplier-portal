@@ -48,6 +48,7 @@ import SampleDataBadge from '@components/ui-v2/SampleDataBadge';
 import SupplierReliabilityPanel from './reliability/SupplierReliabilityPanel';
 import { useCurrentSupplier, useKpis, usePurchaseOrders } from '@services/query/hooks';
 import TermLabel from '@components/ui-v2/TermLabel';
+import { formatPercentText } from '@lib/format';
 /** @import { KpiPoint as Kpi, KpiTrend as Trend } from '@services/data/types' */
 
 /** @typedef {'A' | 'B' | 'C' | 'D'} Grade */
@@ -158,7 +159,7 @@ const KpiProgressTile = ({ k }) => {
         <TrendIcon trend={k.trend} />
       </div>
       <Data as="div" className="text-kpi">
-        {k.value}
+        {formatPercentText(k.value)}
       </Data>
       <div className="text-label text-text-tertiary mb-2" data-testid="kpi-tile-no-target">
         {t('perf.kpi.target.baseline')}

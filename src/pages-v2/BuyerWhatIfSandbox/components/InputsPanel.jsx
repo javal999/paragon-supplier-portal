@@ -203,7 +203,8 @@ const SafetyAndSizes = ({ inputs, onInputs, switches, onSwitch, run }) => {
             label={t('whatIf.in.max')}
             value={inputs.maxOverride}
             blank
-            onChange={(v) => onInputs({ maxOverride: v })}
+            note={inputs.maxSource === 'calculated' ? t('whatIf.maxCalculated') : undefined}
+            onChange={(v) => onInputs({ maxOverride: v, maxSource: undefined })}
           />
         </div>
       </Section>
@@ -258,6 +259,20 @@ const PositionAndLevel = ({ inputs, onInputs, switches }) => {
             label={t('whatIf.in.callOff')}
             value={inputs.callOff}
             onChange={(v) => onInputs({ callOff: v ?? 0 })}
+          />
+          <NumberField
+            id="wi-in-incoming"
+            label={t('whatIf.in.incoming')}
+            value={inputs.incoming ?? 0}
+            onChange={(v) => onInputs({ incoming: v ?? 0 })}
+          />
+          <NumberField
+            id="wi-in-process-order"
+            label={t('whatIf.in.processOrder')}
+            value={inputs.processOrder ?? null}
+            blank
+            note={t('whatIf.in.processOrderNote')}
+            onChange={(v) => onInputs({ processOrder: v })}
           />
           <NumberField
             id="wi-in-carrylimit"

@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import AppShellV2 from '@components/layout-v2/AppShellV2';
 import PageHeader from '@components/ui-v2/PageHeader';
 import PageMetaLine from '@components/ui-v2/PageMetaLine';
@@ -25,9 +25,24 @@ import EmptyState from '@components/ui-v2/EmptyState';
 /** @import { AsnStatus } from '@services/data/types' */
 /** @import { StatusFilter, TabKey } from './const' */
 import { OrderNotFound, PoFilterBanner, drilledPoId } from '../orders/PoDrillFilter';
-import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
-import { CALL_OFF_PARAM, DRAFT_PARAM, useAsnWizardAvailability } from '../shipments/asnWizardEntry';
-import { poSelection, readWizard } from './utils';
+import {
+  approvedDeliveriesWithIds,
+  isConfirmedAndAccepted
+} from '@services/transitions/callOffRules';
+import {
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished
+} from '@services/transitions/poDeliveryRoute';
+import { goToCallOffsHref } from '../orders/poRouteControls';
+import { callOffLines } from '@services/transitions/callOffLines';
+import {
+  CALL_OFF_PARAM,
+  DELIVERY_PARAM,
+  DRAFT_PARAM,
+  useAsnWizardAvailability
+} from '../shipments/asnWizardEntry';
+import { deliveryPatch, firstOpenDeliveryId, poSelection, readWizard } from './utils';
 import { useShipmentsData } from './hooks/useShipmentsData';
 import { useExpandedAsns } from './hooks/useExpandedAsns';
 import { useAsnSubmitDrawer } from './hooks/useAsnSubmitDrawer';
@@ -86,6 +101,7 @@ const SupplierShipments = () => {
     submitAsnMutation,
     requestExceptionMutation
   });
+  const navigate = useNavigate();
 
   const {
     supplierQuery,
@@ -122,6 +138,7 @@ const SupplierShipments = () => {
   const startedFor = useRef('');
   const startPoId = searchParams.get('tab') === 'create' ? drilledPoId(drill) : null;
   const startCallOffId = searchParams.get(CALL_OFF_PARAM);
+  const startDeliveryId = searchParams.get(DELIVERY_PARAM);
   const startDraftNumber = searchParams.get(DRAFT_PARAM);
   // UCX-P3 (BL-364) — "Complete the delivery details": the wizard opens on the
   // draft the call-off drawer already created, at its details step, and
@@ -137,10 +154,19 @@ const SupplierShipments = () => {
     draftStartedFor.current = startDraftNumber;
     wizard.startFromDraft(
       asn,
-      SHIPPABLE_POS.find((p) => p.poNumber === asn.poReference)
+      SHIPPABLE_POS.find((p) => p.poNumber === asn.poReference),
+      (callOffsQuery.data?.items ?? []).find((c) => c.id === asn.callOffId),
+      asns
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startDraftNumber, asns, SHIPPABLE_POS, asnsQuery.isPending, posQuery.isPending]);
+  }, [
+    startDraftNumber,
+    asns,
+    SHIPPABLE_POS,
+    asnsQuery.isPending,
+    posQuery.isPending,
+    callOffsQuery.data
+  ]);
   useEffect(() => {
     if (startPoId === null) return;
     // UCX-P3 — a draft address already names the PO AND the draft's values;
@@ -148,23 +174,47 @@ const SupplierShipments = () => {
     if (startDraftNumber !== null) return;
     if (posQuery.isPending || asnsQuery.isPending || receiptsQuery.isPending) return;
     if (startCallOffId !== null && callOffsQuery.isPending) return;
-    const key = `${startPoId}|${startCallOffId ?? ''}`;
+    const key = `${startPoId}|${startCallOffId ?? ''}|${startDeliveryId ?? ''}`;
     if (startedFor.current === key) return;
     const po = SHIPPABLE_POS.find((p) => p.id === startPoId);
     if (!po) return;
     startedFor.current = key;
     const callOff = (callOffsQuery.data?.items ?? []).find(
-      (c) => c.id === startCallOffId && c.poId === po.id && isConfirmedAndAccepted(c)
+      (c) =>
+        c.id === startCallOffId &&
+        callOffLines(c).some((l) => l.poId === po.id) &&
+        isConfirmedAndAccepted(c)
     );
-    wizard.updateForm({
-      ...poSelection(po, asns, receipts),
-      ...(callOff ? { callOffId: callOff.id } : {})
-    });
+    const base = poSelection(po, asns, receipts);
+    // BL-462a — the address may name one delivery of a call-off with several;
+    // without one the first delivery still open for an ASN is chosen.
+    if (callOff && approvedDeliveriesWithIds(callOff).length > 1) {
+      const did =
+        startDeliveryId && approvedDeliveriesWithIds(callOff).some((d) => d.id === startDeliveryId)
+          ? startDeliveryId
+          : firstOpenDeliveryId(callOff, asns);
+      wizard.updateForm({
+        ...base,
+        callOffId: callOff.id,
+        ...deliveryPatch(callOff, did, base, asns),
+        deliveryId: did
+      });
+    } else if (callOff) {
+      // BL-462b — the single delivery's date and batch data fill the form.
+      wizard.updateForm({
+        ...base,
+        callOffId: callOff.id,
+        ...deliveryPatch(callOff, '', base, asns)
+      });
+    } else {
+      wizard.updateForm({ ...base });
+    }
     // `wizard.updateForm` is a fresh closure each render over a state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     startPoId,
     startCallOffId,
+    startDeliveryId,
     startDraftNumber,
     SHIPPABLE_POS,
     asns,
@@ -184,7 +234,18 @@ const SupplierShipments = () => {
     submitAsnMutation,
     requestExceptionMutation
   });
-  const { cancelTarget, setCancelTarget, doCancelAsn, createAsnForPO } = useAsnRowCommands({
+  const {
+    cancelTarget,
+    openCancel,
+    closeCancel,
+    cancelReason,
+    setCancelReason,
+    cancelNote,
+    setCancelNote,
+    cancelRefusal,
+    doCancelAsn,
+    createAsnForPO
+  } = useAsnRowCommands({
     confirmedPos: CONFIRMED_POS,
     setStatusFilter,
     setTab,
@@ -203,19 +264,33 @@ const SupplierShipments = () => {
     supplierQuery.isPending ||
     asnsQuery.isPending ||
     posQuery.isPending ||
-    receiptsQuery.isPending
+    receiptsQuery.isPending ||
+    callOffsQuery.isPending
   )
     return <LoadingState breadcrumb={SHIPMENTS_CRUMB} />;
-  if (supplierQuery.isError || asnsQuery.isError || posQuery.isError || receiptsQuery.isError)
+  if (
+    supplierQuery.isError ||
+    asnsQuery.isError ||
+    posQuery.isError ||
+    receiptsQuery.isError ||
+    callOffsQuery.isError
+  )
     return (
       <ErrorState
         breadcrumb={SHIPMENTS_CRUMB}
-        error={supplierQuery.error ?? asnsQuery.error ?? posQuery.error ?? receiptsQuery.error}
+        error={
+          supplierQuery.error ??
+          asnsQuery.error ??
+          posQuery.error ??
+          receiptsQuery.error ??
+          callOffsQuery.error
+        }
         onRetry={() => {
           supplierQuery.refetch();
           asnsQuery.refetch();
           posQuery.refetch();
           receiptsQuery.refetch();
+          callOffsQuery.refetch();
         }}
       />
     );
@@ -244,8 +319,28 @@ const SupplierShipments = () => {
       callOffViewList,
       receipts,
       // UCX-P3 — the draft being completed is not its own open quantity.
-      ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {})
+      ...(wizard.draftAsn !== null ? { excludeAsn: wizard.draftAsn } : {}),
+      recordedChanges:
+        wizard.draftAsn !== null
+          ? (asns.find((a) => a.asnNumber === wizard.draftAsn)?.batchChanges ?? [])
+          : []
     });
+
+  const allCallOffs = callOffsQuery.data?.items ?? [];
+  const draftPoNumber = wizard.draftAsn
+    ? (asns.find((a) => a.asnNumber === wizard.draftAsn)?.poReference ?? null)
+    : null;
+  // BL-475 — a single PO already carrying its one active ASN (or finished) is
+  // not offered as a Create-ASN candidate; a callOffs PO stays, with a call-off required.
+  const wizardPos = SHIPPABLE_POS.filter(
+    (po) =>
+      poRoute(po, allCallOffs) === 'callOffs' ||
+      draftPoNumber === po.poNumber ||
+      (!singleDeliveryFinished(po, allCallOffs, receipts) &&
+        !singleDeliveryActiveAsn(po, allCallOffs, asns, receipts))
+  );
+  /** @param {import('@services/data/types').PurchaseOrder} po */
+  const goToCallOffs = (po) => navigate(goToCallOffsHref(po));
 
   /** @type {WizardStep[]} */
   const wizardSteps = [
@@ -256,13 +351,13 @@ const SupplierShipments = () => {
       description: t('supplierShipments.wizard.select.desc'),
       content: (
         <WizardSelectStep
-          shippablePos={SHIPPABLE_POS}
+          shippablePos={wizardPos}
           asns={asns}
           receipts={receipts}
           form={form}
           updateForm={updateForm}
           selectedPO={selectedPO}
-          callOffs={callOffsQuery.data?.items ?? []}
+          callOffs={allCallOffs}
         />
       )
     },
@@ -280,6 +375,8 @@ const SupplierShipments = () => {
           wizardRead={wizardRead}
           declaredBatches={declaredBatches}
           callOff={selectedCallOff}
+          selectedPO={selectedPO}
+          callOffs={allCallOffs}
         />
       )
     },
@@ -295,6 +392,7 @@ const SupplierShipments = () => {
           selectedPO={selectedPO}
           wizardRead={wizardRead}
           wizardWarnings={wizardWarnings}
+          callOffs={allCallOffs}
         />
       )
     }
@@ -360,9 +458,12 @@ const SupplierShipments = () => {
           expanded={expanded}
           onToggleExpand={toggleExpand}
           onSubmitAsn={drawer.openSubmitForm}
-          onCancelAsn={setCancelTarget}
+          onCancelAsn={openCancel}
           onCreateAsnForPO={createAsnForPO}
+          onGoToCallOffs={goToCallOffs}
           confirmedPOs={CONFIRMED_POS}
+          callOffs={allCallOffs}
+          receipts={receipts}
         />
       )}
 
@@ -408,9 +509,14 @@ const SupplierShipments = () => {
 
       <CancelAsnPanel
         cancelTarget={cancelTarget}
-        onClose={() => setCancelTarget(null)}
+        onClose={closeCancel}
         onConfirm={doCancelAsn}
         pending={cancelAsnMutation.isPending}
+        reason={cancelReason}
+        onReasonChange={setCancelReason}
+        note={cancelNote}
+        onNoteChange={setCancelNote}
+        refusal={cancelRefusal}
       />
     </AppShellV2>
   );

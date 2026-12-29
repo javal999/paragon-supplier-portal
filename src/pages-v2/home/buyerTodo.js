@@ -24,6 +24,7 @@
 /** @import { useSapInterface } from '../interface/sapInterfaceDisplay' */
 
 import { deepLink, sharedValue } from '@lib/deepLink';
+import { formatNumber } from '@lib/format';
 import { POStatus } from '@services/data/types';
 import { computeStatus } from '@services/data/complianceProjection';
 import {
@@ -32,9 +33,10 @@ import {
   responseDeadline
 } from '@services/data/poResponseProjection';
 import { isRetryable } from '@services/data/sapInterfaceRules';
-import { isOpenDispute } from '@services/transitions/fulfilmentRules';
+import { cancelledAsnsAwaitingNew, isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
 import { deliveryDrift, isDriftResult } from '@services/transitions/callOffRules';
+import { needsFollowUp } from '@services/transitions/poChangesRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
 import { gapWeeks, planStatus } from '@services/transitions/capacityRules';
 import { deadlineState } from '@services/transitions/forecastRules';
@@ -140,6 +142,27 @@ export function buyerTodoTasks({
   const chaseRows = chase ?? [];
   const escalatedPos = poItems.filter((po) => isEscalated(po, nowIso));
   const rejectedPos = poItems.filter((po) => po.status === POStatus.REJECTED);
+  // BL-479 — a rejected line waits for Procurement; a closed line is told to the planner.
+  const pendingLineRejections = poItems.flatMap((po) =>
+    po.lineItems
+      .filter((li) => li.rejection !== undefined && li.rejection.decision === undefined)
+      .map((line) => ({ po, line }))
+  );
+  // BL-480 (OAG-3) — the planner's follow-up on a closed PO line. The task
+  // counts only the lines with no follow-up yet; a decided line is kept with
+  // its time on the PO changes page.
+  const closedPoLines = poItems.flatMap((po) =>
+    po.lineItems.filter((li) => needsFollowUp(li)).map((line) => ({ po, line }))
+  );
+  /** @param {readonly { readonly po: { readonly id: string } }[]} rows */
+  const poIdsOf = (rows) => [...new Set(rows.map(({ po }) => po.id))];
+  const pendingPoIds = poIdsOf(pendingLineRejections);
+  const closedLinesDetail = closedPoLines
+    .map(
+      ({ po, line }) =>
+        `${po.poNumber} ${line.materialCode} ${formatNumber(line.quantity)} ${line.uom}`
+    )
+    .join(', ');
   const adjustedPos = poItems.filter((po) => po.status === POStatus.ADJUSTED);
   const movedPos = poItems.filter(completionMovedLater);
   const awaitingCallOffs = views.filter((v) => v.confirmation === 'Awaiting Approval');
@@ -155,6 +178,7 @@ export function buyerTodoTasks({
   const gapPlans = (capacityPlans?.items ?? []).filter((p) => planStatus(p) === 'gap');
   const reviews = npdReviews?.items ?? [];
   const prRecs = ropFisikPrs?.items ?? [];
+  const undatedLines = ropFisikPrs?.noNeedDate ?? [];
   const lines = forecastLines?.items ?? [];
   const missingLines = lines.filter((l) => deadlineState(l, forecastNow()) === 'overdue');
   const exceptionLines = lines.filter((l) => l.state === 'exception');
@@ -197,6 +221,9 @@ export function buyerTodoTasks({
   const closingRfqId = sharedValue(closingRounds, (r) => r.rfqId);
   const awardRfqId = onlyOne(awardRfqs, (r) => r.id);
   const asnsDue = pendingAsns(asnItems);
+  // BL-476 — a cancelled ASN the planner must know about, while its call-off
+  // (or, for a PO-level ASN, its PO) has no new submitted ASN.
+  const cancelledAwaitingAsn = cancelledAsnsAwaitingNew(asnItems);
   // AIB-2 BR-05 (BL-350) — inbounds past their one-working-day deadline and
   // not acknowledged. Derived at read, like every other task here.
   const inboundDue = outstandingInbounds(inboundRows(asnItems, grItems, sdcClock.now()));
@@ -225,6 +252,32 @@ export function buyerTodoTasks({
       count: rejectedPos.length,
       deadlines: rejectedPos.map((po) => po.requestedDeliveryDate),
       to: deepLink('/buyer/orders', { tab: 'rejected' })
+    },
+    {
+      // BL-479 — a line the supplier rejected waits for Procurement's decision.
+      id: 'rejected-po-lines',
+      act: 'po:review-response',
+      roles: ['BUY'],
+      label: t('hub.home.task.rejectedLineDecisions'),
+      count: pendingLineRejections.length,
+      deadlines: pendingLineRejections.map(({ po }) => po.requestedDeliveryDate),
+      to:
+        pendingPoIds.length === 1
+          ? deepLink('/buyer/orders', { po: pendingPoIds[0] })
+          : deepLink('/buyer/orders', { view: 'list' })
+    },
+    {
+      // BL-480 (OAG-3) — the planner records the follow-up on every undecided
+      // closed PO line on PO changes; a line with a follow-up no longer counts.
+      id: 'closed-po-lines',
+      act: 'pochange:decide',
+      roles: ['MP'],
+      label: t('hub.home.task.closedPoLines'),
+      count: closedPoLines.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      subjectsLine: closedLinesDetail,
+      to: '/buyer/po-changes'
     },
     {
       id: 'counter-offers',
@@ -365,6 +418,19 @@ export function buyerTodoTasks({
       to: deepLink('/buyer/order-plan')
     },
     {
+      // BL-487 — at ROP Fisik a PO line got no draft, because its need date
+      // could not be calculated: the planner creates the call-off by hand. "To
+      // act" shows the reason per line. No deadline exists, so it is amber.
+      id: 'calloff-no-need-date',
+      act: 'calloff:plan',
+      roles: ['MP'],
+      label: t('hub.home.task.callOffNoNeedDate'),
+      count: undatedLines.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      to: deepLink('/buyer/call-offs', { tab: 'toAct' })
+    },
+    {
       // REQ-E06-03 BR-06 — after the deadline, a missing commitment escalates to the planner.
       id: 'missing-commitments',
       act: 'requirementresponse:review',
@@ -442,6 +508,17 @@ export function buyerTodoTasks({
       // not the shipment rows the page's tabs filter. IA P-08 — the page
       // lists exactly these ASNs under `?asns=toReceive`; one arrives open.
       to: deepLink('/buyer/shipments', { asns: 'toReceive' })
+    },
+    {
+      // BL-476 — a supplier cancelled an ASN; the call-off or PO still needs a
+      // new ASN. The planner reads the reason on Shipments & ASN and the call-off.
+      id: 'cancelled-asns',
+      roles: ['MP'],
+      label: t('hub.home.task.cancelledAsns'),
+      count: cancelledAwaitingAsn.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      to: '/buyer/shipments'
     },
     // AIB-2 BR-05 (BL-350) — an inbound with no Expeditor acknowledgment,
     // past the one-working-day deadline. Shown only to a seat holding

@@ -75,6 +75,32 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   PO_ESCALATION_TARGET_AWAITING: 'po_escalation_target_awaiting',
   /** Shipping notice: the expected completion date is a real `YYYY-MM-DD` date. */
   PO_SHIPPING_NOTICE_DATE_VALID: 'po_shipping_notice_date_valid',
+  /** BL-475 — Procurement's switch of a callOffs PO to one delivery: a reason
+   *  of substance, an mrp/directMaterial PO not already single, no released
+   *  call-off and no open draft call-off on it. */
+  PO_DELIVERY_ROUTE_SWITCH_VALID: 'po_delivery_route_switch_valid',
+  /** BL-475 — the PO's delivery route on ASN create: a callOffs PO takes an
+   *  ASN only from a confirmed call-off; a single PO takes at most one active
+   *  ASN and none after its first goods receipt (unless the whole receipt was
+   *  rejected). */
+  ASN_ROUTE_VALID: 'asn_route_valid',
+  /** BL-479 — Procurement approves a line rejection: a waiting rejection and a
+   *  reason of at least 15 characters. */
+  PO_LINE_REJECTION_APPROVE_VALID: 'po_line_rejection_approve_valid',
+  /** BL-479 — Procurement refuses a line rejection: a waiting rejection and a
+   *  comment for the supplier. */
+  PO_LINE_REJECTION_REFUSE_VALID: 'po_line_rejection_refuse_valid',
+  /** BL-479 — the supplier answers a refused line rejection: confirm a quantity
+   *  and a date (CR-10 bound), or reject again with an active `poAdjust` reason
+   *  (`other` needs a note). */
+  PO_LINE_ANSWER_VALID: 'po_line_answer_valid',
+  /** BL-480 — the planner records a follow-up on a closed PO line: the line is
+   *  closed (Procurement approved the rejection) and the choice is New PO, Move
+   *  demand or No action. A note, when given, is text. */
+  PO_LINE_FOLLOWUP_VALID: 'po_line_followup_valid',
+  /** BL-479 — a goods receipt cannot inspect a material whose PO lines are all
+   *  closed (Procurement approved the rejection): closed, no further action. */
+  GR_LINES_NOT_CLOSED: 'gr_lines_not_closed',
   /** ASN create (REQ-E07-04 BR-01): the parent PO (payload.poReference) must be
    *  approved and still open — Confirmed or Partially Delivered, so a partial
    *  shipment can follow a first receipt. */
@@ -89,6 +115,10 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** ASN submit (BR-04): ship date, expected arrival (not before the ship
    *  date) and a batch number on every line. */
   ASN_SUBMIT_COMPLETE: 'asn_submit_complete',
+  /** BL-462b (CLO-4 BR-04) — a batch the ASN changes against the call-off's
+   *  stored batch data needs a reason. On an ASN that names a call-off whose
+   *  delivery has batch data; a PO-level ASN is unaffected. */
+  ASN_BATCH_CHANGE_REASON: 'asn_batch_change_reason',
   /** MR-6 BR-08 — a shelf-life exception request: the ASN would pass every
    *  submission check but the shelf-life rule, at least one line fails that
    *  rule, and the reason is substance (`asnLineRefusal`, `onlyShelfLifeRefused`). */
@@ -100,6 +130,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   ASN_ETA_NEEDS_REAPPROVAL: 'asn_eta_needs_reapproval',
   /** ASN cancel: nothing has been received against the ASN yet. */
   ASN_CANCEL_NOT_RECEIVED: 'asn_cancel_not_received',
+  /** BL-476 — ASN cancel names an active reason from `asnCancel`; `other` needs a note. */
+  ASN_CANCEL_REASON_VALID: 'asn_cancel_reason_valid',
   /** ASN create / submit (BL-51, BR-05): a 3PL the ASN names is on the 3PL list
    *  and still offered. An ASN naming no 3PL is untouched. */
   ASN_THREE_PL_LISTED: 'asn_three_pl_listed',
@@ -165,6 +197,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** Draft edit / call-off change: a reason is given, and a new quantity or
    *  need date is valid. */
   CALLOFF_EDIT_VALID: 'calloff_edit_valid',
+  /** BL-461b (CLO-2 BR-07) — combining drafts of one supplier checks the supplier and the merged lines' limit. */
+  CALLOFF_COMBINE_VALID: 'calloff_combine_valid',
   /** Call-off change: nothing has been dispatched yet and no confirmation is
    *  waiting for the planner. */
   CALLOFF_CHANGEABLE: 'calloff_changeable',
@@ -232,6 +266,18 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    */
   OSIP_PARAM_VALID: 'osipparam_valid',
   /**
+   * PTI's maximum stock per material (BL-482d, CLO-8 BR-03): a known
+   * material, a whole number of 0 or more, a start date (YYYY-MM-DD) and a
+   * non-empty reason. The rule is `ptiMaxStockRefusal`.
+   */
+  PTI_MAX_STOCK_VALID: 'ptimaxstock_valid',
+  /**
+   * Event stock split per kind of event, supplier and material (BL-482c,
+   * CLO-8 BR-04): a percentage from 0 to 100 and a non-empty reason. The rule
+   * is `eventStockSplitRefusal`.
+   */
+  EVENT_STOCK_SPLIT_VALID: 'eventstocksplit_valid',
+  /**
    * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
    * week, supplier and material, a number from 0, a whole number for a
    * material counted in pieces, and a reason when the value changes or is
@@ -276,6 +322,14 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   /** Dispatch heads-up (REQ-E09-04): the confirmation is accepted, the dates are
    *  dates with arrival on or after shipping, and the quantity is positive. */
   CALLOFF_DISPATCH_VALID: 'calloff_dispatch_valid',
+  /** BL-463b (CLO-4) — batch data of one delivery of a confirmed, accepted call-off:
+   *  each line has a batch number, manufacturing date (not after the hub's today)
+   *  and quantity, a shelf-life material an expiry date, and no line is batched
+   *  above what it still has to ship. Refused while the confirmation waits for
+   *  the planner, and once the delivery shipped on a submitted ASN. */
+  CALLOFF_BATCH_VALID: 'calloff_batch_valid',
+  /** BL-462a (CLO-3) — a delivery shipped short: the planner chooses wait or close, on a pending open remainder. */
+  CALLOFF_SHORTFALL_VALID: 'calloff_shortfall_valid',
   /** ASN create (REQ-E09-03 BR-06): an ASN naming a call-off needs that call-off
    *  to be on the same PO and confirmed. A PO-level ASN is unaffected. */
   ASN_CALLOFF_CONFIRMED: 'asn_calloff_confirmed',

@@ -12,6 +12,7 @@ import { formatDate } from '@lib/format';
 import {
   defaultCallOffNeedDate,
   incomingCallOffDeliveries,
+  needDateGap,
   supplierRopInputs
 } from '@services/transitions/callOffNeedDate';
 import { materialRop } from '@services/transitions/callOffTriggerRules';
@@ -110,11 +111,8 @@ export function buildNeedDateLookup({ today, positions, safetyStock, suppliers, 
  * @returns {string}
  */
 export function needDateBasisText(t, info) {
-  if (info.missingSoh) return t('co.needDate.missingSoh');
-  if (info.missingRopFisik && info.missingF) return t('co.needDate.missingBoth');
-  if (info.missingRopFisik) return t('co.needDate.missingRopFisik');
-  if (info.missingF) return t('co.needDate.missingF');
-  if (info.noDemand) return t('co.needDate.noDemand');
+  const gap = needDateGap(info);
+  if (gap) return t(`co.needDate.${gap}`);
   if (info.atOrBelow) return t('co.needDate.atOrBelow', { days: info.fDays });
   return t('co.needDate.reaches', {
     date: formatDate(info.reachDate ?? ''),

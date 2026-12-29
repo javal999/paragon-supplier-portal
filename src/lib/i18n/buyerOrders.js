@@ -44,7 +44,7 @@ export const buyerOrdersEn = {
   'buyerOrders.range.90d': 'Last 90 days',
   'buyerOrders.range.all': 'All time',
   // — Search —
-  'buyerOrders.search.placeholder': 'Search by PO number, supplier, or material…',
+  'buyerOrders.search.placeholder': 'Search by PO number, supplier, material or trade name…',
   // — Table —
   'buyerOrders.table.col.po': 'PO #',
   'buyerOrders.table.col.supplier': 'Supplier',
@@ -74,6 +74,19 @@ export const buyerOrdersEn = {
   'buyerOrders.panel.field.totalValue': 'Total value',
   'buyerOrders.panel.field.channel': 'Channel',
   'buyerOrders.panel.field.status': 'Status',
+  'buyerOrders.panel.field.route': 'Delivery route',
+  'buyerOrders.route.callOffs': 'Call-offs',
+  'buyerOrders.route.single': 'One delivery',
+  'buyerOrders.route.switch.title': 'Switch to one delivery',
+  'buyerOrders.route.switch.reason': 'Reason',
+  'buyerOrders.route.switch.action': 'Switch to one delivery',
+  'buyerOrders.route.switch.done': 'Order switched to one delivery',
+  'buyerOrders.route.switch.refused': 'The switch was refused',
+  'buyerOrders.route.switch.callOffsReleased':
+    'PO {{poNumber}} already has a released call-off, so it stays on the call-off route.',
+  'buyerOrders.route.switch.draftOpen':
+    'PO {{poNumber}} has a draft call-off. Dismiss the draft first, then switch to one delivery.',
+  'buyerOrders.route.switch.notSwitchable': 'PO {{poNumber}} is not a call-offs PO type.',
   'buyerOrders.panel.field.currency': 'Currency',
   'buyerOrders.panel.field.incoterms': 'Incoterms',
   'buyerOrders.panel.field.paymentTerms': 'Payment terms',
@@ -168,7 +181,8 @@ export const buyerOrdersId = {
   'buyerOrders.range.90d': '90 hari terakhir',
   'buyerOrders.range.all': 'Sepanjang waktu',
   // — Search —
-  'buyerOrders.search.placeholder': 'Cari berdasarkan nomor PO, pemasok, atau material…',
+  'buyerOrders.search.placeholder':
+    'Cari berdasarkan nomor PO, pemasok, material, atau nama dagang…',
   // — Table —
   'buyerOrders.table.col.po': 'No. PO',
   'buyerOrders.table.col.supplier': 'Pemasok',
@@ -199,6 +213,19 @@ export const buyerOrdersId = {
   'buyerOrders.panel.field.totalValue': 'Nilai total',
   'buyerOrders.panel.field.channel': 'Kanal',
   'buyerOrders.panel.field.status': 'Status',
+  'buyerOrders.panel.field.route': 'Rute pengiriman',
+  'buyerOrders.route.callOffs': 'Call-off',
+  'buyerOrders.route.single': 'Sekali pengiriman',
+  'buyerOrders.route.switch.title': 'Ubah ke sekali pengiriman',
+  'buyerOrders.route.switch.reason': 'Alasan',
+  'buyerOrders.route.switch.action': 'Ubah ke sekali pengiriman',
+  'buyerOrders.route.switch.done': 'Pesanan diubah ke sekali pengiriman',
+  'buyerOrders.route.switch.refused': 'Perubahan ditolak',
+  'buyerOrders.route.switch.callOffsReleased':
+    'PO {{poNumber}} sudah memiliki call-off yang dirilis, jadi tetap memakai rute call-off.',
+  'buyerOrders.route.switch.draftOpen':
+    'PO {{poNumber}} memiliki draft call-off. Batalkan draft tersebut terlebih dahulu, lalu ubah ke sekali pengiriman.',
+  'buyerOrders.route.switch.notSwitchable': 'PO {{poNumber}} bukan tipe PO call-off.',
   'buyerOrders.panel.field.currency': 'Mata uang',
   'buyerOrders.panel.field.incoterms': 'Incoterms',
   'buyerOrders.panel.field.paymentTerms': 'Syarat pembayaran',

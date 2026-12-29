@@ -127,11 +127,18 @@ export const WHAT_IF_RULES = Object.freeze({
  * `sd`:  BL-210 — a typed SD for the safety order; null (or absent, a scenario
  *   saved before it existed) = computed per `sdSource` [Default B2].
  * `mpq`:  [Default, wave 2] MPQ = orderMultiple until the master data feed carries MPQ.
- * `maxOverride`:  A PTI Max typed by the planner; null = the system's Max (DRC-10).
+ * `maxOverride`:  PTI's max stock, the starting value of the plan (BL-482d: the
+ *   entered-or-calculated value in force); the planner may type another; null =
+ *   the system's Max (DRC-10).
+ * `maxSource`:  BL-482d — where the starting value came from: 'entered', or
+ *   'calculated' (not yet set, the calculated value is used). Absent in a
+ *   scenario saved before. The run ignores it.
  * `soh`:  PTI SOH per plant (DRC-D12), this supplier's share; `stockOnRecord` false = SAP holds no stock.
- * `ospoStart`:  The OSPO chain's start: last week's published OSPO when `previous`, else open PO not called off.
- * `newPoPrev` / `callOffPrev`:  Last planning week's additional PO and call-offs (the chain, [Default A9]).
+ * `ospoStart`:  The open PO the chain starts from: the PO records' open PO (same as the page).
+ * `newPoPrev` / `callOffPrev`:  POs really placed last week and call-offs released last week (the chain, [Default A9]); the records already hold both, so the live defaults are 0.
  * `callOff`:  Released call-offs needed this planning week.
+ * `incoming`:  BL-481b — released call-offs on their way (same as the page).
+ * `processOrder`:  BL-481b — what open production orders still need from PTI's stock; null = not known (empty by default).
  * `carries`:  Remainders earlier planning weeks moved forward.
  * `agreedFirstOutside`:  The supplier agreed to take the remainder outside the horizon [Owner A8].
  * `carryOverLimit`:  [Default A8b] the limit quantity; null = not applied (the hub holds no sales-order quantity).
@@ -159,6 +166,7 @@ export const WHAT_IF_RULES = Object.freeze({
  *   readonly moq: number;
  *   readonly koli: number | null;
  *   readonly maxOverride: number | null;
+ *   readonly maxSource?: 'entered' | 'calculated';
  *   readonly soh: Readonly<Record<PtiPlant, number>>;
  *   readonly stockOnRecord: boolean;
  *   readonly previous: boolean;
@@ -166,6 +174,8 @@ export const WHAT_IF_RULES = Object.freeze({
  *   readonly newPoPrev: number;
  *   readonly callOffPrev: number;
  *   readonly callOff: number;
+ *   readonly incoming: number;
+ *   readonly processOrder: number | null;
  *   readonly carries: readonly Carry[];
  *   readonly agreedFirstOutside: boolean;
  *   readonly carryOverLimit: number | null;
@@ -291,7 +301,7 @@ export const SWITCH_CATALOG = Object.freeze([
     path: 'osip.maxRule',
     question: 'B8',
     kind: 'choice',
-    options: ['deck', 'sheetGuidance'],
+    options: ['ropPlusMinDelivery', 'deck', 'sheetGuidance'],
     feeds: true
   },
   { path: 'osip.cvThreshold', question: 'C1', kind: 'number', feeds: false, note: 'cvOnly' },
@@ -606,6 +616,7 @@ export function demandPresetLtp(preset, ltp) {
  * `da`:  `rollingDaFigure`; null when the lead time is beyond the horizon.
  * `max`:  The Max the trigger and "weeks above Max" use: the override, else the system's.
  * `prNeed`:  The PR ZPE007 would generate from ROP Order (= −PR generated), DRC-4.
+ * `prRecommendation`:  BL-481b — the plan check gap (Total DA − supply), signed: positive is a shortage against the plan, negative a surplus, for information only; ROP Order decides the new order.
  * `triggerPr`:  The PR quantity the trigger recommends over the horizon (DRC-13 BR-02).
  * `firstShortageWeek`:  The first week projected below `shortageBelow`, or null.
  * `weeksAboveMax`:  The weeks projected above Max.
@@ -732,7 +743,12 @@ export function runWhatIf(inputs, switches = DEFAULT_SWITCHES, reading = WHAT_IF
     bottleneckLeadTimeDays: inputs.bottleneckLeadTimeDays ?? null
   };
   const safety = osipSafety(osipInput, rules);
-  const rops = osipRops(osipInput, safety, inputs.level, rules);
+  const rops = osipRops(
+    { ...osipInput, processOrder: inputs.processOrder ?? null },
+    safety,
+    inputs.level,
+    rules
+  );
 
   // DRC-2 / DRC-4 — the live DA function, on the scenario's position.
   const soh = sohOf(inputs);
@@ -759,6 +775,9 @@ export function runWhatIf(inputs, switches = DEFAULT_SWITCHES, reading = WHAT_IF
         agreedFirstOutside: inputs.agreedFirstOutside,
         salesOrderQty4w: inputs.carryOverLimit,
         ospr: inputs.ospr,
+        // BL-481b — call-offs on their way and the process order (empty = not known).
+        incoming: inputs.incoming ?? 0,
+        processOrder: inputs.processOrder ?? null,
         // BL-210 — the same consumption, MOQ, koli and SD as ROP Order's safety order.
         consumption: inputs.consumption,
         moq: inputs.moq,
@@ -843,7 +862,10 @@ export function runWhatIf(inputs, switches = DEFAULT_SWITCHES, reading = WHAT_IF
               }
             ]
           : [];
-      const allocation = allocateCallOffs({ max, soh: level, openSupply, lines }, trigRules);
+      const allocation = allocateCallOffs(
+        { max, ropFisik: ropF, soh: level, openSupply, lines },
+        trigRules
+      );
       const step = triggerStep(
         prev,
         {
@@ -916,7 +938,8 @@ export function runWhatIf(inputs, switches = DEFAULT_SWITCHES, reading = WHAT_IF
     maxSource: inputs.maxOverride !== null ? 'override' : 'system',
     soh,
     prNeed: da ? da.pr : null,
-    prRecommendation: da ? da.prRecommendation : null,
+    // BL-481b — the same quantity the DA page shows: the gap against the plan.
+    prRecommendation: da ? da.gap : null,
     totalDa: da ? da.totalDa : null,
     totalDrafted: drafted.reduce((a, b) => a + b, 0),
     triggerPr: prQtys.reduce((a, b) => a + b, 0),
@@ -1124,6 +1147,9 @@ export function inputsProblem(raw) {
   // [Team B10] absent in a scenario saved before 2026-10-28.
   if (i.bottleneckLeadTimeDays !== undefined && !isQtyOrNull(i.bottleneckLeadTimeDays))
     return 'bottleneckLeadTimeDays';
+  // BL-481b — absent in a scenario saved before them.
+  if (i.incoming !== undefined && !isQty(i.incoming)) return 'incoming';
+  if (i.processOrder !== undefined && !isQtyOrNull(i.processOrder)) return 'processOrder';
   for (const k of ['mpq', 'moq', 'ospoStart', 'newPoPrev', 'callOffPrev', 'callOff'])
     if (!isQty(i[k])) return k;
   for (const k of ['koli', 'maxOverride', 'carryOverLimit', 'ospr', 'feedstock'])
@@ -1248,6 +1274,8 @@ export function ppt7Inputs(golden, weeks) {
     newPoPrev: 0,
     callOffPrev: 0,
     callOff: 0,
+    incoming: 0,
+    processOrder: null,
     carries: [],
     agreedFirstOutside: false,
     carryOverLimit: null,

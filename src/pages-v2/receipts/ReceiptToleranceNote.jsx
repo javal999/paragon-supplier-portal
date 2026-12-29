@@ -1,7 +1,7 @@
 /** @import React from 'react' */
 import { useTranslation } from 'react-i18next';
 /** @import { ReceiptLineComparison } from '@services/transitions' */
-import { formatNumber } from '@lib/format';
+import { formatNumber, formatPercent } from '@lib/format';
 import { receiptQtyToleranceFor } from '@services/transitions';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,9 +33,9 @@ const ReceiptToleranceNote = ({ line, testId }) => {
         `fc.gr.tol.${line.qtyOutcome === 'over' && tol.overPct > 0 ? 'overBeyond' : line.qtyOutcome}`,
         {
           qty: formatNumber(Math.abs(line.difference)),
-          pct: line.differencePct === null ? '' : `${line.differencePct.toFixed(2)}%`,
-          shortPct: tol.shortPct,
-          overPct: tol.overPct
+          pct: line.differencePct === null ? '' : formatPercent(line.differencePct, 2),
+          shortPct: formatNumber(tol.shortPct),
+          overPct: formatNumber(tol.overPct)
         }
       )}
     </span>

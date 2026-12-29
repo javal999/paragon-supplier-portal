@@ -23,7 +23,15 @@
 /** @import { ASN, CallOff, PurchaseOrder } from './types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { CallOffView } from '../transitions/callOffRules' */
-import { callOffViews, confirmationDeadline } from '../transitions/callOffRules';
+import {
+  agreedDeliveryQuantity,
+  callOffViews,
+  confirmationDeadline,
+  pendingDelay,
+  releasedDeliveries
+} from '../transitions/callOffRules';
+import { callOffLines } from '../transitions/callOffLines';
+import { responseDeadline } from './poResponseProjection';
 import { complianceScoreWeight } from '../transitions/inventoryConfig';
 /** @import { UpdateCompliance } from '../transitions/updateCompliance' */
 
@@ -224,12 +232,32 @@ export function cfotForRequest(requestedQty, requestedDate, confirmed) {
 
 /**
  * A call-off counts toward CFOT unless it is a draft, a dismissed draft, or a
- * call-off the hub confirmed itself after a PO On Hold.
- * @param {Pick<CallOff, 'status' | 'origin'>} c
+ * call-off the hub confirmed itself after a PO On Hold that PTI has not
+ * changed. A PO On Hold call-off PTI changed later (a `change` note) counts
+ * like any other call-off, except while BL-485's pending delay waits on it —
+ * its earlier confirmation came from the hub, not the supplier.
+ * @param {Pick<CallOff, 'status' | 'origin' | 'notes' | 'delays'>} c
  * @returns {boolean}
  */
 const isCfotCallOff = (c) =>
-  c.status !== 'Draft' && c.status !== 'Dismissed' && c.origin !== 'poOnHold';
+  c.status !== 'Draft' &&
+  c.status !== 'Dismissed' &&
+  (c.origin !== 'poOnHold' ||
+    ((c.notes ?? []).some((n) => n.action === 'change') && pendingDelay(c) === null));
+
+/**
+ * True while the PO carries a counter-offer PTI sent back and its new answer
+ * deadline has not passed. At exactly the deadline the PO is still left out,
+ * as for a call-off (BL-485).
+ * @param {PurchaseOrder} po
+ * @param {string} nowIso
+ * @returns {boolean}
+ */
+function returnedCounterOfferOpen(po, nowIso) {
+  const response = po.response;
+  if (response?.option !== 'adjust' || response.review?.decision !== 'rejected') return false;
+  return Date.parse(nowIso) <= responseDeadline(po).getTime();
+}
 
 /**
  * The supplier's confirmed deliveries for one PO line under its latest answer.
@@ -245,6 +273,9 @@ const isCfotCallOff = (c) =>
  */
 function poLineConfirmed(po, line) {
   if (line.rejection) return [];
+  // BL-479 fix — the supplier's new answer to a line Procurement refused is
+  // kept on the line and supersedes the PO-wide response for this line.
+  if (line.lineAnswer) return [{ quantity: line.lineAnswer.quantity, date: line.lineAnswer.date }];
   const response = po.response;
   if (!response) {
     const date = (po.confirmedDeliveryDate ?? '').slice(0, 10);
@@ -257,7 +288,7 @@ function poLineConfirmed(po, line) {
     return date ? [{ quantity: qty, date }] : [];
   }
   // adjust — the latest answer counts also while it waits for PTI; an answer
-  // PTI sent back does not count.
+  // PTI sent back counts 0 once its new answer deadline has passed (BL-485).
   if (response.review?.decision === 'rejected') return [];
   const counter = response.lines?.find((l) => l.lineId === line.id);
   if (counter) return [{ quantity: counter.counterQty, date: counter.counterDate }];
@@ -266,11 +297,15 @@ function poLineConfirmed(po, line) {
 
 /**
  * The CFOT rows of a PO without released call-offs: the same formula on each
- * line against the PO's requested delivery date.
+ * line against the PO's requested delivery date. A PO whose counter-offer PTI
+ * sent back is left out until its new answer deadline (BL-485); after it, each
+ * line counts 0 until the supplier answers.
  * @param {PurchaseOrder} po
+ * @param {string} nowIso
  * @returns {CfotRow[]}
  */
-function poLineRows(po) {
+function poLineRows(po, nowIso) {
+  if (returnedCounterOfferOpen(po, nowIso)) return [];
   const requestedDate = po.requestedDeliveryDate.slice(0, 10);
   /** @type {CfotRow[]} */
   const rows = [];
@@ -301,6 +336,9 @@ function poLineRows(po) {
  * A rejected call-off counts 0; a call-off with no answer counts 0 once its
  * confirmation deadline has passed and is left out while still inside it. An
  * answer that arrives after the deadline counts from the moment it arrives.
+ * While a delay for an LTP drop waits for the supplier's answer (BL-485), what
+ * the supplier last agreed counts against the need date, which has not moved —
+ * inside and after the answer deadline.
  * @param {CallOff} c
  * @param {string} nowIso
  * @returns {CfotRow | null}
@@ -309,33 +347,70 @@ function callOffCfotRow(c, nowIso) {
   if (!isCfotCallOff(c)) return null;
   if (!(c.quantity > 0)) return null;
   const nowMs = Date.parse(nowIso);
-  /** @type {readonly ConfirmedDelivery[]} */
+  /** @type {readonly import('./types').CallOffDelivery[]} */
   let confirmed = [];
   if (c.status !== 'Rejected') {
-    const answer = c.confirmation;
-    const answerMs = answer ? Date.parse(answer.confirmedAt) : NaN;
-    const arrivesLater = Number.isFinite(answerMs) && answerMs > nowMs;
-    if (answer && !arrivesLater) {
-      confirmed = answer.deliveries;
+    if (pendingDelay(c) !== null) {
+      confirmed = c.agreedDeliveries ?? [];
     } else {
-      const deadline = confirmationDeadline(c);
-      if (deadline === null || nowMs <= deadline.getTime()) return null;
+      const answer = c.confirmation;
+      const answerMs = answer ? Date.parse(answer.confirmedAt) : NaN;
+      const arrivesLater = Number.isFinite(answerMs) && answerMs > nowMs;
+      if (answer && !arrivesLater) {
+        confirmed = answer.deliveries;
+      } else {
+        const deadline = confirmationDeadline(c);
+        if (deadline === null || nowMs <= deadline.getTime()) return null;
+      }
     }
   }
   const requestedDate = c.needDate.slice(0, 10);
-  const result = cfotForRequest(c.quantity, requestedDate, confirmed);
+  // BL-462a (AC-8) — with several released deliveries each delivery is
+  // measured against its OWN released date and quantity: the confirmed
+  // delivery at the same place in date order counts only when it arrives on or
+  // before that date, capped at the delivery's quantity. With 1 delivery the
+  // formula is the one it always was.
+  const released = releasedDeliveries(c);
+  let result;
+  let requestedQty = c.quantity;
+  if (released.length > 1) {
+    const wanted = released.reduce((sum, d) => sum + agreedDeliveryQuantity(d), 0);
+    const rel = [...released].sort((a, b) => a.date.localeCompare(b.date));
+    const conf = [...confirmed].sort((a, b) => a.date.localeCompare(b.date));
+    let counted = 0;
+    rel.forEach((d, i) => {
+      const got = conf[i];
+      if (got && got.date.slice(0, 10) <= d.date.slice(0, 10)) {
+        counted += Math.min(agreedDeliveryQuantity(d), agreedDeliveryQuantity(got));
+      }
+    });
+    result = { confirmedQty: counted, pct: Math.round((counted / wanted) * 100) };
+    requestedQty = wanted;
+  } else {
+    // What "Close the rest" took off was requested and confirmed all the same.
+    requestedQty += released[0].closedQuantity ?? 0;
+    result = cfotForRequest(
+      requestedQty,
+      requestedDate,
+      confirmed.map((d) => ({ ...d, quantity: agreedDeliveryQuantity(d) }))
+    );
+  }
   if (!result) return null;
+  const lines = callOffLines(c);
+  const line = lines[0];
+  // BL-461b — every PO the call-off covers is named on its CFOT row.
+  const poNumbers = [...new Set(lines.map((l) => l.poNumber).filter(Boolean))];
   return {
     kind: 'callOff',
     id: c.id,
     ref: c.callOffNumber,
-    poId: c.poId,
-    poNumber: c.poNumber,
+    poId: line?.poId ?? '',
+    poNumber: poNumbers.join(', '),
     supplierId: c.supplierId,
     materialCode: c.materialCode,
     uom: c.uom,
     requestedDate,
-    requestedQty: c.quantity,
+    requestedQty,
     confirmedQty: result.confirmedQty,
     pct: result.pct
   };
@@ -376,14 +451,49 @@ function aggregateCfotRows(rows) {
 }
 
 /**
+ * BL-479 / OAG-6 BR-08 — a rejected or closed PO line stays in the CFOT
+ * calculation: its ordered quantity is requested and 0 is confirmed. On a PO
+ * with released call-offs it counts as one more entry beside them.
+ * @param {PurchaseOrder} po
+ * @returns {CfotRow[]}
+ */
+function rejectedLineRows(po) {
+  const requestedDate = po.requestedDeliveryDate.slice(0, 10);
+  /** @type {CfotRow[]} */
+  const rows = [];
+  for (const line of po.lineItems) {
+    if (!line.rejection) continue;
+    if (!(line.quantity > 0)) continue;
+    rows.push({
+      kind: 'poLine',
+      id: `${po.id}:${line.id}`,
+      ref: po.poNumber,
+      poId: po.id,
+      poNumber: po.poNumber,
+      supplierId: po.supplierId,
+      materialCode: line.materialCode,
+      uom: line.uom,
+      requestedDate,
+      requestedQty: line.quantity,
+      confirmedQty: 0,
+      pct: 0
+    });
+  }
+  return rows;
+}
+
+/**
  * CFOT for one purchase order without released call-offs: its lines, each
  * measured against the requested delivery date. Null when it has no measurable
- * line (no quantity). Receipts play no part in BL-477's CFOT.
+ * line (no quantity). Receipts play no part in BL-477's CFOT. A returned
+ * counter-offer is left out until its new answer deadline (BL-485), so `nowIso`
+ * is passed in; the file reads no clock.
  * @param {PurchaseOrder} po
+ * @param {string} nowIso
  * @returns {PoCfot | null}
  */
-export function poCfot(po) {
-  const rows = poLineRows(po);
+export function poCfot(po, nowIso) {
+  const rows = poLineRows(po, nowIso);
   if (rows.length === 0) return null;
   const aggregated = aggregateCfotRows(rows);
   return {
@@ -401,8 +511,10 @@ export function poCfot(po) {
 /**
  * CFOT per supplier for the period (BL-477, BR-08): the call-offs and POs whose
  * requested date falls inside it. A PO with released call-offs is measured only
- * through them; drafts and dismissed drafts are left out, and so are call-offs
- * the hub confirmed itself after a PO On Hold.
+ * through them; drafts and dismissed drafts are left out, and so is a call-off
+ * the hub confirmed itself after a PO On Hold until PTI changes it (and while a
+ * delay waits on a changed one). `isCfotCallOff` is the one check for both, so
+ * no quantity counts twice.
  * @param {readonly CallOff[]} callOffs
  * @param {readonly PurchaseOrder[]} pos
  * @param {PerformancePeriod} period
@@ -421,13 +533,20 @@ export function cfotAggregate(callOffs, pos, period, nowIso) {
   const releasedPoNumbers = new Set();
   for (const c of callOffs) {
     if (!isCfotCallOff(c)) continue;
-    releasedPoIds.add(c.poId);
-    releasedPoNumbers.add(c.poNumber);
+    for (const line of callOffLines(c)) {
+      releasedPoIds.add(line.poId);
+      releasedPoNumbers.add(line.poNumber);
+    }
   }
   for (const po of pos) {
     if (!inPeriod(po.requestedDeliveryDate, period, nowIso)) continue;
-    if (releasedPoIds.has(po.id) || releasedPoNumbers.has(po.poNumber)) continue;
-    rows.push(...poLineRows(po));
+    if (releasedPoIds.has(po.id) || releasedPoNumbers.has(po.poNumber)) {
+      // BL-479 — the PO is measured through its call-offs; a rejected or closed
+      // line counts as one more entry beside them (0 confirmed).
+      rows.push(...rejectedLineRows(po));
+      continue;
+    }
+    rows.push(...poLineRows(po, nowIso));
   }
   return aggregateCfotRows(rows);
 }

@@ -47,20 +47,24 @@ export function useMarkShipped({ createAsnMutation }) {
     const shippedDate = form.shippedDate === '' ? DECLARED_PRESENT : form.shippedDate;
     // An overdue call-off's need date is before the shipped date; the dispatch
     // policy refuses that, so the default clamps to the shipped day (browser pass).
+    const fallbackArrival = c.needDate;
     const expectedArrival =
       form.expectedArrival === ''
-        ? c.needDate < shippedDate
+        ? fallbackArrival < shippedDate
           ? shippedDate
-          : c.needDate
+          : fallbackArrival
         : form.expectedArrival;
     const quantity = numberOf(form.dispatchQty);
+    // BL-462a — "Mark as shipped" names the delivery it is for.
+    const deliveryId = form.deliveryId || undefined;
     try {
       const notice = await callOffCommand.mutateAsync({
         verb: 'dispatch',
         id: c.id,
         shippedDate,
         expectedArrival,
-        quantity
+        quantity,
+        ...(deliveryId ? { deliveryId } : {})
       });
       if (notice.status === 'failed') {
         toast({
@@ -73,6 +77,7 @@ export function useMarkShipped({ createAsnMutation }) {
       const draft = await createAsnMutation.mutateAsync(
         markShippedDraft({
           callOff: c,
+          ...(deliveryId ? { deliveryId } : {}),
           shippedDate,
           expectedArrival,
           quantity

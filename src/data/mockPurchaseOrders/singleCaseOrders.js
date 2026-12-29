@@ -27,6 +27,7 @@ export const singleCaseOrdersRaw = [
   {
     id: 'po-028',
     poNumber: 'PO-2026-00128',
+    documentType: 'mrp',
     prReference: 'PR-2026-00425',
     supplierId: 'sup-003',
     supplierName: 'Sample Fragrance House Indonesia',
@@ -109,6 +110,7 @@ export const singleCaseOrdersRaw = [
   {
     id: 'po-131',
     poNumber: 'PO-2025-00131',
+    documentType: 'generalGoods',
     supplierId: 'sup-005',
     supplierName: 'Sample Personal Care Emulsifiers GmbH',
     status: POStatus.DELIVERED,
@@ -121,5 +123,47 @@ export const singleCaseOrdersRaw = [
     daysOverdue: 0,
     acknowledgmentTimeHours: 12,
     lineItems: []
+  },
+
+  // ══ BL-481c — `PO-2026-00194`, A `callOffs` PO WITH A VALIDITY END DATE ═══
+  //
+  // One sample PO of route `callOffs` with an open quantity and a
+  // `validityEndDate` AFTER its delivery date, so both dates show on the PO On
+  // Hold panel: the end date it uses (2026-08-10) and its source (validity end
+  // date). Confirmed delivery and validity are 2026-07-20 and 2026-08-10 at
+  // the declared present (raw 2025-03-07 / 2025-03-28, shifted +500 days like
+  // every row in this file), so on the hub's day 2026-08-31 the line is a
+  // PO On Hold row (since 2026-08-25). Supplier sup-016 and material
+  // PK-CART-9910 have no DA and no forecast line, so its plan has no figures
+  // (the row says so) and the whole open quantity is the leftover. The supplier
+  // is NOT sup-007: a new Confirmed sup-007 order before 2026-08-15 would join
+  // the ASN parent-selection candidates of ASN-2025-00211 (asnRefIntegrity).
+  {
+    id: 'po-194',
+    poNumber: 'PO-2026-00194',
+    documentType: 'mrp',
+    supplierId: 'sup-016',
+    supplierName: 'PT Sample Active Ingredient Indonesia (illustrative)',
+    status: POStatus.CONFIRMED,
+    channel: ChannelType.WEB,
+    currency: 'IDR',
+    totalValue: 10_000_000,
+    orderDate: '2025-03-01',
+    requestedDeliveryDate: '2025-03-07',
+    confirmedDeliveryDate: '2025-03-07',
+    validityEndDate: '2025-03-28',
+    daysOverdue: 0,
+    acknowledgmentTimeHours: 6,
+    lineItems: [
+      /** @satisfies {POLineItem} */ ({
+        id: 'li-194a',
+        materialCode: 'PK-CART-9910',
+        description: 'Shipper Box — Emina Bright Stuff Range (12-pack)',
+        quantity: 4000,
+        uom: 'PCS',
+        unitPrice: 2500,
+        confirmedQty: 4000
+      })
+    ]
   }
 ];

@@ -258,8 +258,24 @@ export class DataError extends Error {
  * @property {PoLineRejection} [rejection] BL-478 — the supplier answered this line
  *   Cannot supply; the line waits for Procurement to decide (unit 8). While it
  *   waits the line is not open for call-offs or ASNs. Cleared when PTI sends the
- *   supplier's counter-offer back.
+ *   supplier's counter-offer back. BL-479 — Procurement's decision is stored on
+ *   it (`rejection.decision`); an approved rejection is a closed line.
+ * @property {PoLineRejection[]} [rejectionHistory] BL-479 — earlier rejections of
+ *   this line, each with Procurement's decision when one was made. When the
+ *   supplier answers a refused rejection (confirm or reject again) the old
+ *   `rejection` moves here and `rejection` starts clean.
+ * @property {PoLineAnswer} [lineAnswer] BL-479 — the supplier's new answer to a
+ *   line Procurement refused: the quantity and date it will supply, kept on the
+ *   line. The PO-wide delivery date is not moved by it.
  */
+
+/**
+ * BL-475 (OAG-1 BR-02) — the SAP document type that sets a PO's route. `mrp`
+ * and `directMaterial` route through call-offs; every other type is delivered
+ * once (1 PO = 1 ASN). The names are the hub's own until IT supplies the real
+ * SAP codes.
+ */
+/** @typedef {'mrp' | 'directMaterial' | 'generalGoods' | 'generalService' | 'subcontract' | 'maintenance' | 'asset' | 'project' | 'sparepart' | 'capex' | 'opex'} PoDocumentType */
 
 /**
  * @typedef {object} PurchaseOrder
@@ -276,9 +292,15 @@ export class DataError extends Error {
  * @property {string} orderDate
  * @property {string} requestedDeliveryDate
  * @property {string} confirmedDeliveryDate
+ * @property {string} [validityEndDate] BL-481c — the last day PTI can still call off a `callOffs` PO (the PO On
+ *   Hold end date). IT still has to confirm the SAP field that carries it.
  * @property {number} daysOverdue
  * @property {number} acknowledgmentTimeHours
  * @property {POLineItem[]} lineItems
+ * @property {PoDocumentType} [documentType] BL-475 — the document type that sets the route (OAG-1 BR-02).
+ * @property {'single'} [deliveryRoute] BL-475 — Procurement's switch of a callOffs PO to one delivery; wins over
+ *   the document type (OAG-1 BR-03).
+ * @property {string} [deliveryRouteReason] BL-475 — the reason recorded with that switch.
  * @property {PoResponse} [response] The supplier's answer to the order (REQ-E07-02) — absent until the supplier
  *   approves, adjusts or rejects. Whether the PO is ESCALATED is never stored:
  *   it is derived at read time from the response deadline and the clock
@@ -300,13 +322,59 @@ export class DataError extends Error {
  */
 /** @typedef {string} PoReasonCode */
 
+/** BL-479 — Procurement's decision on a supplier's line rejection. */
+/**
+ * `result`:  `approved` closes the line (`isLineClosed`); `refused` sends it
+ *   back to the supplier for a new answer.
+ * `comment`:  The approval reason (at least 15 characters) or the refusal comment.
+ * `decidedAt`:  ISO timestamp the decision was recorded.
+ * @typedef {{
+ *   readonly result: 'approved' | 'refused';
+ *   readonly comment: string;
+ *   readonly decidedAt: string;
+ * }} PoLineDecision
+ */
+
+/** BL-479 — the supplier's new answer to a refused rejection, stored on the line. */
+/**
+ * `quantity`:  The confirmed quantity for this line.
+ * `date`:  The confirmed delivery date for this line (`YYYY-MM-DD`).
+ * `answeredAt`:  ISO timestamp the answer was recorded.
+ * @typedef {{
+ *   readonly quantity: number;
+ *   readonly date: string;
+ *   readonly answeredAt: string;
+ * }} PoLineAnswer
+ */
+
+/** BL-480 (OAG-3 BR-02) — the planner's follow-up on a closed PO line. */
+/** @typedef {'newPo' | 'moveDemand' | 'noAction'} PoLineFollowUpChoice */
+
+/** BL-480 — one follow-up the planner recorded on a closed PO line. */
+/**
+ * `choice`:  New PO, Move demand or No action. "New PO" only links to the PR
+ *   from ROP Order; the page creates no PO and moves no demand.
+ * `note`:  Optional plain text the planner added.
+ * `decidedAt`:  ISO timestamp the follow-up was recorded.
+ * @typedef {{
+ *   readonly choice: PoLineFollowUpChoice;
+ *   readonly note?: string;
+ *   readonly decidedAt: string;
+ * }} PoLineFollowUp
+ */
+
 /** BL-478 — a supplier's line-level Cannot supply answer, stored on the line. */
 /**
  * `rejectedAt`:  ISO timestamp the answer was recorded.
+ * `decision`:  BL-479 — Procurement's decision on this rejection; absent while it waits.
+ * `followUps`:  BL-480 — the planner's follow-ups on a closed line, appended in
+ *   order; the last one counts and the earlier ones stay with their own time.
  * @typedef {{
  *   readonly reasonCode: PoReasonCode;
  *   readonly note?: string;
  *   readonly rejectedAt: string;
+ *   readonly decision?: PoLineDecision;
+ *   readonly followUps?: PoLineFollowUp[];
  * }} PoLineRejection
  */
 
@@ -407,12 +475,86 @@ export class DataError extends Error {
 /** How the supplier answered (the four confirming answers). */
 /** @typedef {'confirm' | 'newDate' | 'changes' | 'partial'} CallOffConfirmationKind */
 
-/** One confirmed delivery: a quantity on a date (`YYYY-MM-DD`). */
+/** BL-462a — one line's quantity in a delivery: the PO line the delivery draws from. */
+/**
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly quantity: number;
+ * }} CallOffDeliveryLine
+ */
+
+/**
+ * One confirmed delivery: a quantity on a date (`YYYY-MM-DD`).
+ * `lines` (BL-462a, CLO-3 BR-01): the quantity per call-off line; absent on an
+ * older record, where the delivery's quantity is read over the call-off's lines.
+ * `closedQuantity` (BL-462a): what the planner closed after a short shipment; it
+ * left `quantity`, and OTIF and CFOT still count it as agreed.
+ */
 /**
  * @typedef {{
  *   readonly quantity: number;
  *   readonly date: string;
+ *   readonly lines?: readonly CallOffDeliveryLine[];
+ *   readonly closedQuantity?: number;
  * }} CallOffDelivery
+ */
+
+/**
+ * BL-463b (CLO-4, task 12B) — one batch the supplier gave for one line of a
+ * delivery of a call-off (batch data between the confirmation and the ASN).
+ * `deliveryId`:  The delivery the batch belongs to (`d1`, `d2`, …).
+ * `poId` / `poLineId`:  The delivery line the batch is for; two lines of a
+ *   delivery can carry the same material, so the pair is the line key.
+ * `manufacturingDate`:  `YYYY-MM-DD`, not after the hub's today. Batch data
+ *   always has it; it is absent only for a batch changed on the ASN (BL-462b)
+ *   whose manufacturing date the supplier did not give.
+ * `expiryDate`:  `YYYY-MM-DD`; required for a shelf-life material.
+ * `source`:  `declared` — the batch number is in the supplier's latest
+ *   declared stock for the material; `typed` — not in declared stock.
+ * `asnNumber`:  Set when the batch left on a submitted ASN; absent while the
+ *   batch is open (the supplier can still change it). Cleared when the ASN is
+ *   cancelled, so the batch data can be used again.
+ *
+ * @typedef {{
+ *   readonly deliveryId: string;
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate?: string;
+ *   readonly expiryDate?: string;
+ *   readonly quantity: number;
+ *   readonly source: 'declared' | 'typed';
+ *   readonly asnNumber?: string;
+ * }} CallOffBatch
+ */
+
+/**
+ * BL-463b — one batch as the supplier enters it for a delivery line.
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate: string;
+ *   readonly expiryDate?: string;
+ *   readonly quantity: number;
+ * }} CallOffBatchInput
+ */
+
+/**
+ * BL-462a — the planner's decision on a delivery delivered short: "Wait for the
+ * rest" keeps the open remainder for a new ASN; "Close the rest" returns it to
+ * the PO line. `quantity` is the open quantity the decision covered.
+ */
+/**
+ * @typedef {{
+ *   readonly deliveryId: string;
+ *   readonly decision: 'wait' | 'close';
+ *   readonly quantity: number;
+ *   readonly at: string;
+ * }} CallOffShortfallDecision
  */
 
 /**
@@ -435,6 +577,7 @@ export class DataError extends Error {
 /** A dispatch heads-up from the supplier (REQ-E09-04). */
 /**
  * `asnNumber`:  Optional link to the ASN for this shipment.
+ * `deliveryId`:  BL-462a — the delivery of the call-off this notice is for.
  *
  * @typedef {{
  *   readonly id: string;
@@ -442,6 +585,7 @@ export class DataError extends Error {
  *   readonly expectedArrival: string;
  *   readonly quantity: number;
  *   readonly asnNumber?: string;
+ *   readonly deliveryId?: string;
  *   readonly recordedAt: string;
  * }} CallOffDispatch
  */
@@ -506,10 +650,27 @@ export class DataError extends Error {
  */
 
 /**
- * `poId`:  The umbrella PO and its line (supplier and material come from it).
- * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01).
+ * BL-461a (CLO-2 BR-01) — one PO line a call-off covers: the PO and its line,
+ * the material and the quantity taken from that line.
+ *
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poNumber: string;
+ *   readonly poLineId: string;
+ *   readonly materialCode: string;
+ *   readonly quantity: number;
+ * }} CallOffLine
+ */
+
+/**
+ * `poId`, `poNumber`, `poLineId`, `materialCode`:  The first line's PO and line (supplier and material come from it); written from `lines`.
+ * `lines`:  BL-461a (CLO-2 BR-01) — the PO lines the call-off covers. Every new and sample call-off holds exactly 1 line today; an old record without `lines` is read as its 1 line from the single fields (`callOffLines`). When `lines` is present it wins over the single fields.
+ * `quantity`:  Released (requested) quantity and need date — "must come" (REQ-E09-04 BR-01). Written as the sum of the lines.
  * `releasedAt`:  When the supplier was last asked to confirm; the 1-working-day deadline counts from here.
  * `agreedDeliveries`: The deliveries last agreed by BOTH sides (BL-66 (2); REQ-E10-01 edge case "measure against the latest date agreed by both sides"). Kept when the planner changes a call-off the supplier had confirmed and that confirmation was accepted; OTIF measures against these until the supplier confirms the change and it is accepted. Absent when nothing was ever agreed.
+ * `deliveries`:  BL-462a (CLO-3 BR-01) — the deliveries the call-off was released with, each a date and a quantity per line. Absent on an older record (read as 1 delivery on `needDate` for `quantity`).
+ * `shortfallDecisions`:  BL-462a — the planner's answers to a delivery shipped short: `wait` (keep the open remainder for a new ASN) or `close` (the remainder went back to the PO line). Oldest first.
+ * `batches`:  BL-463b — the batch data the supplier gave per delivery line, oldest first. A batch that left on a submitted ASN carries `asnNumber`; the open ones (no `asnNumber`) cover the next shipment.
  * `rejectionReason`:  The supplier's reason when it rejected the call-off.
  * `origin`: Where the call-off came from, when not typed by the planner. `'poOnHold'`: PEX-8 — created by the end-of-grace execution of a PO On Hold line (confirmed by the supplier's choice; the execution ledger names it). `'engine'`: a draft the Order plan created from a forecast-engine recommendation (REQ-E14-05 BR-05). While the engine dataset is not live, such a draft is refused on release (X-03, owner decision 2026-09-23). `'ropFisik'`: BL-199 (DRC-13) — a draft the hub created when PTI SOH reached ROP Fisik, for the planner to approve. Absent for every call-off created on the Call-offs page.
  * `trigger`: BL-199 (DRC-13) — on a `'ropFisik'` draft only: the figures behind it (SOH, ROP Fisik, Max, quantity), stamped with their inputs and rules version (DRC-D16). PTI only: a supplier's read never carries it.
@@ -524,6 +685,7 @@ export class DataError extends Error {
  *   readonly poId: string;
  *   readonly poNumber: string;
  *   readonly poLineId: string;
+ *   readonly lines?: readonly CallOffLine[];
  *   readonly supplierId: string;
  *   readonly supplierName: string;
  *   readonly materialCode: string;
@@ -538,6 +700,9 @@ export class DataError extends Error {
  *   readonly releasedAt?: string;
  *   readonly confirmation?: CallOffConfirmation;
  *   readonly agreedDeliveries?: readonly CallOffDelivery[];
+ *   readonly deliveries?: readonly CallOffDelivery[];
+ *   readonly batches?: readonly CallOffBatch[];
+ *   readonly shortfallDecisions?: readonly CallOffShortfallDecision[];
  *   readonly rejectionReason?: string;
  *   readonly origin?: CallOffOrigin;
  *   readonly trigger?: import('../transitions/osipRules').Stamped<import('../transitions/callOffTriggerRules').TriggerFigures>;
@@ -600,7 +765,10 @@ export class DataError extends Error {
  * `systemRopSupplier`:  DRC-D15 (BL-196) — the system's ROP Supplier for this pair (`osipRopRules`),
  *   shown beside `supplierRop` on PTI's read; a figure or why not. Absent on a supplier's read;
  *   null when the pair has no engine source.
- * `systemMax`:  PSC-5 BR-02 (BL-341) — the DRC-10 Max Stock of this pair (`osipRopRules`), the figure
+ * `systemMaxSource`:  BL-482d (CLO-8 BR-03) — where the material's max stock came from: an
+ *   entered master-data row ('entered') or the calculated value ('calculated').
+ * `systemMax`:  PSC-5 BR-02 (BL-341) — PTI's max stock of this material (BL-482d: one value per
+ *   material, entered or calculated — `ptiMaxStockReadModel`), the figure
  *   the `ptiAtOrAboveMax` alert and the ROP-level view compare PTI stock with; a figure or why not.
  *   Absent on a supplier's read; null when the pair has no engine source.
  * `ptiSoh`:  PTI stock and reorder point from SAP. Null for a supplier without access.
@@ -615,6 +783,7 @@ export class DataError extends Error {
  * `mrpController`:  Material C4 — the material's MRP controller (MR-5 BR-03), narrowed per reader.
  * `tradeName`: Material C2 — this supplier's APPROVED trade name for the material (MR-3 BR-02), shown beside PTI's description. Projected at read, never stored; absent while no name is approved or the material is no longer assigned.
  * `feedstock`: BL-194 (DRC-8) — the supplier's latest feedstock confirmation for the material, projected at read; absent while none is on record. A separate line, never part of `supplierSoh` (MoM 2B).
+ * `eventStock`: BL-482c (CLO-8 BR-04) — the events the supplier keeps stock for, on the supplier's own read only: the event, its dates and the quantity the supplier keeps. Absent when no split or no running/upcoming window.
  *
  * @typedef {{
  *   readonly supplierId: string;
@@ -628,6 +797,7 @@ export class DataError extends Error {
  *   readonly supplierRop: number | null;
  *   readonly systemRopSupplier?: import('../transitions/osipRopRules').RopFigure | null;
  *   readonly systemMax?: import('../transitions/osipRopRules').RopFigure | null;
+ *   readonly systemMaxSource?: 'entered' | 'calculated' | null;
  *   readonly ptiSoh: number | null;
  *   readonly ptiRop: number | null;
  *   readonly ptiStockShared: boolean;
@@ -648,7 +818,31 @@ export class DataError extends Error {
  *   readonly tradeName?: string;
  *   readonly feedstock?: FeedstockConfirmation;
  *   readonly pullAgreement?: boolean;
+ *   readonly eventStock?: readonly EventStockKeep[];
  * }} InventoryPosition
+ */
+
+/**
+ * BL-482c (CLO-8 BR-04) — one event the supplier keeps stock for: the event,
+ * its dates, and the quantity the supplier keeps (its part of the strategic
+ * buffer). `status`: 'running' — the window covers this hub week; 'upcoming' —
+ * its first week is later. `expected`: true before a CNY or Typhoon window
+ * starts, where the quantity includes the Material Buffer part and is marked
+ * "Expected". `quantity`: the supplier's part in whole units, null when no
+ * part of the strategic buffer is available.
+ * @typedef {{
+ *   readonly kind: import('../transitions/eventStockSplitRules').EventStockEventKind;
+ *   readonly startsOn: string;
+ *   readonly endsOn: string;
+ *   readonly status: 'running' | 'upcoming';
+ *   readonly expected: boolean;
+ *   readonly pct: number;
+ *   readonly available: boolean;
+ *   readonly total: number;
+ *   readonly pti: number;
+ *   readonly quantity: number | null;
+ *   readonly missing: readonly ('festive' | 'material')[];
+ * }} EventStockKeep
  */
 
 // ─── Supplier feedstock confirmation (BL-194 · DRC-8 BR-a; DRC-D17) ─────────
@@ -878,6 +1072,7 @@ export class DataError extends Error {
 /**
  * `week`:  Monday of the week (`YYYY-MM-DD`).
  * `upsideConfirmed`:  CAP-3 BR-03 (CAP-D1) — the supplier confirmed the additional capacity this week needs (LTP above allocated, within BE). Present only when true; read only while the week is amber.
+ * `carriedFrom`:  BL-486 — present only on a derived plan entry: the Monday of the last week of the latest submission, when this horizon week comes after it and carries its `allocated` and `upside`. Never stored on a submission.
  *
  * @typedef {{
  *   readonly week: string;
@@ -886,6 +1081,7 @@ export class DataError extends Error {
  *   readonly upsideConfirmed?: true;
  *   readonly reason?: CapacityReason;
  *   readonly note?: string;
+ *   readonly carriedFrom?: string;
  * }} CapacityWeekEntry
  */
 
@@ -1080,12 +1276,27 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `rop`:  BL-196 (DRC-D11) / BL-198 (DRC-12a) — the material's OSIP level in force and its NPD
  *   tag under every variant; the page computes the ROPs and Max from `osip` at that level.
  *
+ * `ptiMax`:  BL-482d (CLO-8 BR-03) — PTI's max stock of the material: the value in force
+ *   (an entered row, else the calculated value), its source, the calculated value, the ROP
+ *   Fisik and minimum delivery behind the warning, the floor, and the history (newest first).
+ *
  * @typedef {MaterialSafetyStock & {
  *     readonly materialLabel: string;
  *     readonly supplierName: string | null;
  *     readonly change: SafetyStockChange;
  *     readonly osip: MaterialOsipInputs;
  *     readonly rop: import('../transitions/osipRopRules').MaterialRopInputs;
+ *     readonly ptiMax: {
+ *       readonly value: number | null;
+ *       readonly source: 'entered' | 'calculated';
+ *       readonly calculated: number | null;
+ *       readonly ropFisik: number | null;
+ *       readonly minimumDelivery: number | null;
+ *       readonly threshold: number | null;
+ *       readonly warning: boolean;
+ *       readonly inForce: import('../transitions/ptiMaxStockRules').PtiMaxStockChange | null;
+ *       readonly history: readonly import('../transitions/ptiMaxStockRules').PtiMaxStockChange[];
+ *     };
  *   }} MaterialSafetyStockView
  */
 
@@ -1544,6 +1755,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *     readonly fromWeeks: readonly string[];
  *     readonly intoWeeks: readonly string[];
  *   };
+ *   readonly runOutWeek?: string;
  * }} InventoryAlert
  */
 
@@ -2010,8 +2222,18 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `lotNumber`:  The batch number (REQ-E07-04 BR-04). Kept under its original field name.
  * `uom`:  Unit of the shipped quantity, from the PO line.
  * `expiryDate`:  Optional expiry date of the batch (`YYYY-MM-DD`).
+ * `manufacturingDate`:  BL-462b (CLO-4, task 13B) — optional manufacturing date of
+ *   the batch (`YYYY-MM-DD`), filled from the call-off's batch data. Absent on a
+ *   line that carries no batch data (a PO-level ASN) and on lines stored before
+ *   the rule existed.
  * `mrpController`:  Material C4 — the line material's MRP controller, projected at read (never stored).
  * `batchSource`: MR-6 BR-04 — `declared` when the batch was picked from the supplier's declared stock, `typed` when it was typed ("not in declared stock", shown to PTI). Absent on a line with no batch yet, and on lines stored before the rule existed.
+ * BL-462b — a material with several batches (e.g. 1,200 and 800 of one
+ * delivery line) is carried as SEVERAL lines of that material, one per batch,
+ * each with its own shipped quantity, batch, manufacturing date and expiry.
+ * `poReference`:  BL-462c (CLO-3 BR-04, task 13C) — the PO this line belongs to
+ *   when the ASN covers several POs (a call-off with lines on several POs).
+ *   Absent on a one-PO ASN, where every line belongs to the header `poReference`.
  *
  * @typedef {{
  *   materialCode: string;
@@ -2021,9 +2243,46 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   lotNumber: string;
  *   uom?: string;
  *   expiryDate?: string;
+ *   manufacturingDate?: string;
+ *   poReference?: string;
  *   readonly mrpController?: MrpControllerRef;
  *   batchSource?: 'declared' | 'typed';
  * }} AsnLineItem
+ */
+
+/**
+ * BL-462b (CLO-4 BR-04, task 13B) — one batch as the batch data and the ASN
+ * line record it: the batch number and the dates that belong to it.
+ * @typedef {{
+ *   readonly batchNumber: string;
+ *   readonly manufacturingDate?: string;
+ *   readonly expiryDate?: string;
+ * }} AsnBatchSnapshot
+ */
+
+/**
+ * BL-462b (CLO-4 BR-04, task 13B) — a batch the supplier changed on the ASN,
+ * with the reason. `oldBatch` is the batch of the call-off's stored batch data
+ * (null when the ASN adds a batch the batch data did not have); `newBatch` is
+ * what the ASN carries. The old batch is always read from the stored batch
+ * data, never from the payload.
+ * @typedef {{
+ *   readonly materialCode: string;
+ *   readonly poReference?: string;
+ *   readonly oldBatch: AsnBatchSnapshot | null;
+ *   readonly newBatch: AsnBatchSnapshot;
+ *   readonly reason: string;
+ * }} AsnBatchChange
+ */
+
+/**
+ * BL-462c (CLO-3 BR-05, task 13C) — one ZWME021 sequence number for one PO of
+ * an ASN. A several-PO ASN stores its list of these (`ASN.sequences`), all
+ * with the same Surat Jalan (External ID).
+ * @typedef {{
+ *   readonly poNumber: string;
+ *   readonly sequence: string;
+ * }} AsnPoSequence
  */
 
 /**
@@ -2061,7 +2320,12 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {string} carrier
  * @property {string} [sequence] AIB-1 BR-03 / BR-04 (BL-348) — the ZWME021 inbound
  *   upload sequence the hub assigns. One sequence = one ASN, all its lines
- *   share the PO, delivery date and External ID (AIB-D1).
+ *   share the PO, delivery date and External ID (AIB-D1). BL-462c — on a
+ *   several-PO ASN this is the first PO's sequence and `sequences` carries one
+ *   per PO.
+ * @property {readonly AsnPoSequence[]} [sequences] BL-462c (CLO-3 BR-05) — one
+ *   sequence number per PO when the ASN covers several POs, all with the same
+ *   Surat Jalan. Absent on a one-PO ASN (its `sequence` is the one number).
  * @property {string} [externalId] AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) number,
  *   which is the inbound upload's External ID. Required to submit.
  * @property {InboundAcknowledgment} [inboundAcknowledgment] AIB-2 BR-02 (BL-350) —
@@ -2079,6 +2343,7 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {string} [packingListFile] -  Packing list attachment — the file name only in the prototype.
  * @property {string} [overShipReason] -  Why the shipped quantity exceeds the open quantity (BR-02), when it does.
  * @property {string} [callOffId] -  The call-off this ASN ships (REQ-E09-03 BR-06). Absent for a PO-level ASN.
+ * @property {string} [deliveryId] -  BL-462a (CLO-3 BR-02) — the delivery of that call-off this ASN is for (`d1`, `d2`, … in delivery-date order). Absent on an ASN that names no call-off, and on one stored before the rule (read as the first delivery).
  * @property {boolean} [callOffFinal] MR-6 BR-10 — the supplier marks this ASN as the last one for its call-off.
  *   Only then is shipping less than the agreed quantity a warning.
  * @property {readonly CallOffWarning[]} [callOffWarnings] MR-6 BR-12 — the call-off warnings shown at submit, kept for the record.
@@ -2088,6 +2353,14 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   each request, each decision and each ETA change that reopened it is a new
  *   entry; nothing earlier is edited. Whether an exception stands is derived
  *   from the entries (`shelfLifeExceptionOf`). Absent until the first request.
+ * @property {string} [cancelReason] BL-476 — the code from the `asnCancel` reason
+ *   list, set when the supplier cancels the ASN, and its note, if one was given.
+ * @property {string} [cancelNote] BL-476 — the note stored with the cancel reason.
+ * @property {string} [cancelledAt] BL-476 — when the supplier cancelled the ASN (hub clock ISO).
+ * @property {readonly AsnBatchChange[]} [batchChanges] BL-462b (CLO-4 BR-04) — the
+ *   batches the supplier changed against the call-off's batch data, each with the
+ *   old batch (from the stored batch data), the new batch and the supplier's
+ *   reason. Absent when no batch changed. Both PTI and the ASN's own supplier read it.
  */
 
 /** MR-6 BR-10 / BR-11 — how an ASN differs from its call-off. */
@@ -2098,7 +2371,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * `callOffNumber`:  The call-off the ASN ships.
  * `shipped`:  qtyOver / qtyUnder — the call-off's shipped total (earlier ASNs plus this one) and agreed total.
  * `pct`:  qtyOver / qtyUnder — the difference as a percentage of the agreed total.
- * `limit`:  qtyOver — `callOff.overPct`; early — `callOff.earlyAllowanceDays`.
  * `eta`:  early / late — the ASN's ETA and the agreed date it was compared with.
  * `materialCode`:  material / unlinked — the ASN line's material.
  * `expectedMaterial`:  material — the call-off's material.
@@ -2109,7 +2381,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   readonly shipped?: number;
  *   readonly agreed?: number;
  *   readonly pct?: number;
- *   readonly limit?: number;
  *   readonly eta?: string;
  *   readonly agreedDate?: string;
  *   readonly days?: number;
@@ -3352,7 +3623,8 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {(scope: QueryScope) => Promise<import('../transitions/callOffTriggerRules').RopFisikPrPage>} getRopFisikPrRecommendations BL-199 (DRC-13 BR-02) — the open "Create a PR in SAP" recommendations:
  *   a material whose PTI SOH reached ROP Fisik with no umbrella PO balance left for what it needs. A
  *   recommendation only; the hub posts nothing to SAP. U-04 (BL-252): with `lastChecks`, the
- *   trigger ledger's last row per material. PTI only: a supplier scope reads an empty page.
+ *   trigger ledger's last row per material. BL-487: with `noNeedDate`, the PO lines left without
+ *   a draft because no need date could be calculated. PTI only: a supplier scope reads an empty page.
  * @property {(scope: QueryScope) => Promise<Page<import('./mock/whatIfSandboxReadModel').WhatIfPair>>} getWhatIfPairs DRC-17 (BL-202) — the supplier × material pairs the what-if sandbox
  *   offers, with RM or PM and its horizon (52 / 24 weeks), the PPT 7 golden case first. PTI only:
  *   a supplier scope reads an empty page.
@@ -3362,9 +3634,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  * @property {(scope: QueryScope) => Promise<Page<import('../transitions/osipRopRules').NpdReview>>} getNpdReviews DRC-12a (BL-198) — the open "Review ROP after first order" tasks: a material
  *   whose NPD tag the hub saw drop, until the planner sets or confirms its OSIP level. PTI only:
  *   a supplier scope reads an empty page.
- * @property {(scope: QueryScope) => Promise<Page<import('../transitions/drcBufferRules').ProtectionBufferInput>>} getProtectionBufferInputs DRC-9c (BL-205, [Proposed]) — per supplier × material, the OSIP level in
- *   force and the production MPQ (orderMultiple) the protection buffer reads beside the LTP. PTI
- *   only: a supplier scope reads an empty page.
  * @property {(scope: QueryScope) => Promise<Page<import('./mock/strategicBufferInputsReadModel').StrategicBufferInput>>} getStrategicBufferInputs PEX-D10 — the strategic buffer from LTP Festive − LTP A per supplier × material
  *   and calendar month, for materials with an uploaded LTP Festive. PTI only: a supplier scope reads an empty page.
  * @property {(scope: QueryScope) => Promise<Page<import('./mock/capacityHeadsUpReadModel').HeadsUpRow>>} getCapacityHeadsUp BL-269 (PEX-4) — the 12-month capacity heads-up per supplier × planning group:
@@ -3384,10 +3653,6 @@ export const RELIABILITY_WINDOWS = /** @type {const} */ ([13, 26]);
  *   week, its publication id, the materials it holds and whether this week is already confirmed.
  *   NO demand figures (DRC-D10): the supplier DA view stays off. Null for a buyer scope and for a
  *   supplier no publication holds.
- * @property {(scope: QueryScope) => Promise<import('./mock/daConfirmationReadModel').LatestWeeklyPublication | null>} getLatestWeeklyPublication
- *   BL-465 (CLO-6) — the newest weekly plan publication in the hub (any supplier's materials):
- *   its planning week, publication id and published date. Identity only, no demand figures
- *   (DRC-D10). Null when the hub holds no publication with any material.
  * @property {(scope: QueryScope) => Promise<Page<DaHistoryRow>>} getDemandAnticipationHistory DRC-3 (BL-189) — every demand anticipation publication ever recorded,
  *   one row per publication × supplier × material, with its stamped figure, its
  *   carry-over origin and the delayed call-offs it reflects (DRC-5). PTI only:

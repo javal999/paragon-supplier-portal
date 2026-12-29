@@ -12,7 +12,9 @@
 // line has no capacity demand. A week below the LTP needs a starter reason
 // code; `other`, `force-majeure` and `discontinued` need a note (CAP-4).
 // All of it is derived at read time from the
-// latest submission — nothing here is stored.
+// latest submission — nothing here is stored. BL-486: a horizon week after the
+// last week of that submission carries the last week's `allocated` and `upside`
+// (`capacityEntryForWeek`) — also derived at read, never stored.
 //
 // Material C5 (MR-8 BR-04, AR-15) — the group is the material's PLANNING group
 // (`materialEntry(code).planningGroupId`), not its SAP material group, and a
@@ -76,6 +78,34 @@ export function latestSubmission(submissions, supplierId, planningGroupId) {
 }
 
 /**
+ * BL-486 — the entry a horizon week shows from the supplier's latest submission.
+ * A week the submission states keeps its own entry. A week AFTER the last week
+ * of the submission takes that last week's figures (`allocated` and `upside`) —
+ * the owner's rule (2026-12-29): each week the hub takes the supplier's last
+ * capacity figure and compares it with the demand PTI needs; the supplier
+ * updates capacity only when it changes. Read at call time, never stored, and a
+ * new submission replaces it. The reason, the note and `upsideConfirmed` belong
+ * to the week they were stated for and are not carried; a last figure of 0 is
+ * carried as 0. A carried entry is marked with the Monday it came from.
+ * @param {CapacitySubmission | null} latest
+ * @param {string} week
+ * @returns {CapacityWeekEntry | null}
+ */
+export function capacityEntryForWeek(latest, week) {
+  if (!latest || latest.weeks.length === 0) return null;
+  const stated = latest.weeks.find((w) => w.week === week);
+  if (stated) return stated;
+  const last = latest.weeks.reduce((a, b) => (b.week > a.week ? b : a));
+  if (week <= last.week) return null;
+  return {
+    week,
+    allocated: last.allocated,
+    ...(last.upside !== undefined ? { upside: last.upside } : {}),
+    carriedFrom: last.week
+  };
+}
+
+/**
  * Every supplier × planning group with capacity against demand for the horizon.
  * @param {CapacityInputs} input
  * @param {string} nowIso
@@ -117,7 +147,7 @@ export function buildCapacityPlans(input, nowIso) {
         weeks: weeks.map((week) => ({
           week,
           demand: groupWeekLtp(input.ltpLines, g.supplierId, g.materials, week),
-          entry: latest?.weeks.find((w) => w.week === week) ?? null,
+          entry: capacityEntryForWeek(latest, week),
           ...(latest && needsReEntry(moves, supplies, g.group, latest.submittedAt, week)
             ? { needsReEntry: /** @type {const} */ (true) }
             : {})
@@ -198,6 +228,17 @@ export function planStatus(plan) {
   if (!isCurrentPlan(plan)) return 'outdated';
   return 'confirmed';
 }
+
+/**
+ * BL-488 — a capacity group that still waits for the supplier's answer:
+ * Not started (never submitted) or Update needed (out of date with the
+ * current horizon). A group with the status Gap was already answered, so it
+ * does not wait. The one rule Supplier home and the weekly page both count.
+ * @param {CapacityPlan} plan
+ * @returns {boolean}
+ */
+export const isCapacityConfirmationDue = (plan) =>
+  planStatus(plan) === 'notStarted' || planStatus(plan) === 'outdated';
 
 /** @type {Record<CapacityConfirmationStatus, number>} */
 const STATUS_RANK = { gap: 0, notStarted: 1, outdated: 2, confirmed: 3 };

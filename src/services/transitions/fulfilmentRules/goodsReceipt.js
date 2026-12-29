@@ -8,6 +8,7 @@
 /** @import { ASN } from '../../data/types' */
 /** @import { GoodsReceipt, GRStatus } from '@data/mockGoodsReceipts' */
 import { receiptQtyToleranceFor } from '../fulfilmentConfig';
+import { asnLinesForPo } from './asnPo';
 
 // ── Goods receipt discrepancy (REQ-E07-06) ──────────────────────────────────
 
@@ -82,16 +83,51 @@ export const RECEIPT_INSPECTED_STATES = [
  * through as NaN: `received − shipped` with a NaN disabled the over-ship
  * refusal downstream (`q > NaN` is false) and made the opened quantity NaN.
  * A valid number passes through untouched; only a non-finite one is rewritten.
- * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'>} gr
- * @param {Pick<ASN, 'lineItems'> | null} [asn]
+ * BL-462c — a goods receipt names ONE PO (`gr.poNumber`) and one ASN: on a
+ * several-PO ASN it compares against that PO's lines only, so a receipt of PO
+ * A reads 1,200 shipped, not the 2,000 of both POs together.
+ * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'> & { readonly poNumber?: string }} gr
+ * @param {(Pick<ASN, 'lineItems'> & { readonly poReference?: string }) | null} [asn]
  * @returns {ReceiptLineComparison[]}
  */
 export function compareReceipt(gr, asn) {
   const inspected = RECEIPT_INSPECTED_STATES.includes(gr.status);
+  // BL-462b — an ASN can carry several lines of one material (one per batch).
+  // A receipt with several lines of a material (the GR wizard seeds one line
+  // per ASN line) compares each with the ASN line of the same ordinal; a
+  // receipt holding one line of a material compares it with the material's
+  // shipped total.
+  // BL-462c — the ASN's lines of this receipt's PO (all lines when no PO).
+  const poNumber = typeof gr.poNumber === 'string' ? gr.poNumber.trim() : '';
+  const scopedAsn =
+    asn && poNumber !== '' && asn.poReference !== undefined
+      ? asnLinesForPo(asn, poNumber)
+      : asn?.lineItems;
+  /** @type {Map<string, number>} */
+  const receiptLinesOf = new Map();
+  for (const r of gr.inspectionResults) {
+    receiptLinesOf.set(r.materialCode, (receiptLinesOf.get(r.materialCode) ?? 0) + 1);
+  }
+  /** @type {Map<string, number>} */
+  const seenOf = new Map();
   return gr.inspectionResults.map((r) => {
-    const asnLine = asn?.lineItems.find((l) => l.materialCode === r.materialCode);
+    const asnLines = scopedAsn ? scopedAsn.filter((l) => l.materialCode === r.materialCode) : [];
+    const k = seenOf.get(r.materialCode) ?? 0;
+    seenOf.set(r.materialCode, k + 1);
+    /** @type {number | undefined} */
+    let shippedRaw;
+    if (asnLines.length === 0) {
+      shippedRaw = r.qtyExpected;
+    } else if (asnLines.length === 1 || (receiptLinesOf.get(r.materialCode) ?? 0) === 1) {
+      shippedRaw = asnLines.reduce(
+        (sum, l) => sum + (Number.isFinite(l.shippedQty) ? l.shippedQty : 0),
+        0
+      );
+    } else {
+      const asnLine = asnLines[Math.min(k, asnLines.length - 1)];
+      shippedRaw = asnLine.shippedQty;
+    }
     // BL-325 — coerce at the boundary so no downstream sum can be NaN.
-    const shippedRaw = asnLine ? asnLine.shippedQty : r.qtyExpected;
     const shipped = Number.isFinite(shippedRaw) ? shippedRaw : 0;
     const received = Number.isFinite(r.qtyReceived) ? r.qtyReceived : 0;
     const difference = received - shipped;
@@ -119,16 +155,16 @@ export function compareReceipt(gr, asn) {
  * tolerance: the rest of the shipment is still owed. Derived at read time,
  * never stored. A shortfall within tolerance, an exact line and an
  * over-delivery do not keep it open (an over-delivery is flagged instead).
- * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'>} gr
- * @param {Pick<ASN, 'lineItems'> | null} [asn]
+ * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'> & { readonly poNumber?: string }} gr
+ * @param {(Pick<ASN, 'lineItems'> & { readonly poReference?: string }) | null} [asn]
  * @returns {boolean}
  */
 export const receiptKeptOpen = (gr, asn) =>
   compareReceipt(gr, asn).some((l) => l.qtyOutcome === 'shortOver');
 
 /**
- * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'>} gr
- * @param {Pick<ASN, 'lineItems'> | null} [asn]
+ * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'> & { readonly poNumber?: string }} gr
+ * @param {(Pick<ASN, 'lineItems'> & { readonly poReference?: string }) | null} [asn]
  * @returns {boolean}
  */
 export const hasReceiptDiscrepancy = (gr, asn) => compareReceipt(gr, asn).some((l) => l.flagged);
@@ -171,8 +207,8 @@ export const hasReceiptDiscrepancy = (gr, asn) => compareReceipt(gr, asn).some((
  *     already shows (the label is a quantity read, not a status one);
  *   · the supplier's acknowledgement or dispute of the discrepancy changes
  *     nothing here: the goods have not arrived until they arrive.
- * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'>} gr
- * @param {Pick<ASN, 'lineItems'> | null} [asn]
+ * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status'> & { readonly poNumber?: string }} gr
+ * @param {(Pick<ASN, 'lineItems'> & { readonly poReference?: string }) | null} [asn]
  * @returns {Readonly<Record<string, number>>} Missing quantity by material code.
  */
 export function reopenedQtyByMaterial(gr, asn) {
@@ -191,8 +227,8 @@ export function reopenedQtyByMaterial(gr, asn) {
 
 /**
  * A discrepancy still waiting for the supplier's answer.
- * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status' | 'discrepancyResponse'>} gr
- * @param {Pick<ASN, 'lineItems'> | null} [asn]
+ * @param {Pick<GoodsReceipt, 'inspectionResults' | 'status' | 'discrepancyResponse'> & { readonly poNumber?: string }} gr
+ * @param {(Pick<ASN, 'lineItems'> & { readonly poReference?: string }) | null} [asn]
  * @returns {boolean}
  */
 export const awaitsSupplierAnswer = (gr, asn) =>

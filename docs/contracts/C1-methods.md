@@ -1,6 +1,6 @@
 # C1 — Method Surface
 
-Three distinct axes. **121** (service surface) · **244** (transition catalog) · **67** (wired
+Three distinct axes. **119** (service surface) · **254** (transition catalog) · **69** (wired
 targets). They measure different things; this file keeps them separate.
 
 > ⚠️ **THIS DOCUMENT IS PINNED TO THE TREE, AND THE PIN IS WHY THE NUMBERS ABOVE ARE ALLOWED TO
@@ -32,7 +32,7 @@ Source of truth: `src/services/data/types.js` (service + command types),
 
 ---
 
-## Axis 1 — the 121-method service surface (`IDataService`)
+## Axis 1 — the 119-method service surface (`IDataService`)
 
 The single interface the Phase-F1 real adapter implements; pages call it through
 `useDataService()` and do not change when the mock is swapped for `httpDataService`. Every method
@@ -76,7 +76,7 @@ interface IDataService {
 | Sub-service | Count | Methods |
 |---|---|---|
 | `ISupplierService` | 6 | `list`, `getById`, `getCurrent`, `getStockUpdateModes`, `getUpdateCompliance`, `getVendorQualifications` |
-| `IProcurementService` | 73 | `getPurchaseOrders`, `getPurchaseOrder`, `getInventory`, `getMaterialNames`, `getStockAccess`, `getCapacityPlans`, `getCapacityHeadsUp`, `getStrategicBufferInputs`, `getRopFisikPrRecommendations`, `getWhatIfPairs`, `getWhatIfSandbox`, `getNpdReviews`, `getProtectionBufferInputs`, `getBlanketPoRunOuts`, `getDemandAnticipation`, `getDemandAnticipationHistory`, `getPlanningGroups`, `getStockSimulation`, `getInventoryAlerts`, `getSupplierAsks`, `getCapacityDecisions`, `getForecastVersions`, `getForecastCommitments`, `getForecastCoverage`, `getFixedStockReconcile`, `getPoOnHold`, `getSupplierReliability`, `getMaterialRequirement`, `getSafetyStock`, `getOrderPlan`, `getReschedule`, `getDataHealth`, `getStabilisedPlan`, `getRFQs`, `getQuotations`, `getInviteeCandidates`, `getRfiEvents`, `getRfpEvents`, `getNegotiationRounds`, `getRfpOfferRounds`, `getAwards`, `getRfpAwards`, `getRfqEngagement`, `getRfqClarifications`, `getRfqComplianceGate`, `getShipments`, `getASNs`, `getGoodsReceipts`, `getCallOffs`, `getCallOffChase`, `getBuyerInvoices`, `getSupplierInvoices`, `getContracts`, `getObligations`, `getDocuments`, `getStorefrontCatalog`, `getStorefrontCerts`, `getStorefrontProducts`, `getKpis`, `getPerformanceTrend`, `getSupplierScorecards`, `getRequisitions`, `getPrIntake`, `getSupplierApplications`, `getProductionLines`, `getSupplierHealth`, `getDemandForecast`, `getModelBacktest`, `getForecastBias`, `getSupplierDemandAnticipation`, `getPoEscalationRecords`, `getSupplierWeeklyPublication`, `getLatestWeeklyPublication` |
+| `IProcurementService` | 71 | `getPurchaseOrders`, `getPurchaseOrder`, `getInventory`, `getMaterialNames`, `getStockAccess`, `getCapacityPlans`, `getCapacityHeadsUp`, `getStrategicBufferInputs`, `getRopFisikPrRecommendations`, `getWhatIfPairs`, `getWhatIfSandbox`, `getNpdReviews`, `getBlanketPoRunOuts`, `getDemandAnticipation`, `getDemandAnticipationHistory`, `getPlanningGroups`, `getStockSimulation`, `getInventoryAlerts`, `getSupplierAsks`, `getCapacityDecisions`, `getForecastVersions`, `getForecastCommitments`, `getForecastCoverage`, `getFixedStockReconcile`, `getPoOnHold`, `getSupplierReliability`, `getMaterialRequirement`, `getSafetyStock`, `getOrderPlan`, `getReschedule`, `getDataHealth`, `getStabilisedPlan`, `getRFQs`, `getQuotations`, `getInviteeCandidates`, `getRfiEvents`, `getRfpEvents`, `getNegotiationRounds`, `getRfpOfferRounds`, `getAwards`, `getRfpAwards`, `getRfqEngagement`, `getRfqClarifications`, `getRfqComplianceGate`, `getShipments`, `getASNs`, `getGoodsReceipts`, `getCallOffs`, `getCallOffChase`, `getBuyerInvoices`, `getSupplierInvoices`, `getContracts`, `getObligations`, `getDocuments`, `getStorefrontCatalog`, `getStorefrontCerts`, `getStorefrontProducts`, `getKpis`, `getPerformanceTrend`, `getSupplierScorecards`, `getRequisitions`, `getPrIntake`, `getSupplierApplications`, `getProductionLines`, `getSupplierHealth`, `getDemandForecast`, `getModelBacktest`, `getForecastBias`, `getSupplierDemandAnticipation`, `getPoEscalationRecords`, `getSupplierWeeklyPublication` |
 | `IRiskService` | 7 | `getRiskAlerts`, `getGeoRisks`, `getExposure`, `getScenarios`, `getCompliance`, `getComplianceRegistry`, `getCommodities` |
 | `IDiscoveryService` | 4 | `getRecommended`, `getQualifications`, `getMarketIntel`, `getSingleSourceItems` |
 | `IAnalyticsService` | 7 | `getSummary`, `getSpendByCategory`, `getTopSuppliers`, `getOtifTrend`, `getPoVolumeTrend`, `getChannelMix`, `getSupplierPerformance` |
@@ -85,10 +85,10 @@ interface IDataService {
 | `IChaseService` | 1 | `getUnifiedChase` |
 | `IEnforcementService` | 1 | `getEnforcementSettings` |
 | `IFileService` | 6 | `put`, `urlFor`, `release`, `isHeld`, `recordAccess`, `accessLog` |
-| **read subtotal** | **117** | |
+| **read subtotal** | **115** | |
 | `ICommandService` | 3 | `dispatch`, `getCommandStatus`, `settle` |
 | top-level | 1 | `getCapabilities` |
-| **TOTAL** | **121** | |
+| **TOTAL** | **119** | |
 
 **Return contract:** list reads return `Page<T>` (DR-5 — see C2); single reads return `T | null`;
 `getSummary` returns a summary object or `null` (buyer-populated, supplier-null). Failure is
@@ -104,7 +104,7 @@ the string, because those are different claims and only the first is the contrac
 
 ---
 
-## Axis 2 — the 244-transition catalog (73 flows)
+## Axis 2 — the 254-transition catalog (75 flows)
 
 Every authored state-machine edge across the registered flows (`id: 't_<entity>_<verb>'`). Derived
 from `getKnownFlows()` — the seeded registry — never from a grep over the flow files, because a
@@ -113,7 +113,7 @@ transition id can be assembled at a call site rather than written as a literal (
 
 | Flow file | Entity | Transitions | Transition ids | Wiring |
 |---|---|---|---|---|
-| `purchaseOrder.flow.js` | `purchaseOrder` | 15 | `t_po_issue`, `t_po_view`, `t_po_acknowledge`, `t_po_confirm`, `t_po_adjust`, `t_po_reject`, `t_po_accept_counter`, `t_po_reject_counter`, `t_po_escalation_confirm`, `t_po_escalation_source_elsewhere`, `t_po_escalation_cancel`, `t_po_shipping_notice`, `t_po_partial_deliver`, `t_po_deliver`, `t_po_close` | **wired** |
+| `purchaseOrder.flow.js` | `purchaseOrder` | 20 | `t_po_issue`, `t_po_view`, `t_po_acknowledge`, `t_po_confirm`, `t_po_adjust`, `t_po_reject`, `t_po_accept_counter`, `t_po_reject_counter`, `t_po_escalation_confirm`, `t_po_escalation_source_elsewhere`, `t_po_escalation_cancel`, `t_po_shipping_notice`, `t_po_switch_delivery_route`, `t_po_line_rejection_approve`, `t_po_line_rejection_refuse`, `t_po_line_answer`, `t_po_line_followup`, `t_po_partial_deliver`, `t_po_deliver`, `t_po_close` | **wired** |
 | `poEscalation.flow.js` | `poEscalation` | 5 | `t_po_ask_confirm`, `t_po_escalation_supplier_confirmed`, `t_po_escalation_sourcing_elsewhere`, `t_po_escalation_cancelled_in_sap`, `t_po_escalation_still_waiting` | **wired** |
 | `advanceShipNotice.flow.js` | `advanceShipNotice` | 12 | `t_asn_create`, `t_asn_submit`, `t_asn_cancel`, `t_asn_request_exception`, `t_asn_approve_exception`, `t_asn_reject_exception`, `t_asn_change_eta`, `t_asn_in_transit`, `t_asn_deliver`, `t_asn_discrepancy`, `t_asn_resolve_discrepancy`, `t_asn_acknowledge_inbound` | **wired** |
 | `goodsReceipt.flow.js` | `goodsReceipt` | 8 | `t_gr_create`, `t_gr_start_inspection`, `t_gr_hold`, `t_gr_request_retest`, `t_gr_approve`, `t_gr_partial_approve`, `t_gr_reject`, `t_gr_post` | **wired** |
@@ -148,9 +148,10 @@ transition id can be assembled at a call site rather than written as a literal (
 | `hubSetting.flow.js` | `hubSetting` | 1 | `t_setting_set` | **wired** |
 | `reasonCode.flow.js` | `reasonCode` | 1 | `t_reasoncode_set` | **wired** |
 | `maxStock.flow.js` | `maxStock` | 1 | `t_maxstock_set` | **wired** |
+| `ptiMaxStock.flow.js` | `ptiMaxStock` | 1 | `t_ptimaxstock_set` | **wired** |
 | `supplierApplication.flow.js` | `supplierApplication` | 4 | `t_application_submit`, `t_application_start_review`, `t_application_approve`, `t_application_reject` | **wired** |
 | `receiptDiscrepancy.flow.js` | `receiptDiscrepancy` | 3 | `t_receiptdiscrepancy_acknowledge`, `t_receiptdiscrepancy_dispute`, `t_receiptdiscrepancy_resolve` | **wired** |
-| `callOff.flow.js` | `callOff` | 14 | `t_calloff_release`, `t_calloff_draft`, `t_calloff_edit_draft`, `t_calloff_release_draft`, `t_calloff_dismiss`, `t_calloff_change`, `t_calloff_confirm`, `t_calloff_confirm_new_date`, `t_calloff_confirm_changes`, `t_calloff_confirm_partial`, `t_calloff_reject`, `t_calloff_approve`, `t_calloff_reject_confirmation`, `t_calloff_dispatch` | **wired** |
+| `callOff.flow.js` | `callOff` | 17 | `t_calloff_release`, `t_calloff_draft`, `t_calloff_edit_draft`, `t_calloff_combine_drafts`, `t_calloff_release_draft`, `t_calloff_dismiss`, `t_calloff_change`, `t_calloff_confirm`, `t_calloff_confirm_new_date`, `t_calloff_confirm_changes`, `t_calloff_confirm_partial`, `t_calloff_reject`, `t_calloff_approve`, `t_calloff_reject_confirmation`, `t_calloff_dispatch`, `t_calloff_batch`, `t_calloff_shortfall_decision` | **wired** |
 | `callOffChase.flow.js` | `callOffChase` | 1 | `t_calloffchase_close` | **wired** |
 | `stockAccess.flow.js` | `stockAccess` | 3 | `t_stockaccess_grant`, `t_stockaccess_change`, `t_stockaccess_remove` | **wired** |
 | `stockSync.flow.js` | `stockSync` | 2 | `t_stocksync_run`, `t_stocksync_pull` | **wired** |
@@ -167,6 +168,7 @@ transition id can be assembled at a call site rather than written as a literal (
 | `osipParam.flow.js` | `osipParam` | 1 | `t_osipparam_set` | **wired** |
 | `ltpInput.flow.js` | `ltpInput` | 1 | `t_ltpinput_set` | **wired** |
 | `eventCalendar.flow.js` | `eventCalendar` | 1 | `t_eventcalendar_set` | **wired** |
+| `eventStockSplit.flow.js` | `eventStockSplit` | 1 | `t_eventstocksplit_set` | **wired** |
 | `promotion.flow.js` | `promotion` | 1 | `t_promotion_set` | **wired** |
 | `capacityMonth.flow.js` | `capacityMonth` | 1 | `t_capacitymonth_submit` | **wired** |
 | `whatIfScenario.flow.js` | `whatIfScenario` | 1 | `t_whatifscenario_save` | **wired** |
@@ -186,7 +188,7 @@ transition id can be assembled at a call site rather than written as a literal (
 | `rfpFirmOffer.flow.js` | `rfpFirmOffer` | 2 | `t_rfpfirmoffer_submit`, `t_rfpfirmoffer_revise` | **wired** |
 | `rfiIntent.flow.js` | `rfiIntent` | 3 | `t_rfiintent_respond`, `t_rfiintent_decline`, `t_rfiintent_withdraw` | **wired** |
 | `rfpIntent.flow.js` | `rfpIntent` | 3 | `t_rfpintent_respond`, `t_rfpintent_decline`, `t_rfpintent_withdraw` | **wired** |
-| **TOTAL** | | **244** | | |
+| **TOTAL** | | **254** | | |
 
 **Flow shape** (`schema.js`, `FlowDefinition` / `TransitionDef`): each transition declares
 `from[]` / `to` / `trigger` / `requiredRole` / `requiredFields[]` / `policyHooks[]` /
@@ -202,12 +204,12 @@ system reference is minted only on `settle` (see C5, SAP boundary).
 
 ---
 
-## Axis 3 — the 67 wired CommandTargets
+## Axis 3 — the 69 wired CommandTargets
 
-A `CommandTarget` is the per-entity adapter the dispatcher reads/writes through. **67 exist**, the
+A `CommandTarget` is the per-entity adapter the dispatcher reads/writes through. **69 exist**, the
 runtime export `WIRED_COMMAND_TARGETS` (`MockCommandService.js` `TARGETS`):
 
-- **wired:** `poCancellation`, `poOnHoldDecision`, `purchaseOrder`, `advanceShipNotice`, `goodsReceipt`, `invoice`, `rfq`, `quotation`, `rfqIntent`, `rfqConfidentiality`, `rfqClarification`, `purchaseRequisition`, `supplierDocument`, `requirementResponse`, `inventoryDeclaration`, `incomingShipment`, `enforcement`, `role`, `workingCalendar`, `eventCalendar`, `threePl`, `supplierOverlay`, `qualificationRule`, `sourcingType`, `planningGroup`, `supplierApplication`, `receiptDiscrepancy`, `callOff`, `callOffChase`, `stockSync`, `stockAccess`, `capacitySubmission`, `inventoryAlert`, `forecastVersion`, `forecastView`, `sapChangeMark`, `rfiEvent`, `rfiResponse`, `rfpEvent`, `rfpResponse`, `negotiationRound`, `rfpOfferRound`, `rfpFirmOffer`, `hubSetting`, `reasonCode`, `maxStock`, `mrpController`, `materialName`, `simulationOverride`, `forecastOverride`, `warehouseDecision`, `demandAnticipation`, `consumption`, `osipLevel`, `osipParam`, `ltpInput`, `promotion`, `capacityMonth`, `whatIfScenario`, `feedstockConfirmation`, `daConfirmation`, `supplierAsk`, `capacityDecision`, `rfiIntent`, `rfpIntent`, `poEscalation`, `safetyOrderChoice`
+- **wired:** `poCancellation`, `poOnHoldDecision`, `purchaseOrder`, `advanceShipNotice`, `goodsReceipt`, `invoice`, `rfq`, `quotation`, `rfqIntent`, `rfqConfidentiality`, `rfqClarification`, `purchaseRequisition`, `supplierDocument`, `requirementResponse`, `inventoryDeclaration`, `incomingShipment`, `enforcement`, `role`, `workingCalendar`, `eventCalendar`, `threePl`, `supplierOverlay`, `qualificationRule`, `sourcingType`, `planningGroup`, `supplierApplication`, `receiptDiscrepancy`, `callOff`, `callOffChase`, `stockSync`, `stockAccess`, `capacitySubmission`, `inventoryAlert`, `forecastVersion`, `forecastView`, `sapChangeMark`, `rfiEvent`, `rfiResponse`, `rfpEvent`, `rfpResponse`, `negotiationRound`, `rfpOfferRound`, `rfpFirmOffer`, `hubSetting`, `reasonCode`, `maxStock`, `mrpController`, `materialName`, `simulationOverride`, `forecastOverride`, `warehouseDecision`, `demandAnticipation`, `consumption`, `osipLevel`, `osipParam`, `ltpInput`, `promotion`, `capacityMonth`, `whatIfScenario`, `feedstockConfirmation`, `daConfirmation`, `supplierAsk`, `capacityDecision`, `rfiIntent`, `rfpIntent`, `poEscalation`, `safetyOrderChoice`, `ptiMaxStock`, `eventStockSplit`
 
 The interface is **7 members** (`dispatcher/types.js`, `CommandTarget`):
 
@@ -232,9 +234,9 @@ transitions — scope is derived from the payload's **parent** (`creationOwner`,
 compare"** (§86). The dispatcher's supplier arm compares `owner !== scope.supplierId`
 unconditionally; a target that wants a supplier to reach a verb must NAME that supplier.
 
-### Wiring census (73 flows → 3 states)
+### Wiring census (75 flows → 3 states)
 
-- **67 behavior-wired** — have a `CommandTarget`, dispatch runs against in-memory stores. Named
+- **69 behavior-wired** — have a `CommandTarget`, dispatch runs against in-memory stores. Named
   above.
 - **2 rolled-up sub-flows** — authored, participate via terminal rollup (`grRollup.js` /
   `invoiceRollup.js`), **no standalone target**: `goodsReceiptLine`, `invoiceMatch`.

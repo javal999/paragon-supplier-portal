@@ -27,10 +27,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { CallOff, POLineItem, PurchaseOrder, RiskClass } from '../data/types' */
+/** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { LtpLine } from './capacityRules' */
 /** @import { ReleaseBasis, UmbrellaRemaining } from './callOffRules' */
 import { FORECAST_HORIZON_WEEKS } from '../engine/demandForecast';
-import { CALL_OFF_PO_STATES, umbrellaRemaining } from './callOffRules';
+import { CALL_OFF_PO_STATES, countsAsSupply } from './callOffRules';
+import { umbrellaRemainingFor } from './poDeliveryRoute';
 import { groupWeekLtp } from './capacityRules';
 import { addDays, dayOf, daysBetween, hasLeadTime, mondayOf } from './inventoryRules';
 
@@ -252,8 +254,9 @@ export const isNewPoDue = (p) => p.newPoBy !== null && p.newPoBy.index <= BLANKE
  * `leadTimeDays`:  The lead time on record for a supplier × material, or null.
  *
  * @typedef {{
- *   readonly pos: readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'orderDate' | 'supplierId' | 'supplierName' | 'status' | 'lineItems'>[];
+ *   readonly pos: readonly Pick<PurchaseOrder, 'id' | 'poNumber' | 'orderDate' | 'supplierId' | 'supplierName' | 'status' | 'documentType' | 'deliveryRoute' | 'lineItems'>[];
  *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts?: readonly Pick<GoodsReceipt, 'poNumber' | 'status'>[];
  *   readonly ltpLines: readonly LtpLine[];
  *   readonly leadTimeDays: (supplierId: string, materialCode: string) => number | null;
  * }} BlanketPoInputs
@@ -290,9 +293,15 @@ export function blanketPoRunOuts(input, nowIso) {
   );
   /** @type {Map<string, POLineItem>} */
   const lineOf = new Map();
+  /** @type {Map<string, BlanketPoInputs['pos'][number]>} */
+  const poOf = new Map();
   for (const po of input.pos) {
     if (!CALL_OFF_PO_STATES.includes(po.status)) continue;
+    poOf.set(po.id, po);
     for (const line of po.lineItems) {
+      // BL-479 — a rejected line that waits for Procurement, or is closed, is
+      // not supply and does not draw the run-out down.
+      if (!countsAsSupply(line)) continue;
       const row = {
         poId: po.id,
         poNumber: po.poNumber,
@@ -314,7 +323,11 @@ export function blanketPoRunOuts(input, nowIso) {
     const projections = projectGroup({
       lines: ordered.map((r) => {
         const line = /** @type {POLineItem} */ (lineOf.get(`${r.poId}|${r.lineId}`));
-        return { remaining: umbrellaRemaining(line, input.callOffs), unitPrice: line.unitPrice };
+        const po = /** @type {BlanketPoInputs['pos'][number]} */ (poOf.get(r.poId));
+        return {
+          remaining: umbrellaRemainingFor(po, line, input.callOffs, input.receipts),
+          unitPrice: line.unitPrice
+        };
       }),
       weeks,
       ltpPerWeek: weeks.map((w) =>
@@ -385,6 +398,7 @@ export function runningOut(rows) {
  *   readonly label: string;
  *   readonly riskClass: RiskClass;
  *   readonly daysToImpact: number;
+ *   readonly runOutWeek?: string;
  * }} BlanketPoAlertSubject
  */
 
@@ -407,7 +421,9 @@ export function blanketPoAlertSubjects(rows, nowIso) {
       poId: r.poId,
       label: `${r.poNumber} · ${r.materialCode} ${r.description}`,
       riskClass: by.index <= 1 ? 'high' : 'medium',
-      daysToImpact: Math.max(0, daysBetween(today, by.week))
+      daysToImpact: Math.max(0, daysBetween(today, by.week)),
+      // BL-481b — the alert says only in which week the blanket PO runs out.
+      ...(r.projection.runOut ? { runOutWeek: r.projection.runOut.week } : {})
     });
   }
   return [...out.values()];

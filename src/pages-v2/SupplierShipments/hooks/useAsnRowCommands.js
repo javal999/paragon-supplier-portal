@@ -5,7 +5,7 @@ import { useToast } from '@hooks/useToast';
 import { useRefusalText } from '@hooks/useRefusalText';
 import { useNavigate } from 'react-router-dom';
 import { createAsnHref } from '../../shipments/asnWizardEntry';
-import { isValueLimitLine } from '@services/transitions/fulfilmentRules';
+import { asnCancelRefusal, isValueLimitLine } from '@services/transitions/fulfilmentRules';
 /** @import { PurchaseOrder } from '@services/data/types' */
 /** @import { useAdvanceShipNoticeCancel, useAdvanceShipNoticeCreate } from '@services/query/commandHooks' */
 /** @import { StatusFilter, TabKey } from '../const' */
@@ -37,13 +37,33 @@ export function useAsnRowCommands({
   const { toast } = useToast();
   const navigate = useNavigate();
   const [cancelTarget, setCancelTarget] = useState(/** @type {string | null} */ (null));
+  // BL-476 — the cancel drawer's reason (from the `asnCancel` list) and its note.
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelNote, setCancelNote] = useState('');
+  // The verb's own rule, as the form's pre-check.
+  const cancelRefusal = asnCancelRefusal(cancelReason, cancelNote);
 
-  // t_asn_cancel — a Draft or Submitted ASN withdrawn before receipt.
+  /** @param {string} asnNumber */
+  const openCancel = (asnNumber) => {
+    setCancelTarget(asnNumber);
+    setCancelReason('');
+    setCancelNote('');
+  };
+  const closeCancel = () => {
+    setCancelTarget(null);
+    setCancelReason('');
+    setCancelNote('');
+  };
+
+  // t_asn_cancel — a Draft or Submitted ASN withdrawn before receipt, with a
+  // reason. The form refuses what the command layer would refuse.
   const doCancelAsn = () => {
     if (!cancelTarget) return;
+    if (cancelRefusal !== null) return;
     const asnNumber = cancelTarget;
+    const note = cancelNote.trim();
     cancelAsnMutation.mutate(
-      { asnNumber },
+      { asnNumber, cancelReason, ...(note ? { cancelNote: note } : {}) },
       {
         onSuccess: (res) => {
           if (res.status === 'failed') {
@@ -54,7 +74,7 @@ export function useAsnRowCommands({
             });
             return;
           }
-          setCancelTarget(null);
+          closeCancel();
           toast({ variant: 'success', title: t('fc.asn.cancel.success', { asnNumber }) });
         },
         onError: () =>
@@ -112,5 +132,17 @@ export function useAsnRowCommands({
     );
   };
 
-  return { cancelTarget, setCancelTarget, doCancelAsn, createAsnForPO };
+  return {
+    cancelTarget,
+    setCancelTarget,
+    openCancel,
+    closeCancel,
+    cancelReason,
+    setCancelReason,
+    cancelNote,
+    setCancelNote,
+    cancelRefusal,
+    doCancelAsn,
+    createAsnForPO
+  };
 }

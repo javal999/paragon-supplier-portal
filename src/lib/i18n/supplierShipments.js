@@ -42,6 +42,11 @@ export const supplierShipmentsEn = {
   'supplierShipments.list.heading': 'Advance Ship Notices',
   'supplierShipments.list.filteredBy': 'filtered by {{status}}',
   'supplierShipments.list.empty': 'No ASNs match the selected filter.',
+  // — BL-473 — one search box: ASN, PO, tracking number and items —
+  'supplierShipments.search.placeholder':
+    'Search by ASN, PO, tracking number, material or trade name…',
+  'supplierShipments.search.label':
+    'Search shipments by ASN, PO, tracking number, material or trade name',
   // — Table columns —
   'supplierShipments.col.asn': 'ASN #',
   'supplierShipments.col.poRef': 'PO ref',
@@ -86,6 +91,8 @@ export const supplierShipmentsEn = {
   'supplierShipments.wizard.select.requestedDelivery': 'Requested Delivery:',
   'supplierShipments.wizard.select.deliveryAddress': 'Delivery Address:',
   'supplierShipments.wizard.select.channel': 'Channel:',
+  'asn.single.notUsed': '{{qty}} {{uom}} of {{material}} will not be used.',
+  'asn.single.noSecondAsn': 'This order is delivered once: no second ASN is possible.',
   // — Wizard: step 2 (shipment details) —
   'supplierShipments.wizard.details.title': 'Shipment details',
   'supplierShipments.wizard.details.short': 'Details',
@@ -168,6 +175,11 @@ export const supplierShipmentsId = {
   'supplierShipments.list.heading': 'Advance Ship Notices',
   'supplierShipments.list.filteredBy': 'disaring menurut {{status}}',
   'supplierShipments.list.empty': 'Tidak ada ASN yang cocok dengan filter yang dipilih.',
+  // — BL-473 — satu kotak cari: ASN, PO, nomor pelacakan dan item —
+  'supplierShipments.search.placeholder':
+    'Cari berdasarkan ASN, PO, nomor pelacakan, material, atau nama dagang…',
+  'supplierShipments.search.label':
+    'Cari pengiriman berdasarkan ASN, PO, nomor pelacakan, material, atau nama dagang',
   // — Table columns —
   'supplierShipments.col.asn': 'ASN #',
   'supplierShipments.col.poRef': 'Ref PO',
@@ -214,6 +226,8 @@ export const supplierShipmentsId = {
   'supplierShipments.wizard.select.requestedDelivery': 'Pengiriman Diminta:',
   'supplierShipments.wizard.select.deliveryAddress': 'Alamat Pengiriman:',
   'supplierShipments.wizard.select.channel': 'Kanal:',
+  'asn.single.notUsed': '{{qty}} {{uom}} dari {{material}} tidak akan dipakai.',
+  'asn.single.noSecondAsn': 'Pesanan ini dikirim sekali: ASN kedua tidak dapat dibuat.',
   // — Wizard: step 2 (shipment details) —
   'supplierShipments.wizard.details.title': 'Detail pengiriman',
   'supplierShipments.wizard.details.short': 'Detail',

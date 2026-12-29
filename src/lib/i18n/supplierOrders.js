@@ -28,6 +28,9 @@ export const supplierOrdersEn = {
   // IA P-11 — the page title is the menu label.
   'supplierOrders.header.title': 'Purchase orders',
   'supplierOrders.header.subtitle': 'Purchase orders received from Paragon Corp — {{supplier}}.',
+  // — BL-473 — one search box: PO number and items —
+  'supplierOrders.search.placeholder': 'Search by PO number, material or trade name…',
+  'supplierOrders.search.label': 'Search orders by PO number, material or trade name',
   // — Meta line —
   'supplierOrders.meta.orders.one': '{{count}} order',
   'supplierOrders.meta.orders.other': '{{count}} orders',
@@ -80,6 +83,8 @@ export const supplierOrdersEn = {
   // — Row / footer actions —
   'supplierOrders.action.confirm': 'Confirm',
   'supplierOrders.action.createAsn': 'Create ASN',
+  'supplierOrders.action.goToCallOffs': 'Go to call-offs',
+  'supplierOrders.action.viewAsn': 'View ASN',
   'supplierOrders.action.view': 'View',
   'supplierOrders.action.close': 'Close',
   'supplierOrders.action.requestChange': 'Request change instead',
@@ -171,6 +176,9 @@ export const supplierOrdersId = {
   // — Page header —
   'supplierOrders.header.title': 'Pesanan pembelian',
   'supplierOrders.header.subtitle': 'Pesanan pembelian diterima dari Paragon Corp — {{supplier}}.',
+  // — BL-473 — satu kotak cari: nomor PO dan item —
+  'supplierOrders.search.placeholder': 'Cari berdasarkan nomor PO, material, atau nama dagang…',
+  'supplierOrders.search.label': 'Cari pesanan berdasarkan nomor PO, material, atau nama dagang',
   // — Meta line —
   'supplierOrders.meta.orders.one': '{{count}} pesanan',
   'supplierOrders.meta.orders.other': '{{count}} pesanan',
@@ -221,6 +229,8 @@ export const supplierOrdersId = {
   // — Row / footer actions —
   'supplierOrders.action.confirm': 'Konfirmasi',
   'supplierOrders.action.createAsn': 'Buat ASN',
+  'supplierOrders.action.goToCallOffs': 'Buka call-off',
+  'supplierOrders.action.viewAsn': 'Lihat ASN',
   'supplierOrders.action.view': 'Lihat',
   'supplierOrders.action.close': 'Tutup',
   'supplierOrders.action.requestChange': 'Minta perubahan sebagai gantinya',

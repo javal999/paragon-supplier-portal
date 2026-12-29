@@ -8,11 +8,22 @@
 //   · `create` inserts the decision with the planner's suggestion; time (hub
 //     clock) and actor are assigned here. `applyTransition` appends the
 //     supplier's choice. No earlier step is changed (PEX-8 BR-05).
+//   · BL-481c — a decision belongs to ONE PO LINE (`poId`, `poLineId`). It
+//     carries its own `lastChoiceDay` (day 1 = the suggestion day; for a row
+//     In grace, the last day of its grace) and whether the row was already
+//     PO On Hold when suggested: a choice on such a row applies on the choice
+//     day, and "Suggest again" does not move the row's 14 days.
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { CommandTarget } from '../../../transitions' */
 import { bindPolicyHook, POLICY_HOOKS } from '../../../transitions';
-import { poOnHoldOptionRefusal } from '../../../transitions/poOnHold';
+import {
+  PO_ON_HOLD_RULES,
+  decisionApplyDay,
+  lastChoiceDayFor,
+  poOnHoldExpectedRefusal,
+  poOnHoldOptionRefusal
+} from '../../../transitions/poOnHold';
 import { sdcClock } from '../../../sdc';
 import { NO_PERSON } from '@context/noPerson';
 import { poOnHoldStore } from '../stores/poOnHoldStore';
@@ -25,6 +36,8 @@ import { isKnownSupplier } from '../supplierMaster';
  * @returns {string}
  */
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
+
+const todayDay = () => sdcClock.now().slice(0, 10);
 
 /** @type {CommandTarget} */
 export const poOnHoldDecisionTarget = {
@@ -54,45 +67,72 @@ export const poOnHoldDecisionTarget = {
     return isKnownSupplier(sid) ? sid : null;
   },
   create: (payload, _toState, scope) => {
-    const line = poOnHoldFor(str(payload.supplierId), str(payload.materialCode));
+    const supplierId = str(payload.supplierId);
+    const materialCode = str(payload.materialCode);
+    const poLineId = str(payload.poLineId);
+    const line = poOnHoldFor(supplierId, materialCode, poLineId);
     const option = /** @type {import('../../../transitions/poOnHold').PoOnHoldOption} */ (
       str(payload.option)
     );
     // [Proposed] "Suggest again": the line's decision already ran and left a
     // remainder on hold, so this is a new round — a new decision, never a
-    // second row on the old one. Its grace period starts today (hub day).
+    // second row on the old one. BL-481c: the new round gets its own last day
+    // to choose (day 1 = today) and does not move the row's 14 days.
     const previous = line?.decision ? poOnHoldStore.get(line.decision.id) : undefined;
-    const supplierId = str(payload.supplierId);
-    const materialCode = str(payload.materialCode);
-    const today = sdcClock.now().slice(0, 10);
-    if (previous) poOnHoldStore.restart(`${supplierId}|${materialCode}`, today);
+    const today = todayDay();
+    const graceDays = line?.grace.graceDays ?? PO_ON_HOLD_RULES.graceDays;
+    const onHoldAtSuggestion = line?.leftoverState === 'onHold';
+    const lastChoiceDay = lastChoiceDayFor({
+      suggestionDay: today,
+      inGrace: line?.leftoverState === 'inGrace',
+      // The 14 days are frozen once they start (point 11), so the window closes
+      // with them and not with an end date that changed afterwards.
+      firstDay: line?.grace.firstDay ?? today,
+      graceDays
+    });
     const row = poOnHoldStore.insert({
       supplierId,
       materialCode,
-      firstDay: previous ? today : (line?.grace.firstDay ?? today),
+      poId: line?.poId,
+      poLineId,
+      poNumber: line?.poNumber,
+      firstDay: line?.grace.firstDay ?? today,
       ...(previous ? { round: (previous.round ?? 1) + 1, previousId: previous.id } : {}),
       qty: line?.qty ?? 0,
       state: 'Suggested',
       suggested: option,
       chosen: null,
+      lastChoiceDay,
+      onHoldAtSuggestion,
       history: [{ kind: 'suggested', option, at: sdcClock.now(), actor: scope.actor ?? NO_PERSON }]
     });
     return { entityId: row.id };
   }
 };
 
-// PEX-8 BR-01 — the planner suggests on a line that is on hold, once per round:
-// a line whose decision already executed and left a remainder takes a new one
-// ("Suggest again", [Proposed]); any other line with a decision is refused.
+// PEX-8 BR-01 — the planner suggests on a PO line that is on hold, once per
+// round: a line whose decision already executed and left a remainder takes a
+// new one ("Suggest again", [Proposed]); any other line with a decision is
+// refused. BL-481c: an Expected leftover (end date today or later) refuses
+// every suggestion, naming the end date; nothing waits before it.
 bindPolicyHook(POLICY_HOOKS.PO_ON_HOLD_SUGGESTABLE, ({ payload }) => {
   const refusal = poOnHoldOptionRefusal(payload.option);
   if (refusal) return { ok: false, reason: refusal };
-  const line = poOnHoldFor(str(payload.supplierId), str(payload.materialCode));
+  const poLineId = str(payload.poLineId);
+  if (!poLineId)
+    return {
+      ok: false,
+      reason: 'PO_ON_HOLD_NO_LINE: the suggestion must name the PO line (poLineId)'
+    };
+  const line = poOnHoldFor(str(payload.supplierId), str(payload.materialCode), poLineId);
   if (!line)
     return {
       ok: false,
-      reason: 'PO_ON_HOLD_NO_LINE: nothing is on hold for this supplier and material'
+      reason:
+        'PO_ON_HOLD_NO_LINE: nothing is on hold for this supplier and material on this PO line'
     };
+  if (line.leftoverState === 'expected')
+    return { ok: false, reason: poOnHoldExpectedRefusal(line.endDate) };
   if (line.decision && line.execution.status !== 'executed')
     return {
       ok: false,
@@ -101,33 +141,44 @@ bindPolicyHook(POLICY_HOOKS.PO_ON_HOLD_SUGGESTABLE, ({ payload }) => {
   return { ok: true };
 });
 
-// PEX-8 BR-01 — the supplier chooses while the grace period runs.
+// PEX-8 BR-01 — the supplier chooses up to and including the decision's own
+// last day to choose (BL-481c).
 bindPolicyHook(POLICY_HOOKS.PO_ON_HOLD_CHOOSABLE, ({ entityId, payload }) => {
   const refusal = poOnHoldOptionRefusal(payload.option);
   if (refusal) return { ok: false, reason: refusal };
   const d = poOnHoldStore.get(entityId);
-  const line = d ? poOnHoldFor(d.supplierId, d.materialCode) : undefined;
+  const line = d ? poOnHoldFor(d.supplierId, d.materialCode, d.poLineId ?? '') : undefined;
   if (!line || line.decision?.id !== entityId)
     return { ok: false, reason: 'PO_ON_HOLD_NO_LINE: this line is no longer on hold' };
-  // [Proposed] a choice after the end of the grace period is refused: by then
-  // the suggestion already applies (PEX-8 BR-06).
-  if (line.grace.ended)
+  const today = todayDay();
+  if (!d?.lastChoiceDay || today > d.lastChoiceDay)
     return {
       ok: false,
-      reason: 'PO_ON_HOLD_GRACE_ENDED: the grace period is over; the planner’s suggestion applies'
+      reason:
+        'PO_ON_HOLD_GRACE_ENDED: the last day to choose has passed; the planner’s suggestion applies'
     };
   return { ok: true };
 });
 
 // PEX-8 BR-02/BR-05 — the execution runs when the line is still on hold, the
-// grace period has ended, an option stands and the facts it needs are on record.
+// decision's day to apply has come (its last day to choose is over, or the
+// supplier chose on a row that was PO On Hold), an option stands and the facts
+// it needs are on record.
 bindPolicyHook(POLICY_HOOKS.PO_ON_HOLD_EXECUTABLE, ({ entityId }) => {
   const d = poOnHoldStore.get(entityId);
-  const line = d ? poOnHoldFor(d.supplierId, d.materialCode) : undefined;
+  const line = d ? poOnHoldFor(d.supplierId, d.materialCode, d.poLineId ?? '') : undefined;
   if (!line || line.decision?.id !== entityId)
     return { ok: false, reason: 'PO_ON_HOLD_NO_LINE: this line is no longer on hold' };
-  if (!line.grace.ended)
-    return { ok: false, reason: 'PO_ON_HOLD_GRACE_RUNNING: the grace period has not ended' };
+  const chosen = d?.history.find((h) => h.kind === 'chosen');
+  const applyDay = d?.lastChoiceDay
+    ? decisionApplyDay({
+        onHoldAtSuggestion: d.onHoldAtSuggestion === true,
+        chosenDay: chosen ? chosen.at.slice(0, 10) : null,
+        lastChoiceDay: d.lastChoiceDay
+      })
+    : null;
+  if (applyDay === null || todayDay() < applyDay)
+    return { ok: false, reason: 'PO_ON_HOLD_GRACE_RUNNING: the time to choose has not ended' };
   if (line.effective === null)
     return {
       ok: false,

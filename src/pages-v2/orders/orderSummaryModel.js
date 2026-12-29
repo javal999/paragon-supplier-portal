@@ -18,7 +18,12 @@
 
 /** @import { ASN, GoodsReceipt, PurchaseOrder } from '@services/data/types' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
-import { hasReceiptDiscrepancy, isActiveAsn } from '@services/transitions/fulfilmentRules';
+import {
+  asnCoversPo,
+  hasReceiptDiscrepancy,
+  isActiveAsn
+} from '@services/transitions/fulfilmentRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CapacityConfirmationStatus } from '@services/transitions/capacityRules' */
 /** @import { ForesightStatus, ResponseStatus } from '@services/data/poResponseProjection' */
 
@@ -27,13 +32,14 @@ import { hasReceiptDiscrepancy, isActiveAsn } from '@services/transitions/fulfil
 /**
  * The ASNs of one PO, counted on the summary AND listed at the destination.
  * A cancelled ASN carries no goods (REQ-E07-04), so it is excluded from BOTH.
- * @template {Pick<ASN, 'poReference' | 'status'>} T
+ * BL-462c — a several-PO ASN belongs to each PO it carries lines of.
+ * @template {Pick<ASN, 'poReference' | 'status'> & Partial<Pick<ASN, 'lineItems'>>} T
  * @param {readonly T[]} asns
  * @param {string} poNumber
  * @returns {readonly T[]}
  */
 export const asnsForPo = (asns, poNumber) =>
-  asns.filter((a) => a.poReference === poNumber && isActiveAsn(a));
+  asns.filter((a) => asnCoversPo(a, poNumber) && isActiveAsn(a));
 
 /**
  * The call-offs of one PO. A planner's own unreleased draft and a dismissed
@@ -46,7 +52,9 @@ export const asnsForPo = (asns, poNumber) =>
 export const callOffsForPo = (views, poId) =>
   views.filter(
     (v) =>
-      v.callOff.poId === poId && v.callOff.status !== 'Draft' && v.callOff.status !== 'Dismissed'
+      callOffLines(v.callOff).some((l) => l.poId === poId) &&
+      v.callOff.status !== 'Draft' &&
+      v.callOff.status !== 'Dismissed'
   );
 
 /**

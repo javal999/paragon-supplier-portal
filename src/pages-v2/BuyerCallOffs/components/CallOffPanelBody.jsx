@@ -3,17 +3,23 @@
 /** @import { useVerbAvailability } from '@hooks/useVerbAvailability' */
 /** @import { CallOffView, ReleaseCheck } from '@services/transitions/callOffRules' */
 /** @import { CallOffForm, FormRefusals, LinkedAsn } from '../utils' */
+/** @import { CallOffLine } from '@services/data/types' */
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import Button from '@components/ui-v2/Button';
+import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import {
   LTP_DROPPED_CODE,
   delayProposalRefusal,
   isConfirmedAndAccepted
 } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { useActiveReasonCodes, useReasonLabel } from '../../admin/reasonCodeDisplay';
-import { quantityRefusal } from '../../callOffs/callOffDisplay';
+import { quantityRefusal, qty } from '../../callOffs/callOffDisplay';
 import { RopFisikFigures } from '../../callOffs/ropFisikTrigger';
 import { releaseWithheld } from '../utils';
 import CallOffFacts from './CallOffFacts';
+import BatchDataRead from './BatchDataRead';
 import CallOffHistory from './CallOffHistory';
 import ChangeSection from './ChangeSection';
 import DraftSection from './DraftSection';
@@ -24,6 +30,7 @@ import ReviewSection from './ReviewSection';
  * @typedef {object} PanelBodyProps
  * @property {CallOffView} view
  * @property {readonly LinkedAsn[]} linkedAsns -  The call-off's ASNs, each with the current comparison (edge case 6).
+ * @property {readonly import('@services/data/types').ASN[]} cancelledAsns -  BL-476 — the call-off's cancelled ASNs, with reason and time.
  * @property {CallOffForm} form
  * @property {(f: PanelBodyProps['form']) => void} setForm
  * @property {boolean} busy
@@ -35,6 +42,9 @@ import ReviewSection from './ReviewSection';
  * @property {(vars: CallOffCommandVars, success: string, close?: boolean) => Promise<boolean>} run
  * @property {(raw: string) => number} numberOf
  * @property {(quantity: number) => ReleaseCheck | null} checkRelease -  The release check for this call-off's own PO line at a given quantity (CR-04 / BL-49).
+ * @property {readonly { line: CallOffLine; poNumber: string; check: ReleaseCheck }[]} draftChecks BL-461b — each line of a draft against what remains on its PO line.
+ * @property {(line: CallOffLine) => readonly { poId: string; poLineId: string; poNumber: string; materialCode: string }[]} lineOptionFor BL-461b — the open PO lines a draft line may move to.
+ * @property {readonly CallOffView['callOff'][]} otherDrafts BL-461b — other drafts of the same supplier that may be combined into this one.
  */
 
 /**
@@ -59,12 +69,17 @@ const CallOffPanelBody = ({
   run,
   numberOf,
   checkRelease,
-  linkedAsns
+  draftChecks,
+  lineOptionFor,
+  otherDrafts,
+  linkedAsns,
+  cancelledAsns
 }) => {
   // BL-32 / DRC-5 (BL-191) — the coded reason of a change; "LTP dropped" makes
   // a later need date a delay the supplier must approve.
   const changeCodes = useActiveReasonCodes('callOffChange');
   const reasonLabel = useReasonLabel();
+  const { t } = useTranslation();
   const [reasonCode, setReasonCode] = useState('');
   const c = view.callOff;
   const isDraft = c.status === 'Draft';
@@ -81,15 +96,31 @@ const CallOffPanelBody = ({
   const changedQty = qtyTyped ? numberOf(form.quantity) : c.quantity;
   // CR-04 / BL-49 — releasing a draft uses the draft's OWN quantity; changing a
   // released call-off uses the quantity being typed. Both run the same check.
-  const draftRelease = isDraft ? checkRelease(c.quantity) : null;
+  const draftBlocked = draftChecks.some((x) => x.check.exceeds);
   const withheld = releaseWithheld(c);
   const changeRelease = checkRelease(changedQty);
+  // BL-461b — the draft's PO line choices: a changed choice is in the edits.
+  const sourceLines = callOffLines(c);
+  const lineChoices =
+    form.lines ?? sourceLines.map((l) => ({ poId: l.poId, poLineId: l.poLineId }));
+  const linesChanged =
+    isDraft &&
+    (lineChoices.length !== sourceLines.length ||
+      lineChoices.some(
+        (ch, i) => ch.poId !== sourceLines[i].poId || ch.poLineId !== sourceLines[i].poLineId
+      ));
+  const chosenLines = lineChoices.map((ch, i) => ({
+    poId: ch.poId,
+    poLineId: ch.poLineId,
+    quantity: sourceLines[i]?.quantity ?? 0
+  }));
   // BL-457 — every field that differs is in the edits, also when its value cannot
   // be used: the form says why and holds the send, and the verb refuses it too.
   // Leaving such a field out sent the rest and reported success.
   const edits = {
     ...(changedQty !== c.quantity ? { quantity: changedQty } : {}),
-    ...(form.needDate !== c.needDate ? { needDate: form.needDate } : {})
+    ...(form.needDate !== c.needDate ? { needDate: form.needDate } : {}),
+    ...(linesChanged ? { lines: chosenLines } : {})
   };
   /** @type {FormRefusals} */
   const refusals = {
@@ -106,8 +137,66 @@ const CallOffPanelBody = ({
       {/* BL-199 (DRC-13) — the figures behind a draft the hub made at ROP Fisik. */}
       <RopFisikFigures callOff={c} />
       <CallOffFacts view={view} />
+      {/* BL-463b (task 12B) — the batch data the planner reads before shipment. */}
+      <BatchDataRead view={view} />
 
-      <CallOffHistory view={view} linkedAsns={linkedAsns} />
+      {/* BL-462a (AC-5) — a delivery shipped short: the planner sees the open
+          quantity and chooses Wait for the rest or Close the rest. After Wait,
+          the planner can still close it when the rest does not come, also when
+          its batch data is there (BL-463b). */}
+      {isConfirmedAndAccepted(c) &&
+        view.deliveries
+          .filter((d) => d.shippedQty > 0 && d.remainingQty > 0)
+          .map((d) => (
+            <section key={d.id} className="space-y-2" data-testid="calloff-shortfall">
+              <h3 className="text-label text-text-tertiary uppercase">{t('co.shortfall.title')}</h3>
+              <p className="text-sm text-text-secondary" data-testid={`calloff-shortfall-${d.id}`}>
+                {t('co.shortfall.open', {
+                  quantity: qty(d.remainingQty),
+                  uom: c.uom,
+                  n: d.seq + 1
+                })}
+              </p>
+              {planHeld ? (
+                <div className="flex gap-2 justify-end">
+                  <Button
+                    variant="secondary"
+                    data-testid={`calloff-shortfall-close-${d.id}`}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        { verb: 'shortfallClose', id: c.id, deliveryId: d.id },
+                        t('co.toast.shortfallClose'),
+                        false
+                      )
+                    }
+                  >
+                    {t('co.shortfall.close')}
+                  </Button>
+                  {d.state === 'shortfall' && (
+                    <Button
+                      variant="outline"
+                      data-testid={`calloff-shortfall-wait-${d.id}`}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          { verb: 'shortfallWait', id: c.id, deliveryId: d.id },
+                          t('co.toast.shortfallWait'),
+                          false
+                        )
+                      }
+                    >
+                      {t('co.shortfall.wait')}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <HandoffNotice availability={planAvailability} testId="handoff-calloff-shortfall" />
+              )}
+            </section>
+          ))}
+
+      <CallOffHistory view={view} linkedAsns={linkedAsns} cancelledAsns={cancelledAsns} />
 
       {/* Planner review of a confirmation outside tolerance (BR-04). */}
       {awaitingApproval && (
@@ -136,7 +225,10 @@ const CallOffPanelBody = ({
           reason={reason}
           edits={edits}
           refusals={refusals}
-          draftRelease={draftRelease}
+          draftChecks={draftChecks}
+          draftBlocked={draftBlocked}
+          lineOptionFor={lineOptionFor}
+          otherDrafts={otherDrafts}
           withheld={withheld}
         />
       )}

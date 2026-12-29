@@ -142,7 +142,7 @@ describe('GRP-KEY · the scoped key', () => {
       'risk.highBelowMultiple@MG-04'
     );
     // Known-false: a value that is not per group, a malformed group, a plain key.
-    expect(parseGroupOverrideKey('callOff.overPct@MG-20')).toBeNull();
+    expect(parseGroupOverrideKey('invoice.standardPct@MG-20')).toBeNull();
     expect(parseGroupOverrideKey('bands.criticalBelowDays@mg-20')).toBeNull();
     expect(parseGroupOverrideKey('bands.criticalBelowDays')).toBeNull();
   });
@@ -353,7 +353,7 @@ describe('GRP-POL · the verb refuses a bad group value by code, and accepts a g
     expect(await outcomeOf(seat('compliance'), setCmd('bands.criticalBelowDays@MG-99', 10))).toBe(
       'throw/NOT_FOUND'
     );
-    expect(await outcomeOf(seat('compliance'), setCmd('callOff.overPct@MG-20', 1))).toBe(
+    expect(await outcomeOf(seat('compliance'), setCmd('invoice.standardPct@MG-20', 1))).toBe(
       'throw/NOT_FOUND'
     );
     expect(await outcomeOf(seat('compliance'), setCmd('bands.criticalBelowDays@MG-20', 10))).toBe(

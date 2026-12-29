@@ -11,19 +11,29 @@
 /** @import { MaterialRopInputs } from './osipRopRules' */
 import { addDays } from '../engine/dates';
 import { approvedDeliveries, isReleased } from './callOffRules';
+import { callOffLines } from './callOffLines';
 import { cycleDaysOf } from './osipParams';
-import { OSIP_ROP_READ, osipRops } from './osipRopRules';
+import { OSIP_ROP_READ, minimumDeliveryOf, osipRops } from './osipRopRules';
 import { osipSafety } from './osipSafetyRules';
 
 /**
  * One supplier's ROP Fisik inputs for a material: the ROP Fisik, Max, daily
- * demand and replenishment cycle f of that supplier.
+ * demand and replenishment cycle f of that supplier. CLO-8 BR-03 (BL-482d):
+ * the minimum delivery as drafted and the rounding facts behind the material's
+ * calculated max stock.
  * @typedef {{
  *   readonly supplierId: string;
  *   readonly ropFisik: number | null;
  *   readonly max: number | null;
  *   readonly demandPerDay: number | null;
  *   readonly f: number | null;
+ *   readonly minimumDelivery: number | null;
+ *   readonly supplyArea: import('./osipRules').SupplyArea | null;
+ *   readonly koli: number | null;
+ *   readonly moq: number;
+ *   readonly cycleStock: number | null;
+ *   readonly ropFisikBase: number | null;
+ *   readonly eventStock: import('./eventStockSplitRules').EventStockEffect;
  * }} SupplierRopInput
  */
 
@@ -44,7 +54,14 @@ export function supplierRopInputs(osipInputs, ropInputs) {
       ropFisik: figs.ropFisik.value,
       max: figs.max.value,
       demandPerDay: safety.fisik.demandPerDay,
-      f: cycleDaysOf(s.fDays, s.supplyArea)
+      f: cycleDaysOf(s.fDays, s.supplyArea),
+      minimumDelivery: minimumDeliveryOf(s),
+      supplyArea: s.supplyArea,
+      koli: s.koli,
+      moq: s.moq,
+      cycleStock: figs.ropFisik.cycle ?? null,
+      ropFisikBase: figs.ropFisik.base ?? null,
+      eventStock: figs.eventStock
     };
   });
 }
@@ -67,13 +84,22 @@ export function incomingCallOffDeliveries(callOffs, results, materialCode) {
   /** @type {NeedDateIncoming[]} */
   const out = [];
   for (const c of callOffs) {
-    if (c.materialCode !== materialCode || !isReleased(c)) continue;
+    if (!isReleased(c)) continue;
+    // BL-461b — the call-off's lines per material: 2 lines of the same material
+    // count once for the full quantity; another material has its own share.
+    const lines = callOffLines(c);
+    const mineQty = lines
+      .filter((l) => l.materialCode === materialCode)
+      .reduce((s, l) => s + l.quantity, 0);
+    if (mineQty <= 0) continue;
+    const totalQty = lines.reduce((s, l) => s + l.quantity, 0);
+    const share = totalQty > 0 ? mineQty / totalQty : 0;
     const deliveries = approvedDeliveries(c);
     deliveries.forEach((d, seq) => {
       if (!d || typeof d.date !== 'string' || !d.date || !(d.quantity > 0)) return;
       const result = results.find((r) => r.callOffId === c.id && r.seq === seq);
       const received = result && result.basis === 'receipt' ? (result.quantity ?? 0) : 0;
-      const quantity = Math.max(0, d.quantity - received);
+      const quantity = Math.max(0, d.quantity - received) * share;
       if (quantity > 0) out.push({ date: d.date.slice(0, 10), quantity });
     });
   }
@@ -107,6 +133,23 @@ export function incomingCallOffDeliveries(callOffs, results, materialCode) {
  *   readonly noDemand: boolean;
  * }} CallOffNeedDateDefault
  */
+
+/** @typedef {'missingSoh' | 'missingRopFisik' | 'missingF' | 'missingBoth' | 'noDemand'} NeedDateGap */
+
+/**
+ * Why there is no default need date, as one reason; null when there is a date.
+ * `missingBoth`: ROP Fisik and the replenishment cycle f. The reason names the
+ * `co.needDate.*` text on the form and the `co.trigger.noDraft.*` message.
+ * @param {Pick<CallOffNeedDateDefault, 'missingSoh' | 'missingRopFisik' | 'missingF' | 'noDemand'>} info
+ * @returns {NeedDateGap | null}
+ */
+export function needDateGap(info) {
+  if (info.missingSoh) return 'missingSoh';
+  if (info.missingRopFisik && info.missingF) return 'missingBoth';
+  if (info.missingRopFisik) return 'missingRopFisik';
+  if (info.missingF) return 'missingF';
+  return info.noDemand ? 'noDemand' : null;
+}
 
 /**
  * CLO-1 BR-01, BR-03, BR-04 — default need date = the day PTI SOH is projected

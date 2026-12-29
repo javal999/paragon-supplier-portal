@@ -2,10 +2,13 @@
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import { formatDate } from '@lib/format';
+import { callOffLines } from '@services/transitions/callOffLines';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
+import { isConfirmedAndAccepted } from '@services/transitions/callOffRules';
 import {
   ConfirmationPill,
   DeliveryPill,
+  DeliveryStatePill,
   ToleranceFindings,
   qty
 } from '../../callOffs/callOffDisplay';
@@ -21,12 +24,15 @@ import FulfilBy from './FulfilBy';
  */
 const CallOffDetails = ({ selected }) => {
   const { t } = useTranslation();
+  const lines = callOffLines(selected.callOff);
+  const line = lines[0];
+  const multi = lines.length > 1;
   return (
     <>
       <dl className="grid grid-cols-[150px_1fr] gap-y-2 text-sm">
         <dt className="text-text-tertiary">{t('co.col.po')}</dt>
         <dd>
-          <Data>{selected.callOff.poNumber}</Data>
+          <Data>{multi ? lines.map((l) => l.poNumber).join(', ') : (line?.poNumber ?? '')}</Data>
         </dd>
         <dt className="text-text-tertiary">{t('co.col.material')}</dt>
         <dd>
@@ -55,6 +61,57 @@ const CallOffDetails = ({ selected }) => {
         </dd>
       </dl>
 
+      {/* BL-462a — the state of each delivery of the call-off. */}
+      {selected.deliveries.length > 0 &&
+        (selected.deliveries.length > 1 || isConfirmedAndAccepted(selected.callOff)) && (
+          <section className="space-y-1" data-testid="supplier-calloff-deliveries">
+            <h4 className="text-label text-text-tertiary uppercase">{t('co.deliveries.title')}</h4>
+            <ul className="text-sm space-y-1">
+              {selected.deliveries.map((d, i) => (
+                <li
+                  key={d.id}
+                  data-testid={`supplier-calloff-delivery-${d.id}`}
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  <span className="text-text-tertiary">
+                    {t('co.deliveries.line', { n: i + 1 })}
+                  </span>
+                  <Data>{`${qty(d.quantity)} ${selected.callOff.uom}`}</Data> ·{' '}
+                  <Data>{formatDate(d.date)}</Data>
+                  <DeliveryStatePill state={d.state} />
+                  {d.asns
+                    .filter((a) => a.status !== 'Draft')
+                    .map((a) => (
+                      <Data key={a.asnNumber}>{a.asnNumber}</Data>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+      {/* BL-461b — several PO lines show their PO numbers and quantities; a
+          1-line call-off looks as it does today. */}
+      {multi && (
+        <section className="space-y-1" data-testid="supplier-calloff-lines">
+          <h4 className="text-label text-text-tertiary uppercase">{t('co.lines.title')}</h4>
+          <ul className="text-sm space-y-0.5">
+            {lines.map((l, i) => (
+              <li key={`${l.poId}|${l.poLineId}`} data-testid={`supplier-calloff-line-${i}`}>
+                <Data>
+                  {t('co.lines.line', {
+                    poNumber: l.poNumber,
+                    materialCode: l.materialCode,
+                    quantity: qty(l.quantity),
+                    uom: selected.callOff.uom
+                  })}
+                </Data>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {selected.callOff.confirmation && (
         <section>
           <h3 className="text-label text-text-tertiary uppercase mb-2">
@@ -72,13 +129,14 @@ const CallOffDetails = ({ selected }) => {
           <p className="mt-1 text-xs text-text-tertiary">
             {t(`co.approval.${selected.callOff.confirmation.approval}`)}
           </p>
-          {/* CR-05 — which rule applied to this answer, and why. */}
+          {/* CLO-4 BR-05 — which rule applied to this answer, and why. */}
           {selected.tolerance && (
             <div className="mt-2">
               <ToleranceFindings
                 check={selected.tolerance}
                 uom={selected.callOff.uom}
                 needDate={selected.callOff.needDate}
+                approval={selected.callOff.confirmation.approval}
                 testId="supplier-calloff-tolerance-applied"
               />
             </div>

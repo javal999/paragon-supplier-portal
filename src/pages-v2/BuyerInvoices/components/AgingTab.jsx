@@ -8,6 +8,7 @@ import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import { TOKEN_MUTED, TOKEN_TEAL } from '../const';
 import ChartTooltip from './ChartTooltip';
 import AgingRow from './AgingRow';
+import { formatPercent } from '@lib/format';
 
 // Declared in the file that `.map()`s it: the module-scope-literal gate keys
 // its grandfathered row on `file::CONST` (`grandfathered.js`).
@@ -96,7 +97,8 @@ const AgingTab = ({ agingBucketLabel, t }) => (
         <tbody>
           {AGING_DATA.map((row) => {
             const total = AGING_DATA.reduce((a, b) => a + b.amount, 0);
-            const pct = total > 0 ? ((row.amount / total) * 100).toFixed(1) : '0.0';
+            const pct =
+              total > 0 ? formatPercent((row.amount / total) * 100, 1) : formatPercent(0, 1);
             return (
               <AgingRow key={row.bucket} row={row} pct={pct} agingBucketLabel={agingBucketLabel} />
             );

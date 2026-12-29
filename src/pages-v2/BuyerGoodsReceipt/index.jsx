@@ -132,7 +132,7 @@ const GoodsReceiptWorkspace = ({
   // the only legal from-state, so the list IS the legality.
   const discrepancyAsns = useMemo(() => asns.filter((a) => a.status === 'Discrepancy'), [asns]);
 
-  const { drill, drilledPo, allGRs, counts, approvedToday, rejectionRate, filtered } =
+  const { drill, drilledPo, allGRs, counts, approvedToday, rejectionRate, filtered, matchByGrId } =
     useGoodsReceiptList({ goodsReceipts, tab, dateFilter, search });
 
   // AC-03 — exactly one record behind the cell arrives OPEN, not as a list of one.
@@ -290,6 +290,7 @@ const GoodsReceiptWorkspace = ({
 
       <GoodsReceiptTable
         filtered={filtered}
+        matchByGrId={matchByGrId}
         supplierById={supplierById}
         onSelect={setSelectedId}
         t={t}
@@ -332,6 +333,7 @@ const GoodsReceiptWorkspace = ({
           initialAsnId={wizardAsnId}
           shipments={shipments}
           asns={asns}
+          goodsReceipts={goodsReceipts}
           enforcementSettings={enforcementSettings}
           complianceRegistry={complianceRegistry}
         />

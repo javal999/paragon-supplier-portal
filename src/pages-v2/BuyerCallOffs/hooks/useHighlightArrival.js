@@ -28,7 +28,10 @@ export function useHighlightArrival(highlight, views, setForm, setPanel) {
       needDate: arriving.callOff.needDate,
       type: arriving.callOff.type,
       reason: '',
-      comment: ''
+      comment: '',
+      lines: arriving.callOff.lines
+        ? arriving.callOff.lines.map((l) => ({ poId: l.poId, poLineId: l.poLineId }))
+        : null
     });
     setPanel({ kind: 'callOff', id: arriving.callOff.id });
   }

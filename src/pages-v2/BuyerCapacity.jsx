@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 import { useMemo, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import TermLabel from '@components/ui-v2/TermLabel';
 import { useActiveReasonCodes, useReasonLabel } from './admin/reasonCodeDisplay';
 import ReasonFilter from './inventory/ReasonFilter';
@@ -182,16 +182,33 @@ const PlanWeekGrid = ({ plan, planKey, label, nowIso, ltpWeeks, weeks, decisionO
             ),
           cell: (week) => {
             const w = byWeek(week);
-            return w.entry ? (
-              <Data data-testid={`capacity-allocated-${planKey}-${week}`}>
-                {qty(w.entry.allocated)}
-              </Data>
-            ) : (
-              <span
-                className="text-text-tertiary"
-                data-testid={`capacity-allocated-${planKey}-${week}`}
-              >
-                {t('inv.capacity.notStated')}
+            if (!w.entry)
+              return (
+                <span
+                  className="text-text-tertiary"
+                  data-testid={`capacity-allocated-${planKey}-${week}`}
+                >
+                  {t('inv.capacity.notStated')}
+                </span>
+              );
+            const carriedFrom = w.entry.carriedFrom ?? null;
+            return (
+              <span className="inline-flex flex-col items-start gap-0.5">
+                <Data data-testid={`capacity-allocated-${planKey}-${week}`}>
+                  {qty(w.entry.allocated)}
+                </Data>
+                {carriedFrom ? (
+                  <span
+                    className="text-xs text-text-tertiary"
+                    data-testid={`capacity-carried-${planKey}-${week}`}
+                  >
+                    <Trans
+                      i18nKey="inv.capacity.carriedFrom"
+                      values={{ week: formatDate(carriedFrom) }}
+                      components={{ d: <Data>{null}</Data> }}
+                    />
+                  </span>
+                ) : null}
               </span>
             );
           }
@@ -755,7 +772,7 @@ const BuyerCapacity = () => {
         supplierId={filters.supplierId ?? (drill.kind === 'filtered' ? drill.po.supplierId : null)}
         materialCode={filters.materialCode}
       />
-      {/* DRC-9c (BL-205) [Proposed] — the protection buffer, read only, beside it. */}
+      {/* BL-482b (CLO-8) — the protection buffer on the same model A formula as Safety stock targets. */}
       <ProtectionBufferSection
         supplierId={filters.supplierId ?? (drill.kind === 'filtered' ? drill.po.supplierId : null)}
         materialCode={filters.materialCode}

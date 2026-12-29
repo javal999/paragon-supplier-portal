@@ -6,6 +6,9 @@ import { callOffWarningText } from '../../shipments/CallOffWarnings';
 import { fmtDate } from '../utils';
 import { formatDateTime } from '@lib/format';
 import { qty } from '../../callOffs/callOffDisplay';
+import { useReasonLabel } from '../../admin/reasonCodeDisplay';
+import { batchLabelText } from '../../shipments/batchChangeText';
+import { asnPoSequences } from '@services/transitions/fulfilmentRules';
 
 /**
  * The expanded ASN's shipment-details card: origin, warehouse, cartons,
@@ -15,6 +18,8 @@ import { qty } from '../../callOffs/callOffDisplay';
  */
 const AsnDetailFacts = ({ asn }) => {
   const { t } = useTranslation();
+  const reasonLabel = useReasonLabel();
+  const sequences = asnPoSequences(asn);
   return (
     <div className="bg-bg-surface border border-border-subtle rounded-md p-4">
       <div className="text-label text-text-tertiary uppercase mb-3">
@@ -45,7 +50,13 @@ const AsnDetailFacts = ({ asn }) => {
         {/* AIB-1 BR-03 / BR-04 (BL-348) — the inbound-upload identity. */}
         <dt className="text-text-tertiary">{t('fc.asn.sequence')}</dt>
         <dd className="text-text-primary">
-          <Data>{asn.sequence ?? t('fc.asn.detail.none')}</Data>
+          <Data>
+            {sequences.length > 0
+              ? sequences
+                  .map((s) => (sequences.length > 1 ? `${s.poNumber} · ${s.sequence}` : s.sequence))
+                  .join(', ')
+              : t('fc.asn.detail.none')}
+          </Data>
         </dd>
         <dt className="text-text-tertiary">{t('fc.asn.externalId')}</dt>
         <dd className="text-text-primary">
@@ -70,6 +81,20 @@ const AsnDetailFacts = ({ asn }) => {
             <dd className="text-text-primary">{asn.overShipReason}</dd>
           </>
         )}
+        {/* BL-476 — why and when the supplier cancelled it. */}
+        {asn.cancelReason && (
+          <>
+            <dt className="text-text-tertiary">{t('fc.asn.detail.cancelReason')}</dt>
+            <dd className="text-text-primary" data-testid={`asn-cancel-reason-${asn.asnNumber}`}>
+              {reasonLabel('asnCancel', asn.cancelReason, 'record')}
+              {asn.cancelNote ? ` — ${asn.cancelNote}` : ''}
+            </dd>
+            <dt className="text-text-tertiary">{t('fc.asn.detail.cancelledAt')}</dt>
+            <dd className="text-text-primary">
+              <Data>{formatDateTime(asn.cancelledAt)}</Data>
+            </dd>
+          </>
+        )}
         {/* MR-6 BR-12 — the warnings shown at submit, as recorded. */}
         {asn.callOffWarnings && asn.callOffWarnings.length > 0 ? (
           <>
@@ -79,6 +104,30 @@ const AsnDetailFacts = ({ asn }) => {
               data-testid={`asn-recorded-warnings-${asn.asnNumber}`}
             >
               {asn.callOffWarnings.map((w) => callOffWarningText(t, w)).join(' · ')}
+            </dd>
+          </>
+        ) : null}
+        {/* BL-462b (CLO-4 BR-04) — every batch the supplier changed against the
+            call-off's batch data: the old batch, the new batch and the reason.
+            Visible to this supplier and to PTI only (the ASN is scoped). */}
+        {asn.batchChanges && asn.batchChanges.length > 0 ? (
+          <>
+            <dt className="text-text-tertiary">{t('fc.asn.batchChanges.title')}</dt>
+            <dd className="text-text-primary" data-testid={`asn-batch-changes-${asn.asnNumber}`}>
+              {asn.batchChanges.map((c) => (
+                <div
+                  key={`${c.poReference ?? ''}|${c.materialCode}|${c.oldBatch?.batchNumber ?? ''}|${c.newBatch.batchNumber}|${c.reason}`}
+                >
+                  {t('fc.asn.batchChanges.entry', {
+                    material: c.poReference
+                      ? `${c.materialCode} (${c.poReference})`
+                      : c.materialCode,
+                    old: c.oldBatch ? batchLabelText(t, c.oldBatch) : t('fc.asn.batch.noStored'),
+                    next: batchLabelText(t, c.newBatch),
+                    reason: c.reason
+                  })}
+                </div>
+              ))}
             </dd>
           </>
         ) : null}

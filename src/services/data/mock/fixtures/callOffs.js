@@ -37,6 +37,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { DECLARED_PRESENT } from '../../fixturePresent';
+import { callOffLines, withCallOffLines } from '../../../transitions/callOffLines';
 /** @import { CallOff } from '../../types' */
 
 const DAY_MS = 86_400_000;
@@ -142,7 +143,7 @@ const EMULSIFIER = /** @type {const} */ ({
 });
 
 /** @type {readonly CallOff[]} */
-export const CALL_OFF_SEED = [
+const CALL_OFF_ROWS = [
   {
     ...PET,
     id: 'co-0001',
@@ -621,3 +622,10 @@ export const CALL_OFF_SEED = [
     })
   )
 ];
+
+/**
+ * Every sample call-off carries its 1 line (BL-461a) and its single PO-line
+ * fields are written from that line.
+ * @type {readonly CallOff[]}
+ */
+export const CALL_OFF_SEED = CALL_OFF_ROWS.map((c) => withCallOffLines(c, callOffLines(c)));

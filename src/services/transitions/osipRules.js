@@ -12,6 +12,9 @@
 //   PR generated     = −(ROP Order − SOH − OSPO − OSPR)               (DRC-4 AC-01)
 //   ROP Fisik        = CEILING(demand × f, MPQ) + safety, by level    (DRC-10)
 //   Max              = per `maxRule`                                  [Default B8]
+//                      (CLO-8 BR-03, BL-482d: ROP Fisik + 1 minimum delivery,
+//                      rounded up as today; the deck and sheet rules stay as
+//                      switches for comparison)
 //   CV               = SD ÷ mean; components demand-weighted          (DRC-11)
 //   strategic buffer = LTP − baseline                                 (DRC-9a)
 //   rolling DA       = one supplier × material × planning week        (DRC-2)
@@ -35,8 +38,11 @@
  * buckets (C1), ROP FS removed and ROP Supplier on the bottleneck lead time
  * (B10), Z / g / f per material or supplier (B3, B7, B6), daily confirmation
  * on a pull agreement (E2), call-off quantity = minimum delivery (F5).
+ * 2026-12-29.1 — CLO-8 BR-03 (BL-482d): max stock is master data; the
+ * calculated value is ROP Fisik + 1 minimum delivery, rounded up as today
+ * (`maxRule` default 'ropPlusMinDelivery').
  */
-export const RULES_VERSION = 'osip-2026-10-28.1';
+export const RULES_VERSION = 'osip-2026-12-29.1';
 
 /** @typedef {'import' | 'jabodetabek' | 'outsideJabodetabek'} SupplyArea */
 
@@ -52,7 +58,7 @@ export const RULES_VERSION = 'osip-2026-10-28.1';
  *   readonly fisikSafety: 'deck' | 'sheet';
  *   readonly fisikDemandIncludesLtp: boolean;
  *   readonly fixedSafetyDays: number;
- *   readonly maxRule: 'deck' | 'sheetGuidance';
+ *   readonly maxRule: 'ropPlusMinDelivery' | 'deck' | 'sheetGuidance';
  *   readonly replenishmentCycleDays: Readonly<Record<SupplyArea, number>>;
  *   readonly cvThreshold: number;
  *   readonly cvBucket: 'month' | 'week';
@@ -95,8 +101,13 @@ export const OSIP_RULES = Object.freeze({
   fisikDemandIncludesLtp: true,
   /** [Default B7] g, in days. */
   fixedSafetyDays: 1,
-  /** [Default B8] deck: local = CEILING(ROP, koli), import = CEILING(ROP, MOQ); sheetGuidance: ROP + cycle stock. */
-  maxRule: /** @type {'deck' | 'sheetGuidance'} */ ('deck'),
+  /**
+   * [Default B8; CLO-8 BR-03, BL-482d, owner 2026-12-28] 'ropPlusMinDelivery':
+   * CEILING(ROP Fisik + 1 minimum delivery, koli local or MOQ import). The
+   * earlier readings stay as switches for comparison: 'deck' =
+   * CEILING(ROP, koli/MOQ); 'sheetGuidance' = ROP + cycle stock.
+   */
+  maxRule: /** @type {'ropPlusMinDelivery' | 'deck' | 'sheetGuidance'} */ ('ropPlusMinDelivery'),
   /** [Default B6] BL-200 / DRC-14: replenishment cycle f, in days, by supply area. */
   replenishmentCycleDays: Object.freeze({ import: 7, jabodetabek: 1, outsideJabodetabek: 2 }),
   /** [Team, 2026-10-28, C1] stable below, fluctuative at or above; final. */
@@ -201,12 +212,16 @@ export function horizonWeeksOf(leadTimeWeeks) {
 
 /**
  * DRC-10 — cycle stock = Σ LTP over the lead-time weeks (`ltp` from week 1).
+ * BL-481b (CLO-7) — `startWeek` shifts the window: with a known process order
+ * the need over the lead time starts next week (startWeek 1), for the full
+ * lead time.
  * @param {readonly number[]} ltp
  * @param {number} leadTimeWeeks
+ * @param {number} [startWeek]
  * @returns {number}
  */
-export function cycleStock(ltp, leadTimeWeeks) {
-  return ltp.slice(0, horizonWeeksOf(leadTimeWeeks)).reduce((a, b) => a + b, 0);
+export function cycleStock(ltp, leadTimeWeeks, startWeek = 0) {
+  return ltp.slice(startWeek, startWeek + horizonWeeksOf(leadTimeWeeks)).reduce((a, b) => a + b, 0);
 }
 
 /**
@@ -276,11 +291,14 @@ export function ropOrder({
 /**
  * DRC-4 AC-01 — PR generated = −(ROP Order − SOH − OSPO − OSPR). Negative is a
  * need: PPT 7 gives −645,559, a PR of 645,559.
- * @param {{ readonly ropOrder: number; readonly soh: number; readonly ospo: number; readonly ospr: number }} input
+ * BL-481b (CLO-7) — the PR quantity is ROP Order + process order − PTI stock −
+ * open PO − call-offs on their way − open PR; `processOrder` and `incoming`
+ * default to 0, so the earlier figure stands when neither is known.
+ * @param {{ readonly ropOrder: number; readonly soh: number; readonly ospo: number; readonly ospr: number; readonly incoming?: number; readonly processOrder?: number }} input
  * @returns {number}
  */
-export function prGenerated({ ropOrder: rop, soh, ospo, ospr }) {
-  return -(rop - soh - ospo - ospr);
+export function prGenerated({ ropOrder: rop, soh, ospo, ospr, incoming = 0, processOrder = 0 }) {
+  return -(rop + processOrder - soh - ospo - ospr - incoming);
 }
 
 // ─── ROP Fisik (DRC-7 BR-02, DRC-10, DRC-14) ────────────────────────────────
@@ -413,21 +431,99 @@ export function ropFisik(input, rules = OSIP_RULES) {
 
 /**
  * [Default B8] — max stock:
- *   deck:          local = CEILING(ROP, koli), import = CEILING(ROP, MOQ).
- *   sheetGuidance: ROP + cycle stock.
+ *   ropPlusMinDelivery: CEILING(ROP + minDelivery, koli local or MOQ import)
+ *                      (CLO-8 BR-03, BL-482d — the calculated PTI max stock).
+ *   deck:              local = CEILING(ROP, koli), import = CEILING(ROP, MOQ).
+ *   sheetGuidance:     ROP + cycle stock.
  * @param {{
  *   readonly rop: number;
- *   readonly area: SupplyArea;
- *   readonly koli?: number;
+ *   readonly area: SupplyArea | null;
+ *   readonly koli?: number | null;
  *   readonly moq?: number;
  *   readonly cycleStock?: number;
+ *   readonly minDelivery?: number | null;
  * }} input
  * @param {OsipRules} [rules]
  * @returns {number}
  */
 export function maxStock(input, rules = OSIP_RULES) {
   if (rules.maxRule === 'sheetGuidance') return input.rop + (input.cycleStock ?? 0);
+  if (rules.maxRule === 'ropPlusMinDelivery')
+    return ceilingTo(input.rop + (input.minDelivery ?? 0), maxRoundingUnit(input, rules));
   return ceilingTo(input.rop, maxRoundingUnit(input, rules));
+}
+
+/**
+ * CLO-8 BR-03 (BL-482d) — the calculated PTI max stock of a MATERIAL: the sum
+ * of its suppliers' ROP Fisik plus ONE minimum delivery — the largest of the
+ * suppliers — rounded up as max stock rounds, with the rounding unit of the
+ * supplier whose minimum delivery counts. Null when no supplier has a ROP
+ * Fisik. Under the earlier max rules (`deck`, `sheetGuidance`) the per-supplier
+ * figure is summed, as the old material sum did.
+ * @param {readonly {
+ *   readonly supplierId: string;
+ *   readonly rop: number | null;
+ *   readonly minDelivery: number | null;
+ *   readonly area: SupplyArea | null;
+ *   readonly koli: number | null;
+ *   readonly moq: number;
+ *   readonly cycleStock?: number | null;
+ * }[]} suppliers
+ * @param {OsipRules} [rules]
+ * @returns {number | null}
+ */
+export function calculatedMaxStock(suppliers, rules = OSIP_RULES) {
+  const held = suppliers.filter((s) => s.rop !== null);
+  if (held.length === 0) return null;
+  if (rules.maxRule !== 'ropPlusMinDelivery') {
+    return held.reduce(
+      (n, s) =>
+        n +
+        maxStock(
+          {
+            rop: /** @type {number} */ (s.rop),
+            area: s.area,
+            koli: s.koli,
+            moq: s.moq,
+            cycleStock: s.cycleStock ?? 0
+          },
+          rules
+        ),
+      0
+    );
+  }
+  const rop = held.reduce((n, s) => n + /** @type {number} */ (s.rop), 0);
+  const withDelivery = held.filter((s) => typeof s.minDelivery === 'number');
+  const top = [...withDelivery].sort(
+    (a, b) =>
+      /** @type {number} */ (b.minDelivery) - /** @type {number} */ (a.minDelivery) ||
+      a.supplierId.localeCompare(b.supplierId)
+  )[0];
+  if (top) {
+    return maxStock(
+      {
+        rop,
+        area: top.area,
+        koli: top.koli,
+        moq: top.moq,
+        minDelivery: top.minDelivery
+      },
+      rules
+    );
+  }
+  // No supplier has a minimum delivery: the ROP Fisik alone, rounded with the
+  // first supplier's rounding unit (deterministic order by supplier id).
+  const first = [...held].sort((a, b) => a.supplierId.localeCompare(b.supplierId))[0];
+  return maxStock(
+    {
+      rop,
+      area: first.area,
+      koli: first.koli,
+      moq: first.moq,
+      minDelivery: 0
+    },
+    rules
+  );
 }
 
 /**
@@ -673,10 +769,12 @@ export function rollingDaWeek(input, rules = OSIP_RULES) {
 /**
  * DRC-4 — gap = Total DA − supply, the supply per `planCheckBasis` [Team A2]:
  * Total OSPO (default), SOH + OSPO + OSPR + PR, or OSPO + OSPR + PR. `pr` is
- * the PR quantity, a positive number (= −PR generated). A shortfall (gap > 0) is a PR
- * recommendation for the planner; a surplus (gap < 0) is absorbed in the last
- * week of the DA (BR-02), never below 0 — what the last week cannot take is
- * returned as `unabsorbed`.
+ * the PR quantity, a positive number (= −PR generated).
+ * BL-481b (CLO-7) — the gap is INFORMATION only: a shortage (gap > 0) is
+ * "shortage against the plan", never a PR recommendation (ROP Order decides
+ * the new order). A surplus (gap < 0) is still absorbed in the last week of
+ * the DA (BR-02), never below 0 — what the last week cannot take is returned
+ * as `unabsorbed`.
  * @param {{
  *   readonly daWeeks: readonly number[];
  *   readonly soh: number;
@@ -689,7 +787,6 @@ export function rollingDaWeek(input, rules = OSIP_RULES) {
  *   totalDa: number;
  *   supply: number;
  *   gap: number;
- *   prRecommendation: number;
  *   absorbedLastWeek: number;
  *   unabsorbed: number;
  *   daWeeks: number[];
@@ -718,7 +815,6 @@ export function planCheck(input, rules = OSIP_RULES) {
     totalDa,
     supply,
     gap,
-    prRecommendation: Math.max(0, gap),
     absorbedLastWeek,
     unabsorbed,
     daWeeks

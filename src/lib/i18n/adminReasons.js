@@ -35,6 +35,9 @@ export const adminReasonsEn = {
   'adminRsn.list.callOffChange': 'Call-off — change',
   'adminRsn.list.callOffChange.hint':
     'DRC-5 · why a planner changes a call-off the supplier answered. Optional; the written reason is still required. "LTP dropped" makes a later need date a delay the supplier must approve.',
+  'adminRsn.list.asnCancel': 'ASN — cancel',
+  'adminRsn.list.asnCancel.hint':
+    'BL-476 · why a supplier cancels an advance ship notice before it is in transit. "Other" needs a note.',
 
   'adminRsn.col.code': 'Code',
   'adminRsn.col.labelEn': 'English label',
@@ -122,6 +125,9 @@ export const adminReasonsId = {
   'adminRsn.list.callOffChange': 'Call-off — ubah',
   'adminRsn.list.callOffChange.hint':
     'DRC-5 · mengapa perencana mengubah call-off yang sudah dijawab pemasok. Opsional; alasan tertulis tetap wajib. "LTP turun" menjadikan tanggal kebutuhan yang lebih lambat sebagai penundaan yang harus disetujui pemasok.',
+  'adminRsn.list.asnCancel': 'ASN — batalkan',
+  'adminRsn.list.asnCancel.hint':
+    'BL-476 · mengapa pemasok membatalkan pemberitahuan pengiriman sebelum dalam perjalanan. "Lainnya" memerlukan catatan.',
 
   'adminRsn.col.code': 'Kode',
   'adminRsn.col.labelEn': 'Label bahasa Inggris',

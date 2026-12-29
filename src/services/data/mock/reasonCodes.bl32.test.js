@@ -148,7 +148,17 @@ describe('BL32-RSN-POP · the coded reason lists, derived', () => {
       'alertClose',
       'forecastOverride',
       // DRC-5 (BL-191) — the coded reason of a planner's call-off change.
-      'callOffChange'
+      'callOffChange',
+      // BL-476 — why a supplier cancels an ASN.
+      'asnCancel'
+    ]);
+    expect(STARTER_REASON_CODES.asnCancel).toEqual([
+      'transport',
+      'quantity',
+      'date',
+      'quality',
+      'document',
+      'other'
     ]);
     expect(STARTER_REASON_CODES.callOffChange).toEqual(['ltp-dropped']);
     expect(STARTER_REASON_CODES.poReject).toEqual(['date', 'quantity', 'quality']);
@@ -255,6 +265,7 @@ describe('BL32-RSN-READ · every reader reads the list in force', () => {
       'src/services/data/mock/targets/forecastOverride.js',
       'src/services/transitions/capacityRules.js',
       'src/services/transitions/forecastRules.js',
+      'src/services/transitions/fulfilmentRules/asn.js',
       'src/services/transitions/inventoryAlertRules.js',
       'src/services/transitions/policies/purchaseOrder.js',
       'src/services/transitions/reasonCodes.js'
@@ -274,21 +285,32 @@ describe('BL32-RSN-READ · every reader reads the list in force', () => {
       'src/pages-v2/SupplierForecastCommitments/index.jsx',
       'src/pages-v2/SupplierForecasts/components/ConfirmPanel.jsx',
       'src/pages-v2/SupplierOrders/index.jsx',
+      // BL-476 — the reason of a cancelled ASN.
+      'src/pages-v2/SupplierShipments/components/CancelAsnPanel.jsx',
       'src/pages-v2/admin/reasonCodeDisplay.js'
     ]);
     expect(callersOf(/\buseReasonLabel\s*\(/)).toEqual([
       'src/pages-v2/BuyerAlerts.jsx',
+      // BL-476 — the reason of a cancelled ASN.
+      'src/pages-v2/BuyerCallOffs/components/CallOffHistory.jsx',
       'src/pages-v2/BuyerCallOffs/components/CallOffPanelBody.jsx',
       'src/pages-v2/BuyerCapacity.jsx',
       'src/pages-v2/BuyerCommitments/index.jsx',
       'src/pages-v2/BuyerForecastBias.jsx',
       // BL-478 — the rejected line's reason on PTI's order panel.
       'src/pages-v2/BuyerOrders/components/PoLineItems.jsx',
+      // BL-480 — why the supplier rejected a closed line, on PO changes.
+      'src/pages-v2/BuyerPoChanges.jsx',
+      // BL-476 — the reason of a cancelled ASN.
+      'src/pages-v2/BuyerShipments/components/HubAsnSection.jsx',
       'src/pages-v2/SupplierCapacity.jsx',
       'src/pages-v2/SupplierForecastCommitments/index.jsx',
       'src/pages-v2/SupplierForecasts/components/ConfirmPanel.jsx',
       'src/pages-v2/SupplierForecasts/components/ResponsesTab.jsx',
       'src/pages-v2/SupplierOrders/index.jsx',
+      // BL-476 — the reason of a cancelled ASN.
+      'src/pages-v2/SupplierShipments/components/AsnDetailFacts.jsx',
+      'src/pages-v2/SupplierShipments/components/CancelAsnPanel.jsx',
       'src/pages-v2/admin/reasonCodeDisplay.js',
       'src/pages-v2/inventory/ReasonFilter.jsx',
       'src/pages-v2/orders/PoCollaboration.jsx'

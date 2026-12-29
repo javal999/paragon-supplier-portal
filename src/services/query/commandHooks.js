@@ -18,7 +18,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { scopeKey } from './useServiceQuery';
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
 /** @import { FxPinSource } from '@lib/fxPin' */
-/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
+/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoLineFollowUpChoice, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
 /** @import { AsnLineInput } from '../transitions/fulfilmentRules' */
 /** @import { DelayAnswer } from '../transitions/callOffRules' */
 /** @import { SourcingType, SourcingTypeKey } from '../sourcing/sourcingType' */
@@ -32,6 +32,7 @@ import { osipParamKey } from '../transitions/osipParams';
 import { ltpChoiceKey, ltpUploadKey } from '../transitions/ltpInputRules';
 import { safetyOrderChoiceKey } from '../transitions/safetyOrderChoiceRules';
 import { eventKey } from '../transitions/eventCalendarRules';
+import { eventStockSplitKey } from '../transitions/eventStockSplitRules';
 import { promotionKey } from '../engine/promotions';
 /** @import { ForecastStream } from '../sdc/types' */
 /** @import { PoEscalationDecision } from '../transitions/poEscalationRules' */
@@ -169,6 +170,18 @@ function useInvalidateProcurement() {
       predicate: (q) => q.queryKey[0] === 'procurement' && q.queryKey[q.queryKey.length - 1] === key
     });
   };
+}
+
+// BL-476 — a supplier's ASN submit or cancel is read by PTI on Shipments & ASN
+// in the same session. Refresh the buyer-scope procurement cache too, so a warm
+// PTI cache (staleTime 30 s) does not keep the old status until it expires.
+function useInvalidateBuyerProcurement() {
+  const qc = useQueryClient();
+  const key = scopeKey({ personaType: 'buyer', supplierId: null });
+  return () =>
+    qc.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === 'procurement' && q.queryKey[q.queryKey.length - 1] === key
+    });
 }
 
 /**
@@ -358,6 +371,97 @@ export function usePurchaseOrderShippingNotice() {
   );
 }
 
+// ── BL-479 — Procurement decides on a rejected PO line; the supplier answers ──
+
+/**
+ * @typedef {object} PoLineRejectionApproveVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {string} reason -  At least 15 characters.
+ */
+
+/** Procurement approves a line rejection (fires `t_po_line_rejection_approve`). */
+export function usePurchaseOrderLineRejectionApprove() {
+  return /** @type {typeof usePoCommand<PoLineRejectionApproveVars>} */ (usePoCommand)(
+    't_po_line_rejection_approve',
+    ({ lineId, reason }) => ({ lineId, reason })
+  );
+}
+
+/**
+ * @typedef {object} PoLineRejectionRefuseVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {string} comment
+ */
+
+/** Procurement refuses a line rejection (fires `t_po_line_rejection_refuse`). */
+export function usePurchaseOrderLineRejectionRefuse() {
+  return /** @type {typeof usePoCommand<PoLineRejectionRefuseVars>} */ (usePoCommand)(
+    't_po_line_rejection_refuse',
+    ({ lineId, comment }) => ({ lineId, comment })
+  );
+}
+
+/**
+ * @typedef {object} PoLineAnswerVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {'confirm' | 'reject'} answer
+ * @property {number} [confirmedQty]
+ * @property {string} [confirmedDate]
+ * @property {string} [reasonCode]
+ * @property {string} [note]
+ */
+
+/** The supplier answers a refused line rejection (fires `t_po_line_answer`). */
+export function usePurchaseOrderLineAnswer() {
+  return /** @type {typeof usePoCommand<PoLineAnswerVars>} */ (usePoCommand)(
+    't_po_line_answer',
+    ({ lineId, answer, confirmedQty, confirmedDate, reasonCode, note }) => ({
+      lineId,
+      answer,
+      ...(confirmedQty !== undefined ? { confirmedQty } : {}),
+      ...(confirmedDate ? { confirmedDate } : {}),
+      ...(reasonCode ? { reasonCode } : {}),
+      ...(note ? { note } : {})
+    })
+  );
+}
+
+/**
+ * @typedef {object} PoLineFollowupVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {PoLineFollowUpChoice} choice
+ * @property {string} [note]
+ */
+
+/** BL-480 — the planner records a follow-up on a closed PO line (fires `t_po_line_followup`). */
+export function usePurchaseOrderLineFollowup() {
+  return /** @type {typeof usePoCommand<PoLineFollowupVars>} */ (usePoCommand)(
+    't_po_line_followup',
+    ({ lineId, choice, note }) => ({ lineId, choice, ...(note ? { note } : {}) })
+  );
+}
+
+/**
+ * @typedef {object} PoSwitchDeliveryRouteVars
+ * @property {string} poId
+ * @property {string} reason
+ */
+
+/**
+ * BL-475 — Procurement switches a callOffs PO to one delivery
+ * (fires `t_po_switch_delivery_route`).
+ */
+export function usePurchaseOrderSwitchDeliveryRoute() {
+  return /** @type {typeof usePoCommand<PoSwitchDeliveryRouteVars>} */ (usePoCommand)(
+    't_po_switch_delivery_route',
+    ({ reason }) => ({ reason })
+  );
+}
+
 /**
  * @typedef {object} AsnCreateVars
  * @property {string} poReference
@@ -373,6 +477,7 @@ export function usePurchaseOrderShippingNotice() {
  * @property {string} [packingListFile]
  * @property {string} [overShipReason] -  BR-02 — required when a line ships more than its open quantity.
  * @property {string} [callOffId] -  REQ-E09-03 BR-06 — the confirmed call-off this ASN ships, if any.
+ * @property {string} [deliveryId] -  BL-462a — the delivery of that call-off this ASN is for (`d1`, `d2`, …).
  * @property {boolean} [callOffFinal] -  MR-6 BR-10 — the last ASN for its call-off (a shortfall then warns).
  */
 
@@ -420,6 +525,7 @@ export function useAdvanceShipNoticeSubmit() {
   const svc = useDataService();
   const scope = useScope();
   const invalidate = useInvalidateProcurement();
+  const invalidateBuyer = useInvalidateBuyerProcurement();
 
   return /** @type {typeof useMutation<CommandResult, Error, AsnSubmitVars>} */ (useMutation)({
     mutationFn: ({
@@ -453,31 +559,52 @@ export function useAdvanceShipNoticeSubmit() {
         }
       }),
     onSuccess: (result) => {
-      if (result.status !== 'failed') invalidate(scope);
+      if (result.status !== 'failed') {
+        invalidate(scope);
+        // BL-476 — PTI's Shipments & ASN sees the submitted ASN in the same session.
+        invalidateBuyer();
+      }
     }
   });
 }
 
 /**
+ * @typedef {object} AsnCancelVars
+ * @property {string} asnNumber
+ * @property {string} cancelReason BL-476 — an active code from the `asnCancel` reason list.
+ * @property {string} [cancelNote] BL-476 — required when the reason is `other`.
+ */
+
+/**
  * Cancel a Draft or Submitted ASN before anything was received (fires
  * `t_asn_cancel`). A cancelled ASN stops counting toward open quantity.
+ * BL-476 — the cancel names a reason, and `other` carries a note.
  */
 export function useAdvanceShipNoticeCancel() {
   const svc = useDataService();
   const scope = useScope();
   const invalidate = useInvalidateProcurement();
+  const invalidateBuyer = useInvalidateBuyerProcurement();
 
-  return /** @type {typeof useMutation<CommandResult, Error, { asnNumber: string }>} */ (
-    useMutation
-  )({
-    mutationFn: ({ asnNumber }) =>
+  return /** @type {typeof useMutation<CommandResult, Error, AsnCancelVars>} */ (useMutation)({
+    mutationFn: ({ asnNumber, cancelReason, cancelNote }) =>
       svc.commands.dispatch(scope, {
         transitionId: 't_asn_cancel',
         entity: 'advanceShipNotice',
-        entityId: asnNumber
+        entityId: asnNumber,
+        payload: {
+          cancelReason,
+          ...(typeof cancelNote === 'string' && cancelNote.trim() !== ''
+            ? { cancelNote: cancelNote.trim() }
+            : {})
+        }
       }),
     onSuccess: (result) => {
-      if (result.status !== 'failed') invalidate(scope);
+      if (result.status !== 'failed') {
+        invalidate(scope);
+        // BL-476 — PTI's Shipments & ASN and call-off list refresh in the same session.
+        invalidateBuyer();
+      }
     }
   });
 }
@@ -1079,6 +1206,7 @@ export function useRfqEngagementCommand() {
 /**
  * @typedef {object} GrCreateVars
  * @property {string} asnReference -  The parent shipment's ASN number (or a manual ASN ref).
+ * @property {string} [poReference] -  BL-462c — the PO of a several-PO ASN this receipt is for.
  * @property {InspectionResult[]} inspectionResults
  * @property {string} receivedDate
  * @property {string} receivedBy
@@ -2301,6 +2429,41 @@ export function useMaxStockSet() {
   });
 }
 
+// ── BL-482d (CLO-8 BR-03) · PTI'S MAXIMUM STOCK PER MATERIAL ─────────────────
+// One value per material, with its start date and reason. `setBy` comes from
+// the session, never the form.
+/**
+ * @typedef {object} PtiMaxStockSetVars
+ * @property {string} materialCode
+ * @property {number} quantity
+ * @property {string} startDate  YYYY-MM-DD
+ * @property {string} reason
+ */
+
+/** Enter or change PTI's maximum stock of one material (`t_ptimaxstock_set`). */
+export function usePtiMaxStockSet() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, PtiMaxStockSetVars>} */ (useMutation)({
+    mutationFn: ({ materialCode, quantity, startDate, reason }) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_ptimaxstock_set',
+        entity: 'ptiMaxStock',
+        entityId: materialCode,
+        payload: { quantity, startDate, reason }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      // Safety stock targets, inventory (the max stock alert), PO On Hold,
+      // the call-off trigger and the what-if sandbox all read this value.
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
+    }
+  });
+}
+
 // ── §67 · THE APPROVAL LANE — approve / reject, the two verbs procurement holds ─
 //
 // ⚠️ **THE GAP THIS CLOSES WAS NEVER A SURFACE.** `BuyerRequisitions` already
@@ -2825,17 +2988,48 @@ export function useApplicationReject() {
  *  BL-32 / DRC-5 (BL-191) — `reasonCode` on a change: the coded reason (`callOffChange`);
  *  `ltp-dropped` proposes a delay the supplier answers with `delayAnswer` on `confirm`.
  *
- * @typedef {| { verb: 'release'; poId: string; poLineId: string; quantity: number; needDate: string; type: CallOffType }
+ * BL-461b — a call-off payload names its PO lines in `lines` (one or more);
+ * the lines win over the single fields.
+ * @typedef {{ readonly poId: string; readonly poLineId: string; readonly quantity: number }} CallOffCommandLine
+ *
+ * BL-462a (CLO-3 BR-01) — a caller's delivery: a date and either the whole
+ * quantity (split oldest PO line first) or its own lines.
+ * @typedef {{ readonly date: string; readonly quantity?: number; readonly lines?: readonly import('../data/types').CallOffDeliveryLine[] }} CallOffCommandDelivery
+ *
+ * @typedef {| {
+ *       verb: 'release';
+ *       poId?: string;
+ *       poLineId?: string;
+ *       quantity?: number;
+ *       lines?: readonly CallOffCommandLine[];
+ *       deliveries?: readonly CallOffCommandDelivery[];
+ *       needDate: string;
+ *       type: CallOffType;
+ *     }
  *   | {
  *       verb: 'draft';
- *       poId: string;
- *       poLineId: string;
- *       quantity: number;
+ *       poId?: string;
+ *       poLineId?: string;
+ *       quantity?: number;
+ *       lines?: readonly CallOffCommandLine[];
+ *       deliveries?: readonly CallOffCommandDelivery[];
  *       needDate: string;
  *       type: CallOffType;
  *       origin?: CallOffOrigin;
  *     }
- *   | { verb: 'editDraft'; id: string; reason: string; quantity?: number; needDate?: string; type?: CallOffType }
+ *   | {
+ *       verb: 'editDraft';
+ *       id: string;
+ *       reason: string;
+ *       quantity?: number;
+ *       needDate?: string;
+ *       type?: CallOffType;
+ *       lines?: readonly CallOffCommandLine[];
+ *       deliveries?: readonly CallOffCommandDelivery[];
+ *       poLineId?: string;
+ *       poId?: string;
+ *     }
+ *   | { verb: 'combineDrafts'; id: string; draftIds: readonly string[] }
  *   | { verb: 'releaseDraft'; id: string }
  *   | { verb: 'dismiss'; id: string; reason: string }
  *   | {
@@ -2845,6 +3039,7 @@ export function useApplicationReject() {
  *       reasonCode?: string;
  *       quantity?: number;
  *       needDate?: string;
+ *       deliveries?: readonly CallOffCommandDelivery[];
  *       origin?: CallOffOrigin;
  *     }
  *   | { verb: 'confirm'; id: string; comment?: string; delayAnswer?: DelayAnswer }
@@ -2861,7 +3056,16 @@ export function useApplicationReject() {
  *       expectedArrival: string;
  *       quantity: number;
  *       asnNumber?: string;
- *     }} CallOffCommandVars
+ *       deliveryId?: string;
+ *     }
+ *   | {
+ *       verb: 'batch';
+ *       id: string;
+ *       deliveryId?: string;
+ *       batches: readonly import('../data/types').CallOffBatchInput[];
+ *     }
+ *   | { verb: 'shortfallWait'; id: string; deliveryId: string }
+ *   | { verb: 'shortfallClose'; id: string; deliveryId: string }} CallOffCommandVars
  */
 
 /** @type {Record<CallOffCommandVars['verb'], string>} */
@@ -2869,6 +3073,7 @@ const CALL_OFF_TRANSITION = {
   release: 't_calloff_release',
   draft: 't_calloff_draft',
   editDraft: 't_calloff_edit_draft',
+  combineDrafts: 't_calloff_combine_drafts',
   releaseDraft: 't_calloff_release_draft',
   dismiss: 't_calloff_dismiss',
   change: 't_calloff_change',
@@ -2879,7 +3084,10 @@ const CALL_OFF_TRANSITION = {
   reject: 't_calloff_reject',
   approve: 't_calloff_approve',
   rejectConfirmation: 't_calloff_reject_confirmation',
-  dispatch: 't_calloff_dispatch'
+  dispatch: 't_calloff_dispatch',
+  batch: 't_calloff_batch',
+  shortfallWait: 't_calloff_shortfall_decision',
+  shortfallClose: 't_calloff_shortfall_decision'
 };
 
 /** Every call-off act, one verb per transition in `CALL_OFF_TRANSITION`. */
@@ -2893,11 +3101,17 @@ export function useCallOffCommand() {
       const { verb, ...rest } = vars;
       const creation = verb === 'release' || verb === 'draft';
       const { id, ...payload } = /** @type {{ id?: string } & Record<string, unknown>} */ (rest);
+      const decision =
+        verb === 'shortfallWait'
+          ? { decision: 'wait' }
+          : verb === 'shortfallClose'
+            ? { decision: 'close' }
+            : {};
       return svc.commands.dispatch(scope, {
         transitionId: CALL_OFF_TRANSITION[verb],
         entity: 'callOff',
         ...(creation ? {} : { entityId: id }),
-        payload: creation ? { ...rest } : payload
+        payload: creation ? { ...rest } : { ...payload, ...decision }
       });
     },
     onSuccess: (result) => {
@@ -2910,6 +3124,8 @@ export function useCallOffCommand() {
             q.queryKey[1] === 'reschedule' ||
             // CAP-9 — a release changes what remains, so the run-out moves.
             q.queryKey[1] === 'blanketPoRunOuts' ||
+            // BL-487 — a call-off on a line closes its "no need date" message.
+            q.queryKey[1] === 'ropFisikPrRecommendations' ||
             // CAP-12 — and open supply, the gap and its proposal.
             q.queryKey[1] === 'demandAnticipation' ||
             // BL-482a — the waiting quantity and free to call off move on a release or answer.
@@ -3161,10 +3377,7 @@ export function useOsipLevelCommand() {
       qc.invalidateQueries({
         predicate: (q) =>
           q.queryKey[0] === 'procurement' &&
-          (q.queryKey[1] === 'safetyStock' ||
-            q.queryKey[1] === 'npdReviews' ||
-            // BL-205 — the protection buffer reads the level in force.
-            q.queryKey[1] === 'protectionBufferInputs')
+          (q.queryKey[1] === 'safetyStock' || q.queryKey[1] === 'npdReviews')
       });
     }
   });
@@ -3205,6 +3418,46 @@ export function useOsipParamCommand() {
       if (result.status === 'failed') return;
       // The ROPs, the DA's safety order, the call-off trigger and the
       // feedstock cadence all read these values.
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
+    }
+  });
+}
+
+/**
+ * BL-482c (CLO-8 BR-04) — record the share of the strategic buffer PTI keeps
+ * for one kind of event, supplier and material, with a reason (fires
+ * `t_eventstocksplit_set`). `entityId` IS `<kind>|<supplierId>|<materialCode>`.
+ * Every procurement and supplier read re-reads: ROP Fisik, the safety stock
+ * read and the supplier stock page follow the split.
+ * @typedef {{
+ *   readonly kind: import('@services/transitions/eventStockSplitRules').EventStockEventKind;
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly pct: number;
+ *   readonly reason: string;
+ * }} EventStockSplitSetVars
+ */
+
+/** Record an event stock split (fires `t_eventstocksplit_set`). */
+export function useEventStockSplitSet() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, EventStockSplitSetVars>} */ (
+    useMutation
+  )({
+    mutationFn: ({ kind, supplierId, materialCode, pct, reason }) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_eventstocksplit_set',
+        entity: 'eventStockSplit',
+        entityId: eventStockSplitKey(kind, supplierId, materialCode),
+        payload: { pct, reason }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      // ROP Fisik, the call-off trigger and the supplier stock page read the split.
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
     }
@@ -4520,6 +4773,7 @@ export function useRfxCommand() {
  * @typedef {{
  *   readonly supplierId: string;
  *   readonly materialCode: string;
+ *   readonly poLineId: string;
  *   readonly option: import('@services/transitions/poOnHold').PoOnHoldOption;
  * }} PoOnHoldSuggestVars
  */
@@ -4539,6 +4793,7 @@ export function usePoOnHoldSuggestCommand() {
           payload: {
             supplierId: vars.supplierId,
             materialCode: vars.materialCode,
+            poLineId: vars.poLineId,
             option: vars.option
           }
         }),

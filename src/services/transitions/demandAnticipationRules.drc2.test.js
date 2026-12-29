@@ -14,7 +14,7 @@
 import { describe, expect, it } from 'vitest';
 import golden from './__fixtures__/osipGolden.json';
 import { NO_PERSON } from '@context/noPerson';
-import { OSIP_RULES, RULES_VERSION } from './osipRules';
+import { OSIP_RULES, RULES_VERSION, rollingDaWeek } from './osipRules';
 import {
   DEMAND_ANTICIPATION_RULES,
   DA_PROVISIONAL_QUESTIONS,
@@ -120,7 +120,8 @@ describe('DRC-2 AC-03 / DRC-4 AC-01 — PPT 7, bottle 2000041501', () => {
     expect(f.pr).toBe(-g.expected.prGenerated);
     expect(f.supply).toBe(g.soh + g.ospo + g.ospr - g.expected.prGenerated);
     expect(f.gap).toBe(g.expected.planCheckGap);
-    expect(f).toMatchObject({ prRecommendation: 0, absorbedLastWeek: 0, unabsorbed: 0 });
+    // BL-481b — the PR recommendation is the PR quantity from ROP Order.
+    expect(f).toMatchObject({ prRecommendation: f.pr, absorbedLastWeek: 0, unabsorbed: 0 });
   });
 
   it('[Team A2, B2] under the defaults: SS 183,672 and the check is Total DA 700,664 against Total OSPO 0', () => {
@@ -138,11 +139,12 @@ describe('DRC-2 AC-03 / DRC-4 AC-01 — PPT 7, bottle 2000041501', () => {
     expect(now.totalDa).toBe(516992 + 183672);
     expect(now.supply).toBe(g.ospo);
     expect(now.gap).toBe(700664);
-    // The PR to raise is the additional PO: both are Total DA − OSPO.
-    expect(now.prRecommendation).toBe(now.additionalPo);
+    // BL-481b — the PR recommendation is the PR quantity from ROP Order, not the gap.
+    expect(now.prRecommendation).toBe(now.pr);
+    expect(now.prRecommendation).not.toBe(now.additionalPo);
   });
 
-  it("[A2] 'ospoOsprPr' alternative: without SOH the same plan shows a 116,329 shortfall as a PR recommendation", () => {
+  it("[A2] 'ospoOsprPr' alternative: without SOH the same plan shows a 116,329 shortage against the plan", () => {
     const alt = rollingDaFigure(
       {
         ...BASE,
@@ -156,7 +158,8 @@ describe('DRC-2 AC-03 / DRC-4 AC-01 — PPT 7, bottle 2000041501', () => {
       { ...PPT7_RULES, planCheckBasis: 'ospoOsprPr' }
     );
     expect(alt.gap).toBe(g.soh);
-    expect(alt.prRecommendation).toBe(g.soh);
+    // BL-481b — the shortage is information; the PR recommendation is ROP Order's figure.
+    expect(alt.prRecommendation).toBe(alt.pr);
   });
 
   it('[Default A1] alternative: the safety order spread evenly over the horizon keeps the total', () => {
@@ -208,10 +211,12 @@ describe('DRC-2 AC-01 / AC-02 — PPT 8 and 9 chained through publications', () 
   const f1 = pub1.entries[0].figure.value;
 
   /**
-   * The planning week's inputs as the read model builds them: the chain and
-   * the carries come from the stored publications.
+   * The planning week's inputs as the read model builds them: the open PO
+   * comes from the PO records (`ospoOpen`), the carries from the stored
+   * publications. BL-481b — the slides' 35, 30 and 25 are the open PO on the
+   * records, because on the slides each shortage was really ordered.
    * @param {readonly DemandAnticipationPublication[]} pubs
-   * @param {{ weeks: string[]; ltp: number[]; callOffPrev: number; callOff: number }} w
+   * @param {{ weeks: string[]; ltp: number[]; callOffPrev: number; callOff: number; ospoOpen: number }} w
    */
   const next = (pubs, w) => {
     const weeks = asDates(w.weeks);
@@ -223,18 +228,19 @@ describe('DRC-2 AC-01 / AC-02 — PPT 8 and 9 chained through publications', () 
       leadTimeWeeks: p8.leadTimeWeeks,
       previous: chain.previous,
       carries: chain.carries,
+      ospoOpen: w.ospoOpen,
       callOffPrev: w.callOffPrev,
       callOff: w.callOff,
       agreedFirstOutside: chain.agreedFirstOutside
     };
   };
-  const in2 = next([pub1], p8.week2);
+  const in2 = next([pub1], { ...p8.week2, ospoOpen: 35 });
   const pub2 = publish(in2, [], NO_SAFETY);
   const f2 = pub2.entries[0].figure.value;
-  const in3 = next([pub1, pub2], p9.week3);
+  const in3 = next([pub1, pub2], { ...p9.week3, ospoOpen: 30 });
   const pub3 = publish(in3, [], NO_SAFETY);
   const f3 = pub3.entries[0].figure.value;
-  const in4 = next([pub1, pub2, pub3], p9.week4);
+  const in4 = next([pub1, pub2, pub3], { ...p9.week4, ospoOpen: 25 });
   const f4 = rollingDaFigure(in4, NO_SAFETY);
 
   it('AC-01 — W1: DA 10 × 4, PO 40, call-off 5, remainder 5 to W5 (supplier agreed)', () => {
@@ -276,10 +282,21 @@ describe('DRC-2 AC-01 / AC-02 — PPT 8 and 9 chained through publications', () 
     expect(f4.carry).toEqual({ week: Wk(7), qty: 5, fromWeek: Wk(4) });
   });
 
-  it('[Default A9] alternative: OSPO without the new PO breaks the slides’ 35, 30, 25 chain', () => {
-    const alt = rollingDaFigure(in2, rulesWith({ z: 0, ospoIncludesNewPo: false }));
-    expect(alt.ospo).toBe(-5);
-    expect(alt.ospo).not.toBe(p8.week2.expected.ospo);
+  it('[Default A9] alternative: rollingDaWeek without the new PO breaks the slides’ 35, 30, 25 chain', () => {
+    const alt = rollingDaWeek(
+      {
+        weeks: asDates(p9.week3.weeks),
+        ltp: p9.week3.ltp,
+        leadTimeWeeks: p9.leadTimeWeeks,
+        ospoPrev: p9.week3.ospoPrev,
+        callOffPrev: p9.week3.callOffPrev,
+        newPoPrev: p9.week3.newPoPrev,
+        callOff: p9.week3.callOff
+      },
+      rulesWith({ z: 0, ospoIncludesNewPo: false })
+    );
+    expect(alt.ospo).toBe(25);
+    expect(alt.ospo).not.toBe(p9.week3.expected.ospo);
   });
 
   it('a week the previous planning week did not publish starts OSPO from the open PO quantity, flagged', () => {

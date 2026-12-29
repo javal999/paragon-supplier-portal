@@ -40,6 +40,36 @@ const PKG = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 const GH = Boolean(process.env.GITHUB_ACTIONS);
 const GL = Boolean(process.env.GITLAB_CI);
 const CI = GH || GL || Boolean(process.env.CI);
+
+// ── Parts (2026-12-29) ──────────────────────────────────────────────────────
+// `npm run gates` with no flag runs everything, as always. GitLab runs the same
+// file in parts, side by side, because the whole run came within 4 minutes of
+// the 60-minute job limit. Every part can be run locally too:
+//   --only=checks              build, spec typecheck, test:gate, lint, provenance
+//   --only=vitest --shard=1/4  one shard of the suite, with its own JSON report
+//   --only=floor --shards=4    adds up the shard reports and asserts the floor
+// The floor is asserted on the SUM. A shard that never ran leaves no report,
+// and a missing report is a failure, so a lost shard cannot pass.
+const flag = (name) => process.argv.slice(2).find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const ONLY = flag('only') ?? 'all';
+const SHARD = flag('shard') ?? null;
+const SHARDS = flag('shards') ?? null;
+const usage = (msg) => {
+  console.error(`gates: ${msg}`);
+  process.exit(1);
+};
+const unknown = process.argv.slice(2).filter((a) => !/^--(only|shard|shards)=./.test(a));
+if (unknown.length > 0) usage(`unknown argument ${unknown.join(' ')}`);
+if (!['all', 'checks', 'vitest', 'floor'].includes(ONLY)) usage(`unknown part --only=${ONLY}`);
+if ((ONLY === 'vitest') !== (SHARD !== null)) usage('--shard=i/n goes with --only=vitest, and only with it');
+if ((ONLY === 'floor') !== (SHARDS !== null)) usage('--shards=n goes with --only=floor, and only with it');
+if (SHARD !== null) {
+  const [i, n] = /^\d+\/\d+$/.test(SHARD) ? SHARD.split('/').map(Number) : [0, 0];
+  if (i < 1 || i > n) usage(`--shard=${SHARD} is not i/n with 1 <= i <= n`);
+}
+if (SHARDS !== null && !/^[1-9]\d*$/.test(SHARDS)) usage(`--shards=${SHARDS} is not a number of 1 or more`);
+const runs = (part) => ONLY === 'all' || ONLY === part;
+
 const failures = [];
 // What was actually observed, so the closing line reports the run and not the
 // floor. A summary that prints the recorded number back at you is a summary
@@ -122,6 +152,7 @@ function assertCount(gate, label, actual, expected, floorPath) {
 mkdirSync(OUT, { recursive: true });
 
 // ── Gate 1/5 · npm run build (tsc && vite build) ────────────────────────────
+if (runs('checks')) {
 group('gate 1/5 · npm run build  (tsc && vite build)');
 {
   const dist = join(ROOT, 'dist');
@@ -188,13 +219,18 @@ group('gate 2/5 · tsc -p tsconfig.vitest.json  (typecheck the specs)');
 }
 endGroup();
 
+}
+
 // ── Gate 3/5 · npx vitest run ───────────────────────────────────────────────
 // Identical execution to the documented gate; two reporters are added so the
 // run leaves a machine-readable record to assert against. Invoked through the
 // installed bin rather than `npx` so no network or shell resolution is involved.
-group('gate 3/5 · npx vitest run  (the floor)');
-{
-  const reportRel = `${OUT_REL}/vitest.json`;
+
+/** The JSON report of one run: the whole suite, or shard `i` of a split run. */
+const vitestReport = (i) => (i === null ? `${OUT_REL}/vitest.json` : `${OUT_REL}/vitest-${i}.json`);
+
+function runVitest() {
+  const reportRel = vitestReport(SHARD === null ? null : SHARD.split('/')[0]);
   const report = join(ROOT, reportRel);
   rmSync(report, { force: true });
 
@@ -211,19 +247,31 @@ group('gate 3/5 · npx vitest run  (the floor)');
     ...human,
     '--reporter=json',
     `--outputFile.json=${reportRel}`,
+    ...(SHARD === null ? [] : [`--shard=${SHARD}`]),
   ]);
   if (status !== 0) fail('vitest', `the suite exited ${status}`);
+  return reportRel;
+}
 
-  if (!existsSync(report)) {
-    fail('vitest', 'no JSON report was written — there is no evidence the suite ran at all');
-  } else {
+/** Read the reports, refuse failed, skipped and todo tests, and add up the counts. */
+function readVitestReports(reports) {
+  const sum = { tests: 0, passed: 0, files: new Set() };
+  for (const reportRel of reports) {
+    const report = join(ROOT, reportRel);
+    if (!existsSync(report)) {
+      fail('vitest', `no JSON report at ${reportRel} — there is no evidence the suite ran at all`);
+      continue;
+    }
     const r = JSON.parse(readFileSync(report, 'utf8'));
-    const files = Array.isArray(r.testResults) ? r.testResults.length : 0;
-    observed.tests = r.numTotalTests ?? 0;
-    observed.files = files;
-
-    assertCount('vitest', 'tests collected', r.numTotalTests ?? 0, FLOOR.vitest.tests, 'scripts/floor.json');
-    assertCount('vitest', 'test files collected', files, FLOOR.vitest.files, 'scripts/floor.json');
+    const results = Array.isArray(r.testResults) ? r.testResults : [];
+    if (results.length === 0) fail('vitest', `${reportRel} holds no test file`);
+    for (const t of results) {
+      // The same file in two shards would count its tests twice and hide a lost one.
+      if (sum.files.has(t.name)) fail('vitest', `${t.name} was collected by two shards`);
+      sum.files.add(t.name);
+    }
+    sum.tests += r.numTotalTests ?? 0;
+    sum.passed += r.numPassedTests ?? 0;
 
     if (r.numFailedTests > 0) fail('vitest', `${r.numFailedTests} test(s) failed`);
     // Skipped and todo tests are collected but never run. They inflate the
@@ -231,11 +279,36 @@ group('gate 3/5 · npx vitest run  (the floor)');
     if (r.numPendingTests > 0) fail('vitest', `${r.numPendingTests} test(s) skipped — a skipped test is not a passing test`);
     if (r.numTodoTests > 0) fail('vitest', `${r.numTodoTests} test(s) marked todo`);
     if (r.success !== true) fail('vitest', 'the reporter did not record the run as successful');
-    if (failures.length === 0) ok(`${r.numPassedTests} passed, 0 failed, 0 skipped`);
   }
+  observed.tests = sum.tests;
+  observed.files = sum.files.size;
+  if (failures.length === 0) ok(`${sum.passed} passed, 0 failed, 0 skipped`);
 }
-endGroup();
 
+function assertVitestFloor() {
+  assertCount('vitest', 'tests collected', observed.tests, FLOOR.vitest.tests, 'scripts/floor.json');
+  assertCount('vitest', 'test files collected', observed.files, FLOOR.vitest.files, 'scripts/floor.json');
+}
+
+if (ONLY === 'all') {
+  group('gate 3/5 · npx vitest run  (the floor)');
+  readVitestReports([runVitest()]);
+  assertVitestFloor();
+  endGroup();
+}
+if (ONLY === 'vitest') {
+  group(`gate 3/5 · npx vitest run --shard=${SHARD}  (the floor is asserted by --only=floor)`);
+  readVitestReports([runVitest()]);
+  endGroup();
+}
+if (ONLY === 'floor') {
+  group(`gate 3/5 · the floor over ${SHARDS} shard(s)`);
+  readVitestReports(Array.from({ length: Number(SHARDS) }, (_, i) => vitestReport(i + 1)));
+  assertVitestFloor();
+  endGroup();
+}
+
+if (runs('checks')) {
 // ── Gate 4/5 · npm run test:gate (SEC-GATE-01) ──────────────────────────────
 // The command is DERIVED from package.json rather than restated here: a second
 // copy of the invocation is a second thing that can drift (CENSUS-MUST-DERIVE-01).
@@ -428,12 +501,18 @@ group('boundary provenance · README points at the data, and the retired claims 
 }
 endGroup();
 
+}
+
 // ── Verdict ─────────────────────────────────────────────────────────────────
 console.log('');
 if (failures.length > 0) {
   console.log(`GATES FAILED (${failures.length}):`);
   for (const f of failures) console.log(`  · ${f}`);
   process.exit(1);
+}
+if (ONLY !== 'all') {
+  console.log(`PART GREEN — --only=${ONLY}${SHARD ? ` --shard=${SHARD}` : ''}. The gates are green only when every part is.`);
+  process.exit(0);
 }
 console.log(
   `GATES GREEN — build emitted a bundle · ${observed.tests} tests across ` +

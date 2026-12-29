@@ -55,6 +55,26 @@ const LINE = { poId: 'po-007', poLineId: 'li-007a' };
  */
 const verb = (transitionId, entityId, payload = {}, scope = sup007) =>
   svc.dispatch(scope, { transitionId, entity: 'callOff', entityId, payload });
+
+/**
+ * BL-463b — the batch data a confirmed delivery needs before shipping: one
+ * batch covering co-0006 (10,000 PCS on po-007 / li-007a), through the verb.
+ * @param {string} id
+ * @param {number} quantity
+ */
+const giveBatch = (id, quantity) =>
+  verb('t_calloff_batch', id, {
+    deliveryId: 'd1',
+    batches: [
+      {
+        poId: 'po-007',
+        poLineId: 'li-007a',
+        batchNumber: 'LOT-6',
+        manufacturingDate: '2026-08-01',
+        quantity
+      }
+    ]
+  });
 /**
  * @param {Record<string, unknown>} payload
  * @param {QueryScope} [scope]
@@ -114,25 +134,39 @@ describe('release (REQ-E09-01 BR-04 / AC-03) — blocked beyond what remains, by
     expect(res.reason).not.toMatch(/EXCEEDS_REMAINING_VALUE/);
   });
 
-  it('a draft may be planned beyond remaining, but releasing it is refused', async () => {
-    const drafted = await svc.dispatch(buyer, {
+  // OLD RULE: a draft could be planned beyond remaining and release refused it.
+  // NEW RULE (BL-461b, CLO-2 BR-03): a line never exceeds what is left on its PO
+  // line, checked at draft (creation) and again at release.
+  it('a draft beyond remaining is refused at draft too, and a draft within it releases', async () => {
+    const before = callOffStore.all().length;
+    const refused = await svc.dispatch(buyer, {
       transitionId: 't_calloff_draft',
       entity: 'callOff',
       payload: { ...LINE, quantity: 20000, needDate: '2026-09-25', type: 'jit' }
     });
+    expect(refused.status).toBe('failed');
+    expect(refused.reason).toMatch(/EXCEEDS_REMAINING: 20000 PCS/);
+    expect(refused.reason).toMatch(/15000 PCS remaining/);
+    expect(callOffStore.all()).toHaveLength(before);
+
+    const drafted = await svc.dispatch(buyer, {
+      transitionId: 't_calloff_draft',
+      entity: 'callOff',
+      payload: { ...LINE, quantity: 15000, needDate: '2026-09-25', type: 'jit' }
+    });
     expect(drafted.status).toBe('done');
-    const refused = await verb(
+    const released = await verb(
       't_calloff_release_draft',
       /** @type {NonNullable<typeof drafted.entityId>} */ (drafted.entityId),
       {},
       buyer
     );
-    expect(refused.reason).toMatch(/EXCEEDS_REMAINING/);
+    expect(released.status).toBe('done');
     expect(
       /** @type {import('../types').CallOff} */ (
         callOffStore.get(/** @type {NonNullable<typeof drafted.entityId>} */ (drafted.entityId))
       ).status
-    ).toBe('Draft');
+    ).toBe('Awaiting Confirmation');
   });
 
   it('the umbrella PO must be approved and open, and the need date real and not past', async () => {
@@ -201,7 +235,7 @@ describe('drafts — edit and dismiss need a reason (REQ-E09-01 BR-03)', () => {
   });
 });
 
-describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, AC-02)', () => {
+describe('supplier confirmation, no tolerance (REQ-E09-03 BR-02..BR-04, CLO-4 BR-05, AC-01, AC-02)', () => {
   // co-0003: sup-007, forecast-based, 15,000, awaiting confirmation.
   it('confirm as requested → Confirmed, accepted automatically', async () => {
     expect((await verb('t_calloff_confirm', 'co-0003')).status).toBe('done');
@@ -211,16 +245,15 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     });
   });
 
-  // ⚠️ PREMISE CHANGED AT BL-47 (CR-05 revised 2026-09-21). These read "forecast
-  // 10% over, JIT no limit" and "any date change to approval (PQ-08 open)".
-  // Now: 5% over for every type; a shortfall is accepted as a visible partial;
-  // later always to approval; earlier to approval, the early allowance being
-  // 0 days (BL-56, decided 2026-11-02). Each boundary is walked through the real verb on both sides.
-  it('forecast-based: exactly +5% is accepted automatically', async () => {
+  // ⚠️ PREMISE CHANGED AT BL-463a (CLO-4 BR-05, owner 2026-12-28): CR-05 and
+  // its tolerance are retired. Exact quantity on the need date is accepted
+  // automatically; any other quantity or date — higher or lower, earlier or
+  // later — waits for the planner.
+  it('forecast-based: exactly +5% now waits for the planner', async () => {
     await verb('t_calloff_confirm_changes', 'co-0003', { confirmedQty: 15750 });
     expect(callOffStore.get('co-0003')).toMatchObject({
       status: 'Confirmed with Changes',
-      confirmation: { approval: 'auto', deliveries: [{ quantity: 15750 }] }
+      confirmation: { approval: 'awaiting', deliveries: [{ quantity: 15750 }] }
     });
   });
 
@@ -231,7 +264,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     ).toBe('awaiting');
   });
 
-  it('JIT takes the SAME 5%: +5% accepted, beyond it waits (it had no limit before BL-47)', async () => {
+  it('JIT: any difference waits too — +5% waits and beyond it waits', async () => {
     const atLimit = await release({ quantity: 1000, type: 'jit' });
     await verb(
       't_calloff_confirm_changes',
@@ -242,7 +275,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
       /** @type {import('../types').CallOff} */ (
         callOffStore.get(/** @type {NonNullable<typeof atLimit.entityId>} */ (atLimit.entityId))
       ).confirmation?.approval
-    ).toBe('auto');
+    ).toBe('awaiting');
     const beyond = await release({ quantity: 1000, type: 'jit' });
     await verb(
       't_calloff_confirm_changes',
@@ -256,11 +289,11 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     ).toBe('awaiting');
   });
 
-  it('a shortfall is accepted as a partial delivery — it does not wait for the planner', async () => {
+  it('a shortfall waits for the planner — a partial delivery that stays pending', async () => {
     await verb('t_calloff_confirm_changes', 'co-0003', { confirmedQty: 9000 });
     expect(callOffStore.get('co-0003')).toMatchObject({
       status: 'Confirmed with Changes',
-      confirmation: { approval: 'auto', deliveries: [{ quantity: 9000 }] }
+      confirmation: { approval: 'awaiting', deliveries: [{ quantity: 9000 }] }
     });
   });
 
@@ -277,7 +310,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
     });
   });
 
-  it('an earlier date goes to approval: the early allowance is 0 days (BL-56)', async () => {
+  it('an earlier date goes to approval (no early allowance; CLO-4 BR-05)', async () => {
     const needDate = /** @type {import('../types').CallOff} */ (callOffStore.get('co-0003'))
       .needDate;
     const dayBefore = new Date(Date.parse(`${needDate}T00:00:00.000Z`) - 86_400_000)
@@ -305,7 +338,7 @@ describe('supplier confirmation and tolerance (REQ-E09-03 BR-02..BR-04, AC-01, A
           deliveries: [{ quantity: 1, date: '2026-09-09' }]
         })
       ).reason
-    ).toMatch(/splitCount/);
+    ).toMatch(/splitTotal/);
     expect(/** @type {import('../types').CallOff} */ (callOffStore.get('co-0003')).status).toBe(
       'Awaiting Confirmation'
     );
@@ -422,6 +455,8 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
   const HEADS_UP = { shippedDate: '2026-09-01', expectedArrival: '2026-09-03', quantity: 10000 };
 
   it('known-good: a heads-up on a confirmed call-off is recorded (partial dispatch allowed)', async () => {
+    // BL-463b — batch data first.
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     expect(
       (await verb('t_calloff_dispatch', 'co-0006', { ...HEADS_UP, quantity: 6000 })).status
     ).toBe('done');
@@ -448,6 +483,7 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
   });
 
   it('refused with arrival before shipping', async () => {
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     expect(
       (await verb('t_calloff_dispatch', 'co-0006', { ...HEADS_UP, expectedArrival: '2026-08-30' }))
         .reason
@@ -468,6 +504,7 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
     expect((await createAsn({ callOffId: 'co-0004' })).reason).toMatch(/awaiting approval/);
     expect((await createAsn({ callOffId: 'co-0007' })).reason).toMatch(/is not on PO-2025-00107/);
 
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     const ok = await createAsn({ callOffId: 'co-0006' });
     expect(ok.status).toBe('done');
     expect(
@@ -478,9 +515,11 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
   });
 
   it('a submitted ASN for the call-off counts as its heads-up — the supplier does not report twice', async () => {
+    expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     const created = await createAsn({
       callOffId: 'co-0006',
-      lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 10000, batchNumber: 'LOT-1' }],
+      // BL-462b — the batch data's lot (LOT-6); another lot would be a change.
+      lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 10000, batchNumber: 'LOT-6' }],
       shipDate: '2026-09-01'
     });
     const asnNumber = /** @type {NonNullable<typeof created.entityId>} */ (created.entityId);
@@ -517,14 +556,12 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
     ).toMatch(/ALREADY_DISPATCHED/);
   });
 
-  it('a PO-level ASN (no call-off named) keeps its existing behaviour', async () => {
+  it('BL-475 — a PO-level ASN (no call-off named) is refused on a callOffs PO', async () => {
+    // PREMISE CHANGED BY BL-475 (OAG-1 BR-05): PO-2025-00107 is an mrp PO, and
+    // a callOffs PO takes an ASN only from a confirmed call-off.
     const res = await createAsn({});
-    expect(res.status).toBe('done');
-    expect(
-      /** @type {import('../types').ASN} */ (
-        asnStore.get(/** @type {NonNullable<typeof res.entityId>} */ (res.entityId))
-      ).callOffId
-    ).toBeUndefined();
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/CALL_OFF_REQUIRED/);
   });
 });
 

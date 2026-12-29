@@ -36,7 +36,6 @@ export function callOffWarningText(t, w) {
         shipped: n(d.shipped),
         agreed: n(d.agreed),
         pct: n(d.pct),
-        limit: n(d.limit),
         callOff
       });
     case 'qtyUnder':
@@ -59,7 +58,6 @@ export function callOffWarningText(t, w) {
         count: d.days ?? 0,
         eta: formatDate(d.eta),
         date: formatDate(d.agreedDate),
-        limit: t('co.asn.warn.days', { count: d.limit ?? 0 }),
         callOff
       });
     case 'material':
@@ -164,10 +162,10 @@ export const AsnPlannerMarkers = ({ asn, warnings }) => {
           ))}
         </div>
       ) : null}
-      {typed.map((l) => (
+      {typed.map((l, i) => (
         <span
-          key={l.materialCode}
-          data-testid={`asn-not-declared-${asn.asnNumber}-${l.materialCode}`}
+          key={`${l.materialCode}|${l.lotNumber ?? ''}`}
+          data-testid={`asn-not-declared-${asn.asnNumber}-${l.materialCode}${i > 0 ? `-${i + 1}` : ''}`}
           className="inline-block w-fit px-1.5 py-0.5 rounded border border-warning bg-warning-soft text-[length:var(--fs-label-3)] text-warning-hover"
         >
           {t('fc.asn.batch.notDeclared')} · {l.materialCode} · {l.lotNumber}

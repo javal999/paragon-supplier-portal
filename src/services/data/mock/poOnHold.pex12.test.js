@@ -41,10 +41,11 @@ const isRefused = (p) =>
     () => true
   );
 
+// BL-481c — one row per PO line: PO-2025-00116 (po-016), line li-016b.
 const NO_DEMAND = { supplierId: 'sup-002', materialCode: 'RM-MYRST-7310' };
-const key = `${NO_DEMAND.supplierId}|${NO_DEMAND.materialCode}`;
+const key = `${NO_DEMAND.supplierId}|${NO_DEMAND.materialCode}|li-016b`;
 const line = async (/** @type {import('../types').QueryScope} */ scope = planner) =>
-  (await reads.getPoOnHold(scope)).items.find((r) => r.key === key);
+  (await reads.getPoOnHold(scope)).items.find((r) => r.key === key && !r.closed);
 /** @param {string} id @param {number | null} value */
 const setClass = (id, value) =>
   svc.dispatch(planner, {
@@ -66,6 +67,11 @@ const acknowledge = (id, scope) =>
   });
 
 beforeEach(() => {
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; these walks
+  // keep it on the call-off route (mrp) so its balance stays as the PO On Hold
+  // mechanics expect.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+  purchaseOrderStore.update('po-003', (p) => ({ ...p, documentType: 'mrp' }));
   poOnHoldStore.reset();
   poCancellationStore.reset();
   callOffStore.reset();

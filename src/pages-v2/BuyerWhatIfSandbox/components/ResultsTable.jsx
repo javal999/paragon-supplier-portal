@@ -122,6 +122,12 @@ const ResultsTable = ({ plan, scenario, compared }) => {
           ))}
         </ul>
       ) : null}
+      {/* BL-481b — a quantity no open PO covers is information only. */}
+      {scenario.prRecommendation !== null && scenario.prRecommendation > 0 ? (
+        <p className="mt-2 text-xs text-text-tertiary" data-testid="wi-rop-decides">
+          {t('whatIf.ropOrderDecides')}
+        </p>
+      ) : null}
       <p className="mt-3 text-xs text-text-tertiary" data-testid="wi-reading">
         {t('whatIf.reading')}
       </p>

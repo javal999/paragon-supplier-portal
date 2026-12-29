@@ -16,6 +16,8 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { NO_PERSON } from '@context/noPerson';
 import { ChannelType, POStatus } from '../../../types';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
+import { withShippedBatchData } from '../shippedBatchData';
 
 const SUPPLIER = Object.freeze({
   id: 'sup-007',
@@ -94,40 +96,38 @@ export const SCENARIO_S1_PURCHASE_ORDERS = Object.freeze([
  */
 const callOff = (poRow, id, number, quantity, needDate) => {
   const line = poRow.lineItems[0];
-  return {
-    id,
-    callOffNumber: number,
-    poId: poRow.id,
-    poNumber: poRow.poNumber,
-    poLineId: line.id,
-    supplierId: poRow.supplierId,
-    supplierName: poRow.supplierName,
-    materialCode: line.materialCode,
-    description: line.description,
-    uom: line.uom,
-    unitPrice: line.unitPrice,
-    currency: 'IDR',
-    quantity,
-    needDate,
-    type: 'forecast',
-    status: 'Confirmed',
-    releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
-    confirmation: {
-      kind: 'confirm',
-      deliveries: [{ quantity, date: needDate }],
-      confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
-      approval: 'auto'
+  return withCallOffLines(
+    {
+      id,
+      callOffNumber: number,
+      supplierId: poRow.supplierId,
+      supplierName: poRow.supplierName,
+      description: line.description,
+      uom: line.uom,
+      unitPrice: line.unitPrice,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt: `${PACK_WEEK}T02:00:00.000Z`,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: `${PACK_WEEK}T03:00:00.000Z`,
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
     },
-    dispatches: [],
-    notes: []
-  };
+    [callOffLineOf(poRow, line, quantity)]
+  );
 };
 
 /** @type {readonly CallOff[]} */
-export const SCENARIO_S1_CALL_OFFS = Object.freeze([
+const S1_CALL_OFFS_RAW = [
   callOff(SCENARIO_S1_PURCHASE_ORDERS[0], 'co-s1-8801', 'CO-2026-0055', 12_000, '2026-12-15'),
   callOff(SCENARIO_S1_PURCHASE_ORDERS[1], 'co-s1-8802', 'CO-2026-0056', 12_000, '2026-12-15')
-]);
+];
 
 /**
  * One delivered ASN for a December call-off.
@@ -170,10 +170,24 @@ const asn = (poRow, callOffRow, asnNumber, lot) => ({
 });
 
 /** @type {readonly ASN[]} */
-export const SCENARIO_S1_ASNS = Object.freeze([
-  asn(SCENARIO_S1_PURCHASE_ORDERS[0], SCENARIO_S1_CALL_OFFS[0], 'ASN-2026-01930', 'S1-8801-2612'),
-  asn(SCENARIO_S1_PURCHASE_ORDERS[1], SCENARIO_S1_CALL_OFFS[1], 'ASN-2026-01931', 'S1-8802-2612')
-]);
+const S1_ASNS_RAW = [
+  asn(SCENARIO_S1_PURCHASE_ORDERS[0], S1_CALL_OFFS_RAW[0], 'ASN-2026-01930', 'S1-8801-2612'),
+  asn(SCENARIO_S1_PURCHASE_ORDERS[1], S1_CALL_OFFS_RAW[1], 'ASN-2026-01931', 'S1-8802-2612')
+];
+
+/** BL-463b — the batch data of the ASN that already shipped. */
+/** @type {readonly CallOff[]} */
+export const SCENARIO_S1_CALL_OFFS = Object.freeze(
+  S1_CALL_OFFS_RAW.map((c, i) =>
+    withShippedBatchData(c, S1_ASNS_RAW[i], {
+      manufacturingDate: '2026-11-20',
+      expiryDate: '2027-11-30'
+    })
+  )
+);
+
+/** @type {readonly ASN[]} */
+export const SCENARIO_S1_ASNS = Object.freeze(S1_ASNS_RAW);
 
 /**
  * The posted receipt of one delivered ASN.

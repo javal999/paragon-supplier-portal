@@ -7,8 +7,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { renderWithProviders, SUPPLIER, BUYER } from '@test/test-utils';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
+import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { inventoryDeclarationStore } from '@services/data/mock/stores/inventoryDeclarationStore';
-import { commandAuditSink } from '@services/data/mock/MockCommandService';
+import { MockCommandService, commandAuditSink } from '@services/data/mock/MockCommandService';
+import { PERSONA_SYSTEM_ROLES } from '@services/transitions/businessRoles';
+import { NO_PERSON } from '@context/noPerson';
 import SupplierShipments from '../SupplierShipments';
 import BuyerShipments from '../BuyerShipments';
 
@@ -42,8 +45,40 @@ const declareWithOneShipped = () => {
   });
 };
 
+const svc = new MockCommandService();
+/** BL-463b — batch data for co-0006: the ASN requires it. */
+const seedCo0006Batch = async () => {
+  const res = await svc.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: 'co-0006',
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId: 'po-007',
+            poLineId: 'li-007a',
+            batchNumber: 'LOT-38',
+            manufacturingDate: '2026-08-01',
+            quantity: 10000
+          }
+        ]
+      }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
+};
+
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   inventoryDeclarationStore.reset();
   commandAuditSink.clear();
@@ -89,10 +124,17 @@ describe('supplier ASN form — batch from declared stock', () => {
 
   it("BR-03 — a line above the batch's available quantity warns on the confirm step, and the ASN still submits", async () => {
     declareWithOneShipped();
+    await seedCo0006Batch();
     renderWithProviders(<SupplierShipments />, { identity: SUPPLIER });
     expect(await screen.findByText('ASN-2025-00215')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Create ASN/ }));
     fireEvent.click(await screen.findByRole('button', { name: /PO-2025-00107/ }));
+    // BL-475 — a callOffs PO (PO-2025-00107 is mrp) needs a confirmed call-off to go on.
+    const callOffPicker = await screen.findByLabelText('Call-off (optional)');
+    await waitFor(() =>
+      expect(callOffPicker.querySelector('option[value="co-0006"]')).not.toBeNull()
+    );
+    fireEvent.change(callOffPicker, { target: { value: 'co-0006' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     fireEvent.change(await screen.findByLabelText('Tracking or vehicle number'), {
@@ -113,6 +155,10 @@ describe('supplier ASN form — batch from declared stock', () => {
     const picker = await screen.findByLabelText(`Batch number for ${MAT}`);
     await waitFor(() => expect(picker.tagName).toBe('SELECT'));
     fireEvent.change(picker, { target: { value: 'PET-A' } });
+    // BL-462b — another batch than the batch data's LOT-38: a reason is required.
+    fireEvent.change(screen.getByLabelText(`Reason for changing the batch of ${MAT}`), {
+      target: { value: 'The declared batch is ready first' }
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     const warning = await screen.findByTestId('asn-batch-above-available');

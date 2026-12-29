@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // BL-460 — the editable need date beside every "Create draft call-off" button
-// on What to order: it starts at the shared default (CLO-1), the planner can
-// change it, and the draft carries the date in the field. A material with no
+// on What to order: it starts at the later of the date from ROP Fisik
+// and the row's Monday (CLO-1 BR-02), the planner can change it, and the draft carries the date in the field. A material with no
 // default (RM-EMUL-9410 has no ROP Fisik) names the missing figure and waits
 // for a typed date.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -134,9 +134,12 @@ describe('BL-460 · the need date field on What to order', () => {
     'the default shows how it was found, and a changed date is the date of the draft, in both tables',
     async () => {
       await openPage();
-      for (const id of [gapId(), recId()]) {
+      for (const [id, basis] of /** @type {const} */ ([
+        [gapId(), /reorder point/i],
+        [recId(), /^Monday of the recommended week, .+ Stock needs it from /]
+      ])) {
         expect(fieldOf(id).value).not.toBe('');
-        expect(basisOf(id)).toHaveTextContent(/reorder point/i);
+        expect(basisOf(id)).toHaveTextContent(basis);
         fireEvent.change(fieldOf(id), { target: { value: TYPED } });
         expect((await clickAndReadDraft(id)).needDate).toBe(TYPED);
       }

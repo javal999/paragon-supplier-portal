@@ -7,9 +7,9 @@
 export const poOnHoldEn = {
   'poh.title': 'PO On Hold',
   'poh.intro.pti':
-    'Open PO quantity that demand anticipation (DA) does not absorb over the horizon: open PO quantity (OSPO) minus the DA not yet called off. Each line has a grace period. Suggest what to do with it; the supplier chooses the final option, and it takes effect when the grace period ends.',
+    'One row per PO line. The leftover is the line’s open quantity less the plan it can still use up to its end date (DA inside the lead time, LTP A after it). The end date is today or later: Expected leftover, nothing to decide yet. Days 1 to 14 after the end date: In grace. From day 15: PO On Hold. Suggest what to do with a leftover; the supplier chooses the option, and it takes effect when the waiting period ends.',
   'poh.intro.sup':
-    'Open PO quantity from PTI that its demand anticipation (DA) does not absorb. PTI suggests what to do with it. You choose the final option before the grace period ends; if you do not, PTI’s suggestion applies.',
+    'One row per PO line of PTI’s open quantity that demand anticipation (DA) does not absorb. The end date is today or later: Expected leftover, nothing to decide yet. Days 1 to 14 after the end date: In grace. From day 15: PO On Hold. PTI suggests what to do with a leftover. You choose the option before the time to choose ends; if you do not, PTI’s suggestion applies.',
   'poh.empty': 'Nothing is on hold: demand anticipation absorbs the open PO quantity.',
   'poh.col.supplier': 'Supplier',
   'poh.col.material': 'Material',
@@ -19,9 +19,28 @@ export const poOnHoldEn = {
   // what it leaves out, so it does not read as a contradiction of the room.
   'poh.da.note':
     'Excludes PO On Hold call-offs: an execution takes the quantity out of hold, so they are not counted against DA.',
-  'poh.col.qty': 'PO On Hold',
+  'poh.col.qty': 'Leftover',
+  // BL-481c — the plan the PO line can still use, the PO line's end date and
+  // its state (Expected leftover, In grace, PO On Hold).
+  'poh.col.plan': 'Plan still to use',
+  'poh.plan.note': 'Plan not yet called off up to this PO line’s end date.',
+  'poh.col.end': 'End date',
   'poh.col.grace': 'Grace period',
   'poh.col.decision': 'Decision',
+  'poh.state.expected': 'Expected leftover',
+  'poh.state.inGrace': 'In grace',
+  'poh.state.onHold': 'PO On Hold',
+  'poh.end.source.validity': 'Validity end date',
+  'poh.end.source.delivery': 'Delivery date',
+  'poh.end.source.estimated': 'Estimated: order date + lead time',
+  'poh.reconciliation': 'Reconciliation date',
+  'poh.plan.through': 'Plan compared through week of',
+  'poh.plan.short': 'The plan has no figures up to the end date: the hub uses the weeks it has.',
+  'poh.expected.note':
+    'Expected leftover: no option can be suggested or chosen before the end date.',
+  'poh.lastChoice': 'Last day to choose',
+  'poh.onHoldSince': 'On hold since',
+  'poh.choose.finalNow': 'Your choice is final and applies on the day you choose.',
   'poh.dueBy': 'Decision due',
   'poh.daysLeft_one': '({{count}} day left)',
   'poh.daysLeft_other': '({{count}} days left)',
@@ -49,7 +68,7 @@ export const poOnHoldEn = {
   'poh.status.chosen': 'The supplier chose: {{option}}',
   'poh.status.noSupplierResponse':
     'No supplier response: the planner’s suggestion applies: {{option}}',
-  'poh.status.backToPlanner': 'Grace period ended with no decision: back to the planner',
+  'poh.status.backToPlanner': 'No decision yet: back to the planner',
   'poh.suggest.label': 'Suggest an option',
   'poh.suggest.send': 'Send suggestion',
   'poh.suggest.preselected': 'Pre-selected from the conditions. You can change it before sending.',
@@ -63,7 +82,7 @@ export const poOnHoldEn = {
   'poh.hint.fgCap':
     'Max PTI plus the smaller of Max Supplier and the supplier’s stock on hand, less PTI’s stock on hand, never below 0.',
   'poh.again.note':
-    'Part of this line is still on hold after the execution. Suggest again to start round {{round}}: the supplier chooses again and a new grace period starts today.',
+    'Part of this line is still on hold after the execution. Suggest again to start round {{round}}: the supplier chooses again within the grace period from today, and the row stays PO On Hold.',
   'poh.again.send': 'Suggest again',
   'poh.round': 'Round {{round}}',
   'poh.choose.label': 'Your choice',
@@ -96,12 +115,13 @@ export const poOnHoldEn = {
   'poh.settings.pipo.unset': 'Not set (counts as no)',
   'poh.settings.pipo.yes': 'Yes',
   'poh.settings.pipo.no': 'No',
-  'poh.settings.maxPti': 'Max PTI (leave empty if not agreed)',
+  'poh.maxPti.label': 'Max PTI',
+  'poh.maxPti.none': 'Max PTI not on record',
+  'poh.maxPti.calculated': 'Calculated, not yet set',
+  'poh.maxPti.change': 'Change on Safety stock targets',
   'poh.fact.pipoDefault': 'PIPO flag not set: counted as not PIPO',
   'poh.fact.pipo': 'PIPO flag not on record',
   'poh.fact.movement': 'No stock movement on record',
-  'poh.fact.maxPti':
-    'Max PTI not on record: the FG cap cannot be calculated, so FG absorbs nothing and the whole quantity stays on hold',
   'poh.cap': 'FG cap',
   'poh.outcome.fs': 'Taken as feedstock:',
   'poh.outcome.spread': 'Spread over the next weeks:',
@@ -109,7 +129,7 @@ export const poOnHoldEn = {
   'poh.outcome.stay': 'Stays on hold:',
   'poh.history.suggested': 'Suggested',
   'poh.history.chosen': 'Chosen',
-  'poh.link': 'PO On Hold:',
+  'poh.link': 'Leftover:',
   'poh.link.none': 'No PO On Hold line',
   'poh.link.status': 'Status:',
   'poh.link.go': 'See the PO On Hold line',
@@ -161,9 +181,9 @@ export const poOnHoldEn = {
 export const poOnHoldId = {
   'poh.title': 'PO On Hold',
   'poh.intro.pti':
-    'Kuantitas PO terbuka yang tidak diserap antisipasi permintaan (DA) selama horizon: kuantitas PO terbuka (OSPO) dikurangi DA yang belum di-call-off. Setiap baris punya masa tenggang. Usulkan apa yang dilakukan; pemasok memilih opsi akhir, yang berlaku saat masa tenggang berakhir.',
+    'Satu baris per baris PO. Sisanya adalah kuantitas terbuka baris itu dikurangi rencana yang masih bisa dipakai sampai tanggal akhirnya (DA di dalam lead time, LTP A setelahnya). Tanggal akhir hari ini atau setelahnya: Sisa yang diperkirakan, belum ada yang diputuskan. Hari 1 sampai 14 setelah tanggal akhir: Dalam masa tenggang. Mulai hari 15: PO On Hold. Usulkan apa yang dilakukan dengan sisa itu; pemasok memilih opsi, yang berlaku saat masa tunggu berakhir.',
   'poh.intro.sup':
-    'Kuantitas PO terbuka dari PTI yang tidak diserap antisipasi permintaan (DA). PTI mengusulkan apa yang dilakukan. Anda memilih opsi akhir sebelum masa tenggang berakhir; jika tidak, usulan PTI berlaku.',
+    'Satu baris per baris PO atas kuantitas PO terbuka dari PTI yang tidak diserap antisipasi permintaan (DA). Tanggal akhir hari ini atau setelahnya: Sisa yang diperkirakan, belum ada yang diputuskan. Hari 1 sampai 14 setelah tanggal akhir: Dalam masa tenggang. Mulai hari 15: PO On Hold. PTI mengusulkan apa yang dilakukan dengan sisa itu. Anda memilih opsi sebelum masa memilih berakhir; jika tidak, usulan PTI berlaku.',
   'poh.empty': 'Tidak ada yang ditahan: antisipasi permintaan menyerap kuantitas PO terbuka.',
   'poh.col.supplier': 'Pemasok',
   'poh.col.material': 'Material',
@@ -172,9 +192,27 @@ export const poOnHoldId = {
   // BL-324 — the same note in Indonesian.
   'poh.da.note':
     'Tidak termasuk call-off PO On Hold: eksekusi mengeluarkan kuantitas itu dari tahanan, jadi tidak dihitung terhadap DA.',
-  'poh.col.qty': 'PO On Hold',
+  'poh.col.qty': 'Sisa',
+  'poh.col.plan': 'Rencana yang masih akan dipakai',
+  'poh.plan.note': 'Rencana yang belum di-call-off sampai tanggal akhir baris PO ini.',
+  'poh.col.end': 'Tanggal akhir',
   'poh.col.grace': 'Masa tenggang',
   'poh.col.decision': 'Keputusan',
+  'poh.state.expected': 'Sisa yang diperkirakan',
+  'poh.state.inGrace': 'Dalam masa tenggang',
+  'poh.state.onHold': 'PO On Hold',
+  'poh.end.source.validity': 'Tanggal akhir berlaku',
+  'poh.end.source.delivery': 'Tanggal kirim',
+  'poh.end.source.estimated': 'Perkiraan: tanggal pesan + lead time',
+  'poh.reconciliation': 'Tanggal rekonsiliasi',
+  'poh.plan.through': 'Rencana dibandingkan sampai minggu',
+  'poh.plan.short':
+    'Rencana belum punya angka sampai tanggal akhir: hub memakai minggu yang tersedia.',
+  'poh.expected.note':
+    'Sisa yang diperkirakan: belum ada opsi yang dapat diusulkan atau dipilih sebelum tanggal akhir.',
+  'poh.lastChoice': 'Hari terakhir memilih',
+  'poh.onHoldSince': 'Ditahan sejak',
+  'poh.choose.finalNow': 'Pilihan Anda bersifat final dan berlaku pada hari Anda memilih.',
   'poh.dueBy': 'Keputusan jatuh tempo',
   'poh.daysLeft_other': '(sisa {{count}} hari)',
   'poh.graceEnded': 'Masa tenggang berakhir',
@@ -200,7 +238,7 @@ export const poOnHoldId = {
   'poh.status.awaitingSupplier': 'Diusulkan: {{option}}. Menunggu pemasok.',
   'poh.status.chosen': 'Pemasok memilih: {{option}}',
   'poh.status.noSupplierResponse': 'Pemasok tidak menanggapi: usulan perencana berlaku: {{option}}',
-  'poh.status.backToPlanner': 'Masa tenggang berakhir tanpa keputusan: kembali ke perencana',
+  'poh.status.backToPlanner': 'Belum ada keputusan: kembali ke perencana',
   'poh.suggest.label': 'Usulkan satu opsi',
   'poh.suggest.send': 'Kirim usulan',
   'poh.suggest.preselected':
@@ -213,7 +251,7 @@ export const poOnHoldId = {
   'poh.hint.fgCap':
     'Max PTI ditambah yang lebih kecil antara Max Supplier dan stok pemasok, dikurangi stok PTI, tidak pernah di bawah 0.',
   'poh.again.note':
-    'Sebagian baris ini masih ditahan setelah eksekusi. Usulkan lagi untuk memulai putaran {{round}}: pemasok memilih lagi dan masa tenggang baru dimulai hari ini.',
+    'Sebagian baris ini masih ditahan setelah eksekusi. Usulkan lagi untuk memulai putaran {{round}}: pemasok memilih lagi dalam masa tenggang sejak hari ini, dan baris tetap PO On Hold.',
   'poh.again.send': 'Usulkan lagi',
   'poh.round': 'Putaran {{round}}',
   'poh.choose.label': 'Pilihan Anda',
@@ -248,12 +286,13 @@ export const poOnHoldId = {
   'poh.settings.pipo.unset': 'Belum diatur (dihitung tidak)',
   'poh.settings.pipo.yes': 'Ya',
   'poh.settings.pipo.no': 'Tidak',
-  'poh.settings.maxPti': 'Max PTI (kosongkan bila belum disepakati)',
+  'poh.maxPti.label': 'Max PTI',
+  'poh.maxPti.none': 'Max PTI belum tercatat',
+  'poh.maxPti.calculated': 'Dihitung, belum ditetapkan',
+  'poh.maxPti.change': 'Ubah di target Safety stock',
   'poh.fact.pipoDefault': 'Tanda PIPO belum diatur: dihitung bukan PIPO',
   'poh.fact.pipo': 'Tanda PIPO belum tercatat',
   'poh.fact.movement': 'Belum ada pergerakan stok tercatat',
-  'poh.fact.maxPti':
-    'Max PTI belum tercatat: batas FG tidak dapat dihitung, sehingga FG tidak menyerap apa pun dan seluruh kuantitas tetap ditahan',
   'poh.cap': 'Batas FG',
   'poh.outcome.fs': 'Diambil sebagai feedstock:',
   'poh.outcome.spread': 'Disebar ke minggu-minggu berikutnya:',
@@ -261,7 +300,7 @@ export const poOnHoldId = {
   'poh.outcome.stay': 'Tetap ditahan:',
   'poh.history.suggested': 'Diusulkan',
   'poh.history.chosen': 'Dipilih',
-  'poh.link': 'PO On Hold:',
+  'poh.link': 'Sisa:',
   'poh.link.none': 'Tidak ada baris PO On Hold',
   'poh.link.status': 'Status:',
   'poh.link.go': 'Lihat baris PO On Hold',

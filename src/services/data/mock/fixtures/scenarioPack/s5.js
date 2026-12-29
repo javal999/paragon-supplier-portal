@@ -17,6 +17,8 @@
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 import { NO_PERSON } from '@context/noPerson';
 import { SSTP, SSTP_FIGURES, SSTP_PURCHASE_ORDER, SSTP_UNIT_PRICE_IDR } from '../walkthroughSstp';
+import { callOffLineOf, withCallOffLines } from '../../../../transitions/callOffLines';
+import { withShippedBatchData } from '../shippedBatchData';
 
 /** The pack's planning week. */
 const PACK_WEEK = '2026-12-07';
@@ -30,43 +32,42 @@ const PACK_WEEK = '2026-12-07';
  * @param {string} releasedAt
  * @returns {CallOff}
  */
-const callOff = (id, number, quantity, needDate, releasedAt) => ({
-  id,
-  callOffNumber: number,
-  poId: SSTP_PURCHASE_ORDER.id,
-  poNumber: SSTP_PURCHASE_ORDER.poNumber,
-  poLineId: 'li-1910a',
-  supplierId: SSTP.supplierId,
-  supplierName: SSTP.supplierName,
-  materialCode: SSTP.materialCode,
-  description: SSTP.label,
-  uom: SSTP.uom,
-  unitPrice: SSTP_UNIT_PRICE_IDR,
-  currency: 'IDR',
-  quantity,
-  needDate,
-  type: 'forecast',
-  status: 'Confirmed',
-  releasedAt,
-  confirmation: {
-    kind: 'confirm',
-    deliveries: [{ quantity, date: needDate }],
-    confirmedAt: releasedAt,
-    approval: 'auto'
-  },
-  dispatches: [],
-  notes: []
-});
+const callOff = (id, number, quantity, needDate, releasedAt) =>
+  withCallOffLines(
+    {
+      id,
+      callOffNumber: number,
+      supplierId: SSTP.supplierId,
+      supplierName: SSTP.supplierName,
+      description: SSTP.label,
+      uom: SSTP.uom,
+      unitPrice: SSTP_UNIT_PRICE_IDR,
+      currency: 'IDR',
+      needDate,
+      type: 'forecast',
+      status: 'Confirmed',
+      releasedAt,
+      confirmation: {
+        kind: 'confirm',
+        deliveries: [{ quantity, date: needDate }],
+        confirmedAt: releasedAt,
+        approval: 'auto'
+      },
+      dispatches: [],
+      notes: []
+    },
+    [callOffLineOf(SSTP_PURCHASE_ORDER, SSTP_PURCHASE_ORDER.lineItems[0], quantity)]
+  );
 
 /** 30,096 per week, the sheet's call-off row for the December weeks. */
 const WEEKLY = SSTP_FIGURES.moq;
 
 /** @type {readonly CallOff[]} */
-export const SCENARIO_S5_CALL_OFFS = Object.freeze([
+const S5_CALL_OFFS_RAW = [
   callOff('co-s5-1', 'CO-2026-0052', WEEKLY, '2026-12-10', `${PACK_WEEK}T02:00:00.000Z`),
   callOff('co-s5-2', 'CO-2026-0053', WEEKLY, '2026-12-17', `${PACK_WEEK}T02:05:00.000Z`),
   callOff('co-s5-3', 'CO-2026-0054', WEEKLY, '2026-12-24', `${PACK_WEEK}T02:10:00.000Z`)
-]);
+];
 
 /**
  * @param {string} asnNumber
@@ -110,25 +111,30 @@ const asn = (asnNumber, callOffRow, status, shipDate, eta, lot) => ({
 });
 
 /** The first call-off delivered, the second in transit, the third still to ship. */
+const S5_ASNS_RAW = [
+  asn('ASN-2026-01920', S5_CALL_OFFS_RAW[0], 'Delivered', '2026-12-08', '2026-12-10', 'SSTP-2612A'),
+  asn('ASN-2026-01921', S5_CALL_OFFS_RAW[1], 'In Transit', '2026-12-15', '2026-12-17', 'SSTP-2612B')
+];
+
 /** @type {readonly ASN[]} */
-export const SCENARIO_S5_ASNS = Object.freeze([
-  asn(
-    'ASN-2026-01920',
-    SCENARIO_S5_CALL_OFFS[0],
-    'Delivered',
-    '2026-12-08',
-    '2026-12-10',
-    'SSTP-2612A'
-  ),
-  asn(
-    'ASN-2026-01921',
-    SCENARIO_S5_CALL_OFFS[1],
-    'In Transit',
-    '2026-12-15',
-    '2026-12-17',
-    'SSTP-2612B'
-  )
-]);
+export const SCENARIO_S5_ASNS = Object.freeze(S5_ASNS_RAW);
+
+/**
+ * BL-463b — the two call-offs with an ASN carry its batch data; the third
+ * (still to ship) has none, so the batch step can be tried on it.
+ * @type {readonly CallOff[]}
+ */
+export const SCENARIO_S5_CALL_OFFS = Object.freeze(
+  S5_CALL_OFFS_RAW.map((c) => {
+    const asnRow = S5_ASNS_RAW.find((a) => a.callOffId === c.id);
+    return asnRow
+      ? withShippedBatchData(c, asnRow, {
+          manufacturingDate: '2026-11-25',
+          expiryDate: '2027-11-30'
+        })
+      : c;
+  })
+);
 
 /** The receipt of the first December call-off, posted and accepted in full. */
 /** @type {readonly GoodsReceipt[]} */

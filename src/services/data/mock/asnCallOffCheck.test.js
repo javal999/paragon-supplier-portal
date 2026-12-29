@@ -16,7 +16,12 @@ import { inventoryDeclarationStore } from './stores/inventoryDeclarationStore';
 import { inventoryAlertLedger } from './stores/inventoryHubStores';
 /** @import { CallOff, QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
-import { asnCallOffWarnings, callOffViews } from '../../transitions/callOffRules';
+import {
+  asnCallOffWarnings,
+  approvedDeliveriesWithIds,
+  callOffViews
+} from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { sdcClock } from '../../sdc';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -54,13 +59,57 @@ beforeEach(() => {
 const CO = 'co-0006';
 const needDate = () => /** @type {CallOff} */ (callOffStore.get(CO)).needDate;
 
+/**
+ * BL-463b — save batch data for co-0006 through the new verb when the delivery
+ * has none open, bounded by what the line still has to ship.
+ * @param {number} requestedQty
+ */
+const ensureBatch = async (requestedQty) => {
+  const c = /** @type {CallOff} */ (callOffStore.get(CO));
+  if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const batches = lines.map((line) => {
+    const key = `${line.poId}|${line.poLineId}`;
+    const left = (c.batches ?? [])
+      .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
+      .reduce((sum, b) => sum + b.quantity, 0);
+    const cap = Math.max(0, line.quantity - left);
+    return {
+      poId: line.poId,
+      poLineId: line.poLineId,
+      batchNumber: 'LOT-1',
+      manufacturingDate: '2026-08-01',
+      quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
+    };
+  });
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: CO,
+    payload: { deliveryId: 'd1', batches }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {Record<string, unknown>} payload */
-const createAsn = (payload) =>
-  svc.dispatch(sup007, {
+const createAsn = async (payload) => {
+  if (payload.callOffId) {
+    const ask = Array.isArray(payload.lines)
+      ? /** @type {{ shippedQty?: number }[]} */ (payload.lines).reduce(
+          (sum, l) => sum + (Number(l.shippedQty) || 0),
+          0
+        )
+      : 0;
+    await ensureBatch(ask);
+  }
+  return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: { poReference: 'PO-2025-00107', shipDate: needDate(), ...payload }
   });
+};
 /**
  * @param {string} asnNumber
  * @param {Record<string, unknown>} [payload]
@@ -89,7 +138,7 @@ const plannerView = (asnNumber) =>
     asnStore.all()
   );
 
-describe('AC-05 — an ASN 10% over the call-off with a 5% tolerance submits, and shows the mismatch with figures', () => {
+describe('AC-05 — an ASN 10% over the call-off submits and shows the mismatch with figures (no tolerance, CLO-4 BR-06)', () => {
   it('fires: 11,000 against 10,000 is submitted, and the warning is stored and recomputed for the planner', async () => {
     const created = await createAsn({ callOffId: CO, lines: lines(11000) });
     expect(created.status).toBe('done');
@@ -104,7 +153,7 @@ describe('AC-05 — an ASN 10% over the call-off with a 5% tolerance submits, an
     expect(stored.status).toBe('Submitted');
     const qtyOver = {
       kind: 'qtyOver',
-      detail: { callOffNumber: 'CO-2026-0006', shipped: 11000, agreed: 10000, pct: 10, limit: 5 }
+      detail: { callOffNumber: 'CO-2026-0006', shipped: 11000, agreed: 10000, pct: 10 }
     };
     expect(stored.callOffWarnings).toEqual([qtyOver]);
     expect(
@@ -145,7 +194,7 @@ describe('AC-05 — an ASN 10% over the call-off with a 5% tolerance submits, an
       plannerView(/** @type {NonNullable<typeof created.entityId>} */ (created.entityId)).map(
         (w) => w.detail
       )
-    ).toEqual([{ callOffNumber: 'CO-2026-0006', shipped: 10000, agreed: 8000, pct: 25, limit: 5 }]);
+    ).toEqual([{ callOffNumber: 'CO-2026-0006', shipped: 10000, agreed: 8000, pct: 25 }]);
   });
 });
 
@@ -208,22 +257,11 @@ describe('BR-10 under — the "last ASN" mark is stored, and only then does a sh
   });
 });
 
-describe('AC-06 — an ASN with no call-off on a PO line with an open confirmed call-off warns', () => {
-  it('fires: the unlinked warning names the open call-off, and submit is not blocked', async () => {
-    const created = await createAsn({ lines: lines(1000) });
-    const res = await submitAsn(
-      /** @type {NonNullable<typeof created.entityId>} */ (created.entityId)
-    );
-    expect(res.status).toBe('done');
-    const warnings =
-      /** @type {import('../types').ASN} */ (
-        asnStore.get(/** @type {NonNullable<typeof created.entityId>} */ (created.entityId))
-      ).callOffWarnings ?? [];
-    expect(warnings.map((w) => w.kind)).toEqual(['unlinked']);
-    expect(warnings[0].detail.materialCode).toBe('PK-PETB-8801');
-    expect(warnings[0].detail.callOffNumbers).toContain('CO-2026-0006');
-    // A delivered call-off on the same line is not "open" (CO-2026-0013).
-    expect(warnings[0].detail.callOffNumbers).not.toContain('CO-2026-0013');
+describe('BL-475 — an ASN with no call-off on a callOffs PO is refused (replaces the unlinked warning)', () => {
+  it('refuses Create ASN without a call-off on PO-2025-00107 (mrp)', async () => {
+    const res = await createAsn({ lines: lines(1000) });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/CALL_OFF_REQUIRED/);
   });
 
   it('passes: the same ASN linked to the call-off carries no unlinked warning', async () => {
@@ -269,6 +307,15 @@ describe('AC-07 — callOffNotCovered: 1,000 due inside the lead time against SO
     poId: 'po-002',
     poNumber: 'PO-T-STEAR',
     poLineId: 'li-t-stear',
+    lines: [
+      {
+        poId: 'po-002',
+        poNumber: 'PO-T-STEAR',
+        poLineId: 'li-t-stear',
+        materialCode: 'RM-STEAR-7300',
+        quantity
+      }
+    ],
     supplierId: 'sup-002',
     supplierName: 'PT Sample Specialty Fats',
     materialCode: 'RM-STEAR-7300',

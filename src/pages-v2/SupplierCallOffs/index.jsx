@@ -27,7 +27,7 @@ import { formatDate } from '@lib/format';
 import { DECLARED_PRESENT } from '@services/data/fixturePresent';
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { isDueWithoutHeadsUp } from '@services/transitions/callOffRules';
-import { callOffShipment, draftForCallOff } from '@services/transitions/shipmentNotice';
+import { isMarkable, markDefaults } from './utils';
 import { useAdvanceShipNoticeCreate } from '@services/query/commandHooks';
 import { useCallOffViews } from '../callOffs/callOffDisplay';
 import { useCallOffChase } from '@services/query/hooks';
@@ -65,7 +65,7 @@ import CallOffPanel from './components/CallOffPanel';
 const SupplierCallOffs = () => {
   const { t } = useTranslation();
   const { identity } = useCurrentIdentity();
-  const { views, nowIso, asns, isPending, error, refetch } = useCallOffViews();
+  const { views, nowIso, isPending, error, refetch } = useCallOffViews();
   // UCX-P1 (BL-362) — the To do's missing-ASN row opens `?status=missingAsn`:
   // the call-offs with an open chase, read from the same source that counts it.
   const missingAsn = useCallOffChase();
@@ -91,12 +91,17 @@ const SupplierCallOffs = () => {
    * starts from the call-off's own values (UCX-F9): the shipped date is the
    * hub's today, the arrival its need date, and the quantity its agreed
    * figure. All three stay editable.
+   * BL-462a — with several deliveries the mark is for one delivery: the first
+   * one that still takes an ASN.
    * @param {CallOffView} v
    */
   const formFor = (v) => {
-    const { quantity, expectedArrival } = callOffShipment(v.callOff, DECLARED_PRESENT);
+    const multi = v.deliveries.length > 1;
+    const open = v.deliveries.find(isMarkable) ?? v.deliveries[0];
+    const { quantity, expectedArrival } = markDefaults(v.callOff, open);
     return {
       ...EMPTY,
+      deliveryId: multi ? open.id : '',
       shippedDate: DECLARED_PRESENT,
       expectedArrival,
       dispatchQty: String(quantity)
@@ -106,14 +111,18 @@ const SupplierCallOffs = () => {
     ? (views.find((v) => v.callOff.id === linkedCallOffId) ?? null)
     : null;
   const effectiveSelectedId = selectedId ?? linkedView?.callOff.id ?? null;
-  const panelForm =
-    formForId === effectiveSelectedId ? form : linkedView ? formFor(linkedView) : EMPTY;
+  // BL-467 — until the supplier types, the panel reads the open call-off itself.
+  // So the mark step is also filled right after an answer, with what was agreed.
+  const openView = views.find((v) => v.callOff.id === effectiveSelectedId) ?? null;
+  const panelForm = formForId === effectiveSelectedId ? form : openView ? formFor(openView) : EMPTY;
   /** @param {typeof EMPTY} next */
   const setPanelForm = (next) => {
     setFormForId(effectiveSelectedId);
     setForm(next);
   };
-  const { command, run, proposal, sendAnswer } = useCallOffResponse(panelForm, setPanelForm);
+  const { command, run, proposal, sendAnswer } = useCallOffResponse(panelForm, () =>
+    setFormForId(null)
+  );
   // UCX-P3 (BL-364) — the one-step shipment notice: notice + draft ASN.
   const mark = useMarkShipped({ createAsnMutation });
   const crumb = [t('hub.nav.section.supplierOrders'), t('co.sup.title')];
@@ -186,8 +195,6 @@ const SupplierCallOffs = () => {
   // the open call-off out of the filter, and its panel must still show the next step.
   /** @type {CallOffView | null} */
   const selected = allRows.find((v) => v.callOff.id === effectiveSelectedId) ?? null;
-  // UCX-P3 — the open draft this call-off's mark step already created, if any.
-  const draftAsn = selected ? draftForCallOff(asns, selected.callOff.id) : null;
   const listed = searchMaterials(
     search,
     rows.filter((v) => pic.matches(v.callOff.mrpController)),
@@ -201,8 +208,11 @@ const SupplierCallOffs = () => {
 
   /** @param {CallOffView} v */
   const eligibleCallOff = (v) => callOffBulkEligible(v);
-  const tickedViews = rows.filter((v) => bulkTicked.has(v.callOff.id) && eligibleCallOff(v));
-  const eligibleViews = rows.filter(eligibleCallOff);
+  // Only the rows on the screen: a call-off that the search or the PIC filter
+  // hides is never confirmed in bulk (BL-473 AC-5, the same rule as Orders).
+  const shown = listed.map(({ item }) => item);
+  const tickedViews = shown.filter((v) => bulkTicked.has(v.callOff.id) && eligibleCallOff(v));
+  const eligibleViews = shown.filter(eligibleCallOff);
   const allTicked =
     eligibleViews.length > 0 && eligibleViews.every((v) => bulkTicked.has(v.callOff.id));
   /** @param {CallOffView} v */
@@ -244,9 +254,7 @@ const SupplierCallOffs = () => {
   /** @param {string} id */
   const open = (id) => {
     setSelectedId(id);
-    setFormForId(id);
-    const v = rows.find((x) => x.callOff.id === id);
-    setForm(v ? formFor(v) : { ...EMPTY });
+    setFormForId(null);
   };
   /** Close the panel and drop the `?callOff=` link that opened it. */
   const close = () => {
@@ -392,7 +400,6 @@ const SupplierCallOffs = () => {
         confirmAvailability={confirmAvailability}
         dispatchAvailability={dispatchAvailability}
         asnWizard={asnWizard}
-        draftAsn={draftAsn}
         markShipped={mark.markShipped}
         run={run}
         proposal={proposal}

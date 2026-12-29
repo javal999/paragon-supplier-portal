@@ -10,10 +10,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MockCommandService } from './MockCommandService';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { callOffStore } from './stores/callOffStore';
 import { asnStore } from './stores/asnStore';
 import { materialOverlayStore } from './stores/materialOverlayStore';
 /** @import { QueryScope } from '../types' */
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
+import { approvedDeliveriesWithIds } from '../../transitions/callOffRules';
+import { deliveryLinesOf } from '../../transitions/callOffLines';
 import { nextFreeSequence } from '../../transitions/shipmentNotice';
 import { NO_PERSON } from '@context/noPerson';
 
@@ -49,17 +52,68 @@ const shelfLifeOn = () =>
     setBy: 'test'
   });
 
+/**
+ * BL-463b — save batch data for a call-off delivery through the new verb when
+ * it has none open, bounded by what the line still has to ship.
+ * @param {string} callOffId
+ * @param {number} requestedQty
+ * @param {{ batchNumber?: string; expiryDate?: string }} [batch]
+ */
+const ensureBatchFor = async (callOffId, requestedQty, batch = {}) => {
+  const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
+  if (!c) return;
+  if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
+  const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
+  if (!entry) return;
+  const lines = deliveryLinesOf(c, entry);
+  const batches = lines.map((line) => {
+    const key = `${line.poId}|${line.poLineId}`;
+    const left = (c.batches ?? [])
+      .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
+      .reduce((sum, b) => sum + b.quantity, 0);
+    const cap = Math.max(0, line.quantity - left);
+    return {
+      poId: line.poId,
+      poLineId: line.poLineId,
+      batchNumber: batch.batchNumber ?? 'PET-S1',
+      manufacturingDate: '2026-08-01',
+      expiryDate: batch.expiryDate ?? '2027-08-31',
+      quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
+    };
+  });
+  const res = await svc.dispatch(sup007, {
+    transitionId: 't_calloff_batch',
+    entity: 'callOff',
+    entityId: callOffId,
+    payload: { deliveryId: 'd1', batches }
+  });
+  expect(res.status, res.reason).toBe('done');
+};
+
 /** @param {Record<string, unknown>} [patch] */
-const createAsn = (patch = {}) =>
-  svc.dispatch(sup007, {
+const createAsn = async (patch = {}) => {
+  const callOffId = typeof patch.callOffId === 'string' ? patch.callOffId : 'co-0006';
+  const ask = Array.isArray(patch.lines)
+    ? /** @type {{ shippedQty?: number }[]} */ (patch.lines).reduce(
+        (sum, l) => sum + (Number(l.shippedQty) || 0),
+        0
+      )
+    : 1_000;
+  const firstLine = Array.isArray(patch.lines)
+    ? /** @type {{ batchNumber?: string; expiryDate?: string }[]} */ (patch.lines)[0]
+    : undefined;
+  await ensureBatchFor(callOffId, ask, firstLine ?? {});
+  return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
     payload: {
       poReference: PO,
+      callOffId: 'co-0006',
       lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'PET-S1' }],
       ...patch
     }
   });
+};
 
 /**
  * @param {string} entityId
@@ -117,6 +171,7 @@ const sequenceOf = (entityId) => {
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   materialOverlayStore.reset();
 });
@@ -128,7 +183,9 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     const firstId = /** @type {string} */ (first.entityId);
     expect((await submitAsn(firstId, { externalId: 'SJ-A' })).status).toBe('done');
 
-    const second = await createAsn();
+    // BL-462a (task 13A) — a delivery has its own ASN and an open shortfall
+    // waits for the planner, so the second ASN is raised on another call-off.
+    const second = await createAsn({ callOffId: 'co-0002' });
     expect(second.status, second.reason).toBe('done');
     const secondId = /** @type {string} */ (second.entityId);
     expect((await submitAsn(secondId, { externalId: 'SJ-B' })).status).toBe('done');
@@ -151,7 +208,8 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     const cancel = await svc.dispatch(sup007, {
       transitionId: 't_asn_cancel',
       entity: 'advanceShipNotice',
-      entityId: firstId
+      entityId: firstId,
+      payload: { cancelReason: 'transport' }
     });
     expect(cancel.status).toBe('done');
     expect(asnStore.get(firstId)?.status).toBe('Cancelled');
@@ -187,7 +245,8 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     const cancel = await svc.dispatch(sup007, {
       transitionId: 't_asn_cancel',
       entity: 'advanceShipNotice',
-      entityId: id
+      entityId: id,
+      payload: { cancelReason: 'transport' }
     });
     expect(cancel.status).toBe('done');
     const cancelled = asnStore.get(id);
@@ -251,8 +310,18 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     expect(asnStore.get(firstId)?.status).toBe('Draft');
     expect(sequenceOf(firstId)).toBe('');
 
+    // BL-462b — another batch than the batch data's PET-S1: a changed batch
+    // with its reason.
     const next = await createAsn({
-      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'PET-S2', expiryDate: EXACT }]
+      lines: [
+        {
+          materialCode: MAT,
+          shippedQty: 1_000,
+          batchNumber: 'PET-S2',
+          expiryDate: EXACT,
+          batchChangeReason: 'The first batch does not meet the shelf life'
+        }
+      ]
     });
     const nextId = /** @type {string} */ (next.entityId);
     expect((await submitAsn(nextId, { externalId: 'SJ-AFTER-REJECT' })).status).toBe('done');

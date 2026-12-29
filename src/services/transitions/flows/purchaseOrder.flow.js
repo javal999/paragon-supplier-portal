@@ -220,6 +220,87 @@ export const purchaseOrderFlow = {
       version: 1
     },
     {
+      // BL-475 (OAG-1 BR-03) — Procurement switches a callOffs PO (mrp or
+      // directMaterial) to one delivery, with a reason, before its first
+      // call-off is released. Records the override without moving the PO.
+      id: 't_po_switch_delivery_route',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:review-response',
+      // The reason is checked for substance by the policy hook (`payload.reason`).
+      requiredFields: [],
+      policyHooks: [POLICY_HOOKS.PO_DELIVERY_ROUTE_SWITCH_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-479 — Procurement approves a supplier's line rejection. The line is
+      // closed (no further action); the decision is stored on the rejection.
+      id: 't_po_line_rejection_approve',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:review-response',
+      requiredFields: ['lineId'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_REJECTION_APPROVE_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-479 — Procurement refuses a supplier's line rejection, with a
+      // comment: the line goes back to the supplier for a new answer.
+      id: 't_po_line_rejection_refuse',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:review-response',
+      requiredFields: ['lineId'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_REJECTION_REFUSE_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-479 — the supplier answers a line Procurement refused: confirm a
+      // quantity and a date, or reject it again. The earlier rejection moves to
+      // the line's history.
+      id: 't_po_line_answer',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'po:adjust',
+      requiredFields: ['lineId'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_ANSWER_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      // BL-480 (OAG-3 BR-02) — the planner records how a closed line's missing
+      // material will be covered: New PO, Move demand or No action. Records the
+      // decision on the line without moving the order. `onException`: the verb
+      // is legal on any confirmed order, but next-act only where a line carries
+      // the exception (see schema.js).
+      id: 't_po_line_followup',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'pochange:decide',
+      requiredFields: ['lineId', 'choice'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_FOLLOWUP_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
       id: 't_po_partial_deliver',
       from: [POStatus.CONFIRMED],
       to: POStatus.PARTIALLY_DELIVERED,

@@ -48,7 +48,7 @@ export const goodsReceiptEn = {
   'goodsReceipt.tab.rejected': 'Rejected',
   'goodsReceipt.tab.posted': 'Posted',
   // — Search / filters —
-  'goodsReceipt.search.placeholder': 'Search by GR, ASN, PO, or supplier...',
+  'goodsReceipt.search.placeholder': 'Search by GR, ASN, PO, supplier, material or trade name...',
   'goodsReceipt.filter.today': 'Today',
   'goodsReceipt.filter.week': 'This week',
   'goodsReceipt.filter.month': 'This month',
@@ -155,6 +155,8 @@ export const goodsReceiptEn = {
   'goodsReceipt.wizard.source.notFound':
     'ASN not found among receivable shipments. Enter a submitted ASN (status Submitted, In Transit, or Delivered).',
   'goodsReceipt.wizard.source.readyToReceive': 'Ready to receive.',
+  'goodsReceipt.wizard.source.choosePo':
+    'This ASN covers several POs. Choose the PO this receipt is for.',
   // — Wizard: receipt details (step 2) —
   'goodsReceipt.wizard.section.receiptInfo': 'Receipt Info',
   'goodsReceipt.wizard.field.receivedDate': 'Received Date',
@@ -344,7 +346,8 @@ export const goodsReceiptId = {
   'goodsReceipt.tab.rejected': 'Ditolak',
   'goodsReceipt.tab.posted': 'Terkirim',
   // — Search / filters —
-  'goodsReceipt.search.placeholder': 'Cari berdasarkan GR, ASN, PO, atau pemasok...',
+  'goodsReceipt.search.placeholder':
+    'Cari berdasarkan GR, ASN, PO, pemasok, material, atau nama dagang...',
   'goodsReceipt.filter.today': 'Hari ini',
   'goodsReceipt.filter.week': 'Minggu ini',
   'goodsReceipt.filter.month': 'Bulan ini',
@@ -449,6 +452,8 @@ export const goodsReceiptId = {
   'goodsReceipt.wizard.source.notFound':
     'ASN tidak ditemukan di antara pengiriman yang dapat diterima. Masukkan ASN yang diajukan (status Diajukan, Dalam Perjalanan, atau Terkirim).',
   'goodsReceipt.wizard.source.readyToReceive': 'Siap diterima.',
+  'goodsReceipt.wizard.source.choosePo':
+    'ASN ini mencakup beberapa PO. Pilih PO untuk penerimaan ini.',
   // — Wizard: receipt details (step 2) —
   'goodsReceipt.wizard.section.receiptInfo': 'Info Penerimaan',
   'goodsReceipt.wizard.field.receivedDate': 'Tanggal Penerimaan',

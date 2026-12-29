@@ -29,7 +29,7 @@ import ChangeHistory from './components/ChangeHistory';
 //
 // Two pages, one component, because they are one verb (`t_setting_set`) over
 // one registry (`hubSettings.js`), split for reading:
-//   · Tolerances and rule values — CR-05, the call-off confirmation deadline,
+//   · Tolerances and rule values — the call-off confirmation deadline,
 //     CR-12, CR-25, CR-21, CR-26, CR-22, CR-23, MR-2 (update compliance),
 //     MR-6 (default shelf life);
 //   · Alert thresholds and stale periods — CR-24, CR-02, CR-03, the default

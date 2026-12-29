@@ -32,12 +32,15 @@ const readOf = ({ qtyOk = true, over = false, refusal = null, shelfLife = null }
       {
         line: OPEN[0],
         input: { materialCode: 'MAT-1', shippedQty: 20 },
+        entryIndex: 0,
         refusal,
         qtyOk,
         over,
         batchSource: 'declared',
         aboveAvailable: null,
-        shelfLife
+        shelfLife,
+        batchChange: null,
+        batchChangeMissing: false
       }
     ],
     overCount: over ? 1 : 0,
@@ -56,10 +59,19 @@ const readOf = ({ qtyOk = true, over = false, refusal = null, shelfLife = null }
 
 /**
  * @param {string} [expiry]
- * @returns {Record<string, import('../../shipments/asnLines').LineEntry>}
+ * @returns {Record<string, import('../../shipments/asnLines').LineEntry[]>}
  */
 const entryWith = (expiry = '') => ({
-  'MAT-1': { qty: '20', batch: '', expiry, batchSource: 'declared' }
+  'MAT-1': [
+    {
+      qty: '20',
+      batch: '',
+      manufacturingDate: '',
+      expiry,
+      batchSource: 'declared',
+      changeReason: ''
+    }
+  ]
 });
 
 /**

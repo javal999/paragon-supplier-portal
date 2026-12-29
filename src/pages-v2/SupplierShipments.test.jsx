@@ -6,6 +6,7 @@ import { mockDataService } from '@services/data/mock/mockDataService';
 import { withChaos } from '@services/data/mock/withChaos';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { asnStore } from '@services/data/mock/stores/asnStore';
+import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import { commandAuditSink } from '@services/data/mock/MockCommandService';
 /** @import { IDataService, QueryScope } from '@services/data/types' */
@@ -16,10 +17,48 @@ import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 
 beforeEach(() => {
   purchaseOrderStore.reset();
+  callOffStore.reset();
   asnStore.reset();
   goodsReceiptStore.reset();
   commandAuditSink.clear();
 });
+
+/**
+ * BL-463b — save batch data for a call-off delivery through the new verb so
+ * the ASN can be created.
+ * @param {string} callOffId
+ * @param {string} poId
+ * @param {string} poLineId
+ * @param {number} quantity
+ */
+const seedBatch = async (callOffId, poId, poLineId, quantity) => {
+  const res = await mockDataService.commands.dispatch(
+    {
+      personaType: 'supplier',
+      supplierId: 'sup-007',
+      businessRoles: PERSONA_SYSTEM_ROLES.supplier,
+      actor: /** @type {const} */ ({ kind: 'UNATTRIBUTED', reason: 'NO_PERSON_IN_SESSION' })
+    },
+    {
+      transitionId: 't_calloff_batch',
+      entity: 'callOff',
+      entityId: callOffId,
+      payload: {
+        deliveryId: 'd1',
+        batches: [
+          {
+            poId,
+            poLineId,
+            batchNumber: 'LOT-SHIP',
+            manufacturingDate: '2026-08-01',
+            quantity
+          }
+        ]
+      }
+    }
+  );
+  if (res.status !== 'done') throw new Error(`batch: ${res.reason ?? ''}`);
+};
 
 const alwaysFails = withChaos(mockDataService, { minMs: 0, maxMs: 0, failureRate: 1 });
 const alwaysPending = withChaos(mockDataService, { minMs: 1e7, maxMs: 1e7, failureRate: 0 });
@@ -111,6 +150,8 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
       entityId: 'po-008',
       payload: { confirmedQuantities: [150000] }
     });
+    // BL-463b — the confirmed delivery needs its batch data before an ASN.
+    await seedBatch('co-0013', 'po-008', 'li-008a', 95000);
 
     // Creation verb: no input id; the store assigns the ASN number (no fabrication).
     const createRes = await mockDataService.commands.dispatch(supScope, {
@@ -118,6 +159,9 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
       entity: 'advanceShipNotice',
       payload: {
         poReference: 'PO-2025-00108',
+        // BL-475 — directMaterial PO-2025-00108 is on the call-off route: an
+        // ASN names a confirmed call-off on it (CO-2026-0013).
+        callOffId: 'co-0013',
         carrier: 'Sample Courier',
         trackingNumber: 'SMPL123',
         eta: '2026-05-10',
@@ -149,7 +193,9 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
         lines: /** @type {import('@services/data/types').ASN} */ (created).lineItems.map((l) => ({
           materialCode: l.materialCode,
           shippedQty: l.shippedQty,
-          batchNumber: 'BATCH-77'
+          // BL-462b — the batch data's lot (LOT-SHIP); another lot would be a
+          // changed batch and need a reason.
+          batchNumber: 'LOT-SHIP'
         }))
       }
     });
@@ -189,10 +235,9 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
     expect(done[0].actor).toBe('supplier:sup-007');
   });
 
-  it('UI: "Create ASN" on a value-limit PO opens the wizard, not a blind draft (BL-140)', async () => {
-    // The value-limit fixture is PO-2026-00128 (sup-003): one line, quantity 0
-    // meaning "no quantity", valueLimit 500,000,000. Its ASN must name a
-    // released call-off, which only the wizard's first step can do.
+  it('UI: a value-limit callOffs PO sends the supplier to its call-offs, not a blind draft (BL-475)', async () => {
+    // The value-limit fixture is PO-2026-00128 (sup-003), an mrp PO (BL-475):
+    // the awaiting-ASN row offers Go to call-offs, and no ASN is drafted from it.
     const fragrance = {
       ...SUPPLIER,
       supplierId: 'sup-003',
@@ -203,11 +248,8 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
     const panel = /** @type {HTMLElement} */ (heading.closest('section'));
     const cell = within(panel).getByText('PO-2026-00128');
     const row = /** @type {HTMLElement} */ (cell.closest('div') ?? cell.parentElement);
-    fireEvent.click(within(row).getByRole('button', { name: 'Create ASN' }));
-
-    // The wizard opens for that PO and offers the call-off selector.
-    expect(await screen.findByText('Call-off (optional)')).toBeInTheDocument();
-    // No blind ASN was drafted for the PO.
+    expect(within(row).getByRole('button', { name: 'Go to call-offs' })).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Create ASN' })).toBeNull();
     expect(asnStore.all().some((a) => a.poReference === 'PO-2026-00128')).toBe(false);
     expect(commandAuditSink.byEvent('t_asn_create')).toHaveLength(0);
   });
@@ -358,15 +400,37 @@ describe('deep link — the seed waits for every read it derives from', () => {
     // ASN-2025-00402's 120,000 in full, and the receipt is the authority. So
     // the ASN here ships the 80,000 that is open, and a kept-open receipt for
     // 76,000 leaves 4,000 owed — what the addressed wizard must propose.
-    const created = await mockDataService.commands.dispatch(supScope, {
-      transitionId: 't_asn_create',
-      entity: 'advanceShipNotice',
-      payload: {
-        poReference: 'PO-2025-00107',
-        lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 80_000 }]
-      }
+    // BL-462b — the draft ASN is added to the store directly, so co-0006 keeps
+    // NO batch data: the wizard's line then comes from the PO seed (the
+    // reopened quantity), which is what this claim is about. (With batch data
+    // the line is filled from the batch data instead — AC-1.)
+    asnStore.add({
+      asnNumber: 'ASN-2026-9325',
+      supplierId: 'sup-007',
+      poReference: 'PO-2025-00107',
+      status: 'Draft',
+      carrier: 'Sample Courier',
+      trackingNumber: '',
+      eta: '2026-09-03',
+      details: {
+        originCity: 'Bekasi, ID',
+        destinationWarehouse: 'NDC Jatake 6, Tangerang',
+        totalCartons: 0,
+        grossWeightKg: 0,
+        temperatureRequirement: 'Ambient'
+      },
+      lineItems: [
+        {
+          materialCode: 'PK-PETB-8801',
+          description: 'PET Bottle 200ml Frosted',
+          orderedQty: 80_000,
+          shippedQty: 80_000,
+          lotNumber: '',
+          uom: 'PCS'
+        }
+      ]
     });
-    expect(created.status).toBe('done');
+    const created = { entityId: 'ASN-2026-9325' };
     goodsReceiptStore.add({
       id: 'gr-bl325',
       grNumber: 'GR-2026-925',
@@ -440,7 +504,7 @@ describe('deep link — the seed waits for every read it derives from', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderWithProviders(<SupplierShipments />, {
       identity: SUPPLIER,
-      route: '/supplier/shipments?tab=create&po=po-007',
+      route: '/supplier/shipments?tab=create&po=po-007&callOff=co-0006',
       service,
       queryClient
     });

@@ -100,8 +100,9 @@ export const KPI_DEFINITIONS = Object.freeze(
         // the period takes requested dates; weighted by quantity, plain average
         // across more than one unit.
         grain: { key: 'perf.kpi.cfot.grain' },
-        // The latest answer counts, also while it waits for PTI; an answer PTI
-        // sent back does not count.
+        // The latest answer counts, also while it waits for PTI. BL-485 — a
+        // waiting delay keeps the last confirmation; a counter-offer PTI sent
+        // back is left out until its new answer deadline, then counts 0.
         dateChange: { key: 'perf.kpi.cfot.dateChange' },
         // Rejection / no answer after the deadline = 0; drafts, PO On Hold and
         // call-offs inside their deadline are left out; receipts play no part.

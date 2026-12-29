@@ -17,6 +17,7 @@ import { useOsipParamCommand } from '@services/query/commandHooks';
 import { SWITCH_REASON_MIN_LENGTH, osipReasonRefusal } from '@services/transitions/osipParams';
 import { COVER_WEEKS_MAX, COVER_WEEKS_MIN } from '@services/transitions/bufferModelA';
 import { qtyOf } from '../materialPlan/planDisplay';
+import EventStockSplitPanel from './eventStockSplit';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PSC-4 (BL-339) — MODEL A ON SAFETY STOCK TARGETS: the three buffers, the one
@@ -210,9 +211,9 @@ const SwitchOverride = ({ current, source, eventWindow, held, busy, onSave }) =>
 };
 
 /**
- * @type {React.FC<{ materialCode: string; uom: string; suppliers: readonly OsipSupplierInput[]; figures: readonly OsipRopFigures[] }>}
+ * @type {React.FC<{ materialCode: string; uom: string; suppliers: readonly OsipSupplierInput[]; figures: readonly OsipRopFigures[]; ptiMaxValue: number | null }>}
  */
-const BufferModelAPanel = ({ materialCode, uom, suppliers, figures }) => {
+const BufferModelAPanel = ({ materialCode, uom, suppliers, figures, ptiMaxValue }) => {
   const { t } = useTranslation();
   const { toast } = useToast();
   const refusalText = useRefusalText();
@@ -339,19 +340,27 @@ const BufferModelAPanel = ({ materialCode, uom, suppliers, figures }) => {
                     </div>
                   </td>
                   <td className="py-2 pr-4 text-right">
-                    <Qty value={b.protection.value} uom={uom} testId={`${id}-protection`} />
-                    {b.protection.value !== null && b.protection.difference !== null ? (
-                      <div
-                        className="text-xs text-text-tertiary"
-                        data-testid={`${id}-protection-basis`}
-                      >
-                        {t('sst.buffers.protectionBasis', {
-                          b: formatNumber(Math.round(b.protection.avgB ?? 0)),
-                          a: formatNumber(Math.round(b.protection.avgA ?? 0)),
-                          p: b.coverWeeks
-                        })}
-                      </div>
-                    ) : null}
+                    {s.protectionOn === false ? (
+                      <span className="text-xs text-text-tertiary" data-testid={`${id}-protection`}>
+                        {t('buffers.protection.switchedOff')}
+                      </span>
+                    ) : (
+                      <>
+                        <Qty value={b.protection.value} uom={uom} testId={`${id}-protection`} />
+                        {b.protection.value !== null && b.protection.difference !== null ? (
+                          <div
+                            className="text-xs text-text-tertiary"
+                            data-testid={`${id}-protection-basis`}
+                          >
+                            {t('sst.buffers.protectionBasis', {
+                              b: formatNumber(Math.round(b.protection.avgB ?? 0)),
+                              a: formatNumber(Math.round(b.protection.avgA ?? 0)),
+                              p: b.coverWeeks
+                            })}
+                          </div>
+                        ) : null}
+                      </>
+                    )}
                   </td>
                   <td className="py-2 pr-4 text-right">
                     <Qty value={b.festive.value} uom={uom} testId={`${id}-festive`} />
@@ -414,6 +423,14 @@ const BufferModelAPanel = ({ materialCode, uom, suppliers, figures }) => {
       <p className="text-xs text-text-tertiary mt-2" data-testid="sst-buffers-definitions">
         {t('sst.buffers.definitions')}
       </p>
+      {/* BL-482c (CLO-8 BR-04) — who keeps the stock for a season or an event. */}
+      <EventStockSplitPanel
+        materialCode={materialCode}
+        uom={/** @type {any} */ (uom)}
+        suppliers={suppliers}
+        figures={figures}
+        ptiMaxValue={ptiMaxValue}
+      />
     </div>
   );
 };
