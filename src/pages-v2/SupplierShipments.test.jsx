@@ -193,7 +193,9 @@ describe('SupplierShipments — ASN verbs (Step 4 batch i)', () => {
         lines: /** @type {import('@services/data/types').ASN} */ (created).lineItems.map((l) => ({
           materialCode: l.materialCode,
           shippedQty: l.shippedQty,
-          batchNumber: 'BATCH-77'
+          // BL-462b — the batch data's lot (LOT-SHIP); another lot would be a
+          // changed batch and need a reason.
+          batchNumber: 'LOT-SHIP'
         }))
       }
     });
@@ -398,18 +400,37 @@ describe('deep link — the seed waits for every read it derives from', () => {
     // ASN-2025-00402's 120,000 in full, and the receipt is the authority. So
     // the ASN here ships the 80,000 that is open, and a kept-open receipt for
     // 76,000 leaves 4,000 owed — what the addressed wizard must propose.
-    // BL-463b — batch data first.
-    await seedBatch('co-0006', 'po-007', 'li-007a', 10000);
-    const created = await mockDataService.commands.dispatch(supScope, {
-      transitionId: 't_asn_create',
-      entity: 'advanceShipNotice',
-      payload: {
-        poReference: 'PO-2025-00107',
-        callOffId: 'co-0006',
-        lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 80_000 }]
-      }
+    // BL-462b — the draft ASN is added to the store directly, so co-0006 keeps
+    // NO batch data: the wizard's line then comes from the PO seed (the
+    // reopened quantity), which is what this claim is about. (With batch data
+    // the line is filled from the batch data instead — AC-1.)
+    asnStore.add({
+      asnNumber: 'ASN-2026-9325',
+      supplierId: 'sup-007',
+      poReference: 'PO-2025-00107',
+      status: 'Draft',
+      carrier: 'Sample Courier',
+      trackingNumber: '',
+      eta: '2026-09-03',
+      details: {
+        originCity: 'Bekasi, ID',
+        destinationWarehouse: 'NDC Jatake 6, Tangerang',
+        totalCartons: 0,
+        grossWeightKg: 0,
+        temperatureRequirement: 'Ambient'
+      },
+      lineItems: [
+        {
+          materialCode: 'PK-PETB-8801',
+          description: 'PET Bottle 200ml Frosted',
+          orderedQty: 80_000,
+          shippedQty: 80_000,
+          lotNumber: '',
+          uom: 'PCS'
+        }
+      ]
     });
-    expect(created.status).toBe('done');
+    const created = { entityId: 'ASN-2026-9325' };
     goodsReceiptStore.add({
       id: 'gr-bl325',
       grNumber: 'GR-2026-925',

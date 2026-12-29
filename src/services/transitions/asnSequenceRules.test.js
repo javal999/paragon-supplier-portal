@@ -192,7 +192,7 @@ describe('submit — the hub assigns the sequence while the SJ and line rules st
           {
             poId: 'po-008',
             poLineId: 'li-008a',
-            batchNumber: 'LOT-13',
+            batchNumber: 'BATCH-1',
             manufacturingDate: '2026-08-01',
             quantity: 1000
           }

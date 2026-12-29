@@ -83,15 +83,16 @@ const OPEN_AT_START = 80_000;
  * the delivery has none open, bounded by what its line still has to ship.
  * @param {string} callOffId
  * @param {number} requestedQty
+ * @param {{ batchNumber?: string; expiryDate?: string }} [batch]
  */
-const ensureBatchFor = async (callOffId, requestedQty) => {
+const ensureBatchFor = async (callOffId, requestedQty, batch = {}) => {
   const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
   if (!c) return;
   if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
   const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
   if (!entry) return;
   const lines = deliveryLinesOf(c, entry);
-  const batches = lines.map((line, i) => {
+  const batches = lines.map((line) => {
     const key = `${line.poId}|${line.poLineId}`;
     const left = (c.batches ?? [])
       .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
@@ -100,9 +101,9 @@ const ensureBatchFor = async (callOffId, requestedQty) => {
     return {
       poId: line.poId,
       poLineId: line.poLineId,
-      batchNumber: `LOT-SEED-${i + 1}`,
+      batchNumber: batch.batchNumber ?? 'B-1',
       manufacturingDate: '2026-08-01',
-      expiryDate: '2027-08-31',
+      expiryDate: batch.expiryDate ?? '2027-08-31',
       quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
     };
   });
@@ -127,7 +128,12 @@ const createAsn = async (payload, scope = sup007) => {
         0
       )
     : 0;
-  await ensureBatchFor(callOffId, ask);
+  const firstLine = Array.isArray(payload.lines)
+    ? /** @type {{ batchNumber?: string; expiryDate?: string }[]} */ (payload.lines).find(
+        (l) => l && l.batchNumber
+      )
+    : undefined;
+  await ensureBatchFor(callOffId, ask, firstLine ?? {});
   return svc.dispatch(scope, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',

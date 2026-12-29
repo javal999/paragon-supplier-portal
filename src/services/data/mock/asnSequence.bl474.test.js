@@ -57,15 +57,16 @@ const shelfLifeOn = () =>
  * it has none open, bounded by what the line still has to ship.
  * @param {string} callOffId
  * @param {number} requestedQty
+ * @param {{ batchNumber?: string; expiryDate?: string }} [batch]
  */
-const ensureBatchFor = async (callOffId, requestedQty) => {
+const ensureBatchFor = async (callOffId, requestedQty, batch = {}) => {
   const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
   if (!c) return;
   if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
   const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
   if (!entry) return;
   const lines = deliveryLinesOf(c, entry);
-  const batches = lines.map((line, i) => {
+  const batches = lines.map((line) => {
     const key = `${line.poId}|${line.poLineId}`;
     const left = (c.batches ?? [])
       .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
@@ -74,9 +75,9 @@ const ensureBatchFor = async (callOffId, requestedQty) => {
     return {
       poId: line.poId,
       poLineId: line.poLineId,
-      batchNumber: `LOT-SEED-${i + 1}`,
+      batchNumber: batch.batchNumber ?? 'PET-S1',
       manufacturingDate: '2026-08-01',
-      expiryDate: '2027-08-31',
+      expiryDate: batch.expiryDate ?? '2027-08-31',
       quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
     };
   });
@@ -98,7 +99,10 @@ const createAsn = async (patch = {}) => {
         0
       )
     : 1_000;
-  await ensureBatchFor(callOffId, ask);
+  const firstLine = Array.isArray(patch.lines)
+    ? /** @type {{ batchNumber?: string; expiryDate?: string }[]} */ (patch.lines)[0]
+    : undefined;
+  await ensureBatchFor(callOffId, ask, firstLine ?? {});
   return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
@@ -306,8 +310,18 @@ describe('BL-474 — the hub assigns the ASN sequence at submit', () => {
     expect(asnStore.get(firstId)?.status).toBe('Draft');
     expect(sequenceOf(firstId)).toBe('');
 
+    // BL-462b — another batch than the batch data's PET-S1: a changed batch
+    // with its reason.
     const next = await createAsn({
-      lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'PET-S2', expiryDate: EXACT }]
+      lines: [
+        {
+          materialCode: MAT,
+          shippedQty: 1_000,
+          batchNumber: 'PET-S2',
+          expiryDate: EXACT,
+          batchChangeReason: 'The first batch does not meet the shelf life'
+        }
+      ]
     });
     const nextId = /** @type {string} */ (next.entityId);
     expect((await submitAsn(nextId, { externalId: 'SJ-AFTER-REJECT' })).status).toBe('done');

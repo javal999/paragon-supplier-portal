@@ -518,7 +518,8 @@ describe('dispatch heads-up (REQ-E09-04) and ASN gating (REQ-E09-03 BR-06)', () 
     expect((await giveBatch('co-0006', 10000)).status).toBe('done');
     const created = await createAsn({
       callOffId: 'co-0006',
-      lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 10000, batchNumber: 'LOT-1' }],
+      // BL-462b — the batch data's lot (LOT-6); another lot would be a change.
+      lines: [{ materialCode: 'PK-PETB-8801', shippedQty: 10000, batchNumber: 'LOT-6' }],
       shipDate: '2026-09-01'
     });
     const asnNumber = /** @type {NonNullable<typeof created.entityId>} */ (created.entityId);

@@ -73,15 +73,16 @@ const shelfLifeOn = () =>
  * it has none open, bounded by what the line still has to ship.
  * @param {string} callOffId
  * @param {number} requestedQty
+ * @param {string | null} expiryDate  null — no expiry (saved while the rule was off)
  */
-const ensureBatchFor = async (callOffId, requestedQty) => {
+const ensureBatchFor = async (callOffId, requestedQty, expiryDate = '2027-08-31') => {
   const c = /** @type {import('../types').CallOff | undefined} */ (callOffStore.get(callOffId));
   if (!c) return;
   if ((c.batches ?? []).some((b) => b.deliveryId === 'd1' && !b.asnNumber)) return;
   const entry = approvedDeliveriesWithIds(c).find((d) => d.id === 'd1');
   if (!entry) return;
   const lines = deliveryLinesOf(c, entry);
-  const batches = lines.map((line, i) => {
+  const batches = lines.map((line) => {
     const key = `${line.poId}|${line.poLineId}`;
     const left = (c.batches ?? [])
       .filter((b) => b.deliveryId === entry.id && `${b.poId}|${b.poLineId}` === key && b.asnNumber)
@@ -90,9 +91,9 @@ const ensureBatchFor = async (callOffId, requestedQty) => {
     return {
       poId: line.poId,
       poLineId: line.poLineId,
-      batchNumber: `LOT-SEED-${i + 1}`,
+      batchNumber: 'PET-S1',
       manufacturingDate: '2026-08-01',
-      expiryDate: '2027-08-31',
+      ...(expiryDate !== null ? { expiryDate } : {}),
       quantity: lines.length === 1 && requestedQty > 0 ? Math.min(requestedQty, cap) : cap
     };
   });
@@ -105,9 +106,9 @@ const ensureBatchFor = async (callOffId, requestedQty) => {
   expect(res.status, res.reason).toBe('done');
 };
 
-/** @param {string} [expiryDate] @param {string} [callOffId] */
-const createAsn = async (expiryDate, callOffId = 'co-0006') => {
-  await ensureBatchFor(callOffId, 1_000);
+/** @param {string} [expiryDate] @param {string} [callOffId] @param {boolean} [seedExpiry] */
+const createAsn = async (expiryDate, callOffId = 'co-0006', seedExpiry = true) => {
+  await ensureBatchFor(callOffId, 1_000, seedExpiry ? (expiryDate ?? '2027-08-31') : null);
   return svc.dispatch(sup007, {
     transitionId: 't_asn_create',
     entity: 'advanceShipNotice',
@@ -222,10 +223,12 @@ describe('the rule at submission (MR-6 BR-05 to BR-07)', () => {
   });
 
   it('`expiryRequired` fires for a shelf-life material without expiry, and passes once one is given', async () => {
-    shelfLifeOn();
+    // BL-462b — the batch data was saved without an expiry (the rule was off
+    // then), so the ASN filled from it has none and a shelf-life material asks.
     const draft = /** @type {NonNullable<(Awaited<ReturnType<typeof createAsn>>)['entityId']>} */ (
-      (await createAsn()).entityId
+      (await createAsn(undefined, 'co-0006', false)).entityId
     );
+    shelfLifeOn();
     const res = await submitAsn(draft);
     expect(res.reason).toMatch(/INCOMPLETE_ASN: expiry date missing on line 1/);
     expect(
@@ -258,7 +261,18 @@ describe('the rule at submission (MR-6 BR-05 to BR-07)', () => {
     shelfLifeOn();
     const po = /** @type {import('../types').PurchaseOrder} */ (purchaseOrderStore.get('po-007'));
     const read = readLines(
-      { [MAT]: { qty: '1000', batch: 'PET-S1', expiry: SHORT, batchSource: 'typed' } },
+      {
+        [MAT]: [
+          {
+            qty: '1000',
+            batch: 'PET-S1',
+            manufacturingDate: '',
+            expiry: SHORT,
+            batchSource: 'typed',
+            changeReason: ''
+          }
+        ]
+      },
       openLinesFor(po, asnStore.all()),
       { po, asns: asnStore.all(), eta: ETA, overShipReason: '', batches: {} }
     );

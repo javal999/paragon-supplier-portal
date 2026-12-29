@@ -155,6 +155,10 @@ describe('supplier ASN form — batch from declared stock', () => {
     const picker = await screen.findByLabelText(`Batch number for ${MAT}`);
     await waitFor(() => expect(picker.tagName).toBe('SELECT'));
     fireEvent.change(picker, { target: { value: 'PET-A' } });
+    // BL-462b — another batch than the batch data's LOT-38: a reason is required.
+    fireEvent.change(screen.getByLabelText(`Reason for changing the batch of ${MAT}`), {
+      target: { value: 'The declared batch is ready first' }
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
     const warning = await screen.findByTestId('asn-batch-above-available');
