@@ -95,9 +95,7 @@ const SUBMIT = {
   trackingNumber: 'B 1234 XY',
   eta: '2026-09-20',
   shipDate: '2026-09-18',
-  // AIB-1 BR-03 / BR-04 (BL-348) — the sequence and the Surat Jalan. A unique
-  // sequence per test keeps the one-sequence-one-ASN rule out of the way.
-  sequence: '91',
+  // AIB-1 BR-04 (BL-348) — the Surat Jalan. BL-474 — the hub assigns the sequence.
   externalId: 'SJ-TEST-91'
 };
 

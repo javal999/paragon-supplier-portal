@@ -9,10 +9,11 @@
 //   3. … the same External ID (the Surat Jalan number)
 //   4. the sequence is not blank
 //
-// AIB-D1: ONE SEQUENCE = ONE ASN, the External ID IS the SJ number, and the
-// supplier enters the sequence. So the sequence is the ASN's inbound-upload
-// identity: this ASN's own lines must agree on the three values, and another
-// non-cancelled ASN of the same supplier may not carry the same sequence.
+// AIB-D1: ONE SEQUENCE = ONE ASN, the External ID IS the SJ number, and (BL-474)
+// the HUB assigns the sequence at submit — the supplier cannot type it. The
+// pure read still judges the number it is given: this ASN's own lines must
+// agree on the three values, and another non-cancelled ASN of the same
+// supplier may not carry the same sequence.
 //
 // ⚠️ **THE ERROR NAMES BOTH VALUES** (AC-02 names both PO numbers). A message
 // that says only "lines disagree" makes the supplier hunt for the difference in
@@ -54,7 +55,7 @@ import { isNonBlank } from './shared';
  * The result the form and the verb both read.
  * `sequenceMissing`: the sequence is blank (rule 4).
  * `externalIdMissing`: the SJ / External ID is blank — required by REQ-E07-04 BR-04 as amended.
- * `alreadyUsedBy`: another non-cancelled ASN of this supplier carries the same sequence. One sequence = one ASN (AIB-D1), so this is a refusal on its own when every value agrees; when the values differ the line errors are what the supplier sees.
+ * `alreadyUsedBy`: another non-cancelled ASN of this supplier carries the same sequence. One sequence = one ASN (AIB-D1), so this is a refusal on its own when every value agrees; when the values differ the line errors are what the supplier sees. The submit policy passes the number the hub will assign (BL-474), so these rules judge that number, never a typed one.
  * `lines`: every refused line, in line order. Empty ⇒ only the header checks failed.
  *
  * @typedef {{
