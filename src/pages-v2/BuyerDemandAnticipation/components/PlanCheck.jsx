@@ -38,6 +38,7 @@ const NOTED_FLAGS = /** @type {const} */ ([
 ]);
 
 /** BL-481b — the 4 stages of "call-offs on their way", in order. */
+// i18n-defer: stage keys, not copy; each label comes from t() in the component body.
 const STAGES = /** @type {const} */ (['notConfirmed', 'confirmedNotSent', 'sent', 'waitingQc']);
 
 /**
