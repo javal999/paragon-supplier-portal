@@ -1864,10 +1864,10 @@ Two kinds of points went to the owner, each with a recommendation: open points o
 | CLO-Q5 | Who maintains PTI's max stock, and who collects the first values? | The Material Planner does both. There is one value per material | CLO-8 BR-03 |
 | BL-297 | Does PO On Hold read the new max stock or the typed "Max PTI"? | The new max stock | PEX-8 BR-03; CLO-8 BR-03. The PIPO flag and "no stock movement" stay open |
 | CAP-12 BR-02 | Does What to order still recommend a new PO when supply is below DA? | No. It shows only the gap. ROP Order decides every new PR | CAP-12 BR-02; CLO-7 BR-03; CAP-D4 and CAP-D15 are superseded in this part |
-| CLO-8 BR-04 | Does season or event stock change max stock? | No. This replaces "Max stock include festive" in the team's workbook | CLO-8 BR-04; the warning above max stock stays [Proposed] |
+| CLO-8 BR-04 | Does season or event stock change max stock? | No, but MP sees a warning when ROP Fisik goes above max stock. This replaces "Max stock include festive" in the team's workbook | CLO-8 BR-04. The PTI part in ROP Fisik stays [Proposed] |
 | OAG-3 BR-02 | What does the follow-up "New PO" on a rejected PO line do? | It only links to the PR from ROP Order, so the same quantity is not ordered twice | OAG-3 BR-02 |
 | MFU-Q1 | Which date is the end of liability, where the grace starts? | The PO end date, the same date that PO On Hold uses | MFU-3 BR-07; closes BL-446. The SAP date is CLO-Q4 |
-| SMD-4 BR-02 | What shows before a max stock is entered: "N/A" or the calculated value? | The calculated value, with a mark | CLO-8 BR-03; SMD-4 BR-02 gets this one exception |
+| SMD-4 BR-02 | What shows before a max stock is entered: "N/A" or the calculated value? | The calculated value, marked "Calculated, not yet set" | CLO-8 BR-03; SMD-4 BR-02 gets this one exception |
 
 ## Sources
 
