@@ -57,6 +57,12 @@ const BatchDataRead = ({ view }) => {
                       : t('co.batch.noExpiry')}{' '}
                     · <Data>{`${qty(b.quantity)} ${c.uom}`}</Data>
                     {b.source === 'typed' && <> · {t('fc.asn.batch.notDeclared')}</>}
+                    {b.asnNumber && (
+                      <>
+                        {' '}
+                        · <Data>{b.asnNumber}</Data>
+                      </>
+                    )}
                   </li>
                 ))
               )}

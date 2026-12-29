@@ -444,6 +444,12 @@ const BatchDataSection = ({ selected }) => {
                             : t('co.batch.noExpiry')}{' '}
                           · <Data>{`${qty(b.quantity)} ${callOff.uom}`}</Data>
                           {b.source === 'typed' && <> · {t('fc.asn.batch.notDeclared')}</>}
+                          {b.asnNumber && (
+                            <>
+                              {' '}
+                              · <Data>{b.asnNumber}</Data>
+                            </>
+                          )}
                         </li>
                       ))
                     )}
