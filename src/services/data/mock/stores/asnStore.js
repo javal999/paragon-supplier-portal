@@ -46,6 +46,29 @@ const SEED = [
 let rows = SEED.map(clone);
 let seq = 0;
 
+/**
+ * BL-474 — the highest numeric ZWME021 sequence issued per supplier in this
+ * store's life, including a number whose ASN was later returned to Draft. Seeded
+ * from the fixed ASN rows so a fixture number is never handed out again, and
+ * cleared by `reset()`.
+ * @param {readonly ASN[]} list
+ * @returns {Map<string, number>}
+ */
+const seededSequenceWatermark = (list) => {
+  /** @type {Map<string, number>} */
+  const mark = new Map();
+  for (const a of list) {
+    if (a.status === 'Draft') continue;
+    const n = Number(String(a.sequence ?? '').trim());
+    if (!Number.isInteger(n) || n <= 0) continue;
+    if (n > (mark.get(a.supplierId) ?? 0)) mark.set(a.supplierId, n);
+  }
+  return mark;
+};
+
+/** @type {Map<string, number>} */
+let sequenceWatermark = seededSequenceWatermark(SEED);
+
 export const asnStore = {
   /** @returns {readonly ASN[]} */
   all() {
@@ -83,9 +106,31 @@ export const asnStore = {
     seq += 1;
     return `ASN-2026-${900 + seq}`;
   },
+  /**
+   * BL-474 — the highest numeric sequence issued to this supplier, or 0. A
+   * rejected shelf-life exception returns its ASN to Draft with no number, but
+   * this mark keeps that number used (never issued twice).
+   * @param {string} supplierId
+   * @returns {number}
+   */
+  sequenceHighWater(supplierId) {
+    return sequenceWatermark.get(supplierId) ?? 0;
+  },
+  /**
+   * Remember a numeric sequence issued to this supplier.
+   * @param {string} supplierId
+   * @param {string | undefined} value
+   * @returns {void}
+   */
+  noteSequence(supplierId, value) {
+    const n = Number(String(value ?? '').trim());
+    if (!Number.isInteger(n) || n <= 0) return;
+    if (n > (sequenceWatermark.get(supplierId) ?? 0)) sequenceWatermark.set(supplierId, n);
+  },
   /** @returns {void} */
   reset() {
     rows = SEED.map(clone);
     seq = 0;
+    sequenceWatermark = seededSequenceWatermark(SEED);
   }
 };

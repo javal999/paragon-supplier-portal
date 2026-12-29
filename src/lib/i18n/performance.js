@@ -8,12 +8,13 @@
 /** @type {Record<string, string>} */
 export const performanceEn = {
   'perf.otif': 'On time and in full',
-  'perf.cfot': 'CFOT, by PO',
-  // B6 (F-11, FUX-D5) — the basis of this measure, so it is not read as Supplier
-  // reliability's "Confirmed-date lines delivered" (by PO line, 13 or 26 weeks).
-  'perf.cfot.basis.30d': 'By quantity, per order, last 30 days.',
-  'perf.cfot.basis.90d': 'By quantity, per order, last 90 days.',
-  'perf.cfot.basis.ytd': 'By quantity, per order, this year.',
+  'perf.cfot': 'CFOT, confirmed for the requested date',
+  // BL-477 — the basis of this measure: confirmed for the requested date ÷
+  // requested, so it is not read as Supplier reliability's delivered-on-the-
+  // confirmed-date measure (by PO line, 13 or 26 weeks).
+  'perf.cfot.basis.30d': 'Confirmed for the requested date ÷ requested, by quantity, last 30 days.',
+  'perf.cfot.basis.90d': 'Confirmed for the requested date ÷ requested, by quantity, last 90 days.',
+  'perf.cfot.basis.ytd': 'Confirmed for the requested date ÷ requested, by quantity, this year.',
   'perf.reliabilityLink': 'Plan-change measures behind the weekly plan',
   'perf.grade': 'Grade',
   'perf.target': 'Target {{target}}%',
@@ -25,8 +26,8 @@ export const performanceEn = {
     'From {{count}} delivery due in this period · baseline period, no target',
   'perf.measuredCallOffs_other':
     'From {{count}} deliveries due in this period · baseline period, no target',
-  'perf.measuredOrders_one': 'From {{count}} order due in this period',
-  'perf.measuredOrders_other': 'From {{count}} orders due in this period',
+  'perf.measuredRequests_one': 'From {{count}} call-off or order line requested in this period',
+  'perf.measuredRequests_other': 'From {{count}} call-offs or order lines requested in this period',
   'perf.rejectionsCount_one': '{{count}} rejection counts against the score',
   'perf.rejectionsCount_other': '{{count}} rejections count against the score',
   'perf.rejectionsSplit': 'Orders rejected: {{orders}} · call-offs rejected: {{callOffs}}',
@@ -77,23 +78,27 @@ export const performanceEn = {
   'perf.kpi.otif.inFull':
     'Every goods receipt counted for the delivery is added together and must reach the agreed quantity. Two partial receipts add up.',
   'perf.kpi.cfot.window':
-    'On time: received on or before the confirmed date, and no more than {{early}} days before it.',
+    'The requested date is the need date of PTI’s latest release or change. A call-off is measured on that date: the quantity confirmed for the requested date or earlier, divided by the quantity requested, never above 100%. A PO without released call-offs is measured line by line the same way against its requested delivery date.',
   'perf.kpi.cfot.early':
-    'A receipt on an earlier date the Material Planner team confirmed counts as on time. Without that confirmation, a receipt counts as on time up to {{early}} days early — the same rule as on time and in full; earlier than that does not count.',
+    'Only the supplier’s answer counts, not delivery. A confirmation for an earlier date counts in full; a later date counts 0. A late delivery lowers OTIF, not CFOT.',
   'perf.kpi.cfot.grain':
-    'Per purchase order, by quantity: the quantity confirmed and received by the confirmed date, divided by the quantity ordered. A period takes the orders whose confirmed date falls in it.',
+    'Per call-off, or per purchase-order line when the PO has no released call-offs. A period takes the call-offs and orders whose requested date falls in it. The supplier figure is weighted by quantity; when the requests use more than one unit, such as pieces and kg, it is the plain average of the percentages per call-off or PO line.',
   'perf.kpi.cfot.dateChange':
-    'A supplier’s counter-offer applies only once the planner accepts it: then that line’s new date and quantity count. While it waits for the planner, or if the planner rejects it, the order as PTI placed it applies.',
-  'perf.kpi.cfot.inFull': 'Every receipt on time is added together, up to the confirmed quantity.'
+    'PTI’s latest release or change sets the request; accepting the supplier’s later date does not change it, so that quantity still counts 0. The supplier’s latest answer counts, also while it waits for PTI; an answer PTI sent back does not count. A sample PO with no stored answer uses its confirmed quantity and confirmed delivery date.',
+  'perf.kpi.cfot.inFull':
+    'A rejected call-off, and one with no answer after its confirmation deadline, counts 0; one still inside its deadline is left out. An answer that comes after the deadline counts from when it arrives. Drafts, dismissed drafts and call-offs the hub confirmed itself after a PO On Hold are left out. Goods receipts play no part.'
 };
 
 /** @type {Record<string, string>} */
 export const performanceId = {
   'perf.otif': 'Tepat waktu dan tepat jumlah',
-  'perf.cfot': 'CFOT, per PO',
-  'perf.cfot.basis.30d': 'Menurut jumlah, per pesanan, 30 hari terakhir.',
-  'perf.cfot.basis.90d': 'Menurut jumlah, per pesanan, 90 hari terakhir.',
-  'perf.cfot.basis.ytd': 'Menurut jumlah, per pesanan, tahun berjalan.',
+  'perf.cfot': 'CFOT, dikonfirmasi untuk tanggal yang diminta',
+  'perf.cfot.basis.30d':
+    'Dikonfirmasi untuk tanggal yang diminta ÷ diminta, menurut jumlah, 30 hari terakhir.',
+  'perf.cfot.basis.90d':
+    'Dikonfirmasi untuk tanggal yang diminta ÷ diminta, menurut jumlah, 90 hari terakhir.',
+  'perf.cfot.basis.ytd':
+    'Dikonfirmasi untuk tanggal yang diminta ÷ diminta, menurut jumlah, tahun berjalan.',
   'perf.reliabilityLink': 'Ukuran perubahan rencana di balik rencana mingguan',
   'perf.grade': 'Peringkat',
   'perf.target': 'Target {{target}}%',
@@ -103,7 +108,8 @@ export const performanceId = {
   'perf.noMeasured': 'Belum ada yang terukur pada periode ini.',
   'perf.measuredCallOffs_other':
     'Dari {{count}} pengiriman yang jatuh tempo pada periode ini · periode dasar, belum ada target',
-  'perf.measuredOrders_other': 'Dari {{count}} pesanan yang jatuh tempo pada periode ini',
+  'perf.measuredRequests_other':
+    'Dari {{count}} call-off atau baris pesanan yang diminta pada periode ini',
   'perf.rejectionsCount_other': '{{count}} penolakan mengurangi skor',
   'perf.rejectionsSplit': 'Pesanan ditolak: {{orders}} · call-off ditolak: {{callOffs}}',
   'perf.calculated': 'Dihitung dari pengiriman dan pesanan di hub ini',
@@ -151,13 +157,13 @@ export const performanceId = {
   'perf.kpi.otif.inFull':
     'Semua penerimaan barang yang dihitung untuk pengiriman itu dijumlahkan dan harus mencapai jumlah yang disepakati. Dua penerimaan sebagian dijumlahkan.',
   'perf.kpi.cfot.window':
-    'Tepat waktu: diterima pada atau sebelum tanggal yang dikonfirmasi, dan tidak lebih dari {{early}} hari sebelumnya.',
+    'Tanggal yang diminta adalah tanggal kebutuhan pada rilis atau perubahan terakhir PTI. Call-off diukur pada tanggal itu: jumlah yang dikonfirmasi untuk tanggal yang diminta atau sebelumnya, dibagi jumlah yang diminta, tidak pernah lebih dari 100%. PO tanpa call-off yang dirilis diukur per baris dengan cara yang sama terhadap tanggal pengiriman yang diminta.',
   'perf.kpi.cfot.early':
-    'Penerimaan pada tanggal lebih awal yang dikonfirmasi tim Material Planner dihitung tepat waktu. Tanpa konfirmasi itu, penerimaan dihitung tepat waktu hingga {{early}} hari lebih awal — aturan yang sama dengan tepat waktu dan tepat jumlah; yang lebih awal dari itu tidak dihitung.',
+    'Hanya jawaban pemasok yang dihitung, bukan pengiriman. Konfirmasi untuk tanggal lebih awal dihitung penuh; tanggal lebih lambat dihitung 0. Pengiriman terlambat menurunkan OTIF, bukan CFOT.',
   'perf.kpi.cfot.grain':
-    'Per pesanan pembelian, menurut jumlah: jumlah yang dikonfirmasi dan diterima sampai tanggal yang dikonfirmasi, dibagi jumlah yang dipesan. Suatu periode mencakup pesanan yang tanggal konfirmasinya jatuh di dalamnya.',
+    'Per call-off, atau per baris pesanan pembelian bila PO tidak memiliki call-off yang dirilis. Suatu periode mencakup call-off dan pesanan yang tanggal dimintanya jatuh di dalamnya. Angka pemasok ditimbang menurut jumlah; bila permintaan memakai lebih dari satu satuan, seperti pcs dan kg, angkanya adalah rata-rata biasa dari persentase per call-off atau baris PO.',
   'perf.kpi.cfot.dateChange':
-    'Penawaran balik pemasok baru berlaku setelah diterima perencana: sejak itu tanggal dan jumlah baru pada baris itu yang dihitung. Selama menunggu perencana, atau bila perencana menolaknya, pesanan sebagaimana dibuat PTI berlaku.',
+    'Rilis atau perubahan terakhir PTI menetapkan permintaan; menerima tanggal lebih lambat dari pemasok tidak mengubahnya, sehingga jumlah itu tetap dihitung 0. Jawaban terakhir pemasok dihitung, juga saat menunggu PTI; jawaban yang dikembalikan PTI tidak dihitung. PO contoh tanpa jawaban tersimpan memakai jumlah dan tanggal pengiriman yang dikonfirmasinya.',
   'perf.kpi.cfot.inFull':
-    'Semua penerimaan yang tepat waktu dijumlahkan, hingga jumlah yang dikonfirmasi.'
+    'Call-off yang ditolak, dan yang tidak dijawab sampai tenggat konfirmasinya, dihitung 0; yang masih dalam tenggatnya dikeluarkan dari perhitungan. Jawaban yang datang setelah tenggat dihitung sejak saat tiba. Draft, draft yang dibatalkan, dan call-off yang dikonfirmasi hub sendiri setelah PO On Hold dikeluarkan dari perhitungan. Penerimaan barang tidak lagi berperan.'
 };

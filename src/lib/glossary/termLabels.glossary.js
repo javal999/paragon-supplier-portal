@@ -2023,12 +2023,15 @@ export const TERM_LABEL_GLOSSARY =
       labelKeys: ['perf.otif']
     },
     perfCfot: {
-      label: { en: 'CFOT, by PO', id: 'CFOT, per PO' },
-      en: 'Casefill On-Time by PO: the share of POs delivered in full on the date the supplier confirmed.',
-      id: 'Casefill On-Time per PO: porsi PO yang dikirim lengkap pada tanggal yang dikonfirmasi pemasok.',
+      label: {
+        en: 'CFOT, confirmed for the requested date',
+        id: 'CFOT, dikonfirmasi untuk tanggal yang diminta'
+      },
+      en: 'Casefill On-Time, measured on the promise: quantity the supplier confirmed for the requested date or earlier ÷ quantity PTI requested. A later date, rejection or no answer after the deadline counts 0; a late delivery lowers OTIF, not CFOT.',
+      id: 'Casefill On-Time, diukur pada janji: jumlah yang dikonfirmasi pemasok untuk tanggal yang diminta atau lebih awal, dibagi jumlah yang diminta PTI. Tanggal lebih lambat, penolakan, atau tidak ada jawaban setelah tenggat dihitung 0; pengiriman terlambat menurunkan OTIF, bukan CFOT.',
       notToConfuse: {
-        en: 'CFOT, by PO line (the same measure per PO line, on Supplier reliability).',
-        id: 'CFOT, per baris PO (ukuran yang sama per baris PO, di Keandalan pemasok).'
+        en: 'CFOT, by PO line (delivery on the confirmed date, on Supplier reliability).',
+        id: 'CFOT, per baris PO (pengiriman pada tanggal yang dikonfirmasi, di Keandalan pemasok).'
       },
       labelKeys: ['perf.cfot']
     },

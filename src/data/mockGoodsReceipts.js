@@ -48,7 +48,7 @@ import { shiftFields } from '@services/data/fixturePresent';
  * @property {string} id
  * @property {string} grNumber
  * @property {string} asnId
- * @property {string} asnNumber
+ * @property {string} [asnNumber]
  * @property {string} poNumber
  * @property {string} supplierId
  * @property {string} supplierName

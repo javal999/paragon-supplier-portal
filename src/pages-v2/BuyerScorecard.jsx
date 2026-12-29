@@ -356,7 +356,7 @@ const BuyerScorecard = () => {
               <span data-testid="scorecard-cfot">
                 {measure.cfot.pct === null
                   ? t('perf.noMeasured')
-                  : t('perf.measuredOrders', { count: measure.cfot.measured })}
+                  : t('perf.measuredRequests', { count: measure.cfot.measured })}
               </span>
               {/* B6 (FUX-D5) — the basis, so this is not read as Supplier
                   reliability's "Confirmed-date lines delivered". */}

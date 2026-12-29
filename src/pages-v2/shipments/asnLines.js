@@ -8,6 +8,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { normalizeQty } from '@lib/localeNumber';
+import { nextFreeSequence } from '@services/transitions/shipmentNotice';
 /** @import { AsnBatchSource, AsnLineCheck, AsnLineInput, AvailableBatch } from '@services/transitions/fulfilmentRules' */
 import {
   asnLineRefusal,
@@ -127,7 +128,6 @@ export const batchModeOf = (entry, options) =>
  * @property {string} [excludeAsn] -  The draft being submitted, left out of its own open quantity.
  * @property {readonly Pick<GoodsReceipt, 'poNumber' | 'asnNumber' | 'inspectionResults' | 'status'>[]} [receipts] -  GR-1 / BL-71 — kept-open receipts reopen their missing quantity.
  * @property {string} eta
- * @property {string} [sequence] -  AIB-1 BR-03 (BL-348) — the sequence the form holds.
  * @property {string} [externalId] -  AIB-1 BR-04 (BL-348) — the Surat Jalan (SJ) the form holds.
  * @property {string} overShipReason
  * @property {Readonly<Record<string, readonly AvailableBatch[]>>} batches -  Declared batches on offer, per material.
@@ -203,9 +203,10 @@ export const readLines = (entries, open, ctx) => {
     onlyShelfLife: onlyShelfLifeRefused(lines.map((l) => l.refusal)),
     // AIB-1 BR-03 / BR-04 (BL-348) — the 4 ZWME021 sequence rules through the
     // SAME function the submit policy hook calls, so the form cannot drift from
-    // the verb (AR-11).
+    // the verb (AR-11). BL-474 — the hub assigns the sequence at submit, so the
+    // read judges the number the hub will assign, never a typed one.
     sequenceRead: asnSequenceRead({
-      sequence: ctx.sequence,
+      sequence: nextFreeSequence(ctx.asns),
       externalId: ctx.externalId,
       poReference: po.poNumber,
       deliveryDate: ctx.eta,
