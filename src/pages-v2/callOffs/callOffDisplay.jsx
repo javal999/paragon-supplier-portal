@@ -104,11 +104,13 @@ const findingParams = (f, uom, needDate) => ({
 });
 
 /**
- * The rules applied to one confirmation, with their reasons.
- * @type {React.FC<{ check: ToleranceCheck; uom: string; needDate: string; testId?: string; }>}
+ * The rules applied to one confirmation, with their reasons. With `approval`,
+ * a note says so when the recorded verdict disagrees with the rule now.
+ * @type {React.FC<{ check: ToleranceCheck; uom: string; needDate: string; approval?: CallOffConfirmation['approval']; testId?: string; }>}
  */
-export const ToleranceFindings = ({ check, uom, needDate, testId }) => {
+export const ToleranceFindings = ({ check, uom, needDate, approval, testId }) => {
   const { t } = useTranslation();
+  const drift = approval ? toleranceDrift(check, approval) : null;
   return (
     <div data-testid={testId} className="space-y-1">
       <h4 className="text-label text-text-tertiary uppercase">{t('co.tol.title')}</h4>
@@ -123,6 +125,14 @@ export const ToleranceFindings = ({ check, uom, needDate, testId }) => {
           </li>
         ))}
       </ul>
+      {drift && (
+        <p
+          className="text-xs text-text-tertiary"
+          data-testid={testId ? `${testId}-changed` : undefined}
+        >
+          {t(`co.tol.changedSince.${drift}`)}
+        </p>
+      )}
     </div>
   );
 };

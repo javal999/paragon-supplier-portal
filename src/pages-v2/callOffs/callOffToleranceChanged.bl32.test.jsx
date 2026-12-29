@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import { renderWithProviders, BUYER } from '@test/test-utils';
-import { ToleranceTags, toleranceDrift } from './callOffDisplay';
+import { ToleranceFindings, ToleranceTags, toleranceDrift } from './callOffDisplay';
 /** @import { ToleranceCheck } from '@services/transitions/callOffRules' */
 
 const differs = /** @type {ToleranceCheck} */ (
@@ -35,6 +35,30 @@ describe('BL-32 / BL-463a · call-off tags keep the recorded verdict when the ru
     });
     expect(screen.getByTestId('t').textContent).toMatch(/, accepted/);
     expect(screen.getByTestId('t-changed').textContent).toMatch(/waits for PTI approval/);
+  });
+
+  it('the detail panel shows the same note, and only for a recorded verdict that differs', () => {
+    renderWithProviders(
+      <>
+        <ToleranceFindings
+          check={differs}
+          uom="PCS"
+          needDate="2026-09-10"
+          approval="auto"
+          testId="old"
+        />
+        <ToleranceFindings
+          check={differs}
+          uom="PCS"
+          needDate="2026-09-10"
+          approval="awaiting"
+          testId="now"
+        />
+      </>,
+      { identity: BUYER }
+    );
+    expect(screen.getByTestId('old-changed').textContent).toMatch(/recorded acceptance stands/);
+    expect(screen.queryByTestId('now-changed')).toBeNull();
   });
 
   it('when record and rule agree, no note is shown (known-good control)', () => {
