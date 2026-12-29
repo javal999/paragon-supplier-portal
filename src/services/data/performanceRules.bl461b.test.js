@@ -33,13 +33,13 @@ describe('AC-10 — CFOT counts a call-off over PO A and PO B once', () => {
         ...seed,
         id: 'co-ac10',
         callOffNumber: 'CO-2026-9010',
-        status: 'Confirmed',
+        status: /** @type {const} */ ('Confirmed'),
         needDate: NEED,
         confirmation: {
-          kind: 'confirm',
+          kind: /** @type {const} */ ('confirm'),
           deliveries: [{ quantity: 2000, date: NEED }],
           confirmedAt: '2026-09-01T00:00:00.000Z',
-          approval: 'auto'
+          approval: /** @type {const} */ ('auto')
         }
       },
       [

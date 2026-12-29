@@ -1,6 +1,6 @@
 # C1 — Method Surface
 
-Three distinct axes. **119** (service surface) · **250** (transition catalog) · **68** (wired
+Three distinct axes. **119** (service surface) · **251** (transition catalog) · **68** (wired
 targets). They measure different things; this file keeps them separate.
 
 > ⚠️ **THIS DOCUMENT IS PINNED TO THE TREE, AND THE PIN IS WHY THE NUMBERS ABOVE ARE ALLOWED TO
@@ -104,7 +104,7 @@ the string, because those are different claims and only the first is the contrac
 
 ---
 
-## Axis 2 — the 250-transition catalog (74 flows)
+## Axis 2 — the 251-transition catalog (74 flows)
 
 Every authored state-machine edge across the registered flows (`id: 't_<entity>_<verb>'`). Derived
 from `getKnownFlows()` — the seeded registry — never from a grep over the flow files, because a
@@ -151,7 +151,7 @@ transition id can be assembled at a call site rather than written as a literal (
 | `ptiMaxStock.flow.js` | `ptiMaxStock` | 1 | `t_ptimaxstock_set` | **wired** |
 | `supplierApplication.flow.js` | `supplierApplication` | 4 | `t_application_submit`, `t_application_start_review`, `t_application_approve`, `t_application_reject` | **wired** |
 | `receiptDiscrepancy.flow.js` | `receiptDiscrepancy` | 3 | `t_receiptdiscrepancy_acknowledge`, `t_receiptdiscrepancy_dispute`, `t_receiptdiscrepancy_resolve` | **wired** |
-| `callOff.flow.js` | `callOff` | 14 | `t_calloff_release`, `t_calloff_draft`, `t_calloff_edit_draft`, `t_calloff_release_draft`, `t_calloff_dismiss`, `t_calloff_change`, `t_calloff_confirm`, `t_calloff_confirm_new_date`, `t_calloff_confirm_changes`, `t_calloff_confirm_partial`, `t_calloff_reject`, `t_calloff_approve`, `t_calloff_reject_confirmation`, `t_calloff_dispatch` | **wired** |
+| `callOff.flow.js` | `callOff` | 15 | `t_calloff_release`, `t_calloff_draft`, `t_calloff_edit_draft`, `t_calloff_combine_drafts`, `t_calloff_release_draft`, `t_calloff_dismiss`, `t_calloff_change`, `t_calloff_confirm`, `t_calloff_confirm_new_date`, `t_calloff_confirm_changes`, `t_calloff_confirm_partial`, `t_calloff_reject`, `t_calloff_approve`, `t_calloff_reject_confirmation`, `t_calloff_dispatch` | **wired** |
 | `callOffChase.flow.js` | `callOffChase` | 1 | `t_calloffchase_close` | **wired** |
 | `stockAccess.flow.js` | `stockAccess` | 3 | `t_stockaccess_grant`, `t_stockaccess_change`, `t_stockaccess_remove` | **wired** |
 | `stockSync.flow.js` | `stockSync` | 2 | `t_stocksync_run`, `t_stocksync_pull` | **wired** |
@@ -187,7 +187,7 @@ transition id can be assembled at a call site rather than written as a literal (
 | `rfpFirmOffer.flow.js` | `rfpFirmOffer` | 2 | `t_rfpfirmoffer_submit`, `t_rfpfirmoffer_revise` | **wired** |
 | `rfiIntent.flow.js` | `rfiIntent` | 3 | `t_rfiintent_respond`, `t_rfiintent_decline`, `t_rfiintent_withdraw` | **wired** |
 | `rfpIntent.flow.js` | `rfpIntent` | 3 | `t_rfpintent_respond`, `t_rfpintent_decline`, `t_rfpintent_withdraw` | **wired** |
-| **TOTAL** | | **250** | | |
+| **TOTAL** | | **251** | | |
 
 **Flow shape** (`schema.js`, `FlowDefinition` / `TransitionDef`): each transition declares
 `from[]` / `to` / `trigger` / `requiredRole` / `requiredFields[]` / `policyHooks[]` /

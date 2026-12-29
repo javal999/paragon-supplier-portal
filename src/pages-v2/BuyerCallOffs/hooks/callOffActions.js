@@ -5,6 +5,7 @@
 /** @import { CallOffForm, Panel, SeriesForm, SeriesRow, UmbrellaLine } from '../utils' */
 /** @import { CallOffNeedDateDefault } from '@services/transitions/callOffNeedDate' */
 import { refusedByPolicy } from '@services/transitions/refusalMessage';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { POLICY_HOOKS } from '@services/transitions/policyHooks';
 import { numberOf } from '../../callOffs/callOffDisplay';
 
@@ -24,6 +25,8 @@ import { numberOf } from '../../callOffs/callOffDisplay';
  * @property {(p: Panel) => void} setPanel
  * @property {(poId: string, lineId: string) => CallOffNeedDateDefault | null} needDateForLine
  *   The shared default need date for the panel's supplier × material (BL-460).
+ * @property {(quantity: number) => { lines: readonly import('@services/data/types').CallOffLine[]; covered: number; missing: number }} allocate
+ *   BL-461b — the open PO lines the quantity goes to, oldest PO first.
  */
 
 /**
@@ -48,7 +51,8 @@ export function callOffActions({
   setSeries,
   setSeriesRows,
   setPanel,
-  needDateForLine
+  needDateForLine,
+  allocate
 }) {
   /** @param {Panel} next */
   const resetForms = (next) => {
@@ -58,7 +62,8 @@ export function callOffActions({
       needDate: next?.kind === 'new' ? (info?.needDate ?? '') : '',
       type: 'forecast',
       reason: '',
-      comment: ''
+      comment: '',
+      lines: null
     });
     setSeries({
       total: '',
@@ -79,7 +84,8 @@ export function callOffActions({
           needDate: v.callOff.needDate,
           type: v.callOff.type,
           reason: '',
-          comment: ''
+          comment: '',
+          lines: callOffLines(v.callOff).map((l) => ({ poId: l.poId, poLineId: l.poLineId }))
         });
       }
     }
@@ -114,12 +120,17 @@ export function callOffActions({
   /** @param {'release' | 'draft'} verb */
   const createOne = (verb) => {
     if (!panelLine) return;
+    const allocation = allocate(numberOf(form.quantity));
+    if (allocation.lines.length === 0) return;
     void run(
       {
         verb,
-        poId: panelLine.po.id,
-        poLineId: panelLine.line.id,
-        quantity: numberOf(form.quantity),
+        lines: allocation.lines.map((l) => ({
+          poId: l.poId,
+          poLineId: l.poLineId,
+          quantity: l.quantity
+        })),
+        quantity: allocation.covered,
         needDate: form.needDate,
         type: form.type
       },
@@ -131,12 +142,16 @@ export function callOffActions({
     if (!panelLine) return;
     let created = 0;
     for (const row of seriesRows) {
+      const allocation = allocate(numberOf(row.quantity));
       const ok = await run(
         {
           verb: 'draft',
-          poId: panelLine.po.id,
-          poLineId: panelLine.line.id,
-          quantity: numberOf(row.quantity),
+          lines: allocation.lines.map((l) => ({
+            poId: l.poId,
+            poLineId: l.poLineId,
+            quantity: l.quantity
+          })),
+          quantity: allocation.covered,
           needDate: row.date,
           type: form.type
         },

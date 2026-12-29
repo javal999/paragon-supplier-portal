@@ -201,7 +201,9 @@ describe('AC-8 — rejected and closed lines, and one-delivery POs, are never us
       lineItems: [linePo7(5000)]
     });
     const receipts = /** @type {GoodsReceipt[]} */ (
-      /** @type {unknown} */ ([{ poNumber: 'PO-SINGLE', status: 'Posted to SAP' }])
+      /** @type {unknown} */ ([
+        { poNumber: 'PO-SINGLE', status: /** @type {const} */ ('Posted to SAP') }
+      ])
     );
     const query = {
       pos: [single],
@@ -225,7 +227,12 @@ describe('AC-17 — a change keeps the total and the lines equal, oldest PO firs
       { poId: 'po-024', poNumber: PO_B, poLineId: 'li-024a', materialCode: MAT, quantity: 800 }
     ];
     const c = withCallOffLines(
-      { ...seed, id: 'co-ac17', callOffNumber: 'CO-2026-9017', status: 'Confirmed' },
+      {
+        ...seed,
+        id: 'co-ac17',
+        callOffNumber: 'CO-2026-9017',
+        status: /** @type {const} */ ('Confirmed')
+      },
       lines
     );
     const pos = [
@@ -256,7 +263,12 @@ describe('several lines of one material count once, for the full quantity', () =
   ];
   const twoLine = () =>
     withCallOffLines(
-      { ...seed, id: 'co-two', callOffNumber: 'CO-2026-9001', status: 'Confirmed' },
+      {
+        ...seed,
+        id: 'co-two',
+        callOffNumber: 'CO-2026-9001',
+        status: /** @type {const} */ ('Confirmed')
+      },
       sameMatLines
     );
   const NOW = '2026-09-10T00:00:00.000Z';
@@ -264,7 +276,11 @@ describe('several lines of one material count once, for the full quantity', () =
 
   it('incomingFor adds both lines once to the material total and names both POs', () => {
     const c = withCallOffLines(
-      { ...twoLine(), status: 'Awaiting Confirmation', confirmation: undefined },
+      {
+        ...twoLine(),
+        status: /** @type {const} */ ('Awaiting Confirmation'),
+        confirmation: undefined
+      },
       sameMatLines
     );
     const out = incomingFor({
@@ -287,13 +303,13 @@ describe('several lines of one material count once, for the full quantity', () =
     const c = withCallOffLines(
       {
         ...twoLine(),
-        status: 'Confirmed',
+        status: /** @type {const} */ ('Confirmed'),
         needDate: NEED,
         confirmation: {
-          kind: 'confirm',
+          kind: /** @type {const} */ ('confirm'),
           deliveries: [{ quantity: 2000, date: NEED }],
           confirmedAt: '2026-09-01T00:00:00.000Z',
-          approval: 'auto'
+          approval: /** @type {const} */ ('auto')
         }
       },
       sameMatLines
@@ -303,7 +319,7 @@ describe('several lines of one material count once, for the full quantity', () =
         grNumber: 'GR-T1',
         supplierId: 'sup-007',
         receivedDate: NEED,
-        status: 'Posted to SAP',
+        status: /** @type {const} */ ('Posted to SAP'),
         inspectionResults: [{ materialCode: MAT, qtyReceived: 2000 }]
       })
     );
@@ -318,7 +334,7 @@ describe('several lines of one material count once, for the full quantity', () =
       /** @type {unknown} */ ({
         asnNumber: 'ASN-T1',
         callOffId: c.id,
-        status: 'In Transit',
+        status: /** @type {const} */ ('In Transit'),
         supplierId: 'sup-007',
         eta: `${NEED}T00:00:00.000Z`,
         lineItems: [{ materialCode: MAT, shippedQty: 2000 }]
@@ -342,7 +358,12 @@ describe('several lines of one material count once, for the full quantity', () =
       }
     ];
     const c = withCallOffLines(
-      { ...seed, id: 'co-mixed', callOffNumber: 'CO-2026-9002', status: 'Confirmed' },
+      {
+        ...seed,
+        id: 'co-mixed',
+        callOffNumber: 'CO-2026-9002',
+        status: /** @type {const} */ ('Confirmed')
+      },
       mixed
     );
     expect(callOffLines(c)).toEqual(mixed);
@@ -357,7 +378,12 @@ describe('umbrella remaining reads the lines', () => {
   it('a released call-off with 2 lines takes 1,200 from A and 800 from B', () => {
     const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
     const c = withCallOffLines(
-      { ...seed, id: 'co-rem', callOffNumber: 'CO-2026-9003', status: 'Awaiting Confirmation' },
+      {
+        ...seed,
+        id: 'co-rem',
+        callOffNumber: 'CO-2026-9003',
+        status: /** @type {const} */ ('Awaiting Confirmation')
+      },
       [
         { poId: 'po-007', poNumber: PO_A, poLineId: 'li-007a', materialCode: MAT, quantity: 1200 },
         { poId: 'po-024', poNumber: PO_B, poLineId: 'li-024a', materialCode: MAT, quantity: 800 }

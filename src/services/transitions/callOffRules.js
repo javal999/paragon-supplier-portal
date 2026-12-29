@@ -25,8 +25,8 @@ import { ANTICIPATION_DAYS, DRIFT_COUNT } from '../chase/deliveryChase';
 import { addWorkingDays, documentInstant } from '@lib/workingCalendar';
 import { hubWorkingCalendar } from './workingCalendarStore';
 import { callOffConfirmWorkingDays } from './callOffTolerance';
-import { callOffLines, callOffLineQty } from './callOffLines';
-import { poRoute } from './poDeliveryRoute';
+import { callOffLineOf, callOffLines, callOffLineQty } from './callOffLines';
+import { poRefusesCallOffs, poRoute, umbrellaRemainingFor } from './poDeliveryRoute';
 
 const DAY_MS = 86_400_000;
 
@@ -243,6 +243,193 @@ export function umbrellaRemaining(line, callOffs, excludeId) {
     releasedValue,
     remainingValue: orderedValue - releasedValue
   };
+}
+
+/**
+ * BL-461b (CLO-2 BR-02, BR-04) — a PO line a call-off may still take from.
+ * `remaining`: its umbrella remaining at the read. `capacity`: the quantity a
+ * call-off may still place on it (the remaining quantity; on a value-limit
+ * line, the whole units the remaining value still carries).
+ * @typedef {{
+ *   readonly po: PurchaseOrder;
+ *   readonly line: POLineItem;
+ *   readonly remaining: UmbrellaRemaining;
+ *   readonly capacity: number;
+ * }} OpenCallOffLine
+ */
+
+/**
+ * The quantity one PO line can still take: the remaining quantity by default;
+ * on a value-limit line (no quantity), the whole units its remaining value
+ * covers, never below 0.
+ * @param {Pick<POLineItem, 'unitPrice'>} line
+ * @param {UmbrellaRemaining} remaining
+ * @returns {number}
+ */
+export function callOffLineCapacity(line, remaining) {
+  if (remaining.basis === 'quantity') return Math.max(0, remaining.remainingQty ?? 0);
+  if (!(line.unitPrice > 0)) return 0;
+  return Math.floor(Math.max(0, remaining.remainingValue) / line.unitPrice);
+}
+
+/**
+ * Order of the PO lines a call-off draws from: oldest PO first, then PO number,
+ * then line id (CAP-9's own `oldestFirst` order).
+ * @param {OpenCallOffLine} a
+ * @param {OpenCallOffLine} b
+ * @returns {number}
+ */
+const oldestPoLineFirst = (a, b) =>
+  a.po.orderDate.localeCompare(b.po.orderDate) ||
+  a.po.poNumber.localeCompare(b.po.poNumber) ||
+  a.line.id.localeCompare(b.line.id);
+
+/**
+ * BL-461b (CLO-2 BR-02, BR-03; AC-8) — the open PO lines of one supplier and
+ * material that a call-off may use, oldest PO first. A PO line is used only
+ * when its PO is approved and open (CONFIRMED or PARTIALLY_DELIVERED), the PO
+ * takes call-offs (not a one-delivery PO, `poRefusesCallOffs`), the line is
+ * open (not rejected, not closed), the PO is not a finished one-delivery PO
+ * (its open quantity is 0), and something is left on it.
+ * @param {{
+ *   readonly pos: readonly PurchaseOrder[];
+ *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts?: readonly Pick<import('@data/mockGoodsReceipts').GoodsReceipt, 'poNumber' | 'status'>[];
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly excludeId?: string;
+ * }} input
+ * @returns {OpenCallOffLine[]}
+ */
+export function openCallOffLines({
+  pos,
+  callOffs,
+  receipts = [],
+  supplierId,
+  materialCode,
+  excludeId
+}) {
+  /** @type {OpenCallOffLine[]} */
+  const out = [];
+  for (const po of pos) {
+    if (po.supplierId !== supplierId) continue;
+    if (!CALL_OFF_PO_STATES.includes(po.status)) continue;
+    if (poRefusesCallOffs(po)) continue;
+    for (const line of po.lineItems) {
+      if (line.materialCode !== materialCode) continue;
+      if (!isLineOpen(line)) continue;
+      const remaining = umbrellaRemainingFor(po, line, callOffs, receipts, excludeId);
+      const capacity = callOffLineCapacity(line, remaining);
+      if (capacity <= 0) continue;
+      out.push({ po, line, remaining, capacity });
+    }
+  }
+  return out.sort(oldestPoLineFirst);
+}
+
+/**
+ * BL-461b (CLO-2 BR-02, BR-04; AC-1, AC-2) — allocate a quantity over the open
+ * PO lines of one supplier and material, oldest PO first. What the lines cover
+ * becomes `lines` (one per PO line); what no line covers is `missing`.
+ * @param {{
+ *   readonly pos: readonly PurchaseOrder[];
+ *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts?: readonly Pick<import('@data/mockGoodsReceipts').GoodsReceipt, 'poNumber' | 'status'>[];
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly quantity: number;
+ *   readonly excludeId?: string;
+ * }} input
+ * @returns {{ readonly lines: readonly import('../data/types').CallOffLine[]; readonly covered: number; readonly missing: number }}
+ */
+export function allocateCallOffQuantity(input) {
+  const requested = Number.isFinite(input.quantity) && input.quantity > 0 ? input.quantity : 0;
+  let left = requested;
+  /** @type {import('../data/types').CallOffLine[]} */
+  const lines = [];
+  for (const { po, line, capacity } of openCallOffLines(input)) {
+    if (left <= 0) break;
+    const take = Math.min(left, capacity);
+    if (take <= 0) continue;
+    lines.push(callOffLineOf(po, line, take));
+    left -= take;
+  }
+  return { lines, covered: requested - left, missing: left };
+}
+
+/**
+ * BL-461b (AC-17) — re-allocate a call-off's new total over the PO lines the
+ * call-off already uses, oldest PO first: the oldest line takes what it has
+ * left (the call-off's own quantity excluded), the next line the rest. A new
+ * quantity that the call-off's own PO lines do not cover is `missing`.
+ * @param {CallOff} callOff
+ * @param {number} quantity
+ * @param {{
+ *   readonly pos: readonly PurchaseOrder[];
+ *   readonly callOffs: readonly CallOff[];
+ *   readonly receipts?: readonly Pick<import('@data/mockGoodsReceipts').GoodsReceipt, 'poNumber' | 'status'>[];
+ * }} input
+ * @returns {{ readonly lines: readonly import('../data/types').CallOffLine[]; readonly total: number; readonly covered: number; readonly missing: number }}
+ */
+export function reallocateCallOffLines(callOff, quantity, { pos, callOffs, receipts = [] }) {
+  const requested = Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+  /** @type {Map<string, OpenCallOffLine>} */
+  const pool = new Map();
+  for (const own of callOffLines(callOff)) {
+    const key = `${own.poId}|${own.poLineId}`;
+    if (pool.has(key)) continue;
+    const po = pos.find((p) => p.id === own.poId);
+    const line = po?.lineItems.find((l) => l.id === own.poLineId);
+    if (!po || !line) continue;
+    const remaining = umbrellaRemainingFor(po, line, callOffs, receipts, callOff.id);
+    pool.set(key, { po, line, remaining, capacity: callOffLineCapacity(line, remaining) });
+  }
+  let left = requested;
+  /** @type {import('../data/types').CallOffLine[]} */
+  const lines = [];
+  for (const { po, line, capacity } of [...pool.values()].sort(oldestPoLineFirst)) {
+    if (left <= 0) break;
+    const take = Math.min(left, capacity);
+    if (take <= 0) continue;
+    lines.push(callOffLineOf(po, line, take));
+    left -= take;
+  }
+  const covered = requested - left;
+  return { lines, total: covered, covered, missing: left };
+}
+
+/**
+ * The quantity of one material a call-off covers: the sum of its lines for
+ * that material (0 when it has none).
+ * @param {import('./callOffLines').CallOffLineSource} c
+ * @param {string} materialCode
+ * @returns {number}
+ */
+export function callOffMaterialQty(c, materialCode) {
+  return callOffLines(c)
+    .filter((l) => l.materialCode === materialCode)
+    .reduce((sum, l) => sum + l.quantity, 0);
+}
+
+/**
+ * BL-461b — why a call-off cannot be shipped as one ASN yet, or null. Shipping
+ * a call-off with lines on several POs comes with the ASN for several POs
+ * (task 13C); until then it is blocked with this clear text. A call-off with
+ * lines of several materials is blocked too, for the same reason.
+ * @param {import('./callOffLines').CallOffLineSource & { readonly callOffNumber?: string }} c
+ * @returns {string | null}
+ */
+export function callOffShippingRefusal(c) {
+  const lines = callOffLines(c);
+  const poNumbers = [...new Set(lines.map((l) => l.poNumber).filter(Boolean))];
+  const materials = [...new Set(lines.map((l) => l.materialCode).filter(Boolean))];
+  if (poNumbers.length <= 1 && materials.length <= 1) return null;
+  const what =
+    poNumbers.length > 1
+      ? `several POs (${poNumbers.join(', ')})`
+      : `several materials (${materials.join(', ')})`;
+  const number = c.callOffNumber ?? '';
+  return `CALLOFF_SEVERAL_LINES: ${number} has lines on ${what}; shipping a call-off with lines on ${what} as one ASN is not built yet`;
 }
 
 /** A release measured against what remains, in the line's own basis. */
@@ -695,6 +882,9 @@ export function headsUpsFor(c, asns) {
     quantity: d.quantity
   }));
   const named = new Set(live.map((d) => d.asnNumber).filter(Boolean));
+  // BL-461b — a call-off's materials come from its lines. Two lines of the same
+  // material give one material: the ASN's quantity counts once, not twice.
+  const materials = new Set(callOffLines(c).map((l) => l.materialCode));
   /** @type {HeadsUp[]} */
   const fromAsns = asns
     .filter(
@@ -707,7 +897,7 @@ export function headsUpsFor(c, asns) {
       shippedDate: a.shipDate ?? a.eta.slice(0, 10),
       expectedArrival: a.eta.slice(0, 10),
       quantity: a.lineItems
-        .filter((l) => l.materialCode === c.materialCode)
+        .filter((l) => materials.has(l.materialCode))
         .reduce((s, l) => s + l.shippedQty, 0)
     }));
   return [...notices, ...fromAsns].sort((a, b) =>
@@ -970,15 +1160,33 @@ export function callOffCoverSubjects(views) {
       if (d.quantity - take > 0) outstanding.push({ quantity: d.quantity - take, date: d.date });
     }
     if (outstanding.length === 0) continue;
-    const key = `${c.supplierId}|${c.materialCode}`;
-    const g = groups.get(key) ?? {
-      supplierId: c.supplierId,
-      supplierName: c.supplierName,
-      materialCode: c.materialCode,
-      deliveries: []
-    };
-    g.deliveries.push(...outstanding);
-    groups.set(key, g);
+    // BL-461b — each material of the call-off counts its own share of the
+    // deliveries; 2 lines of one material give one material and the full share.
+    const byMaterial = new Map();
+    for (const l of callOffLines(c)) {
+      byMaterial.set(l.materialCode, (byMaterial.get(l.materialCode) ?? 0) + l.quantity);
+    }
+    const total = [...byMaterial.values()].reduce((s, n) => s + n, 0);
+    /** @type {readonly [string, number][]} */
+    const shares =
+      total > 0
+        ? [...byMaterial.entries()].map(
+            ([materialCode, qty]) => /** @type {[string, number]} */ ([materialCode, qty / total])
+          )
+        : [[c.materialCode, 1]];
+    for (const [materialCode, share] of shares) {
+      const key = `${c.supplierId}|${materialCode}`;
+      const g = groups.get(key) ?? {
+        supplierId: c.supplierId,
+        supplierName: c.supplierName,
+        materialCode,
+        deliveries: /** @type {CallOffDelivery[]} */ ([])
+      };
+      g.deliveries.push(
+        ...outstanding.map((d) => ({ quantity: d.quantity * share, date: d.date }))
+      );
+      groups.set(key, g);
+    }
   }
   return [...groups.values()].map((g) => ({
     ...g,
@@ -1085,6 +1293,12 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
       (a, b) => a.d.date.localeCompare(b.d.date) || a.c.id.localeCompare(b.c.id) || a.seq - b.seq
     );
   /** @typedef {(typeof slots)[number]} Slot */
+  // BL-461b — a call-off's materials are those of its lines; a receipt for any
+  // one of them can fill its delivery, and 2 lines of the same material still
+  // count that material once.
+  const materialsOf = new Map(
+    callOffs.map((c) => [c.id, new Set(callOffLines(c).map((l) => l.materialCode))])
+  );
   /**
    * @param {Slot} s
    * @param {ReceiptEvent} r
@@ -1092,9 +1306,10 @@ export function deliveryResults(callOffs, receipts, asns, nowIso) {
    */
   const matchable = (s, r) => {
     const offset = daysBetween(s.d.date, r.date);
+    const materials = materialsOf.get(s.c.id);
     return (
       r.supplierId === s.c.supplierId &&
-      r.materialCode === s.c.materialCode &&
+      (materials ? materials.has(r.materialCode) : r.materialCode === s.c.materialCode) &&
       offset >= -EARLY_DELIVERY_WINDOW_DAYS &&
       offset <= MATCH_WINDOW_DAYS
     );
@@ -1300,7 +1515,9 @@ export function incomingFor({
     const lines = callOffLines(c).filter((l) => l.materialCode === materialCode);
     const lineQty = lines.reduce((s, l) => s + l.quantity, 0);
     if (lineQty <= 0) continue;
-    const poNumber = lines[0]?.poNumber ?? c.poNumber;
+    // BL-461b — the item names every PO its lines cover, not only the first.
+    const poNumbers = [...new Set(lines.map((l) => l.poNumber).filter(Boolean))];
+    const poNumber = poNumbers.length > 0 ? poNumbers.join(', ') : c.poNumber;
     const mine = results.filter((r) => r.callOffId === c.id);
 
     // Deliveries in date order; `seq` stays the index in `approvedDeliveries`

@@ -26,7 +26,7 @@ describe('AC-16 — the call-off of AC-1 counts 1,200 on PO A and 800 on PO B', 
         ...seed,
         id: 'co-ac16',
         callOffNumber: 'CO-2026-9016',
-        status: 'Confirmed',
+        status: /** @type {const} */ ('Confirmed'),
         needDate: '2026-09-20'
       },
       [

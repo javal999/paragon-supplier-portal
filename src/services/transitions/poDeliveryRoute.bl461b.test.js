@@ -25,11 +25,23 @@ const untaggedPoB = () => {
   return { ...row, documentType: undefined, deliveryRoute: undefined };
 };
 
+/** PO B as a callOffs PO (mrp), the kind Procurement may switch to one delivery. */
+const mrpPoB = () => {
+  const row = purchaseOrderStore.get('po-024');
+  if (!row) throw new Error('fixture po-024');
+  return { ...row, documentType: /** @type {const} */ ('mrp') };
+};
+
 /** A released call-off whose single fields name PO A and whose 2 lines cover A and B. */
 const twoLineCallOff = () => {
   const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
   return withCallOffLines(
-    { ...seed, id: 'co-route', callOffNumber: 'CO-2026-9100', status: 'Confirmed' },
+    {
+      ...seed,
+      id: 'co-route',
+      callOffNumber: 'CO-2026-9100',
+      status: /** @type {const} */ ('Confirmed')
+    },
     [
       {
         poId: 'po-007',
@@ -56,32 +68,39 @@ describe('the PO route reads the lines of a call-off', () => {
     // The single field names PO A only; the lines win.
     expect(callOff.poId).toBe('po-007');
     expect(poRoute(poB, [callOff])).toBe('callOffs');
-    expect(switchToSingleRefusal(poB, [callOff])).toBe('callOffsReleased');
+    expect(switchToSingleRefusal(mrpPoB(), [callOff])).toBe('callOffsReleased');
     expect(
-      singleDeliveryFinished(poB, [callOff], [{ poNumber: PO_B, status: 'Posted to SAP' }])
+      singleDeliveryFinished(
+        poB,
+        [callOff],
+        [{ poNumber: PO_B, status: /** @type {const} */ ('Posted to SAP') }]
+      )
     ).toBe(false);
   });
 
   it('a draft on PO B is a draftOpen reason, and no call-off on PO B leaves it single', () => {
     const poB = untaggedPoB();
     const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
-    const draft = withCallOffLines({ ...seed, status: 'Draft', confirmation: undefined }, [
-      {
-        poId: 'po-007',
-        poNumber: PO_A,
-        poLineId: 'li-007a',
-        materialCode: 'PK-PETB-8801',
-        quantity: 100
-      },
-      {
-        poId: 'po-024',
-        poNumber: PO_B,
-        poLineId: 'li-024a',
-        materialCode: 'PK-PETB-8801',
-        quantity: 100
-      }
-    ]);
-    expect(switchToSingleRefusal(poB, [draft])).toBe('draftOpen');
+    const draft = withCallOffLines(
+      { ...seed, status: /** @type {const} */ ('Draft'), confirmation: undefined },
+      [
+        {
+          poId: 'po-007',
+          poNumber: PO_A,
+          poLineId: 'li-007a',
+          materialCode: 'PK-PETB-8801',
+          quantity: 100
+        },
+        {
+          poId: 'po-024',
+          poNumber: PO_B,
+          poLineId: 'li-024a',
+          materialCode: 'PK-PETB-8801',
+          quantity: 100
+        }
+      ]
+    );
+    expect(switchToSingleRefusal(mrpPoB(), [draft])).toBe('draftOpen');
     expect(poRoute(poB, [draft])).toBe('single');
   });
 });

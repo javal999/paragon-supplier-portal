@@ -69,9 +69,15 @@ export const actionKey = (v) =>
  */
 
 /**
+ * BL-461b — the PO line a draft's line is moved to (or kept on) in the draft
+ * panel; `null` on the form means the draft's stored lines are unchanged.
+ * @typedef {{ poId: string; poLineId: string }} DraftLineChoice
+ */
+
+/**
  * The call-off form the side panels edit: one shape for a new call-off, a
  * draft edit, a change and a review comment.
- * @typedef {{ quantity: string; needDate: string; type: CallOffType; reason: string; comment: string }} CallOffForm
+ * @typedef {{ quantity: string; needDate: string; type: CallOffType; reason: string; comment: string; lines: DraftLineChoice[] | null }} CallOffForm
  */
 
 /**

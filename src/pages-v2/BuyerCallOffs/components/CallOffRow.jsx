@@ -13,6 +13,7 @@ import { formatDate } from '@lib/format';
 import { ConfirmationPill, DeliveryPill, ToleranceTags, qty } from '../../callOffs/callOffDisplay';
 import { PoOnHoldOriginMarker } from '../../callOffs/poOnHoldOrigin';
 import { RopFisikMarker } from '../../callOffs/ropFisikTrigger';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { actionKey, releaseWithheld } from '../utils';
 import EngineOriginMarker from './EngineOriginMarker';
 
@@ -44,6 +45,16 @@ const CallOffRow = ({ v, highlight, linkedAsns, open }) => {
         <Data className="text-xs font-bold text-text-primary whitespace-nowrap">
           {v.callOff.callOffNumber}
         </Data>
+        {callOffLines(v.callOff).length > 1 && (
+          <div
+            className="text-[length:var(--fs-label-3)] text-text-secondary whitespace-nowrap"
+            data-testid={`calloff-row-pos-${v.callOff.id}`}
+          >
+            {callOffLines(v.callOff)
+              .map((l) => l.poNumber)
+              .join(', ')}
+          </div>
+        )}
         {releaseWithheld(v.callOff) && (
           <div className="mt-1">
             <EngineOriginMarker testId={`calloff-origin-engine-${v.callOff.id}`} />

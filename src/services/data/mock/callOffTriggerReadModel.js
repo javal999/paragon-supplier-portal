@@ -56,6 +56,7 @@ import {
   openPrRecommendations,
   releasedNotReceived,
   sohCheck,
+  triggerDraftGroups,
   triggerStep
 } from '../../transitions/callOffTriggerRules';
 import { osipSafetyInputs } from './osipSafetyReadModel';
@@ -69,12 +70,24 @@ import { ptiStockStore } from './stores/ptiStockStore';
 import { callOffTriggerStore } from './stores/callOffTriggerStore';
 
 /**
- * What the draft act is handed: the `t_calloff_draft` fields, the origin and
- * the stamped figures behind the draft.
+ * One line of a draft the trigger makes (BL-461b — a call-off can hold lines
+ * from several POs of one supplier).
  * @typedef {{
  *   readonly poId: string;
  *   readonly poLineId: string;
  *   readonly quantity: number;
+ * }} TriggerDraftLine
+ */
+
+/**
+ * What the draft act is handed: the `t_calloff_draft` fields, the origin and
+ * the stamped figures behind the draft. BL-461b — `lines` carries every PO line
+ * of the draft (1 or more), the single fields are the first line's and the sum.
+ * @typedef {{
+ *   readonly poId: string;
+ *   readonly poLineId: string;
+ *   readonly quantity: number;
+ *   readonly lines: readonly TriggerDraftLine[];
  *   readonly needDate: string;
  *   readonly type: CallOffType;
  *   readonly origin: 'ropFisik';
@@ -85,10 +98,10 @@ import { callOffTriggerStore } from './stores/callOffTriggerStore';
 /** @typedef {(payload: TriggerDraftPayload) => { entityId: string }} CreateTriggerDraft */
 
 /**
- * One draft's own figures: its quantity and minimum delivery, and
- * `BELOW_MIN_DELIVERY` only when this draft is the short one (BL-232).
+ * One draft's own figures: its quantity (the sum of its lines) and minimum
+ * delivery, and `BELOW_MIN_DELIVERY` when any of its lines is short (BL-232).
  * @param {TriggerFigures} figures
- * @param {TriggerCallOff} c
+ * @param {{ readonly qty: number; readonly minDelivery: number | null; readonly belowMinDelivery: boolean }} c
  * @returns {TriggerFigures}
  */
 function draftFigures(figures, c) {
@@ -395,17 +408,39 @@ export function observeCallOffTriggers(
     /** @type {string[]} */
     const callOffIds = [];
     if (step.draft) {
-      for (const { c, needDate } of dated) {
-        if (!needDate) continue;
+      // BL-461b — one draft per supplier: the rest on the same supplier's next
+      // PO is a second line on the same call-off; another supplier is its own.
+      for (const group of triggerDraftGroups(allocation.callOffs)) {
+        const items = group.lines.map((c) => {
+          const d = dated.find((x) => x.c === c);
+          if (!d) throw new Error(`missing need date for ${c.lineId}`);
+          return d;
+        });
+        if (!items.every((d) => d.needDate)) continue;
+        const first = items[0];
+        const qty = items.reduce((sum, d) => sum + d.c.qty, 0);
+        const belowMinDelivery = items.some((d) => d.c.belowMinDelivery);
         callOffIds.push(
           createDraft({
-            poId: c.poId,
-            poLineId: c.lineId,
-            quantity: c.qty,
-            needDate,
+            poId: first.c.poId,
+            poLineId: first.c.lineId,
+            quantity: qty,
+            lines: items.map((d) => ({
+              poId: d.c.poId,
+              poLineId: d.c.lineId,
+              quantity: d.c.qty
+            })),
+            needDate: first.needDate,
             type: rules.callOffType,
             origin: 'ropFisik',
-            trigger: stamp(draftFigures(figures, c), { ...inputs, line: lineOf(c) })
+            trigger: stamp(
+              draftFigures(figures, {
+                qty,
+                minDelivery: first.c.minDelivery,
+                belowMinDelivery
+              }),
+              { ...inputs, line: lineOf(first.c) }
+            )
           }).entityId
         );
       }

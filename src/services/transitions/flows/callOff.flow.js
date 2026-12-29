@@ -67,7 +67,9 @@ export const callOffFlow = {
       to: 'Awaiting Confirmation',
       trigger: 'creation',
       requiredRole: 'calloff:plan',
-      requiredFields: ['poId', 'poLineId', 'quantity', 'needDate', 'type'],
+      // BL-461b — a call-off names its PO lines in `lines` (or the old single
+      // fields as 1 line); the lines and the per-line limit are checked below.
+      requiredFields: ['needDate', 'type'],
       // X-03: a call-off that names the engine as its origin is refused here
       // too, so the rule cannot be stepped around by releasing without a draft.
       policyHooks: [
@@ -84,8 +86,10 @@ export const callOffFlow = {
       to: 'Draft',
       trigger: 'creation',
       requiredRole: 'calloff:plan',
-      requiredFields: ['poId', 'poLineId', 'quantity', 'needDate', 'type'],
-      policyHooks: [POLICY_HOOKS.CALLOFF_LINE_VALID],
+      requiredFields: ['needDate', 'type'],
+      // BL-461b — a line never exceeds what is left on its PO line, at draft
+      // (creation and edit) and again at release.
+      policyHooks: [POLICY_HOOKS.CALLOFF_LINE_VALID, POLICY_HOOKS.CALLOFF_WITHIN_REMAINING],
       surfaceable: { surfaced: true },
       version: 1
     },
@@ -97,7 +101,24 @@ export const callOffFlow = {
       trigger: 'user',
       requiredRole: 'calloff:plan',
       requiredFields: ['reason'],
-      policyHooks: [POLICY_HOOKS.CALLOFF_EDIT_VALID],
+      policyHooks: [
+        POLICY_HOOKS.CALLOFF_EDIT_VALID,
+        POLICY_HOOKS.CALLOFF_LINE_VALID,
+        POLICY_HOOKS.CALLOFF_WITHIN_REMAINING
+      ],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
+      id: 't_calloff_combine_drafts',
+      from: ['Draft'],
+      to: 'Draft',
+      statePreserving: true,
+      trigger: 'user',
+      requiredRole: 'calloff:plan',
+      requiredFields: [],
+      // BL-461b (CLO-2 BR-07) — combines drafts of one supplier into this one.
+      policyHooks: [POLICY_HOOKS.CALLOFF_COMBINE_VALID],
       surfaceable: { surfaced: true },
       version: 1
     },

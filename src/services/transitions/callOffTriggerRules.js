@@ -360,6 +360,26 @@ export function allocateCallOffs(input, rules = CALL_OFF_TRIGGER_RULES) {
 }
 
 /**
+ * BL-461b (CLO-2 BR-05) — the allocation's lines grouped into the drafts the
+ * trigger creates: lines of one supplier become ONE call-off with several
+ * lines, and a rest on another supplier stays a separate call-off. Groups keep
+ * the allocation's order (the supplier's first line decides where it sits);
+ * within a group the lines keep the oldest-first order the allocation gave.
+ * @param {readonly TriggerCallOff[]} rows
+ * @returns {{ readonly supplierId: string; readonly lines: readonly TriggerCallOff[] }[]}
+ */
+export function triggerDraftGroups(rows) {
+  /** @type {Map<string, { supplierId: string; lines: TriggerCallOff[] }>} */
+  const groups = new Map();
+  for (const row of rows) {
+    const g = groups.get(row.supplierId);
+    if (g) g.lines.push(row);
+    else groups.set(row.supplierId, { supplierId: row.supplierId, lines: [row] });
+  }
+  return [...groups.values()];
+}
+
+/**
  * [Team F5] one call-off's quantity on a line: its MDQ rounded up to the max
  * stock rounding unit; null when the line has no MDQ. `mdq` and `roundTo` only:
  * the calculated PTI max stock reads it too (CLO-8 BR-03).

@@ -3,12 +3,14 @@
 /** @import { useVerbAvailability } from '@hooks/useVerbAvailability' */
 /** @import { CallOffView, ReleaseCheck } from '@services/transitions/callOffRules' */
 /** @import { CallOffForm, FormRefusals, LinkedAsn } from '../utils' */
+/** @import { CallOffLine } from '@services/data/types' */
 import { useState } from 'react';
 import {
   LTP_DROPPED_CODE,
   delayProposalRefusal,
   isConfirmedAndAccepted
 } from '@services/transitions/callOffRules';
+import { callOffLines } from '@services/transitions/callOffLines';
 import { useActiveReasonCodes, useReasonLabel } from '../../admin/reasonCodeDisplay';
 import { quantityRefusal } from '../../callOffs/callOffDisplay';
 import { RopFisikFigures } from '../../callOffs/ropFisikTrigger';
@@ -36,6 +38,9 @@ import ReviewSection from './ReviewSection';
  * @property {(vars: CallOffCommandVars, success: string, close?: boolean) => Promise<boolean>} run
  * @property {(raw: string) => number} numberOf
  * @property {(quantity: number) => ReleaseCheck | null} checkRelease -  The release check for this call-off's own PO line at a given quantity (CR-04 / BL-49).
+ * @property {readonly { line: CallOffLine; poNumber: string; check: ReleaseCheck }[]} draftChecks BL-461b — each line of a draft against what remains on its PO line.
+ * @property {(line: CallOffLine) => readonly { poId: string; poLineId: string; poNumber: string; materialCode: string }[]} lineOptionFor BL-461b — the open PO lines a draft line may move to.
+ * @property {readonly CallOffView['callOff'][]} otherDrafts BL-461b — other drafts of the same supplier that may be combined into this one.
  */
 
 /**
@@ -60,6 +65,9 @@ const CallOffPanelBody = ({
   run,
   numberOf,
   checkRelease,
+  draftChecks,
+  lineOptionFor,
+  otherDrafts,
   linkedAsns,
   cancelledAsns
 }) => {
@@ -83,15 +91,31 @@ const CallOffPanelBody = ({
   const changedQty = qtyTyped ? numberOf(form.quantity) : c.quantity;
   // CR-04 / BL-49 — releasing a draft uses the draft's OWN quantity; changing a
   // released call-off uses the quantity being typed. Both run the same check.
-  const draftRelease = isDraft ? checkRelease(c.quantity) : null;
+  const draftBlocked = draftChecks.some((x) => x.check.exceeds);
   const withheld = releaseWithheld(c);
   const changeRelease = checkRelease(changedQty);
+  // BL-461b — the draft's PO line choices: a changed choice is in the edits.
+  const sourceLines = callOffLines(c);
+  const lineChoices =
+    form.lines ?? sourceLines.map((l) => ({ poId: l.poId, poLineId: l.poLineId }));
+  const linesChanged =
+    isDraft &&
+    (lineChoices.length !== sourceLines.length ||
+      lineChoices.some(
+        (ch, i) => ch.poId !== sourceLines[i].poId || ch.poLineId !== sourceLines[i].poLineId
+      ));
+  const chosenLines = lineChoices.map((ch, i) => ({
+    poId: ch.poId,
+    poLineId: ch.poLineId,
+    quantity: sourceLines[i]?.quantity ?? 0
+  }));
   // BL-457 — every field that differs is in the edits, also when its value cannot
   // be used: the form says why and holds the send, and the verb refuses it too.
   // Leaving such a field out sent the rest and reported success.
   const edits = {
     ...(changedQty !== c.quantity ? { quantity: changedQty } : {}),
-    ...(form.needDate !== c.needDate ? { needDate: form.needDate } : {})
+    ...(form.needDate !== c.needDate ? { needDate: form.needDate } : {}),
+    ...(linesChanged ? { lines: chosenLines } : {})
   };
   /** @type {FormRefusals} */
   const refusals = {
@@ -138,7 +162,10 @@ const CallOffPanelBody = ({
           reason={reason}
           edits={edits}
           refusals={refusals}
-          draftRelease={draftRelease}
+          draftChecks={draftChecks}
+          draftBlocked={draftBlocked}
+          lineOptionFor={lineOptionFor}
+          otherDrafts={otherDrafts}
           withheld={withheld}
         />
       )}

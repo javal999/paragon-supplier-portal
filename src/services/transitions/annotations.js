@@ -362,6 +362,7 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_calloff_release: { purposeKey: 'processFlows.purpose.t_calloff_release' },
   t_calloff_draft: { purposeKey: 'processFlows.purpose.t_calloff_draft' },
   t_calloff_edit_draft: { purposeKey: 'processFlows.purpose.t_calloff_edit_draft' },
+  t_calloff_combine_drafts: { purposeKey: 'processFlows.purpose.t_calloff_combine_drafts' },
   t_calloff_release_draft: { purposeKey: 'processFlows.purpose.t_calloff_release_draft' },
   t_calloff_dismiss: { purposeKey: 'processFlows.purpose.t_calloff_dismiss' },
   t_calloff_change: { purposeKey: 'processFlows.purpose.t_calloff_change' },

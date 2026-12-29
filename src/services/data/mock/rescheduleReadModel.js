@@ -44,7 +44,8 @@ export function callOffOrderLines(views, asOf, overdueGraceDays, engineMaterials
   const out = [];
   for (const v of views) {
     const c = v.callOff;
-    if (!isReleased(c) || !engineMaterials.has(c.materialCode)) continue;
+    if (!isReleased(c) || !callOffLines(c).some((l) => engineMaterials.has(l.materialCode)))
+      continue;
     const deliveries = approvedDeliveries(c);
     const received = v.results
       .filter((r) => r.basis === 'receipt')
@@ -75,7 +76,13 @@ export function callOffOrderLines(views, asOf, overdueGraceDays, engineMaterials
       kind: 'callOff',
       reference: c.callOffNumber,
       callOffId: c.id,
-      poNumber: callOffLines(c)[0]?.poNumber ?? '',
+      poNumber: [
+        ...new Set(
+          callOffLines(c)
+            .map((l) => l.poNumber)
+            .filter(Boolean)
+        )
+      ].join(', '),
       poLine: null,
       supplierId: c.supplierId,
       materialCode: c.materialCode,

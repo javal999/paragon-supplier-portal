@@ -117,7 +117,13 @@ describe('AC-9 — no open PO line: no call-off is created by the form', () => {
     expect(panel().getByTestId('calloff-new-not-covered')).toHaveTextContent(
       'The open POs do not cover 500'
     );
-    expect(panel().getByTestId('calloff-new-po-qty')).toHaveTextContent('New PO needed: 8,105');
+    const da = allDemandAnticipation().find(
+      (r) => r.supplierId === 'sup-012' && r.materialCode === 'PK-PETB-8801'
+    );
+    if (!da) throw new Error('fixture DA row');
+    expect(panel().getByTestId('calloff-new-po-qty')).toHaveTextContent(
+      `New PO needed: ${qty(da.plan.pr)}`
+    );
     expect(panel().getByRole('button', { name: 'Save as draft' })).toBeDisabled();
     expect(panel().getByRole('button', { name: 'Release to supplier' })).toBeDisabled();
     expect(callOffStore.all()).toHaveLength(before);
@@ -143,12 +149,13 @@ describe('AC-13 — the form shows the same quantity as Demand anticipation', ()
 describe('the panel shows the lines with their PO numbers', () => {
   it('a 2-line call-off shows both PO numbers and each line quantity; a 1-line call-off looks as before', async () => {
     const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
+    /** @type {CallOff} */
     const multi = withCallOffLines(
       {
         ...seed,
         id: 'co-multi7',
         callOffNumber: 'CO-2026-9007',
-        status: 'Confirmed',
+        status: /** @type {const} */ ('Confirmed'),
         needDate: '2026-09-25'
       },
       [
@@ -186,6 +193,6 @@ describe('the panel shows the lines with their PO numbers', () => {
     const row = await screen.findByTestId('calloff-row-co-0006');
     fireEvent.click(within(row).getByRole('button', { name: /View/ }));
     expect(panel().queryByTestId('calloff-lines')).toBeNull();
-    expect(panel().getByText('PO-2025-00108')).toBeInTheDocument();
+    expect(panel().getByText('PO-2025-00107')).toBeInTheDocument();
   });
 });

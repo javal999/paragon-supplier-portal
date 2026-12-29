@@ -503,6 +503,8 @@ export const processFlowPurposeEn = {
     'The planner lays out a call-off without sending it yet, often as one of a series spread over weeks or months, so the plan can be checked before the supplier sees it.',
   'processFlows.purpose.t_calloff_edit_draft':
     'The planner adjusts a planned call-off before sending it and says why, so the explanation for the change stays with the plan.',
+  'processFlows.purpose.t_calloff_combine_drafts':
+    'The planner joins several planned call-offs of one supplier into one, with the earliest need date among them, so one delivery can cover them all.',
   'processFlows.purpose.t_calloff_release_draft':
     'The planner sends a planned call-off to the supplier. The amount still has to fit in what is left on the umbrella order.',
   'processFlows.purpose.t_calloff_dismiss':
@@ -1207,6 +1209,8 @@ export const processFlowPurposeId = {
     'Perencana menyusun call-off tanpa mengirimkannya dulu, sering sebagai bagian dari rangkaian mingguan atau bulanan, agar rencana dapat diperiksa sebelum dilihat pemasok.',
   'processFlows.purpose.t_calloff_edit_draft':
     'Perencana mengubah draf sebelum dikirim dan menyatakan alasannya, sehingga alasan perubahan tetap melekat pada rencana.',
+  'processFlows.purpose.t_calloff_combine_drafts':
+    'Perencana menggabungkan beberapa call-off terencana dari satu pemasok menjadi satu, dengan tanggal kebutuhan paling awal di antara semuanya, agar satu pengiriman dapat mencakup semuanya.',
   'processFlows.purpose.t_calloff_release_draft':
     'Perencana mengirim call-off dari draf kepada pemasok. Kuantitasnya tetap harus muat dalam sisa pesanan induk.',
   'processFlows.purpose.t_calloff_dismiss':

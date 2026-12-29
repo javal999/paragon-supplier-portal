@@ -19,7 +19,12 @@ describe('incoming call-off deliveries sum the lines per material', () => {
   it('2 lines of the same material count once for the full quantity: 1,200 + 800 = 2,000', () => {
     const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
     const c = withCallOffLines(
-      { ...seed, status: 'Awaiting Confirmation', needDate: NEED, confirmation: undefined },
+      {
+        ...seed,
+        status: /** @type {const} */ ('Awaiting Confirmation'),
+        needDate: NEED,
+        confirmation: undefined
+      },
       [
         {
           poId: 'po-007',
@@ -45,7 +50,12 @@ describe('incoming call-off deliveries sum the lines per material', () => {
   it('2 lines of different materials each count only their own material', () => {
     const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
     const c = withCallOffLines(
-      { ...seed, status: 'Awaiting Confirmation', needDate: NEED, confirmation: undefined },
+      {
+        ...seed,
+        status: /** @type {const} */ ('Awaiting Confirmation'),
+        needDate: NEED,
+        confirmation: undefined
+      },
       [
         {
           poId: 'po-007',

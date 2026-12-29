@@ -26,13 +26,13 @@ const confirmedTwoLine = () => {
       ...seed,
       id: 'co-supmulti',
       callOffNumber: 'CO-2026-9300',
-      status: 'Confirmed',
+      status: /** @type {const} */ ('Confirmed'),
       needDate: '2026-09-25',
       confirmation: {
-        kind: 'confirm',
+        kind: /** @type {const} */ ('confirm'),
         deliveries: [{ quantity: 2000, date: '2026-09-25' }],
         confirmedAt: '2026-08-30T00:00:00.000Z',
-        approval: 'auto'
+        approval: /** @type {const} */ ('auto')
       },
       dispatches: []
     },

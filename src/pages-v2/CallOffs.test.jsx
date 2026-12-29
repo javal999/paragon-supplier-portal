@@ -98,16 +98,27 @@ describe('PTI Call-offs page (REQ-E09-01, REQ-E09-03)', () => {
     expect(screen.queryByText(/dock|slot/i)).toBeNull();
   });
 
-  it('release beyond what remains is blocked on the form; within it, the call-off is released', async () => {
+  // OLD RULE: 15,001 on li-007a was refused on the form (calloff-exceeds-remaining).
+  // NEW RULE (BL-461b, CLO-2 BR-02): the quantity spreads over the supplier's
+  // open PO lines, oldest first: 15,000 on PO-2025-00107 and 1 on PO-2026-00124.
+  it('a quantity over one line spreads over the supplier’s open PO lines; within the line it releases', async () => {
     renderWithProviders(<BuyerCallOffs />, { identity: PLANNER });
     const pet = await screen.findByTestId('calloff-umbrella-po-007-li-007a');
     fireEvent.click(within(pet).getByRole('button', { name: 'New call-off' }));
     fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value: '15001' } });
     fireEvent.change(panel().getByLabelText('Need date'), { target: { value: '2026-09-20' } });
-    expect(panel().getByTestId('calloff-exceeds-remaining')).toBeInTheDocument();
-    expect(panel().getByRole('button', { name: 'Release to supplier' })).toBeDisabled();
+    const spread = panel().getByTestId('calloff-new-lines');
+    expect(spread).toHaveTextContent('PO-2025-00107');
+    expect(spread).toHaveTextContent('15,000');
+    expect(spread).toHaveTextContent('PO-2026-00124');
+    expect(panel().queryByTestId('calloff-exceeds-remaining')).toBeNull();
+    expect(panel().getByRole('button', { name: 'Release to supplier' })).toBeEnabled();
 
     fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value: '15000' } });
+    const single = panel().getByTestId('calloff-new-lines');
+    expect(single).toHaveTextContent('PO-2025-00107');
+    expect(single).not.toHaveTextContent('PO-2026-00124');
+    expect(panel().queryByTestId('calloff-new-not-covered')).toBeNull();
     fireEvent.click(panel().getByRole('button', { name: 'Release to supplier' }));
     await waitFor(() =>
       expect(
@@ -443,7 +454,11 @@ describe('CR-05 on the screens — the applied rule and its reason (BL-47)', () 
 });
 
 describe('CR-04 on the screens — release by remaining quantity, value only without one (BL-49)', () => {
-  it('the new call-off panel states the remaining quantity and refuses over-release with the figures', async () => {
+  // OLD RULE: typing 15,001 on li-007a showed calloff-exceeds-remaining and
+  // refused the release. NEW RULE (BL-461b, CLO-2 BR-02, BR-04): the form
+  // spreads the quantity over the open PO lines and, past what they cover,
+  // says what is not covered and shows the new PO figure from ROP Order.
+  it('the new call-off panel states the remaining quantity, spreads over the open PO lines, and says what the open POs do not cover', async () => {
     renderWithProviders(<BuyerCallOffs />, { identity: PLANNER });
     const pet = await screen.findByTestId('calloff-umbrella-po-007-li-007a');
     expect(within(pet).getByTestId('calloff-basis-li-007a')).toHaveTextContent(
@@ -454,11 +469,23 @@ describe('CR-04 on the screens — release by remaining quantity, value only wit
       'Remaining on this line: 15,000 PCS'
     );
     fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value: '15001' } });
-    expect(panel().getByTestId('calloff-exceeds-remaining')).toHaveTextContent(
-      '15,001 PCS is more than the 15,000 PCS remaining on this line. Release is not possible.'
-    );
-    fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value: '15000' } });
+    expect(panel().getByTestId('calloff-new-lines')).toHaveTextContent('PO-2025-00107');
+    expect(panel().getByTestId('calloff-new-lines')).toHaveTextContent('PO-2026-00124');
     expect(panel().queryByTestId('calloff-exceeds-remaining')).toBeNull();
+
+    // 90,001 is more than the three open lines cover (15,000 + 37,000 + 38,000).
+    fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value: '90001' } });
+    expect(panel().getByTestId('calloff-new-not-covered')).toHaveTextContent(
+      'The open POs do not cover 1'
+    );
+    expect(panel().getByTestId('calloff-new-no-po-needed')).toHaveTextContent(
+      'ROP Order needs no new PO now'
+    );
+
+    fireEvent.change(panel().getByLabelText('Quantity (PCS)'), { target: { value: '15000' } });
+    expect(panel().queryByTestId('calloff-new-not-covered')).toBeNull();
+    expect(panel().getByTestId('calloff-new-lines')).toHaveTextContent('PO-2025-00107');
+    expect(panel().getByTestId('calloff-new-lines')).not.toHaveTextContent('PO-2026-00124');
   });
 
   it('draft CO-2026-0018 over the remaining quantity: refused on the panel, release disabled', async () => {

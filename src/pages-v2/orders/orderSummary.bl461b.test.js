@@ -23,12 +23,13 @@ describe('AC-7 — the order summary counts the call-off under both POs, each wi
     const poB = purchaseOrderStore.get('po-024');
     if (!poA || !poB) throw new Error('fixture POs A and B');
     const seed = /** @type {CallOff} */ (callOffStore.get('co-0006'));
+    /** @type {CallOff} */
     const callOff = withCallOffLines(
       {
         ...seed,
         id: 'co-ac7',
         callOffNumber: 'CO-2026-9007',
-        status: 'Confirmed'
+        status: /** @type {const} */ ('Confirmed')
       },
       [
         {

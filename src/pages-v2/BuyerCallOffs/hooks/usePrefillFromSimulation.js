@@ -57,7 +57,8 @@ export function usePrefillFromSimulation(
         needDate: needDateFor(prefillSupplier, prefillMaterial).needDate,
         type: 'forecast',
         reason: '',
-        comment: ''
+        comment: '',
+        lines: null
       });
       setPanel({ kind: 'new', poId: first.po.id, lineId: first.line.id });
       // eslint-disable-next-line react-hooks/set-state-in-effect -- applies the simulation deep link once its data has loaded

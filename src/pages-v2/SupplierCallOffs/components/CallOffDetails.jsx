@@ -22,13 +22,15 @@ import FulfilBy from './FulfilBy';
  */
 const CallOffDetails = ({ selected }) => {
   const { t } = useTranslation();
-  const line = callOffLines(selected.callOff)[0];
+  const lines = callOffLines(selected.callOff);
+  const line = lines[0];
+  const multi = lines.length > 1;
   return (
     <>
       <dl className="grid grid-cols-[150px_1fr] gap-y-2 text-sm">
         <dt className="text-text-tertiary">{t('co.col.po')}</dt>
         <dd>
-          <Data>{line?.poNumber ?? ''}</Data>
+          <Data>{multi ? lines.map((l) => l.poNumber).join(', ') : (line?.poNumber ?? '')}</Data>
         </dd>
         <dt className="text-text-tertiary">{t('co.col.material')}</dt>
         <dd>
@@ -56,6 +58,28 @@ const CallOffDetails = ({ selected }) => {
           <DeliveryPill status={selected.delivery} />
         </dd>
       </dl>
+
+      {/* BL-461b — several PO lines show their PO numbers and quantities; a
+          1-line call-off looks as it does today. */}
+      {multi && (
+        <section className="space-y-1" data-testid="supplier-calloff-lines">
+          <h4 className="text-label text-text-tertiary uppercase">{t('co.lines.title')}</h4>
+          <ul className="text-sm space-y-0.5">
+            {lines.map((l, i) => (
+              <li key={`${l.poId}|${l.poLineId}`} data-testid={`supplier-calloff-line-${i}`}>
+                <Data>
+                  {t('co.lines.line', {
+                    poNumber: l.poNumber,
+                    materialCode: l.materialCode,
+                    quantity: qty(l.quantity),
+                    uom: selected.callOff.uom
+                  })}
+                </Data>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {selected.callOff.confirmation && (
         <section>

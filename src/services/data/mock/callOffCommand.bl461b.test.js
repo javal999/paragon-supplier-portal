@@ -41,7 +41,7 @@ const sup007 = {
 const verb = (transitionId, entityId, payload = {}, scope = buyer) =>
   svc.dispatch(scope, { transitionId, entity: 'callOff', entityId, payload });
 
-/** @param {'t_calloff_release' | 't_calloff_draft'} transitionId */
+/** @param {'t_calloff_release' | 't_calloff_draft'} transitionId @param {Record<string, unknown>} payload */
 const create = (transitionId, payload) =>
   svc.dispatch(buyer, { transitionId, entity: 'callOff', payload });
 
@@ -437,7 +437,7 @@ describe('AC-17 — a change keeps the total and the lines equal, oldest PO firs
         quantity: 300
       }
     ]);
-    expect(row.lines.reduce((s, l) => s + l.quantity, 0)).toBe(row.quantity);
+    expect((row.lines ?? []).reduce((s, l) => s + l.quantity, 0)).toBe(row.quantity);
     expect(remainingOn(PO_A, PO_LINE_A)).toBe(0);
     expect(remainingOn(PO_B, PO_LINE_B)).toBe(4700);
   });
@@ -504,7 +504,7 @@ describe('changing a draft: its PO line with a reason, or its quantity re-alloca
     expect(res.status).toBe('done');
     const row = stored(id);
     expect(row.quantity).toBe(1500);
-    expect(row.lines.map((l) => [l.poNumber, l.quantity])).toEqual([
+    expect((row.lines ?? []).map((l) => [l.poNumber, l.quantity])).toEqual([
       ['PO-2025-00107', 1200],
       ['PO-2026-00124', 300]
     ]);
