@@ -38,6 +38,8 @@ export const hubEn = {
   'hub.nav.pti.replies': 'Supplier follow-ups',
   'hub.nav.pti.orderSummary': 'Order summary',
   'hub.nav.pti.purchaseOrders': 'Purchase orders',
+  // BL-480 (OAG-3) — the Material Planner's PO changes page, below Purchase orders.
+  'hub.nav.pti.poChanges': 'PO changes',
   'hub.nav.pti.shipments': 'Shipments & ASN',
   // AIB-2 (BL-350) — the Expeditor's inbound list.
   'hub.nav.pti.inbound': 'Inbound acknowledgments',
@@ -189,8 +191,7 @@ export const hubEn = {
   'hub.home.task.npdRopReview':
     'Review ROP after first order: materials no longer NPD, review on CO and IR (real demand)',
   // BL-199 (DRC-13 BR-02) — no umbrella PO balance left at ROP Fisik.
-  'hub.home.task.ropFisikPr':
-    'Create a PR in SAP: materials at ROP Fisik with no umbrella PO balance left',
+  'hub.home.task.ropFisikPr': 'At ROP Fisik: quantity not covered by open POs',
   // BL-487 — at ROP Fisik, a PO line whose need date could not be calculated.
   'hub.home.task.callOffNoNeedDate':
     'Call-offs to create by hand: no draft because the need date is missing',
@@ -294,6 +295,7 @@ export const hubId = {
   'hub.nav.pti.replies': 'Tindak lanjut pemasok',
   'hub.nav.pti.orderSummary': 'Ringkasan pesanan',
   'hub.nav.pti.purchaseOrders': 'Pesanan pembelian',
+  'hub.nav.pti.poChanges': 'Perubahan PO',
   'hub.nav.pti.shipments': 'Pengiriman & ASN',
   'hub.nav.pti.inbound': 'Konfirmasi inbound',
   'hub.nav.pti.goodsReceipts': 'Penerimaan barang',
@@ -422,7 +424,7 @@ export const hubId = {
   'hub.home.task.capacityGaps': 'Pemasok dengan kapasitas di bawah kebutuhan',
   'hub.home.task.npdRopReview':
     'Tinjau ROP setelah pesanan pertama: material bukan NPD lagi, tinjau berdasarkan CO dan IR (permintaan nyata)',
-  'hub.home.task.ropFisikPr': 'Buat PR di SAP: material pada ROP Fisik tanpa saldo PO induk',
+  'hub.home.task.ropFisikPr': 'Pada ROP Fisik: kuantitas yang tidak tertutup PO terbuka',
   'hub.home.task.callOffNoNeedDate':
     'Call-off yang harus dibuat manual: tidak ada draf karena tanggal kebutuhan belum tersedia',
   'hub.home.task.missingCommitments': 'Komitmen prakiraan yang belum masuk',

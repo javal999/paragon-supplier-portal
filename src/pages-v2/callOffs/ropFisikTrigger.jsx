@@ -188,6 +188,19 @@ export const RopFisikFigures = ({ callOff }) => {
         <dt className="text-text-tertiary">{t('co.trigger.ropFisik')}</dt>
         <dd>
           <Data data-testid="calloff-trigger-rop-fisik">{figure(f.ropFisik)}</Data>
+          {/* BL-482c (CLO-8 BR-04) — PTI's event stock part, as stored on the draft. */}
+          {(f.eventStock ?? []).map((part) => (
+            <span
+              key={`${part.supplierId}-${part.kind}`}
+              className="block text-xs text-text-secondary"
+              data-testid="calloff-trigger-event-stock"
+            >
+              {t('eventStock.includes', {
+                quantity: qty(part.pti),
+                event: t(`eventStock.kind.${part.kind}`)
+              })}
+            </span>
+          ))}
         </dd>
         <dt className="text-text-tertiary">{t('co.trigger.max')}</dt>
         <dd>

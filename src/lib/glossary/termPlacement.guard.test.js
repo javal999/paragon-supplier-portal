@@ -175,7 +175,6 @@ const PINNED_KEYS = /** @type {const} */ ([
   ['ltpIn.series.A', 'LTP A', 'LTP A'],
   ['ltpIn.series.Festive', 'LTP Festive', 'LTP Festive'],
   ['ltpIn.series.B', 'LTP B', 'LTP B'],
-  ['co.runOut.due', 'Raise the next PO', 'Buat PO berikutnya'],
   ['co.runOut.nextInLine', 'Next in line:', 'Berikutnya:']
 ]);
 

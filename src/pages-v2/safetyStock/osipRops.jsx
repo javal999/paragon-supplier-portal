@@ -245,6 +245,15 @@ export const RopCell = ({ column, materialCode, uom, osip, figures }) => {
                     {t(`sst.rop.flag.${flag}`)}
                   </div>
                 ))}
+            {/* BL-482c (CLO-8 BR-04) — PTI's part of the event stock is in the figure. */}
+            {column === 'ropFisik' && f.eventStock.pti > 0 && f.eventStock.kind ? (
+              <div className="text-xs text-text-secondary" data-testid={`${id}-event-stock`}>
+                {t('eventStock.includes', {
+                  quantity: qtyOf(f.eventStock.pti, uom),
+                  event: t(`eventStock.kind.${f.eventStock.kind}`)
+                })}
+              </div>
+            ) : null}
             {/* Level 6 (JIT) is held (team answers 3.6): its rows keep B5's label. */}
             {column === 'ropFisik' && f.ropFisik.level === 6 && (
               <ProvisionalNote questions={OSIP_ROP_QUESTIONS.level6} testId={`${id}-prov-level6`} />
@@ -455,6 +464,17 @@ export const RopDetail = ({
                   </td>
                   <td className="py-1 pr-4">
                     <FigureText fig={f.ropFisik} uom={uom} testId={`${id}-ropFisik`} />
+                    {f.eventStock.pti > 0 && f.eventStock.kind ? (
+                      <div
+                        className="text-xs text-text-secondary"
+                        data-testid={`${id}-event-stock`}
+                      >
+                        {t('eventStock.includes', {
+                          quantity: qtyOf(f.eventStock.pti, uom),
+                          event: t(`eventStock.kind.${f.eventStock.kind}`)
+                        })}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="py-1 pr-4">
                     <FigureText

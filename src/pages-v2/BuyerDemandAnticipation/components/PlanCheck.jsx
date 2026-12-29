@@ -32,9 +32,14 @@ const NOTED_FLAGS = /** @type {const} */ ([
   'NO_STOCK_RECORD',
   'OSPO_FROM_STORE',
   'OSPR_NOT_AVAILABLE',
+  'PROCESS_ORDER_NOT_AVAILABLE',
   'CARRY_LIMIT_NO_SALES_ORDERS',
   'CARRY_OVER_LIMIT'
 ]);
+
+/** BL-481b — the 4 stages of "call-offs on their way", in order. */
+// i18n-defer: stage keys, not copy; each label comes from t() in the component body.
+const STAGES = /** @type {const} */ (['notConfirmed', 'confirmedNotSent', 'sent', 'waitingQc']);
 
 /**
  * One label and value of the panel.
@@ -61,7 +66,7 @@ const PlanCheck = ({ row, rowKey }) => {
   const basis = p.supplyBasis ?? 'sohOspoOsprPr';
   const result =
     p.gap > 0
-      ? t('demandAnt.check.shortfall', { qty: q(p.prRecommendation) })
+      ? t('demandAnt.check.shortfall', { qty: q(p.gap) })
       : p.gap < 0
         ? p.unabsorbed > 0
           ? t('demandAnt.check.surplusPartly', {
@@ -198,9 +203,137 @@ const PlanCheck = ({ row, rowKey }) => {
           }
         />
         <Item
-          label={t('demandAnt.check.additionalPo')}
-          testId={`dant-check-addpo-${rowKey}`}
-          value={<Data>{q(p.additionalPo)}</Data>}
+          label={t('demandAnt.check.prRecommendation')}
+          testId={`dant-check-pr-${rowKey}`}
+          value={
+            <>
+              <Data>{q(p.pr)}</Data>{' '}
+              <span className="text-xs text-text-tertiary">
+                {t('demandAnt.check.prParts', {
+                  rop: q(p.ropOrder),
+                  process: p.flags.includes('PROCESS_ORDER_NOT_AVAILABLE')
+                    ? t('demandAnt.check.notAvailable')
+                    : q(p.processOrder),
+                  soh: q(p.soh),
+                  ospo: q(p.ospo),
+                  incoming: q(p.incoming),
+                  ospr: p.flags.includes('OSPR_NOT_AVAILABLE')
+                    ? t('demandAnt.check.notAvailable')
+                    : q(p.ospr)
+                })}
+              </span>
+            </>
+          }
+        />
+        <Item
+          label={t('demandAnt.check.processOrder')}
+          testId={`dant-check-process-order-${rowKey}`}
+          value={
+            p.flags.includes('PROCESS_ORDER_NOT_AVAILABLE') ? (
+              <span className="text-xs text-text-tertiary">
+                {t('demandAnt.check.notAvailable')}
+              </span>
+            ) : (
+              <Data>{q(p.processOrder)}</Data>
+            )
+          }
+        />
+        <Item
+          label={t('demandAnt.check.openPr')}
+          testId={`dant-check-openpr-${rowKey}`}
+          value={
+            p.flags.includes('OSPR_NOT_AVAILABLE') ? (
+              <span className="text-xs text-text-tertiary">
+                {t('demandAnt.check.notAvailable')}
+              </span>
+            ) : (
+              <Data>{q(p.ospr)}</Data>
+            )
+          }
+        />
+        <Item
+          label={t('demandAnt.check.incoming')}
+          testId={`dant-check-incoming-${rowKey}`}
+          value={
+            <details data-testid={`dant-incoming-${rowKey}`}>
+              <summary className="cursor-pointer">
+                <Data>{q(p.incoming)}</Data>
+              </summary>
+              <ul className="mt-1 space-y-1 text-xs" data-testid={`dant-incoming-stages-${rowKey}`}>
+                {STAGES.map((stage) => {
+                  const s = p.incomingParts.stages[stage];
+                  return (
+                    <li key={stage} data-testid={`dant-stage-${stage}-${rowKey}`}>
+                      <span className="text-text-secondary">
+                        {t(`demandAnt.check.stage.${stage}`)}
+                      </span>{' '}
+                      <Data data-testid={`dant-stage-qty-${stage}-${rowKey}`}>{q(s.qty)}</Data>
+                      {stage !== 'waitingQc' && s.overdue > 0 ? (
+                        <span
+                          className="ml-1 text-warning-hover"
+                          data-testid={`dant-stage-overdue-${stage}-${rowKey}`}
+                        >
+                          {t('demandAnt.check.overduePart', { qty: q(s.overdue) })}
+                        </span>
+                      ) : null}
+                      {stage === 'waitingQc' &&
+                      p.incomingParts.stages.waitingQc.qualityHold.qty > 0 ? (
+                        <span
+                          className="ml-1 text-warning-hover"
+                          data-testid={`dant-stage-quality-hold-${rowKey}`}
+                        >
+                          {t('demandAnt.check.qualityHoldPart', {
+                            qty: q(p.incomingParts.stages.waitingQc.qualityHold.qty)
+                          })}
+                        </span>
+                      ) : null}
+                      {s.items.length > 0 ? (
+                        <ul className="ml-3 text-text-tertiary">
+                          {s.items.map((it, idx) => (
+                            <li
+                              key={`${it.callOffId ?? it.receiptNumber ?? ''}-${it.date}-${it.quantity}`}
+                              data-testid={`dant-stage-item-${stage}-${rowKey}-${idx}`}
+                            >
+                              {it.callOffNumber ?? it.poNumber} · PO <Data>{it.poNumber}</Data> ·{' '}
+                              <Data>{q(it.quantity)}</Data> · <Data>{formatDate(it.date)}</Data>
+                              {it.asnNumber ? (
+                                <>
+                                  {' '}
+                                  · ASN <Data>{it.asnNumber}</Data>
+                                </>
+                              ) : null}
+                              {it.receiptNumber ? (
+                                <>
+                                  {' '}
+                                  · GR <Data>{it.receiptNumber}</Data>
+                                </>
+                              ) : null}
+                              {it.overdue ? (
+                                <span className="ml-1 text-warning-hover">
+                                  {t('demandAnt.check.overdue')}
+                                </span>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p
+                className="mt-1 text-xs text-text-tertiary"
+                data-testid={`dant-in-production-${rowKey}`}
+              >
+                {row.inProduction
+                  ? t('demandAnt.check.inProduction', {
+                      qty: q(row.inProduction.qty),
+                      date: formatDate(row.inProduction.reportedAt)
+                    })
+                  : t('demandAnt.check.inProductionNone')}
+              </p>
+            </details>
+          }
         />
       </dl>
       {NOTED_FLAGS.some((f) => p.flags.includes(f)) ? (

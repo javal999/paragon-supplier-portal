@@ -2,7 +2,6 @@
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import SampleDataBadge from '@components/ui-v2/SampleDataBadge';
-import StatusPill from '@components/ui-v2/StatusPill';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import TableRow from '@components/ui-v2/TableRow';
@@ -11,7 +10,7 @@ import { formatDate, formatIDR } from '@lib/format';
 import { isLive } from '@services/liveness';
 import { isoWeek } from '@services/engine/dates';
 /** @import { BlanketPoRef, BlanketPoRunOut, ProjectionWeek, RunOutProjection, RunningOutGroup } from '@services/transitions/blanketPoRules' */
-import { BLANKET_PO_HORIZON_WEEKS, isNewPoDue } from '@services/transitions/blanketPoRules';
+import { BLANKET_PO_HORIZON_WEEKS } from '@services/transitions/blanketPoRules';
 import { qty } from './callOffDisplay';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,26 +30,6 @@ import { qty } from './callOffDisplay';
 const WeekLabel = ({ week, testId }) => (
   <Data data-testid={testId}>{`W${isoWeek(week.week)} · ${formatDate(week.week)}`}</Data>
 );
-
-/**
- * How far the needed-by week is from the current hub week.
- * @type {React.FC<{ week: ProjectionWeek }>}
- */
-const Distance = ({ week }) => {
-  const { t } = useTranslation();
-  const away = week.index - 1;
-  return (
-    <span className="text-text-secondary">
-      {' ('}
-      {away === 0
-        ? t('co.runOut.thisWeek')
-        : away > 0
-          ? t('co.runOut.weeksAway', { count: away })
-          : t('co.runOut.passed', { count: -away })}
-      {')'}
-    </span>
-  );
-};
 
 /**
  * What remains, in the line's own basis.
@@ -100,21 +79,10 @@ export const RunOutFacts = ({ row }) => {
             <WeekLabel week={p.runOut} testId={`calloff-runout-week-${id}`} />
           </dd>
         </div>
-        {p.newPoBy !== null ? (
+        {row.nextInLine !== null ? (
           <div>
-            <dt className="inline text-text-tertiary">{t('co.runOut.newPoBy')} </dt>
-            <dd className="inline">
-              <WeekLabel week={p.newPoBy} testId={`calloff-newpo-week-${id}`} />
-              <Distance week={p.newPoBy} />
-            </dd>
+            <NextInLine next={row.nextInLine} testId={`calloff-next-in-line-${id}`} />
           </div>
-        ) : row.nextInLine !== null ? (
-          <NextInLine next={row.nextInLine} testId={`calloff-next-in-line-${id}`} />
-        ) : null}
-        {isNewPoDue(p) ? (
-          <span data-testid={`calloff-newpo-due-${id}`}>
-            <StatusPill variant="warning">{t('co.runOut.due')}</StatusPill>
-          </span>
         ) : null}
       </dl>
       <p className="mt-0.5 text-[length:var(--fs-label-3)] text-text-tertiary">
@@ -162,20 +130,10 @@ const ListRow = ({ row: r }) => {
       </TableCell>
       <TableCell className="whitespace-nowrap text-xs">
         {p.runOut === null ? null : <WeekLabel week={p.runOut} />}
-      </TableCell>
-      <TableCell className="whitespace-nowrap text-xs">
-        {p.newPoBy !== null ? (
-          <>
-            <WeekLabel week={p.newPoBy} />
-            <Distance week={p.newPoBy} />
-            {isNewPoDue(p) ? (
-              <div className="mt-1" data-testid={`calloff-runout-due-${r.lineId}`}>
-                <StatusPill variant="warning">{t('co.runOut.due')}</StatusPill>
-              </div>
-            ) : null}
-          </>
-        ) : r.nextInLine !== null ? (
-          <NextInLine next={r.nextInLine} />
+        {r.nextInLine !== null ? (
+          <div className="mt-1">
+            <NextInLine next={r.nextInLine} />
+          </div>
         ) : null}
       </TableCell>
       <TableCell className="whitespace-nowrap text-xs text-text-secondary">
@@ -224,7 +182,6 @@ export const RunningOutList = ({ groups }) => {
               <TableHeaderCell>{t('co.runOut.col.material')}</TableHeaderCell>
               <TableHeaderCell className="text-right" term="runOutRemaining" />
               <TableHeaderCell term="runsOut" />
-              <TableHeaderCell term="newPoNeededBy" />
               <TableHeaderCell term="poLeadTime" />
             </TableHeader>
             {groups.map((g) => (

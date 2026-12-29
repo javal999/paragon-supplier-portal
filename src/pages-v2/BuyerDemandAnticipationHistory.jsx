@@ -604,10 +604,26 @@ const HistoryCard = ({ row: r, nowIso, picked, canPick, onPick }) => {
           <TermLabel term="ospo" />
         </dt>
         <dd data-testid={`dah-ospo-${key}`}>{num(r.ospo)}</dd>
-        <dt className="text-text-tertiary">
-          <TermLabel term="additionalPo" />
-        </dt>
-        <dd data-testid={`dah-addpo-${key}`}>{num(r.additionalPo)}</dd>
+        <dt className="text-text-tertiary">{t('daHist.againstPlan')}</dt>
+        <dd data-testid={`dah-against-plan-${key}`}>
+          {r.gap > 0
+            ? t('daHist.shortage', { qty: num(r.gap) })
+            : r.gap < 0
+              ? t('daHist.surplus', { qty: num(-r.gap) })
+              : t('daHist.balanced')}
+        </dd>
+        <dt className="text-text-tertiary">{t('daHist.prRecommendation')}</dt>
+        <dd data-testid={`dah-pr-${key}`}>
+          {num(r.pr)}
+          {r.gap > 0 ? (
+            <span
+              className="block text-xs text-text-tertiary"
+              data-testid={`dah-rop-decides-${key}`}
+            >
+              {t('daHist.ropOrderDecides')}
+            </span>
+          ) : null}
+        </dd>
         <dt className="text-text-tertiary">
           <TermLabel term="callOffsThisWeek" />
         </dt>

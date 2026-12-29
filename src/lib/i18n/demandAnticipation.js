@@ -111,7 +111,7 @@ export const demandAnticipationEn = {
     'What PTI expects to call off from each supplier, per material and week, over the lead time. The horizon rolls weekly: each planning week is published on its own, and the next one rolls forward.',
   'demandAnt.asOf': 'As of',
   'demandAnt.howItWorks':
-    'Each week of the horizon is the LTP plus any remainder carried into it; the first week also carries the safety order. What the first week’s call-offs leave goes to the last week of the horizon, or to the first week outside it when the supplier agreed. Supply above the total is absorbed in the last week; a shortfall is a PR recommendation to raise in SAP. Nothing is sent to SAP or a supplier.',
+    'Each week of the horizon is the LTP plus any remainder carried into it; the first week also carries the safety order. What the first week’s call-offs leave goes to the last week of the horizon, or to the first week outside it when the supplier agreed. Supply above the total is absorbed in the last week; a shortfall is shown as shortage against the plan, for information only. ROP Order decides the new order. Nothing is sent to SAP or a supplier.',
   // The planning week and its publication.
   'demandAnt.pub.label': 'Planning week',
   'demandAnt.pub.none': 'not published yet',
@@ -196,11 +196,28 @@ export const demandAnticipationEn = {
   'demandAnt.check.gap': 'Gap',
   'demandAnt.check.result': 'Result',
   'demandAnt.check.balanced': 'Balanced',
-  'demandAnt.check.surplus': 'Surplus: {{qty}} absorbed in {{week}}',
+  'demandAnt.check.surplus': 'Surplus against the plan: {{qty}} absorbed in {{week}}',
   'demandAnt.check.surplusPartly':
-    'Surplus: {{qty}} absorbed in {{week}}; {{left}} more than that week can take',
-  'demandAnt.check.shortfall': 'Shortfall: recommend a PR of {{qty}} (raise it in SAP)',
+    'Surplus against the plan: {{qty}} absorbed in {{week}}; {{left}} more than that week can take',
+  'demandAnt.check.shortfall': 'Shortage against the plan: {{qty}}',
   'demandAnt.check.additionalPo': 'Additional PO',
+  // BL-481b — the PR quantity from ROP Order, its parts and the stages of "on their way".
+  'demandAnt.check.prRecommendation': 'PR recommendation (ROP Order decides)',
+  'demandAnt.check.prParts':
+    '({{rop}} + process order {{process}} − stock {{soh}} − open PO {{ospo}} − on their way {{incoming}} − open PR {{ospr}})',
+  'demandAnt.check.processOrder': 'Process order',
+  'demandAnt.check.openPr': 'Open PR',
+  'demandAnt.check.notAvailable': 'Not available',
+  'demandAnt.check.incoming': 'Call-offs on their way',
+  'demandAnt.check.stage.notConfirmed': 'Not confirmed yet',
+  'demandAnt.check.stage.confirmedNotSent': 'Confirmed, not sent',
+  'demandAnt.check.stage.sent': 'Sent',
+  'demandAnt.check.stage.waitingQc': 'Waiting for QC',
+  'demandAnt.check.overduePart': '{{qty}} overdue',
+  'demandAnt.check.qualityHoldPart': '{{qty}} on Quality Hold',
+  'demandAnt.check.overdue': 'overdue',
+  'demandAnt.check.inProduction': 'In production: {{qty}} (reported {{date}})',
+  'demandAnt.check.inProductionNone': 'In production: no report from the supplier.',
   // The planning week's carry-over (DRC-2 BR-03).
   'demandAnt.carry.label': 'Call-off {{week}}',
   'demandAnt.carry.parts': '{{callOff}} called off, remainder {{remainder}}',
@@ -216,6 +233,8 @@ export const demandAnticipationEn = {
     'The previous week is not published: OSPO starts from the open PO quantity not yet called off.',
   'demandAnt.flag.OSPR_NOT_AVAILABLE':
     'OSPR counts 0: the hub’s purchase requisitions carry no material code.',
+  'demandAnt.flag.PROCESS_ORDER_NOT_AVAILABLE':
+    'Process order is not available: SAP does not send it yet, so it counts 0.',
   'demandAnt.flag.CARRY_LIMIT_NO_SALES_ORDERS':
     'No carry-over limit applied: the hub holds no sales-order quantity per supplier × material (A8b).',
   'demandAnt.flag.CARRY_OVER_LIMIT': '{{qty}} above the carry-over limit was not carried.',
@@ -345,7 +364,7 @@ export const demandAnticipationId = {
     'Jumlah yang PTI perkirakan akan di-call-off dari tiap pemasok, per material dan minggu, sepanjang lead time. Horizon bergulir setiap minggu: tiap minggu perencanaan dipublikasikan tersendiri, dan minggu berikutnya bergulir maju.',
   'demandAnt.asOf': 'Per',
   'demandAnt.howItWorks':
-    'Tiap minggu dalam horizon adalah LTP ditambah sisa yang dibawa ke minggu itu; minggu pertama juga memuat safety order. Sisa setelah call-off minggu pertama dipindah ke minggu terakhir horizon, atau ke minggu pertama setelah horizon bila pemasok setuju. Pasokan di atas total diserap di minggu terakhir; kekurangan menjadi rekomendasi PR untuk dibuat di SAP. Tidak ada yang dikirim ke SAP atau pemasok.',
+    'Tiap minggu dalam horizon adalah LTP ditambah sisa yang dibawa ke minggu itu; minggu pertama juga memuat safety order. Sisa setelah call-off minggu pertama dipindah ke minggu terakhir horizon, atau ke minggu pertama setelah horizon bila pemasok setuju. Pasokan di atas total diserap di minggu terakhir; kekurangan ditampilkan sebagai kekurangan terhadap rencana, hanya sebagai informasi. ROP Order yang menentukan pesanan baru. Tidak ada yang dikirim ke SAP atau pemasok.',
   'demandAnt.pub.label': 'Minggu perencanaan',
   'demandAnt.pub.none': 'belum dipublikasikan',
   'demandAnt.pub.publishedSame': 'dipublikasikan; angka hari ini sama',
@@ -417,11 +436,28 @@ export const demandAnticipationId = {
   'demandAnt.check.gap': 'Selisih',
   'demandAnt.check.result': 'Hasil',
   'demandAnt.check.balanced': 'Seimbang',
-  'demandAnt.check.surplus': 'Kelebihan: {{qty}} diserap di {{week}}',
+  'demandAnt.check.surplus': 'Kelebihan terhadap rencana: {{qty}} diserap di {{week}}',
   'demandAnt.check.surplusPartly':
-    'Kelebihan: {{qty}} diserap di {{week}}; {{left}} melebihi yang dapat ditampung minggu itu',
-  'demandAnt.check.shortfall': 'Kekurangan: rekomendasikan PR sebesar {{qty}} (buat di SAP)',
+    'Kelebihan terhadap rencana: {{qty}} diserap di {{week}}; {{left}} melebihi yang dapat ditampung minggu itu',
+  'demandAnt.check.shortfall': 'Kekurangan terhadap rencana: {{qty}}',
   'demandAnt.check.additionalPo': 'PO tambahan',
+  // BL-481b — kuantitas PR dari ROP Order, komponennya, dan tahap "dalam perjalanan".
+  'demandAnt.check.prRecommendation': 'Rekomendasi PR (ROP Order yang menentukan)',
+  'demandAnt.check.prParts':
+    '({{rop}} + process order {{process}} − stok {{soh}} − PO terbuka {{ospo}} − dalam perjalanan {{incoming}} − PR terbuka {{ospr}})',
+  'demandAnt.check.processOrder': 'Process order',
+  'demandAnt.check.openPr': 'PR terbuka',
+  'demandAnt.check.notAvailable': 'Tidak tersedia',
+  'demandAnt.check.incoming': 'Call-off dalam perjalanan',
+  'demandAnt.check.stage.notConfirmed': 'Belum dikonfirmasi',
+  'demandAnt.check.stage.confirmedNotSent': 'Dikonfirmasi, belum dikirim',
+  'demandAnt.check.stage.sent': 'Dikirim',
+  'demandAnt.check.stage.waitingQc': 'Menunggu QC',
+  'demandAnt.check.overduePart': '{{qty}} terlambat',
+  'demandAnt.check.qualityHoldPart': '{{qty}} ditahan QC',
+  'demandAnt.check.overdue': 'terlambat',
+  'demandAnt.check.inProduction': 'Dalam produksi: {{qty}} (dilaporkan {{date}})',
+  'demandAnt.check.inProductionNone': 'Dalam produksi: belum ada laporan pemasok.',
   'demandAnt.carry.label': 'Call-off {{week}}',
   'demandAnt.carry.parts': '{{callOff}} di-call-off, sisa {{remainder}}',
   'demandAnt.carry.none': 'tidak ada sisa untuk dipindah',
@@ -435,6 +471,8 @@ export const demandAnticipationId = {
     'Minggu sebelumnya belum dipublikasikan: OSPO dimulai dari kuantitas PO terbuka yang belum di-call-off.',
   'demandAnt.flag.OSPR_NOT_AVAILABLE':
     'OSPR dihitung 0: permintaan pembelian di hub tidak memuat kode material.',
+  'demandAnt.flag.PROCESS_ORDER_NOT_AVAILABLE':
+    'Process order tidak tersedia: SAP belum mengirimkannya, jadi dihitung 0.',
   'demandAnt.flag.CARRY_LIMIT_NO_SALES_ORDERS':
     'Batas pemindahan sisa tidak diterapkan: hub tidak menyimpan kuantitas pesanan penjualan per pemasok × material (A8b).',
   'demandAnt.flag.CARRY_OVER_LIMIT': '{{qty}} di atas batas pemindahan sisa tidak dipindah.',

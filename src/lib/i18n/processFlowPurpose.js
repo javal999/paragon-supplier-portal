@@ -64,6 +64,8 @@ export const processFlowPurposeEn = {
     'Procurement does not accept the supplier’s refusal and sends the line back with an explanation, so the supplier can say what it can supply or decline it again.',
   'processFlows.purpose.t_po_line_answer':
     'The supplier replies to a line Procurement returned: it names the quantity and date it will supply, or declines it again with a new explanation.',
+  'processFlows.purpose.t_po_line_followup':
+    'The planner records how the missing material will be covered: with a new purchase order, by moving the demand, or with no follow-up. Only the decision is kept here; nothing is ordered or moved.',
   'processFlows.purpose.t_po_partial_deliver':
     'Part of the order has physically arrived. Worth recording because a partly served order still owes something, and the shortfall is what buying chases.',
   'processFlows.purpose.t_po_deliver':
@@ -470,6 +472,10 @@ export const processFlowPurposeEn = {
     'PTI’s maximum stock of one material, entered and adjusted by the Material Planner with a start date and a reason. Until a value is in force, the calculated value (ROP Fisik + 1 minimum delivery) is used and marked calculated. Every change is a new row in a history; nothing is overwritten.',
   'processFlows.purpose.t_ptimaxstock_set':
     'The Material Planner enters or changes PTI’s maximum stock of one material, with a start date and a reason. Every reader of PTI’s maximum stock follows it: the call-off draft, the max stock alert, Safety stock targets, PO On Hold and the What-if sandbox. Nothing is sent to SAP or a supplier.',
+  'processFlows.purpose.entity.eventStockSplit':
+    'The share of the strategic buffer PTI keeps for a season or an event, per supplier, material and kind of event (Chinese New Year, Typhoon, Ramadan to Lebaran). PTI’s part is rounded up to a whole unit and the supplier keeps the rest. Every split is a new row with its percentage, reason, time and who; an earlier split is never overwritten.',
+  'processFlows.purpose.t_eventstocksplit_set':
+    'The Material Planner records the percentage of the strategic buffer PTI keeps for one kind of event, supplier and material, with a reason. While the event runs, PTI’s part raises ROP Fisik; max stock does not change. Nothing is sent to SAP or a supplier.',
 
   // ── supplierApplication ──────────────────────────────────────────────
   'processFlows.purpose.entity.supplierApplication':
@@ -782,6 +788,8 @@ export const processFlowPurposeId = {
     'Pengadaan tidak menerima penolakan pemasok dan mengembalikan baris dengan penjelasan, agar pemasok dapat menyebutkan yang sanggup dipasok atau menolaknya lagi.',
   'processFlows.purpose.t_po_line_answer':
     'Pemasok membalas baris yang dikembalikan Pengadaan: menyebut jumlah dan tanggal yang akan dipasok, atau menolaknya lagi dengan penjelasan baru.',
+  'processFlows.purpose.t_po_line_followup':
+    'Perencana mencatat cara menutup kekurangan material: dengan pesanan pembelian baru, memindahkan kebutuhan, atau tanpa tindak lanjut. Hanya keputusannya yang disimpan di sini; tidak ada pesanan yang dibuat atau kebutuhan yang dipindahkan.',
   'processFlows.purpose.t_po_partial_deliver':
     'Sebagian pesanan sudah tiba secara fisik. Perlu dicatat karena pesanan yang baru terpenuhi sebagian masih menyisakan kewajiban, dan sisa itulah yang dikejar tim pembelian.',
   'processFlows.purpose.t_po_deliver':
@@ -1172,6 +1180,10 @@ export const processFlowPurposeId = {
     'Stok maksimum PTI untuk satu material, yang diisi dan disesuaikan Perencana Material dengan tanggal mulai dan alasan. Sampai ada nilai yang berlaku, nilai terhitung (ROP Fisik + 1 minimum delivery) dipakai dan ditandai terhitung. Setiap perubahan menjadi baris baru dalam riwayat; tidak ada yang ditimpa.',
   'processFlows.purpose.t_ptimaxstock_set':
     'Perencana Material mengisi atau mengubah stok maksimum PTI untuk satu material, dengan tanggal mulai dan alasan. Semua pembaca stok maksimum PTI mengikutinya: draf call-off, peringatan stok maksimum, target safety stock, PO On Hold, dan sandbox What-if. Tidak ada yang dikirim ke SAP atau pemasok.',
+  'processFlows.purpose.entity.eventStockSplit':
+    'Bagian buffer strategis yang disimpan PTI untuk satu musim atau peristiwa, per pemasok, material dan jenis peristiwa (Tahun Baru Imlek, Topan, Ramadan hingga Lebaran). Bagian PTI dibulatkan ke atas ke unit utuh dan sisanya disimpan pemasok. Setiap pembagian adalah baris baru dengan persentase, alasan, waktu dan pelakunya; pembagian sebelumnya tidak pernah ditimpa.',
+  'processFlows.purpose.t_eventstocksplit_set':
+    'Perencana Material mencatat persentase buffer strategis yang disimpan PTI untuk satu jenis peristiwa, pemasok dan material, dengan alasan. Selama peristiwa berjalan, bagian PTI menaikkan ROP Fisik; stok maksimum tidak berubah. Tidak ada yang dikirim ke SAP atau pemasok.',
 
   // ── supplierApplication ──────────────────────────────────────────────
   'processFlows.purpose.entity.supplierApplication':

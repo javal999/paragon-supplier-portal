@@ -208,6 +208,7 @@ import { osipParamTarget } from './targets/osipParam';
 import { ltpInputTarget } from './targets/ltpInput';
 import { safetyOrderChoiceTarget } from './targets/safetyOrderChoice';
 import { ptiMaxStockTarget } from './targets/ptiMaxStock';
+import { eventStockSplitTarget } from './targets/eventStockSplit';
 import { eventCalendarTarget } from './targets/eventCalendar';
 import { promotionTarget } from './targets/promotion';
 import { capacityMonthTarget } from './targets/capacityMonth';
@@ -572,6 +573,29 @@ const purchaseOrderTarget = {
             rejection: { reasonCode, ...(note ? { note } : {}), rejectedAt: now }
           };
         });
+      }
+
+      // BL-480 (OAG-3 BR-02) — the planner records the follow-up on a closed
+      // PO line (state-preserving). Appended: the earlier follow-ups keep their
+      // own time and the last one counts.
+      if (transitionId === 't_po_line_followup') {
+        const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
+        const choice = /** @type {import('../types').PoLineFollowUpChoice} */ (payload.choice);
+        const note = text(payload.note);
+        next.lineItems = po.lineItems.map((li) =>
+          li.id === lineId && li.rejection
+            ? {
+                ...li,
+                rejection: {
+                  ...li.rejection,
+                  followUps: [
+                    ...(li.rejection.followUps ?? []),
+                    { choice, ...(note ? { note } : {}), decidedAt: now }
+                  ]
+                }
+              }
+            : li
+        );
       }
 
       // Shipping notice (t_po_shipping_notice, state-preserving).
@@ -6972,6 +6996,8 @@ const TARGETS = {
   osipParam: osipParamTarget,
   // BL-482d (CLO-8 BR-03) — PTI's maximum stock per material, append-only.
   ptiMaxStock: ptiMaxStockTarget,
+  // BL-482c (CLO-8 BR-04) — the event stock split per kind, supplier and material, append-only.
+  eventStockSplit: eventStockSplitTarget,
   // BL-267 (PEX-5) — LTP A, Festive, B uploads and the LTP choice, append-only.
   ltpInput: ltpInputTarget,
   // BL-481a (CLO-7) — the planner's safety-order choice for DA week 1, append-only.

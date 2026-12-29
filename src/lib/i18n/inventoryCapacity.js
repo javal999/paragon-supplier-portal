@@ -196,6 +196,18 @@ export const inventoryCapacityEn = {
   'inv.sup.batches': '{{count}} batches',
   'inv.sup.entry.none': 'None',
   'inv.sup.entry.openTransit': 'Open the shipments for {{material}}',
+  // BL-482c (CLO-8 BR-04) — the event stock the supplier keeps.
+  'inv.eventStock.title': 'Event stock to keep',
+  'inv.eventStock.intro':
+    'Season or event stock the Material Planner splits with PTI. You keep the quantity shown for your own materials; PTI’s part is added to its reorder point while the event runs.',
+  'inv.eventStock.col.material': 'Material',
+  'inv.eventStock.col.event': 'Event',
+  'inv.eventStock.col.dates': 'Dates',
+  'inv.eventStock.col.quantity': 'Quantity to keep',
+  'inv.eventStock.dates': '{{from}} to {{to}}',
+  'inv.eventStock.expected': 'Expected',
+  'inv.eventStock.noQuantity': 'No strategic buffer part is available yet.',
+  'inv.eventStock.share': 'PTI keeps {{pct}}%',
   'inv.sup.entry.openProduction': 'Open the production runs for {{material}}',
   'inv.sup.entry.download': 'Download stock entries',
   'inv.sup.drawer.title': '{{material}} · entries',
@@ -563,8 +575,7 @@ export const inventoryCapacityEn = {
     'A confirmed call-off due within the lead time is larger than the supplier stock plus production due before the need date',
   'inv.alerts.rule.supplyDiscontinued':
     'The supplier marked this material Discontinued: it needs another source',
-  'inv.alerts.rule.blanketPoRunOut':
-    'A blanket PO runs out soon: raise the next PO by its "new PO needed by" week',
+  'inv.alerts.rule.blanketPoRunOut': 'A blanket PO runs out soon',
   'inv.alerts.rule.demandAnticipationUnabsorbed':
     'Supply above demand anticipation (DA) is more than the last week of the horizon can absorb',
   'inv.alerts.openInventory': 'Open inventory',
@@ -618,8 +629,7 @@ export const inventoryCapacityEn = {
     'The supplier committed less than the forecast; review the gap on Foresight commitments.',
   'inv.alerts.next.supplyDiscontinued':
     'The supplier will not supply this material any more; move demand to another source.',
-  'inv.alerts.next.blanketPoRunOut':
-    'The blanket PO runs out soon; raise the next PO before it does.',
+  'inv.alerts.next.blanketPoRunOut': 'The blanket PO runs out in {{week}}.',
   'inv.alerts.next.demandAnticipationUnabsorbed':
     'Supply exceeds the demand anticipation past its horizon; review the anticipation.',
   'inv.alerts.next.order.callOff': 'Bring a call-off forward.',
@@ -975,6 +985,18 @@ export const inventoryCapacityId = {
   'inv.sup.batches': '{{count}} batch',
   'inv.sup.entry.none': 'Tidak ada',
   'inv.sup.entry.openTransit': 'Buka pengiriman untuk {{material}}',
+
+  'inv.eventStock.title': 'Stok peristiwa yang disimpan',
+  'inv.eventStock.intro':
+    'Stok musim atau peristiwa yang dibagi Perencana Material dengan PTI. Anda menyimpan kuantitas yang ditampilkan untuk material Anda sendiri; bagian PTI ditambahkan ke titik pesan ulangnya selama peristiwa berjalan.',
+  'inv.eventStock.col.material': 'Material',
+  'inv.eventStock.col.event': 'Peristiwa',
+  'inv.eventStock.col.dates': 'Tanggal',
+  'inv.eventStock.col.quantity': 'Kuantitas yang disimpan',
+  'inv.eventStock.dates': '{{from}} sampai {{to}}',
+  'inv.eventStock.expected': 'Diperkirakan',
+  'inv.eventStock.noQuantity': 'Belum ada bagian buffer strategis yang tersedia.',
+  'inv.eventStock.share': 'PTI menyimpan {{pct}}%',
   'inv.sup.entry.openProduction': 'Buka proses produksi untuk {{material}}',
   'inv.sup.entry.download': 'Unduh entri stok',
   'inv.sup.drawer.title': '{{material}} · entri',
@@ -1334,8 +1356,7 @@ export const inventoryCapacityId = {
     'Call-off terkonfirmasi yang jatuh tempo dalam lead time melebihi stok pemasok ditambah produksi yang selesai sebelum tanggal kebutuhan',
   'inv.alerts.rule.supplyDiscontinued':
     'Pemasok menandai material ini Dihentikan: perlu sumber lain',
-  'inv.alerts.rule.blanketPoRunOut':
-    'PO induk akan segera habis: buat PO berikutnya sebelum minggu "PO baru diperlukan paling lambat"',
+  'inv.alerts.rule.blanketPoRunOut': 'PO induk akan segera habis',
   'inv.alerts.rule.demandAnticipationUnabsorbed':
     'Pasokan di atas demand anticipation (DA) melebihi yang dapat diserap minggu terakhir horizon',
   'inv.alerts.openInventory': 'Buka stok',
@@ -1389,8 +1410,7 @@ export const inventoryCapacityId = {
     'Pemasok berkomitmen di bawah forecast; tinjau selisihnya di Komitmen foresight.',
   'inv.alerts.next.supplyDiscontinued':
     'Pemasok tidak lagi memasok material ini; pindahkan permintaan ke sumber lain.',
-  'inv.alerts.next.blanketPoRunOut':
-    'PO induk segera habis; terbitkan PO berikutnya sebelum habis.',
+  'inv.alerts.next.blanketPoRunOut': 'PO induk habis pada {{week}}.',
   'inv.alerts.next.demandAnticipationUnabsorbed':
     'Pasokan melebihi demand anticipation melewati horizonnya; tinjau demand anticipation tersebut.',
   'inv.alerts.next.order.callOff': 'Majukan call-off.',

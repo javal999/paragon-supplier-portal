@@ -3,7 +3,7 @@
 // a row per gap with its proposal, read back from the service for the same
 // scope; "Create draft call-off" ends in the call-off STORE as a Draft on the
 // oldest blanket line with the gap quantity and the week-6 need date (AC-02);
-// "New PO needed" where no line has balance (AC-03); the link to the supplier ×
+// "Not covered by open PO" where no line has balance (BL-481b, AC-03); the link to the supplier ×
 // material on Demand anticipation; the handoff for a seat without
 // `calloff:plan`; and the engine's recommended orders left exactly as they were.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -171,7 +171,7 @@ describe('CAP-12 — "Below demand anticipation" on What to order', () => {
     expect(href.searchParams.get('supplier')).toBe(gap.supplierId);
   });
 
-  it('AC-03 — no blanket balance left reads "New PO needed" with the gap and the unit', async () => {
+  it('AC-03 / AC-7 — no blanket balance left reads "Not covered by open PO" with the gap and the unit; no PR is recommended', async () => {
     const g = (await gaps()).find((x) => x.proposal.callOffs.length === 0);
     const gap = /** @type {NonNullable<typeof g>} */ (g);
     expect(gap.proposal.newPoQty).toBe(gap.gap);
@@ -179,7 +179,10 @@ describe('CAP-12 — "Below demand anticipation" on What to order', () => {
     await showAll();
     const row = await screen.findByTestId(`op-gap-${keyOf(gap)}`, {}, WAIT);
     expect(within(row).getByTestId(`op-gap-newpo-${keyOf(gap)}`)).toHaveTextContent(
-      `New PO needed: ${formatNumber(gap.gap)} ${gap.uom}`
+      `Not covered by open PO: ${formatNumber(gap.gap)} ${gap.uom} · ROP Order decides the new order`
+    );
+    expect(within(row).getByTestId(`op-gap-newpo-${keyOf(gap)}`)).not.toHaveTextContent(
+      /New PO needed|PR/i
     );
     expect(within(row).queryByRole('button', { name: 'Create draft call-off' })).toBeNull();
   });
@@ -212,7 +215,7 @@ describe('CAP-12 — "Below demand anticipation" on What to order', () => {
     const section = await screen.findByTestId('op-below-demand', {}, WAIT);
     await within(section).findAllByTestId(/^op-gap-sup-/, {}, WAIT);
     expect(within(section).getByText('Di bawah demand anticipation (DA)')).toBeInTheDocument();
-    expect(within(section).getAllByText(/^Perlu PO baru: /).length).toBeGreaterThan(0);
+    expect(within(section).getAllByText(/^Tidak tertutup PO terbuka: /).length).toBeGreaterThan(0);
     expectNoBareDa();
   });
 });

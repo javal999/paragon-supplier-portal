@@ -299,6 +299,8 @@ describe('BL32-RSN-READ · every reader reads the list in force', () => {
       'src/pages-v2/BuyerForecastBias.jsx',
       // BL-478 — the rejected line's reason on PTI's order panel.
       'src/pages-v2/BuyerOrders/components/PoLineItems.jsx',
+      // BL-480 — why the supplier rejected a closed line, on PO changes.
+      'src/pages-v2/BuyerPoChanges.jsx',
       // BL-476 — the reason of a cancelled ASN.
       'src/pages-v2/BuyerShipments/components/HubAsnSection.jsx',
       'src/pages-v2/SupplierCapacity.jsx',

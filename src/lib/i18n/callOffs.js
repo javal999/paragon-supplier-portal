@@ -50,12 +50,11 @@ export const callOffsEn = {
   // CAP-9 (BL-178) — blanket PO run-out and "new PO needed by".
   'co.runOut.title': 'Blanket POs running out',
   'co.runOut.subtitle':
-    'What remains on each blanket PO, drawn down week by week from this week by the LTP (PTI’s latest forecast for the material), as if call-offs follow the plan. Several POs for one supplier and material are used one after another, oldest first. Soonest "new PO needed by" first. "Raise the next PO" marks a line whose "new PO needed by" week is within 4 weeks, so PTI Procurement raises the next blanket PO in SAP before the balance runs out. "Next in line" names the PO that will cover the line once this one is used up.',
+    'What remains on each blanket PO, drawn down week by week from this week by the LTP (PTI’s latest forecast for the material), as if call-offs follow the plan. Several POs for one supplier and material are used one after another, oldest first. Soonest run-out first. "Next in line" names the PO that will cover the line once this one is used up.',
   'co.runOut.empty': 'No blanket PO runs out within the forecast horizon ({{weeks}} wk).',
   'co.runOut.col.po': 'Blanket PO',
   'co.runOut.col.material': 'Material',
   'co.runOut.runOut': 'Runs out',
-  'co.runOut.newPoBy': 'New PO needed by',
   'co.runOut.thisWeek': 'this week',
   'co.runOut.weeksAway': 'in {{count}} wk',
   'co.runOut.passed': 'passed {{count}} wk ago',
@@ -63,7 +62,6 @@ export const callOffsEn = {
   'co.runOut.leadTimeFallback': 'PO lead time {{weeks}} wk (none on record: the default)',
   'co.runOut.weeks': '{{weeks}} wk',
   'co.runOut.weeksFallback': '{{weeks}} wk (default)',
-  'co.runOut.due': 'Raise the next PO',
   'co.runOut.nextInLine': 'Next in line:',
   'co.runOut.drawnFirst':
     'Drawn before the next blanket PO for this supplier and material (oldest first).',
@@ -233,14 +231,14 @@ export const callOffsEn = {
   'co.trigger.openSupply': 'Released, not yet received',
   'co.trigger.quantity': 'Drafted quantity',
   'co.trigger.quantityBasis':
-    'The supplier’s minimum delivery (MDQ), rounded up like Max, taken from the oldest blanket PO line with balance and the next line when it runs out. What no line covers becomes a PR recommendation.',
+    'The supplier’s minimum delivery (MDQ), rounded up like Max, taken from the oldest blanket PO line with balance and the next line when it runs out. What no line covers is shown as the missing quantity.',
   // BL-232 / BL-230 — the draft's minimum delivery and its two warnings.
   'co.trigger.minDelivery': 'Supplier minimum delivery',
   'co.trigger.belowMinDelivery.pill': 'Below minimum delivery',
   'co.trigger.belowMinDelivery.body':
     'This draft is {{quantity}} {{uom}}, below the supplier’s minimum delivery of {{min}} {{uom}}, because the PO line’s balance ran out. Check with the supplier before you release it.',
   'co.trigger.belowMinDelivery.withPr':
-    'This draft is {{quantity}} {{uom}}, below the supplier’s minimum delivery of {{min}} {{uom}}, because the PO line’s balance ran out. {{pr}} {{uom}} is left as a PR recommendation. Check with the supplier before you release it.',
+    'This draft is {{quantity}} {{uom}}, below the supplier’s minimum delivery of {{min}} {{uom}}, because the PO line’s balance ran out. {{pr}} {{uom}} is left not covered by open POs. Check with the supplier before you release it.',
   'co.trigger.aboveMax.pill': 'Above Max',
   'co.trigger.aboveMax.body':
     'The minimum delivery does not fit under Max, so stock will go above Max when it arrives.',
@@ -266,12 +264,12 @@ export const callOffsEn = {
     'No draft for {{material}}: {{quantity}} {{uom}} from {{supplier}}, {{po}}. Stock is above the reorder point and daily demand is zero. Create the call-off and enter a need date.',
   'co.trigger.noDraft.action': 'Create call-off',
   // BL-199 (DRC-13 BR-02) — What to order: no umbrella PO balance left.
-  'co.trigger.pr.title': 'Create a PR in SAP: no umbrella PO balance at ROP Fisik',
+  'co.trigger.pr.title': 'At ROP Fisik: quantity not covered by open POs',
   'co.trigger.pr.intro':
-    'PTI stock on hand reached ROP Fisik and no blanket PO line has balance left for what it needs. The hub recommends a PR; you create it in SAP. The hub posts nothing to SAP.',
+    'PTI stock on hand reached ROP Fisik and no blanket PO line has balance left for what it needs. The quantity below is not covered by open POs. The hub posts nothing to SAP.',
   'co.trigger.pr.col.material': 'Material',
   'co.trigger.pr.col.recommendation': 'Recommendation',
-  'co.trigger.pr.create': 'Create a PR in SAP for {{qty}} {{uom}}',
+  'co.trigger.pr.create': 'Not covered: {{qty}} {{uom}}',
   'co.trigger.pr.since': 'Since {{date}}',
   'co.draft.releaseWithheld':
     'Not released to the supplier: this draft comes from an order-plan recommendation calculated on simulated data. It can be released once the Master Data Management team’s SAP feed is live. You can still edit or dismiss it.',
@@ -494,12 +492,11 @@ export const callOffsId = {
   // CAP-9 (BL-178) — habisnya PO induk dan "PO baru diperlukan paling lambat".
   'co.runOut.title': 'PO induk yang akan habis',
   'co.runOut.subtitle':
-    'Sisa setiap PO induk, dikurangi LTP (prakiraan terbaru PTI untuk material itu) minggu demi minggu mulai minggu ini, dengan anggapan call-off mengikuti rencana. Beberapa PO untuk satu pemasok dan material dipakai berurutan, yang terlama lebih dulu. "PO baru diperlukan paling lambat" yang paling dekat lebih dulu. "Buat PO berikutnya" menandai baris yang minggu "PO baru diperlukan paling lambat"-nya dalam 4 minggu, sehingga Procurement PTI membuat PO induk berikutnya di SAP sebelum saldonya habis. "Berikutnya" menamai PO yang akan menutup baris itu setelah PO ini terpakai.',
+    'Sisa setiap PO induk, dikurangi LTP (prakiraan terbaru PTI untuk material itu) minggu demi minggu mulai minggu ini, dengan anggapan call-off mengikuti rencana. Beberapa PO untuk satu pemasok dan material dipakai berurutan, yang terlama lebih dulu. Yang paling cepat habis lebih dulu. "Berikutnya" menamai PO yang akan menutup baris itu setelah PO ini terpakai.',
   'co.runOut.empty': 'Tidak ada PO induk yang habis dalam horizon prakiraan ({{weeks}} mgg).',
   'co.runOut.col.po': 'PO induk',
   'co.runOut.col.material': 'Material',
   'co.runOut.runOut': 'Habis',
-  'co.runOut.newPoBy': 'PO baru diperlukan paling lambat',
   'co.runOut.thisWeek': 'minggu ini',
   'co.runOut.weeksAway': '{{count}} mgg lagi',
   'co.runOut.passed': 'lewat {{count}} mgg lalu',
@@ -507,7 +504,6 @@ export const callOffsId = {
   'co.runOut.leadTimeFallback': 'Lead time PO {{weeks}} mgg (belum tercatat: nilai bawaan)',
   'co.runOut.weeks': '{{weeks}} mgg',
   'co.runOut.weeksFallback': '{{weeks}} mgg (bawaan)',
-  'co.runOut.due': 'Buat PO berikutnya',
   'co.runOut.nextInLine': 'Berikutnya:',
   'co.runOut.drawnFirst':
     'Dipakai sebelum PO induk berikutnya untuk pemasok dan material ini (yang terlama lebih dulu).',
@@ -678,13 +674,13 @@ export const callOffsId = {
   'co.trigger.openSupply': 'Dirilis, belum diterima',
   'co.trigger.quantity': 'Kuantitas draf',
   'co.trigger.quantityBasis':
-    'Pengiriman minimum pemasok (MDQ), dibulatkan ke atas seperti Max, diambil dari baris PO induk tertua yang masih bersaldo lalu baris berikutnya bila saldonya habis. Sisa yang tidak tertutup baris mana pun menjadi rekomendasi PR.',
+    'Pengiriman minimum pemasok (MDQ), dibulatkan ke atas seperti Max, diambil dari baris PO induk tertua yang masih bersaldo lalu baris berikutnya bila saldonya habis. Sisa yang tidak tertutup baris mana pun ditampilkan sebagai kuantitas yang belum tertutup.',
   'co.trigger.minDelivery': 'Pengiriman minimum pemasok',
   'co.trigger.belowMinDelivery.pill': 'Di bawah pengiriman minimum',
   'co.trigger.belowMinDelivery.body':
     'Draf ini {{quantity}} {{uom}}, di bawah pengiriman minimum pemasok {{min}} {{uom}}, karena saldo baris PO habis. Konfirmasi ke pemasok sebelum Anda merilisnya.',
   'co.trigger.belowMinDelivery.withPr':
-    'Draf ini {{quantity}} {{uom}}, di bawah pengiriman minimum pemasok {{min}} {{uom}}, karena saldo baris PO habis. Sisa {{pr}} {{uom}} menjadi rekomendasi PR. Konfirmasi ke pemasok sebelum Anda merilisnya.',
+    'Draf ini {{quantity}} {{uom}}, di bawah pengiriman minimum pemasok {{min}} {{uom}}, karena saldo baris PO habis. Sisa {{pr}} {{uom}} belum tertutup PO terbuka. Konfirmasi ke pemasok sebelum Anda merilisnya.',
   'co.trigger.aboveMax.pill': 'Di atas Max',
   'co.trigger.aboveMax.body':
     'Pengiriman minimum tidak muat di bawah Max, sehingga stok akan melebihi Max saat barang tiba.',
@@ -708,12 +704,12 @@ export const callOffsId = {
   'co.trigger.noDraft.noDemand':
     'Tidak ada draf untuk {{material}}: {{quantity}} {{uom}} dari {{supplier}}, {{po}}. Stok di atas titik pesan ulang dan permintaan harian nol. Buat call-off dan isi tanggal kebutuhan.',
   'co.trigger.noDraft.action': 'Buat call-off',
-  'co.trigger.pr.title': 'Buat PR di SAP: saldo PO induk habis pada ROP Fisik',
+  'co.trigger.pr.title': 'Pada ROP Fisik: kuantitas yang tidak tertutup PO terbuka',
   'co.trigger.pr.intro':
-    'Stok PTI mencapai ROP Fisik dan tidak ada baris PO induk yang masih bersaldo untuk kebutuhannya. Hub merekomendasikan PR; Anda membuatnya di SAP. Hub tidak mengirim apa pun ke SAP.',
+    'Stok PTI mencapai ROP Fisik dan tidak ada baris PO induk yang masih bersaldo untuk kebutuhannya. Kuantitas di bawah ini tidak tertutup PO terbuka. Hub tidak mengirim apa pun ke SAP.',
   'co.trigger.pr.col.material': 'Material',
   'co.trigger.pr.col.recommendation': 'Rekomendasi',
-  'co.trigger.pr.create': 'Buat PR di SAP untuk {{qty}} {{uom}}',
+  'co.trigger.pr.create': 'Tidak tertutup: {{qty}} {{uom}}',
   'co.trigger.pr.since': 'Sejak {{date}}',
   'co.draft.releaseWithheld':
     'Tidak dirilis ke pemasok: draf ini berasal dari rekomendasi rencana pesanan yang dihitung dengan data simulasi. Draf dapat dirilis setelah data SAP dari tim Master Data Management tersedia. Anda tetap dapat mengubah atau membatalkannya.',

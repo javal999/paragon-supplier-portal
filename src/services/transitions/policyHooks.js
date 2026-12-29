@@ -94,6 +94,10 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    *  and a date (CR-10 bound), or reject again with an active `poAdjust` reason
    *  (`other` needs a note). */
   PO_LINE_ANSWER_VALID: 'po_line_answer_valid',
+  /** BL-480 — the planner records a follow-up on a closed PO line: the line is
+   *  closed (Procurement approved the rejection) and the choice is New PO, Move
+   *  demand or No action. A note, when given, is text. */
+  PO_LINE_FOLLOWUP_VALID: 'po_line_followup_valid',
   /** BL-479 — a goods receipt cannot inspect a material whose PO lines are all
    *  closed (Procurement approved the rejection): closed, no further action. */
   GR_LINES_NOT_CLOSED: 'gr_lines_not_closed',
@@ -261,6 +265,12 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    * non-empty reason. The rule is `ptiMaxStockRefusal`.
    */
   PTI_MAX_STOCK_VALID: 'ptimaxstock_valid',
+  /**
+   * Event stock split per kind of event, supplier and material (BL-482c,
+   * CLO-8 BR-04): a percentage from 0 to 100 and a non-empty reason. The rule
+   * is `eventStockSplitRefusal`.
+   */
+  EVENT_STOCK_SPLIT_VALID: 'eventstocksplit_valid',
   /**
    * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
    * week, supplier and material, a number from 0, a whole number for a

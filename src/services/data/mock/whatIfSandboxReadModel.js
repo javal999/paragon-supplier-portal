@@ -40,7 +40,7 @@ import {
   materialShares
 } from '../../transitions/demandAnticipationRules';
 import { blanketBalances, openSupplyIndex } from '../../transitions/supplyBelowDemandRules';
-import { addDays } from '../../transitions/inventoryRules';
+import { incomingFor } from '../../transitions/callOffRules';
 import { festiveWindows } from '../../transitions/drcBufferRules';
 import { NPD_RULES } from '../../transitions/osipRopRules';
 import { OSIP_RULES, RULES_VERSION } from '../../transitions/osipRules';
@@ -65,6 +65,7 @@ import { ptiStockStore } from './stores/ptiStockStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { callOffStore } from './stores/callOffStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
+import { asnStore } from './stores/asnStore';
 import { demandAnticipationStore } from './stores/demandAnticipationStore';
 import { whatIfScenarioStore } from './stores/whatIfScenarioStore';
 
@@ -281,13 +282,25 @@ export function whatIfLiveInputs(supplierId, materialCode, nowIso = sdcClock.now
   }
   const supply = openSupplyIndex(callOffStore.all());
   const chain = chainFor(demandAnticipationStore.all(), supplierId, materialCode, planningWeek);
-  const ospoOpen = blanketBalances(
-    purchaseOrderStore.all(),
-    callOffStore.all(),
-    supplierId,
-    materialCode,
-    goodsReceiptStore.all()
-  ).reduce((n, l) => n + l.balance, 0);
+  const pos = purchaseOrderStore.all();
+  const callOffs = callOffStore.all();
+  const receipts = goodsReceiptStore.all();
+  const ospoOpen = blanketBalances(pos, callOffs, supplierId, materialCode, receipts).reduce(
+    (n, l) => n + l.balance,
+    0
+  );
+  // BL-481b — call-offs on their way, the same figure the DA page subtracts.
+  const incoming = da
+    ? (da.inputs.incoming ?? 0)
+    : incomingFor({
+        callOffs,
+        receipts,
+        asns: asnStore.all(),
+        pos,
+        supplierId,
+        materialCode,
+        nowIso
+      }).total;
   const previous = da ? da.inputs.previous : chain.previous;
   const lt = source ? leadTimeBreakdown(source) : null;
   // BL-482d (CLO-8 BR-03) — the starting value of Max is PTI's max stock of the
@@ -324,14 +337,16 @@ export function whatIfLiveInputs(supplierId, materialCode, nowIso = sdcClock.now
     soh: plantSplit(materialCode, pairSoh),
     stockOnRecord: da ? da.inputs.soh !== null : stockOnRecord,
     previous: previous !== null,
-    ospoStart: previous ? previous.ospo : da ? da.inputs.ospoOpen : ospoOpen,
-    newPoPrev: previous ? previous.additionalPo : 0,
-    callOffPrev: da
-      ? da.inputs.callOffPrev
-      : (supply.get(`${supplierId}|${materialCode}|${addDays(planningWeek, -7)}`) ?? 0),
+    // BL-481b — the sandbox starts with the same open PO as the page, and with
+    // 0 for what was released and placed last week (the records hold both).
+    ospoStart: da ? da.inputs.ospoOpen : ospoOpen,
+    newPoPrev: 0,
+    callOffPrev: 0,
     callOff: da
       ? da.inputs.callOff
       : (supply.get(`${supplierId}|${materialCode}|${planningWeek}`) ?? 0),
+    incoming,
+    processOrder: null,
     carries: da ? [...da.inputs.carries] : chain.carries,
     agreedFirstOutside: da ? da.inputs.agreedFirstOutside : false,
     // [Default A8b] — the hub holds no sales-order quantity per supplier × material.

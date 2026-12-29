@@ -283,6 +283,24 @@ export const purchaseOrderFlow = {
       version: 1
     },
     {
+      // BL-480 (OAG-3 BR-02) — the planner records how a closed line's missing
+      // material will be covered: New PO, Move demand or No action. Records the
+      // decision on the line without moving the order. `onException`: the verb
+      // is legal on any confirmed order, but next-act only where a line carries
+      // the exception (see schema.js).
+      id: 't_po_line_followup',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      onException: true,
+      trigger: 'user',
+      requiredRole: 'pochange:decide',
+      requiredFields: ['lineId', 'choice'],
+      policyHooks: [POLICY_HOOKS.PO_LINE_FOLLOWUP_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
       id: 't_po_partial_deliver',
       from: [POStatus.CONFIRMED],
       to: POStatus.PARTIALLY_DELIVERED,
