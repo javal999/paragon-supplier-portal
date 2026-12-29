@@ -22,6 +22,7 @@ import { SCENARIO_S3_ASNS } from '../fixtures/scenarioPack/s3';
 // corpus and the ASN read now share one series; before this the receipts cited
 // the shipments' numbers and no comparison could resolve.
 import { RECEIVED_ASNS } from '../fixtures/receivedAsns';
+import { Q1 } from '../fixtures/q1/rows';
 /** @import { ASN } from '../../types' */
 
 /**
@@ -33,15 +34,17 @@ function clone(a) {
 }
 
 /** The seed set, built once so `reset` restores the same rows. */
-const SEED = [
-  ...MOCK_ASNS,
-  ...SSTP_ASNS,
-  ...RECEIVED_ASNS,
-  ...SCENARIO_S5_ASNS,
-  ...SCENARIO_S1_ASNS,
-  ...SCENARIO_S2_ASNS,
-  ...SCENARIO_S3_ASNS
-];
+const SEED = Q1
+  ? Q1.asns
+  : [
+      ...MOCK_ASNS,
+      ...SSTP_ASNS,
+      ...RECEIVED_ASNS,
+      ...SCENARIO_S5_ASNS,
+      ...SCENARIO_S1_ASNS,
+      ...SCENARIO_S2_ASNS,
+      ...SCENARIO_S3_ASNS
+    ];
 /** @type {ASN[]} */
 let rows = SEED.map(clone);
 let seq = 0;

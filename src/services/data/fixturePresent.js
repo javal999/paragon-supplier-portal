@@ -122,6 +122,7 @@
 //   interaction.** The deferral was real; its stated reason was not.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { Q1_WEEK, q1Monday } from '@lib/datasetMode';
 import { BPJPH_MANDATE_DATE } from './complianceProjection';
 
 const MS_PER_DAY = 86_400_000;
@@ -203,9 +204,15 @@ export const SDC_WINDOW = ['2026-08-25', '2026-09-01'];
  * The declared present (`YYYY-MM-DD`). Frozen. Never reads a clock.
  * @type {string}
  */
-export const DECLARED_PRESENT = new Date(dayMs(BPJPH_MANDATE_DATE) - MANDATE_LEAD_DAYS * MS_PER_DAY)
+const SAMPLE_PRESENT = new Date(dayMs(BPJPH_MANDATE_DATE) - MANDATE_LEAD_DAYS * MS_PER_DAY)
   .toISOString()
   .slice(0, 10);
+
+/**
+ * The present of this page load: the one above, or the Monday of the chosen
+ * week when the Q1 2027 data set is open (`lib/datasetMode.js`).
+ */
+export const DECLARED_PRESENT = Q1_WEEK === null ? SAMPLE_PRESENT : q1Monday(Q1_WEEK);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // THE PER-FAMILY ANCHORS

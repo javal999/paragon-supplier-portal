@@ -7,6 +7,7 @@
 // from the SDC-0 SIMULATED fixtures; `reset()` restores the seed. Keyed by id.
 // ────────────────────────────────────────────────────────────────────────────
 
+import { Q1_WEEK } from '@lib/datasetMode';
 import { INCOMING_SHIPMENTS } from '../../../sdc';
 /** @import { IncomingShipment } from '../../../sdc' */
 
@@ -40,7 +41,7 @@ const TEST_SEAT_LEGS = Object.freeze([
 ]);
 
 /** @returns {IncomingShipment[]} */
-const seed = () => [...INCOMING_SHIPMENTS, ...TEST_SEAT_LEGS].map(clone);
+const seed = () => (Q1_WEEK ? [] : [...INCOMING_SHIPMENTS, ...TEST_SEAT_LEGS]).map(clone);
 
 /** @type {IncomingShipment[]} */
 let rows = seed();

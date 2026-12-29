@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import TopBarV2 from './TopBarV2';
 import SidebarV2 from './SidebarV2';
+import DatasetStrip from './DatasetStrip';
 
 /**
  * @typedef {object} AppShellV2Props
@@ -79,6 +80,7 @@ const AppShellV2 = ({ children }) => {
         navButtonRef={navButtonRef}
         onToggleNav={() => setNavOpen((open) => !open)}
       />
+      <DatasetStrip />
       <div className="flex flex-1 overflow-hidden">
         <SidebarV2 id={NAV_DRAWER_ID} open={navOpen} onClose={closeNav} />
         <main

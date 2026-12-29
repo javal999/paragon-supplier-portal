@@ -12,6 +12,8 @@ import { seedSourceableRequisition } from '@services/data/mock/requisitionSeed';
 import { seedSupplierApplications } from '@services/data/mock/applicationSeed';
 import { seedRopFisikDraft } from '@services/data/mock/ropFisikDraftSeed';
 import { seedWalkthroughSstp } from '@services/data/mock/walkthroughSstpSeed';
+import { seedQ1 } from '@services/data/mock/q1Seed';
+import { Q1_WEEK } from '@lib/datasetMode';
 import { seedUserTestSetup } from '@services/data/mock/utSupplierSeed';
 import {
   UT_LOG_KEY,
@@ -133,19 +135,20 @@ seedEnforcementLedger()
   // stock and feedstock, through their verbs. Before the ROP Fisik seed and
   // the first render, so the DA publication seeded on first read reads LTP A.
   // Same contract: idempotent, a refusal is reported, the app renders either way.
-  .then(() => seedWalkthroughSstp())
+  .then(async () => (Q1_WEEK === null ? seedWalkthroughSstp() : seedQ1()))
   .then((outcome) => {
     if (outcome.refused.length > 0) {
-      console.error('[E2E walkthrough] some SSTP inputs were refused:', outcome.refused);
+      console.error('[E2E walkthrough] some planning inputs were refused:', outcome.refused);
     }
   })
   .catch((err) => {
-    console.error('[E2E walkthrough] the SSTP seed threw:', err);
+    console.error('[E2E walkthrough] the planning inputs seed threw:', err);
   })
   // BL-199 — one call-off drafted at ROP Fisik, grown through the trigger on a
   // sample eWM refresh (no stock figure moves). Same contract: idempotent, a
   // refusal is reported, and the app renders either way.
   .then(() => {
+    if (Q1_WEEK !== null) return;
     const outcome = seedRopFisikDraft();
     if (outcome.status === 'refused') {
       console.error('[BL-199] the ROP Fisik draft seed drafted nothing:', outcome);

@@ -31,6 +31,8 @@ import { DEFAULT_PROFILE, SUPPLIER_PROFILES } from '../../../engine/synthetic/pr
 /** @import { EngineDataset, IsoInstant, LeadTimeRoute, LeadTimeStepId } from '../../../engine/types' */
 import { splitLeadTime } from '../../../engine/leadTimeSteps';
 import { SSTP, SSTP_FIGURES, SSTP_UNIT_PRICE_IDR } from './walkthroughSstp';
+import { Q1_WEEK } from '@lib/datasetMode';
+import { Q1_MATERIALS } from './q1/inputs';
 
 /**
  * DRC-6 (BL-192) — SAMPLE DATA. The route of a sample source: an Indonesian
@@ -114,12 +116,13 @@ export function engineGeneratorInput(now, seed = ENGINE_DATASET_SEED) {
       return { supplierId: id, category: s.category };
     }),
     relationships: [
-      ...FORECAST_SOURCES.map((s) => ({
+      // The Q1 2027 pairs are appended after generation, like the walkthrough's.
+      ...(Q1_WEEK ? [] : FORECAST_SOURCES).map((s) => ({
         supplierId: s.supplierId,
         materialCode: s.materialCode,
         share: s.share
       })),
-      ...FORECAST_RELATIONSHIPS.map((r) => ({
+      ...(Q1_WEEK ? [] : FORECAST_RELATIONSHIPS).map((r) => ({
         supplierId: r.supplierId,
         materialCode: r.materialCode
       })),
@@ -152,46 +155,95 @@ export function engineGeneratorInput(now, seed = ENGINE_DATASET_SEED) {
  * @returns {EngineDataset}
  */
 export function withWalkthroughPair(data) {
-  const route = sampleLeadTimeRoute(SSTP.supplierId, { materialType: 'VERP' });
-  /** @type {EngineDataset['materials'][number]} */
-  const material = {
+  return withPair(data, {
+    supplierId: SSTP.supplierId,
     materialCode: SSTP.materialCode,
-    kind: 'packaging',
-    uom: 'PCS',
-    materialGroup: 'MG-20'
-  };
+    leadTimeDays: SSTP_FIGURES.leadTimeDays,
+    moq: SSTP_FIGURES.moq,
+    mpq: SSTP_FIGURES.mpq,
+    koli: SSTP_FIGURES.koli,
+    unitPrice: SSTP_UNIT_PRICE_IDR
+  });
+}
+
+/**
+ * One packaging pair appended to the generated dataset. The PO line's unit
+ * price is its value; no SAP safety stock is on record for it.
+ * @param {EngineDataset} data
+ * @param {{ supplierId: string; materialCode: string; leadTimeDays: number; moq: number; mpq: number; koli: number; unitPrice: number }} pair
+ * @returns {EngineDataset}
+ */
+function withPair(data, pair) {
+  const { supplierId, materialCode, leadTimeDays } = pair;
+  const route = sampleLeadTimeRoute(supplierId, { materialType: 'VERP' });
+  /** @type {EngineDataset['materials'][number]} */
+  const material = { materialCode, kind: 'packaging', uom: 'PCS', materialGroup: 'MG-20' };
   return {
     ...data,
     materials: [...data.materials, material],
     sources: [
       ...data.sources,
       {
-        materialCode: SSTP.materialCode,
-        supplierId: SSTP.supplierId,
-        leadTimeDays: SSTP_FIGURES.leadTimeDays,
-        moq: SSTP_FIGURES.moq,
-        orderMultiple: SSTP_FIGURES.mpq,
+        materialCode,
+        supplierId,
+        leadTimeDays,
+        moq: pair.moq,
+        orderMultiple: pair.mpq,
         share: 1,
         leadTimeRoute: route,
-        leadTimeSteps: splitLeadTime(
-          route,
-          SSTP_FIGURES.leadTimeDays,
-          SAMPLE_LEAD_TIME_WEIGHTS[route]
-        )
+        leadTimeSteps: splitLeadTime(route, leadTimeDays, SAMPLE_LEAD_TIME_WEIGHTS[route])
       }
     ],
-    volumes: [
-      ...data.volumes,
-      { materialCode: SSTP.materialCode, unitsPerPallet: SSTP_FIGURES.koli }
-    ],
-    // The PO line's unit price; no SAP safety stock is on record for the pair.
-    materialValues: [
-      ...data.materialValues,
-      { materialCode: SSTP.materialCode, unitValueIdr: SSTP_UNIT_PRICE_IDR }
-    ],
-    sapSafetyStock: [...data.sapSafetyStock, { materialCode: SSTP.materialCode, quantity: 0 }]
+    volumes: [...data.volumes, { materialCode, unitsPerPallet: pair.koli }],
+    materialValues: [...data.materialValues, { materialCode, unitValueIdr: pair.unitPrice }],
+    sapSafetyStock: [...data.sapSafetyStock, { materialCode, quantity: 0 }]
   };
 }
+
+/**
+ * The generated dataset without its materials: no other material may appear
+ * beside the Q1 2027 ones. Finished goods, their sales and the warehouses stay;
+ * the data set holds no BOM, so the engine's own MRP run has nothing to plan.
+ * @param {EngineDataset} data
+ * @returns {EngineDataset}
+ */
+const withoutMaterials = (data) => ({
+  ...data,
+  materials: [],
+  bom: [],
+  sources: [],
+  volumes: [],
+  stock: [],
+  cycleCounts: [],
+  poLines: [],
+  scheduleChanges: [],
+  confirmations: [],
+  receipts: [],
+  planVersions: [],
+  sapSafetyStock: [],
+  materialValues: []
+});
+
+/**
+ * The Q1 2027 data set's pairs, and no other material.
+ * @param {EngineDataset} data
+ * @returns {EngineDataset}
+ */
+const withQ1Pairs = (data) =>
+  Q1_MATERIALS.reduce(
+    /** @returns {EngineDataset} */
+    (d, m) =>
+      withPair(d, {
+        supplierId: m.supplierId,
+        materialCode: m.code,
+        leadTimeDays: m.leadTimeWeeks * 7,
+        moq: m.moq,
+        mpq: m.mpq,
+        koli: m.koli,
+        unitPrice: m.unitPrice
+      }),
+    withoutMaterials(data)
+  );
 
 /** @type {{ now: string; data: EngineDataset } | null} */
 let memo = null;
@@ -203,6 +255,11 @@ let memo = null;
 export function engineDataset() {
   const now = sdcClock.now();
   if (memo?.now !== now)
-    memo = { now, data: withWalkthroughPair(generateEngineDataset(engineGeneratorInput(now))) };
+    memo = {
+      now,
+      data: (Q1_WEEK ? withQ1Pairs : withWalkthroughPair)(
+        generateEngineDataset(engineGeneratorInput(now))
+      )
+    };
   return memo.data;
 }

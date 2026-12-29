@@ -32,6 +32,7 @@ import { SCENARIO_S5_INBOUND_ACKS } from '../fixtures/scenarioPack/s5';
 import { SCENARIO_S1_INBOUND_ACKS } from '../fixtures/scenarioPack/s1';
 // Scenario pack S3 — the December 2026 raw-material inbound.
 import { SCENARIO_S3_INBOUND_ACKS } from '../fixtures/scenarioPack/s3';
+import { Q1 } from '../fixtures/q1/rows';
 import { NO_PERSON } from '@context/noPerson';
 /** @import { InboundAcknowledgment } from '../../types' */
 
@@ -85,13 +86,16 @@ const RECEIPT_BACKED = Object.freeze(
 );
 
 /** @returns {InboundAcknowledgment[]} */
-const seed = () => [
-  { ...SEEDED, seatRoles: [...SEEDED.seatRoles] },
-  ...RECEIPT_BACKED.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
-  ...SCENARIO_S5_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
-  ...SCENARIO_S1_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
-  ...SCENARIO_S3_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
-];
+const seed = () =>
+  Q1
+    ? [...Q1.inboundAcks]
+    : [
+        { ...SEEDED, seatRoles: [...SEEDED.seatRoles] },
+        ...RECEIPT_BACKED.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
+        ...SCENARIO_S5_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
+        ...SCENARIO_S1_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] })),
+        ...SCENARIO_S3_INBOUND_ACKS.map((r) => ({ ...r, seatRoles: [...r.seatRoles] }))
+      ];
 
 /** @type {InboundAcknowledgment[]} */
 let rows = seed();

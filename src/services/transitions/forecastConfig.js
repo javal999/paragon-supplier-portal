@@ -25,6 +25,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { ForecastStream, MaterialType } from '../sdc/types' */
+import { Q1_WEEK } from '@lib/datasetMode';
+import { q1ByPair } from '../data/mock/fixtures/q1/inputs';
 import { hubSetting } from './hubSettingsStore';
 import { addDays, daysBetween } from '../engine/dates';
 
@@ -114,7 +116,8 @@ export const ZONE_LENGTH_OVERRIDES = Object.freeze({});
  * @type {Readonly<Record<string, number>>}
  */
 export const PAIR_LEAD_TIME_DAYS = Object.freeze({
-  'sup-007|2000028400': 35
+  'sup-007|2000028400': 35,
+  ...(Q1_WEEK === null ? {} : q1ByPair((m) => m.leadTimeWeeks * 7))
 });
 
 /**

@@ -15,6 +15,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 import { INVOICES } from '../fixtures/invoices';
+import { Q1 } from '../fixtures/q1/rows';
 /** @import { Invoice } from '../../types' */
 
 /**
@@ -26,7 +27,10 @@ function clone(i) {
 }
 
 /** @type {Invoice[]} */
-let rows = INVOICES.map(clone);
+const SEED = Q1 ? Q1.invoices : INVOICES;
+
+/** @type {Invoice[]} */
+let rows = SEED.map(clone);
 let seq = 0;
 let fiSeq = 0;
 let paySeq = 0;
@@ -86,7 +90,7 @@ export const invoiceStore = {
   },
   /** @returns {void} */
   reset() {
-    rows = INVOICES.map(clone);
+    rows = SEED.map(clone);
     seq = 0;
     fiSeq = 0;
     paySeq = 0;
