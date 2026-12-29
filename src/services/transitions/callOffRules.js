@@ -1369,7 +1369,9 @@ export function incomingFor({
         h.left -= take;
         headsUpLeft -= take;
         sentHere += take;
-        if (asnNumber === undefined && h.ref) asnNumber = h.ref;
+        // A dispatch notice is not an ASN: show only the ASN it names, if any.
+        asnNumber ??=
+          h.source === 'asn' ? h.ref : c.dispatches.find((n) => n.id === h.ref)?.asnNumber;
       }
       if (sentHere > 0) {
         sent.push({
