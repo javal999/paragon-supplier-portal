@@ -14,7 +14,7 @@ import { asnStore } from '@services/data/mock/stores/asnStore';
 import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore';
 import SupplierShipments from './index';
 
-/** @param {string} id @param {string} documentType */
+/** @param {string} id @param {import('@services/data/types').PoDocumentType} documentType */
 const typeOf = (id, documentType) =>
   purchaseOrderStore.update(id, (p) => ({ ...p, documentType, deliveryRoute: undefined }));
 

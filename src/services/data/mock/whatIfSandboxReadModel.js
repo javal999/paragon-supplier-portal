@@ -63,6 +63,7 @@ import { engineDataset } from './fixtures/engineDataset';
 import { ptiStockStore } from './stores/ptiStockStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { callOffStore } from './stores/callOffStore';
+import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { demandAnticipationStore } from './stores/demandAnticipationStore';
 import { whatIfScenarioStore } from './stores/whatIfScenarioStore';
 
@@ -283,7 +284,8 @@ export function whatIfLiveInputs(supplierId, materialCode, nowIso = sdcClock.now
     purchaseOrderStore.all(),
     callOffStore.all(),
     supplierId,
-    materialCode
+    materialCode,
+    goodsReceiptStore.all()
   ).reduce((n, l) => n + l.balance, 0);
   const previous = da ? da.inputs.previous : chain.previous;
   const lt = source ? leadTimeBreakdown(source) : null;

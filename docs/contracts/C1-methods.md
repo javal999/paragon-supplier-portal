@@ -1,6 +1,6 @@
 # C1 — Method Surface
 
-Three distinct axes. **119** (service surface) · **244** (transition catalog) · **67** (wired
+Three distinct axes. **119** (service surface) · **245** (transition catalog) · **67** (wired
 targets). They measure different things; this file keeps them separate.
 
 > ⚠️ **THIS DOCUMENT IS PINNED TO THE TREE, AND THE PIN IS WHY THE NUMBERS ABOVE ARE ALLOWED TO
@@ -104,7 +104,7 @@ the string, because those are different claims and only the first is the contrac
 
 ---
 
-## Axis 2 — the 244-transition catalog (73 flows)
+## Axis 2 — the 245-transition catalog (73 flows)
 
 Every authored state-machine edge across the registered flows (`id: 't_<entity>_<verb>'`). Derived
 from `getKnownFlows()` — the seeded registry — never from a grep over the flow files, because a
@@ -113,7 +113,7 @@ transition id can be assembled at a call site rather than written as a literal (
 
 | Flow file | Entity | Transitions | Transition ids | Wiring |
 |---|---|---|---|---|
-| `purchaseOrder.flow.js` | `purchaseOrder` | 15 | `t_po_issue`, `t_po_view`, `t_po_acknowledge`, `t_po_confirm`, `t_po_adjust`, `t_po_reject`, `t_po_accept_counter`, `t_po_reject_counter`, `t_po_escalation_confirm`, `t_po_escalation_source_elsewhere`, `t_po_escalation_cancel`, `t_po_shipping_notice`, `t_po_partial_deliver`, `t_po_deliver`, `t_po_close` | **wired** |
+| `purchaseOrder.flow.js` | `purchaseOrder` | 16 | `t_po_issue`, `t_po_view`, `t_po_acknowledge`, `t_po_confirm`, `t_po_adjust`, `t_po_reject`, `t_po_accept_counter`, `t_po_reject_counter`, `t_po_escalation_confirm`, `t_po_escalation_source_elsewhere`, `t_po_escalation_cancel`, `t_po_shipping_notice`, `t_po_switch_delivery_route`, `t_po_partial_deliver`, `t_po_deliver`, `t_po_close` | **wired** |
 | `poEscalation.flow.js` | `poEscalation` | 5 | `t_po_ask_confirm`, `t_po_escalation_supplier_confirmed`, `t_po_escalation_sourcing_elsewhere`, `t_po_escalation_cancelled_in_sap`, `t_po_escalation_still_waiting` | **wired** |
 | `advanceShipNotice.flow.js` | `advanceShipNotice` | 12 | `t_asn_create`, `t_asn_submit`, `t_asn_cancel`, `t_asn_request_exception`, `t_asn_approve_exception`, `t_asn_reject_exception`, `t_asn_change_eta`, `t_asn_in_transit`, `t_asn_deliver`, `t_asn_discrepancy`, `t_asn_resolve_discrepancy`, `t_asn_acknowledge_inbound` | **wired** |
 | `goodsReceipt.flow.js` | `goodsReceipt` | 8 | `t_gr_create`, `t_gr_start_inspection`, `t_gr_hold`, `t_gr_request_retest`, `t_gr_approve`, `t_gr_partial_approve`, `t_gr_reject`, `t_gr_post` | **wired** |
@@ -186,7 +186,7 @@ transition id can be assembled at a call site rather than written as a literal (
 | `rfpFirmOffer.flow.js` | `rfpFirmOffer` | 2 | `t_rfpfirmoffer_submit`, `t_rfpfirmoffer_revise` | **wired** |
 | `rfiIntent.flow.js` | `rfiIntent` | 3 | `t_rfiintent_respond`, `t_rfiintent_decline`, `t_rfiintent_withdraw` | **wired** |
 | `rfpIntent.flow.js` | `rfpIntent` | 3 | `t_rfpintent_respond`, `t_rfpintent_decline`, `t_rfpintent_withdraw` | **wired** |
-| **TOTAL** | | **244** | | |
+| **TOTAL** | | **245** | | |
 
 **Flow shape** (`schema.js`, `FlowDefinition` / `TransitionDef`): each transition declares
 `from[]` / `to` / `trigger` / `requiredRole` / `requiredFields[]` / `policyHooks[]` /

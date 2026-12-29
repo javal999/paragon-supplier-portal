@@ -12,6 +12,7 @@ import { executePoOnHold } from './poOnHoldExecutor';
 import { poOnHoldStore } from './stores/poOnHoldStore';
 import { osipParamStore } from './stores/osipParamStore';
 import { callOffStore } from './stores/callOffStore';
+import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { consumptionStore } from './stores/consumptionStore';
 import { maxStockStore } from '../../transitions/maxStock';
 import { sdcClock } from '../../sdc';
@@ -77,6 +78,11 @@ async function roundOne() {
 }
 
 beforeEach(() => {
+  // BL-475 — PO-2025-00116 is a one-delivery PO in the sample data; these walks
+  // keep it on the call-off route (mrp) so its balance stays as the PO On Hold
+  // mechanics expect.
+  purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+  purchaseOrderStore.update('po-003', (p) => ({ ...p, documentType: 'mrp' }));
   poOnHoldStore.reset();
   callOffStore.reset();
   osipParamStore.reset();

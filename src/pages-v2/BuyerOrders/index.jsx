@@ -18,7 +18,13 @@ import BulkActionsBar from '@components/ui-v2/BulkActionsBar';
 import LoadingState from '@components/ui-v2/LoadingState';
 import ErrorState from '@components/ui-v2/ErrorState';
 import EmptyState from '@components/ui-v2/EmptyState';
-import { useASNs, usePurchaseOrders, useSuppliers } from '@services/query/hooks';
+import {
+  useASNs,
+  useCallOffs,
+  useGoodsReceipts,
+  usePurchaseOrders,
+  useSuppliers
+} from '@services/query/hooks';
 import { useNextAct, useVerbAvailability } from '@hooks/useVerbAvailability';
 import {
   usePurchaseOrderAcceptCounter,
@@ -56,6 +62,8 @@ const BuyerOrdersList = () => {
   // Two verbs, one atom today — asked once per slot so each keeps its own notice.
   const reviewAvailability = useVerbAvailability('po:review-response');
   const asnsQuery = useASNs();
+  const callOffsQuery = useCallOffs();
+  const receiptsQuery = useGoodsReceipts();
   const [searchParams, setParams] = useSearchParams();
   const nowIso = ordersNow();
 
@@ -127,13 +135,18 @@ const BuyerOrdersList = () => {
   });
 
   // Primary gate is the PO read; the suppliers join is cosmetic and not gated.
-  if (ordersQuery.isPending) return <LoadingState breadcrumb={ORDERS_CRUMB} />;
-  if (ordersQuery.isError)
+  if (ordersQuery.isPending || callOffsQuery.isPending || receiptsQuery.isPending)
+    return <LoadingState breadcrumb={ORDERS_CRUMB} />;
+  if (ordersQuery.isError || callOffsQuery.isError || receiptsQuery.isError)
     return (
       <ErrorState
         breadcrumb={ORDERS_CRUMB}
-        error={ordersQuery.error}
-        onRetry={() => ordersQuery.refetch()}
+        error={ordersQuery.error ?? callOffsQuery.error ?? receiptsQuery.error}
+        onRetry={() => {
+          ordersQuery.refetch();
+          callOffsQuery.refetch();
+          receiptsQuery.refetch();
+        }}
       />
     );
   // AC-08 / AC-07 — an address naming a PO this seat cannot see is refused as
@@ -270,6 +283,8 @@ const BuyerOrdersList = () => {
         reviewOutcome={reviewOutcome}
         commsOpen={commsOpen}
         setCommsOpen={setCommsOpen}
+        callOffs={callOffsQuery.data?.items ?? []}
+        receipts={receiptsQuery.data?.items ?? []}
         t={t}
       />
     </AppShellV2>

@@ -220,6 +220,22 @@ export const purchaseOrderFlow = {
       version: 1
     },
     {
+      // BL-475 (OAG-1 BR-03) — Procurement switches a callOffs PO (mrp or
+      // directMaterial) to one delivery, with a reason, before its first
+      // call-off is released. Records the override without moving the PO.
+      id: 't_po_switch_delivery_route',
+      from: [POStatus.CONFIRMED, POStatus.PARTIALLY_DELIVERED],
+      to: POStatus.CONFIRMED,
+      statePreserving: true,
+      trigger: 'user',
+      requiredRole: 'po:review-response',
+      // The reason is checked for substance by the policy hook (`payload.reason`).
+      requiredFields: [],
+      policyHooks: [POLICY_HOOKS.PO_DELIVERY_ROUTE_SWITCH_VALID],
+      surfaceable: { surfaced: true },
+      version: 1
+    },
+    {
       id: 't_po_partial_deliver',
       from: [POStatus.CONFIRMED],
       to: POStatus.PARTIALLY_DELIVERED,

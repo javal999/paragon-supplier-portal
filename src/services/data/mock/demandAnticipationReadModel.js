@@ -63,6 +63,7 @@ import { daCauses, daMoved } from '../../transitions/daCauseRules';
 import { consumptionStore } from './stores/consumptionStore';
 import { callOffStore } from './stores/callOffStore';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
+import { goodsReceiptStore } from './stores/goodsReceiptStore';
 import { allCommitmentLines } from './forecastReadModel';
 import { engineDataset } from './fixtures/engineDataset';
 import { ptiStockStore } from './stores/ptiStockStore';
@@ -191,6 +192,7 @@ function pairInputs(publications, nowIso, agreed) {
   const planningWeek = hubWeeks(nowIso, 1)[0];
   const pos = purchaseOrderStore.all();
   const callOffs = callOffStore.all();
+  const receipts = goodsReceiptStore.all();
   const supply = openSupplyIndex(callOffs);
   const sizes = osipSafetySizes(nowIso);
   const lines = allCommitmentLines(null);
@@ -230,7 +232,7 @@ function pairInputs(publications, nowIso, agreed) {
         leadTimeWeeks,
         mpq: src ? src[DEMAND_ANTICIPATION_RULES.mpqField] : 0,
         soh: p.soh,
-        ospoOpen: blanketBalances(pos, callOffs, p.supplierId, p.materialCode).reduce(
+        ospoOpen: blanketBalances(pos, callOffs, p.supplierId, p.materialCode, receipts).reduce(
           (n, l) => n + l.balance,
           0
         ),

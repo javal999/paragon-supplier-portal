@@ -67,6 +67,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-021',
     poNumber: 'PO-2026-00121',
+    documentType: 'generalService',
     prReference: 'PR-2026-00417',
     sourceOfSupply: 'Outline Agreement: OA-4600001234',
     supplierId: 'sup-007',
@@ -98,6 +99,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-022',
     poNumber: 'PO-2026-00122',
+    documentType: 'opex',
     prReference: 'PR-2026-00409',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
@@ -143,6 +145,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-023',
     poNumber: 'PO-2026-00123',
+    documentType: 'maintenance',
     prReference: 'PR-2026-00405',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
@@ -177,6 +180,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-024',
     poNumber: 'PO-2026-00124',
+    documentType: 'directMaterial',
     prReference: 'PR-2026-00398',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
@@ -216,6 +220,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-025',
     poNumber: 'PO-2026-00125',
+    documentType: 'generalGoods',
     prReference: 'PR-2026-00377',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
@@ -267,6 +272,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-026',
     poNumber: 'PO-2026-00126',
+    documentType: 'generalGoods',
     prReference: 'PR-2026-00371',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
@@ -303,6 +309,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-027',
     poNumber: 'PO-2026-00127',
+    documentType: 'capex',
     prReference: 'PR-2026-00421',
     supplierId: 'sup-007',
     supplierName: 'PT Sample Packaging Indonesia',
@@ -344,6 +351,7 @@ export const sup007WalkthroughRaw = [
   {
     id: 'po-029',
     poNumber: 'PO-2026-00129',
+    documentType: 'generalGoods',
     prReference: 'PR-2026-00429',
     sourceOfSupply: 'Outline Agreement: OA-4600001234',
     supplierId: 'sup-007',

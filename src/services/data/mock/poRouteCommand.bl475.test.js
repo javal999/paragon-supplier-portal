@@ -66,7 +66,7 @@ afterEach(() => {
   callOffTriggerStore.reset();
 });
 
-/** @param {string} id @param {string} documentType */
+/** @param {string} id @param {import('../types').PoDocumentType} documentType */
 const typeOf = (id, documentType) =>
   purchaseOrderStore.update(id, (p) => ({ ...p, documentType, deliveryRoute: undefined }));
 
@@ -243,11 +243,11 @@ describe('AC-9 — a one-delivery PO takes no call-off', () => {
   });
 
   it('refuses a draft and a release on a directMaterial PO that Procurement switched to single', async () => {
-    typeOf('po-007', 'directMaterial');
+    typeOf('po-027', 'directMaterial');
     const switched = await svc.dispatch(procurement, {
       transitionId: 't_po_switch_delivery_route',
       entity: 'purchaseOrder',
-      entityId: 'po-007',
+      entityId: 'po-027',
       payload: { reason: 'One shipment only' }
     });
     expect(switched.status).toBe('done');
@@ -256,30 +256,30 @@ describe('AC-9 — a one-delivery PO takes no call-off', () => {
       transitionId: 't_calloff_draft',
       entity: 'callOff',
       payload: {
-        poId: 'po-007',
-        poLineId: 'li-007a',
+        poId: 'po-027',
+        poLineId: 'li-027a',
         quantity: 1000,
         needDate: soon(),
         type: 'forecast'
       }
     });
     expect(draft.status).toBe('failed');
-    expect(draft.reason).toMatch(/PO-2025-00107/);
+    expect(draft.reason).toMatch(/PO-2026-00127/);
     expect(draft.reason).toMatch(/delivered once, with 1 ASN/i);
 
     const release = await svc.dispatch(planning, {
       transitionId: 't_calloff_release',
       entity: 'callOff',
       payload: {
-        poId: 'po-007',
-        poLineId: 'li-007a',
+        poId: 'po-027',
+        poLineId: 'li-027a',
         quantity: 1000,
         needDate: soon(),
         type: 'forecast'
       }
     });
     expect(release.status).toBe('failed');
-    expect(release.reason).toMatch(/PO-2025-00107/);
+    expect(release.reason).toMatch(/PO-2026-00127/);
   });
 
   it('refuses an edit, a release of an open draft and a change of a call-off on a one-delivery PO', async () => {
@@ -516,9 +516,10 @@ describe('the open PO quantity of a one-delivery PO after its receipt', () => {
     expect(daRow('sup-002', 'RM-STEAR-7300')?.today.ospo).toBe(15000);
     expect(pohFigure('sup-002|RM-STEAR-7300')?.ospo).toBe(15000);
     expect(pohFigure('sup-002|RM-MYRST-7310')?.ospo).toBe(10000);
+    // A one-delivery PO still takes no call-off, so What to order offers none.
     expect(
-      gapRows('RM-STEAR-7300').some((g) =>
-        g.proposal.callOffs.some((c) => c.poNumber === 'PO-2025-00116')
+      gapRows('RM-STEAR-7300').every((g) =>
+        g.proposal.callOffs.every((c) => c.poNumber !== 'PO-2025-00116')
       )
     ).toBe(true);
   });

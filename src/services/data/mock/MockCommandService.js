@@ -119,6 +119,13 @@ import {
   responseWindowRefusal,
   responseAlreadySubmittedRefusal
 } from '../../transitions';
+import {
+  deliveredOnceCallOffReason,
+  poRoute,
+  singleDeliveryActiveAsn,
+  singleDeliveryFinished,
+  switchToSingleRefusal
+} from '../../transitions/poDeliveryRoute';
 import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { asnStore } from './stores/asnStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
@@ -366,7 +373,7 @@ const purchaseOrderTarget = {
   readState: (id) => purchaseOrderStore.get(id)?.status ?? null,
   readScopeOwner: (id) => purchaseOrderStore.get(id)?.supplierId ?? null,
   readEntity: (id) => purchaseOrderStore.get(id) ?? null,
-  applyTransition: (id, toState, payload) => {
+  applyTransition: (id, toState, payload, _scope, transitionId) => {
     // Immutable swap (new PO + new line items) so the invalidated query yields
     // genuinely-new references and all derivations recompute (see the store).
     //
@@ -486,6 +493,13 @@ const purchaseOrderTarget = {
           };
           next.responseRequestedAt = now;
         }
+      }
+
+      // BL-475 — Procurement switches the PO to one delivery (t_po_switch_delivery_route).
+      if (transitionId === 't_po_switch_delivery_route') {
+        next.deliveryRoute = 'single';
+        const routeReason = text(payload.reason);
+        if (routeReason) next.deliveryRouteReason = routeReason;
       }
 
       // Shipping notice (t_po_shipping_notice, state-preserving).
@@ -907,6 +921,75 @@ bindPolicyHook(POLICY_HOOKS.ASN_CALLOFF_CONFIRMED, ({ payload }) => {
       reason: `CALL_OFF_NOT_CONFIRMED: ${callOff.callOffNumber} is not confirmed (${
         isAwaitingApproval(callOff) ? 'awaiting approval' : callOff.status
       })`
+    };
+  }
+  return { ok: true };
+});
+
+// BL-475 (OAG-1 BR-03) — Procurement switches a callOffs PO (mrp or
+// directMaterial) to one delivery, with a reason, only while no call-off of
+// that PO was released and no draft call-off on it is open.
+bindPolicyHook(POLICY_HOOKS.PO_DELIVERY_ROUTE_SWITCH_VALID, ({ entityId, payload, target }) => {
+  const po = /** @type {PurchaseOrder | null} */ (target.readEntity(entityId));
+  if (!po) return { ok: false, reason: 'entity missing' };
+  const reason = typeof payload.reason === 'string' ? payload.reason.trim() : '';
+  if (!reason) return { ok: false, reason: 'REASON_REQUIRED: say why the PO is delivered once' };
+  const refusal = switchToSingleRefusal(po, callOffStore.all());
+  if (refusal === 'notSwitchable') {
+    return {
+      ok: false,
+      reason: `NOT_SWITCHABLE: PO ${po.poNumber} has no document type routed to call-offs`
+    };
+  }
+  if (refusal === 'alreadySingle') {
+    return {
+      ok: false,
+      reason: `ALREADY_SINGLE: PO ${po.poNumber} is already on the one-delivery route`
+    };
+  }
+  if (refusal === 'callOffsReleased') {
+    return {
+      ok: false,
+      reason: `CALL_OFFS_RELEASED: PO ${po.poNumber} already has a released call-off — it can no longer be switched to single delivery`
+    };
+  }
+  if (refusal === 'draftOpen') {
+    return {
+      ok: false,
+      reason: `DRAFT_CALLOFF_OPEN: PO ${po.poNumber} has a draft call-off — dismiss the draft first, then switch to single delivery`
+    };
+  }
+  return { ok: true };
+});
+
+// BL-475 (OAG-1 BR-05, BR-06) — the PO's delivery route on Create ASN. A
+// callOffs PO takes an ASN only from a confirmed call-off; a single PO takes
+// at most one active ASN, and none once its first goods receipt finished it.
+bindPolicyHook(POLICY_HOOKS.ASN_ROUTE_VALID, ({ payload }) => {
+  const po = findPoByNumber(String(payload.poReference));
+  if (!po) return { ok: false, reason: 'parent PO not found' };
+  const callOffs = callOffStore.all();
+  if (poRoute(po, callOffs) === 'callOffs') {
+    if (!nonBlank(payload.callOffId)) {
+      return {
+        ok: false,
+        reason: `CALL_OFF_REQUIRED: PO ${po.poNumber} is delivered by call-offs — create the ASN from a confirmed call-off`
+      };
+    }
+    return { ok: true };
+  }
+  const receipts = goodsReceiptStore.all();
+  if (singleDeliveryFinished(po, callOffs, receipts)) {
+    return {
+      ok: false,
+      reason: `DELIVERED_ONCE_FINISHED: PO ${po.poNumber} is finished after 1 delivery — no second ASN is possible`
+    };
+  }
+  const active = singleDeliveryActiveAsn(po, callOffs, asnStore.all(), receipts);
+  if (active) {
+    return {
+      ok: false,
+      reason: `ONE_DELIVERY_ASN: PO ${po.poNumber} is delivered once, with 1 ASN — ${active.asnNumber} is already on it`
     };
   }
   return { ok: true };
@@ -1927,6 +2010,8 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_LINE_VALID, ({ payload }) => {
       reason: `PO line ${String(payload.poLineId)} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`
     };
   }
+  const once = deliveredOnceCallOffReason(po);
+  if (once) return { ok: false, reason: once };
   if (!isPositiveQty(payload.quantity))
     return { ok: false, reason: 'quantity must be greater than zero' };
   if (!isCallOffDate(payload.needDate))
@@ -1978,6 +2063,8 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_WITHIN_REMAINING, ({ entityId, payload }) =>
   const lineId = existing?.poLineId ?? String(payload.poLineId);
   const { po, line } = poLineFor(poId, lineId);
   if (!po || !line) return { ok: false, reason: 'umbrella PO line not found' };
+  const once = deliveredOnceCallOffReason(po);
+  if (once) return { ok: false, reason: once };
   const quantity = isPositiveQty(payload.quantity) ? payload.quantity : existing?.quantity;
   if (!isPositiveQty(quantity)) return { ok: false, reason: 'quantity must be greater than zero' };
   const check = releaseCheck(quantity, line, callOffStore.all(), existing?.id);
@@ -1994,7 +2081,12 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_WITHIN_REMAINING, ({ entityId, payload }) =>
 });
 
 // Draft edit / change — a reason, and any new quantity or date is valid.
-bindPolicyHook(POLICY_HOOKS.CALLOFF_EDIT_VALID, ({ payload }) => {
+bindPolicyHook(POLICY_HOOKS.CALLOFF_EDIT_VALID, ({ entityId, payload }) => {
+  const existingCallOff = entityId ? callOffStore.get(entityId) : undefined;
+  if (existingCallOff) {
+    const once = deliveredOnceCallOffReason(purchaseOrderStore.get(existingCallOff.poId));
+    if (once) return { ok: false, reason: once };
+  }
   if (!nonBlank(payload.reason)) return { ok: false, reason: 'a reason is required' };
   if (payload.quantity !== undefined && !isPositiveQty(payload.quantity)) {
     return { ok: false, reason: 'quantity must be greater than zero' };

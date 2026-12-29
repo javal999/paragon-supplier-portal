@@ -27,6 +27,7 @@ export const singleCaseOrdersRaw = [
   {
     id: 'po-028',
     poNumber: 'PO-2026-00128',
+    documentType: 'mrp',
     prReference: 'PR-2026-00425',
     supplierId: 'sup-003',
     supplierName: 'Sample Fragrance House Indonesia',
@@ -109,6 +110,7 @@ export const singleCaseOrdersRaw = [
   {
     id: 'po-131',
     poNumber: 'PO-2025-00131',
+    documentType: 'generalGoods',
     supplierId: 'sup-005',
     supplierName: 'Sample Personal Care Emulsifiers GmbH',
     status: POStatus.DELIVERED,

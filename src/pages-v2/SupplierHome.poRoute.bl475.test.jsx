@@ -13,7 +13,7 @@ import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore'
 import { POStatus } from '@services/data/types';
 import SupplierHome from './SupplierHome';
 
-/** @param {string} id @param {string} documentType */
+/** @param {string} id @param {import('@services/data/types').PoDocumentType} documentType */
 const typeOf = (id, documentType) =>
   purchaseOrderStore.update(id, (p) => ({ ...p, documentType, deliveryRoute: undefined }));
 

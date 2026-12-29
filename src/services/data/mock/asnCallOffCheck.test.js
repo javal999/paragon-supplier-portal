@@ -208,22 +208,11 @@ describe('BR-10 under — the "last ASN" mark is stored, and only then does a sh
   });
 });
 
-describe('AC-06 — an ASN with no call-off on a PO line with an open confirmed call-off warns', () => {
-  it('fires: the unlinked warning names the open call-off, and submit is not blocked', async () => {
-    const created = await createAsn({ lines: lines(1000) });
-    const res = await submitAsn(
-      /** @type {NonNullable<typeof created.entityId>} */ (created.entityId)
-    );
-    expect(res.status).toBe('done');
-    const warnings =
-      /** @type {import('../types').ASN} */ (
-        asnStore.get(/** @type {NonNullable<typeof created.entityId>} */ (created.entityId))
-      ).callOffWarnings ?? [];
-    expect(warnings.map((w) => w.kind)).toEqual(['unlinked']);
-    expect(warnings[0].detail.materialCode).toBe('PK-PETB-8801');
-    expect(warnings[0].detail.callOffNumbers).toContain('CO-2026-0006');
-    // A delivered call-off on the same line is not "open" (CO-2026-0013).
-    expect(warnings[0].detail.callOffNumbers).not.toContain('CO-2026-0013');
+describe('BL-475 — an ASN with no call-off on a callOffs PO is refused (replaces the unlinked warning)', () => {
+  it('refuses Create ASN without a call-off on PO-2025-00107 (mrp)', async () => {
+    const res = await createAsn({ lines: lines(1000) });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/CALL_OFF_REQUIRED/);
   });
 
   it('passes: the same ASN linked to the call-off carries no unlinked warning', async () => {

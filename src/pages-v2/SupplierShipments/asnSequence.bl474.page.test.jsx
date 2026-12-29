@@ -3,7 +3,7 @@
 // or see a list of numbers in use on either form.
 // ────────────────────────────────────────────────────────────────────────────
 
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import { asnStore } from '@services/data/mock/stores/asnStore';
@@ -36,6 +36,10 @@ describe('BL-474 — the supplier cannot type a sequence number', () => {
     // The Create-ASN wizard, step 2.
     fireEvent.click(screen.getByRole('tab', { name: /Create ASN/ }));
     fireEvent.click(await screen.findByRole('button', { name: /PO-2025-00107/ }));
+    // BL-475 — a callOffs PO (PO-2025-00107 is mrp) needs a confirmed call-off to go on.
+    const picker = await screen.findByLabelText('Call-off (optional)');
+    await waitFor(() => expect(picker.querySelector('option[value="co-0006"]')).not.toBeNull());
+    fireEvent.change(picker, { target: { value: 'co-0006' } });
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByLabelText(/Surat Jalan/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /sequence/i })).toBeNull();

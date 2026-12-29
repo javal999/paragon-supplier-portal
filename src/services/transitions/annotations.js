@@ -110,6 +110,9 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_po_accept_counter: { purposeKey: 'processFlows.purpose.t_po_accept_counter' },
   t_po_reject_counter: { purposeKey: 'processFlows.purpose.t_po_reject_counter' },
   t_po_shipping_notice: { purposeKey: 'processFlows.purpose.t_po_shipping_notice' },
+  t_po_switch_delivery_route: {
+    purposeKey: 'processFlows.purpose.t_po_switch_delivery_route'
+  },
   t_po_partial_deliver: { purposeKey: 'processFlows.purpose.t_po_partial_deliver' },
   t_po_deliver: { purposeKey: 'processFlows.purpose.t_po_deliver' },
   t_po_close: { purposeKey: 'processFlows.purpose.t_po_close' },

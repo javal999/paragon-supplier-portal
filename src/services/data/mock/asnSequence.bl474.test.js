@@ -56,6 +56,7 @@ const createAsn = (patch = {}) =>
     entity: 'advanceShipNotice',
     payload: {
       poReference: PO,
+      callOffId: 'co-0006',
       lines: [{ materialCode: MAT, shippedQty: 1_000, batchNumber: 'PET-S1' }],
       ...patch
     }

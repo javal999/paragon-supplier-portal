@@ -2,6 +2,7 @@
 /** @import { NeedDateFor } from '../../callOffs/needDateDefaults' */
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { poRefusesCallOffs } from '@services/transitions/poDeliveryRoute';
 
 /**
  * Material E2 (MR-7 step 6) — "Create call-off" from the stock simulation
@@ -42,6 +43,7 @@ export function usePrefillFromSimulation(
         (s) =>
           s.po.supplierId === prefillSupplier &&
           s.line.materialCode === prefillMaterial &&
+          !poRefusesCallOffs(s.po) &&
           (prefillLine === null || s.line.id === prefillLine)
       )
       .sort((a, b) => (b.remaining.remainingQty ?? 0) - (a.remaining.remainingQty ?? 0));

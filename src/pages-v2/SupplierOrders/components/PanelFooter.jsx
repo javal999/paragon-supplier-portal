@@ -6,7 +6,6 @@
 import { CheckCircle2, Truck } from 'lucide-react';
 import Button from '@components/ui-v2/Button';
 import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
-import { POStatus } from '@services/data/types';
 import { ACTION_STATUSES } from '../const';
 import { acknowledgeIsLegalOn } from '../utils';
 
@@ -32,6 +31,9 @@ import { acknowledgeIsLegalOn } from '../utils';
  * @property {() => void} submitAdjust
  * @property {() => void} submitReject
  * @property {() => void} goToASN  Open the Create-ASN wizard for the open PO.
+ * @property {import('../../orders/poRouteControls').PoOrderAction} [routeAction] BL-475 — what the order-level control offers for the open PO.
+ * @property {() => void} [goToCallOffs] BL-475 — open Call-offs filtered to the open PO.
+ * @property {() => void} [viewAsn] BL-475 — open Shipments & ASN filtered to the open PO.
  * @property {boolean} allQtysOk  Every confirm cell reads and sits within its bound.
  * @property {boolean} adjustReady  At least one adjust line, none refused.
  * @property {readonly string[]} rejectCauses  The reject causes ticked so far.
@@ -68,6 +70,9 @@ const PanelFooter = ({
   submitAdjust,
   submitReject,
   goToASN,
+  routeAction = 'view',
+  goToCallOffs,
+  viewAsn,
   allQtysOk,
   adjustReady,
   rejectCauses,
@@ -128,7 +133,15 @@ const PanelFooter = ({
           ) : (
             <HandoffNotice availability={confirmAvailability} testId="handoff-po-confirm" />
           )
-        ) : (selectedLive ?? selected).status === POStatus.CONFIRMED ? (
+        ) : routeAction === 'callOffs' ? (
+          <Button variant="outline" onClick={goToCallOffs}>
+            {t('supplierOrders.action.goToCallOffs')}
+          </Button>
+        ) : routeAction === 'viewAsn' ? (
+          <Button variant="outline" onClick={viewAsn}>
+            {t('supplierOrders.action.viewAsn')}
+          </Button>
+        ) : routeAction === 'createAsn' ? (
           asnWizard.held ? (
             <Button variant="outline" onClick={goToASN}>
               {t('supplierOrders.action.createAsn')}
@@ -199,7 +212,11 @@ const PanelFooter = ({
         <Button variant="secondary" onClick={closePanel}>
           {t('supplierOrders.action.close')}
         </Button>
-        {asnWizard.held ? (
+        {routeAction === 'callOffs' ? (
+          <Button variant="outline" onClick={goToCallOffs}>
+            {t('supplierOrders.action.goToCallOffs')}
+          </Button>
+        ) : asnWizard.held ? (
           <Button variant="outline" icon={Truck} onClick={goToASN}>
             {t('supplierOrders.action.createAsnNow')}
           </Button>

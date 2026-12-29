@@ -62,7 +62,7 @@ const renderOrders = (identity = SUPPLIER) =>
     { identity, route: '/supplier/orders?view=list' }
   );
 
-/** @param {string} id @param {string} documentType */
+/** @param {string} id @param {import('@services/data/types').PoDocumentType} documentType */
 const typeOf = (id, documentType) =>
   purchaseOrderStore.update(id, (p) => ({ ...p, documentType, deliveryRoute: undefined }));
 

@@ -27,7 +27,7 @@ const planningScope = {
   actor: NO_PERSON
 };
 
-/** @param {string} id @param {string} documentType */
+/** @param {string} id @param {import('@services/data/types').PoDocumentType} documentType */
 const typeOf = (id, documentType) =>
   purchaseOrderStore.update(id, (p) => ({ ...p, documentType, deliveryRoute: undefined }));
 

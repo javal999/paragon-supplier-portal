@@ -10,7 +10,6 @@ import TableRow from '@components/ui-v2/TableRow';
 import TableCell from '@components/ui-v2/TableCell';
 import Button from '@components/ui-v2/Button';
 import Data from '@components/ui-v2/Data';
-import { POStatus } from '@services/data/types';
 import { poDisplayStatus } from '@services/data/poResponseProjection';
 import { ACTION_STATUSES } from '../const';
 import { fmtDate, fmtIDR } from '../utils';
@@ -28,6 +27,7 @@ import { fmtDate, fmtIDR } from '../utils';
  * @property {ReadonlySet<string>} bulkTickedIds  The ids ticked in the bar.
  * @property {(po: PurchaseOrder) => void} onToggleBulk  Ticks or unticks one row.
  * @property {(po: PurchaseOrder) => string} bulkReasonOf  Why a row is not tickable ('' when it is).
+ * @property {(po: PurchaseOrder) => import('../../orders/poRouteControls').PoOrderAction} [routeActionOf] BL-475 — what the order-level control offers for this PO.
  * @property {TFunction} t
  */
 
@@ -49,6 +49,7 @@ const OrdersTable = ({
   bulkTickedIds,
   onToggleBulk,
   bulkReasonOf,
+  routeActionOf,
   t
 }) => {
   /**
@@ -58,7 +59,10 @@ const OrdersTable = ({
   const panelActionLabel = (po) => {
     if (ACTION_STATUSES.includes(po.status))
       return canConfirmHere ? t('supplierOrders.action.confirm') : t('supplierOrders.action.view');
-    if (po.status === POStatus.CONFIRMED)
+    const action = routeActionOf ? routeActionOf(po) : 'view';
+    if (action === 'callOffs') return t('supplierOrders.action.goToCallOffs');
+    if (action === 'viewAsn') return t('supplierOrders.action.viewAsn');
+    if (action === 'createAsn')
       return asnWizard.held
         ? t('supplierOrders.action.createAsn')
         : t('supplierOrders.action.view');

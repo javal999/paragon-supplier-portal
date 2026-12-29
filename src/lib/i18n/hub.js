@@ -209,6 +209,7 @@ export const hubEn = {
   'hub.home.task.sup.confirmOrders': 'Purchase orders to respond to',
   'hub.home.task.sup.shippingNotice': 'Confirmed orders without an expected completion date',
   'hub.home.task.sup.createAsn': 'Confirmed orders ready to ship: create the ASN',
+  'hub.home.task.sup.goToCallOffs': 'Go to call-offs: confirmed orders delivered by call-off',
   // RFx UX X-01 (owner ruling Q8, 2026-10-19) — one name per module: the
   // acronym the menu uses, in the To do rows too.
   'hub.home.task.sup.rfq': 'RFQ invitations to answer',
@@ -437,6 +438,8 @@ export const hubId = {
   'hub.home.task.sup.confirmOrders': 'Pesanan pembelian yang perlu ditanggapi',
   'hub.home.task.sup.shippingNotice': 'Pesanan terkonfirmasi tanpa perkiraan tanggal selesai',
   'hub.home.task.sup.createAsn': 'Pesanan terkonfirmasi siap dikirim: buat ASN',
+  'hub.home.task.sup.goToCallOffs':
+    'Buka call-off: pesanan terkonfirmasi yang dikirim lewat call-off',
   'hub.home.task.sup.rfq': 'Undangan RFQ untuk dijawab',
   'hub.home.task.sup.certs': 'Sertifikat kedaluwarsa atau akan kedaluwarsa',
   'hub.home.task.sup.docsRequested': 'Dokumen yang diminta PTI',

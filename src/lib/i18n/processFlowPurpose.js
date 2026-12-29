@@ -56,6 +56,8 @@ export const processFlowPurposeEn = {
     'The planner cannot accept the counter-offer and says why. The order goes back to the supplier for a new answer.',
   'processFlows.purpose.t_po_shipping_notice':
     'The supplier states when shipping of an order it has committed to will be complete, and updates it if it moves. The planner sees whether the order is still safe.',
+  'processFlows.purpose.t_po_switch_delivery_route':
+    'Lets Procurement decide that an order is shipped once, before any call-off is released.',
   'processFlows.purpose.t_po_partial_deliver':
     'Part of the order has physically arrived. Worth recording because a partly served order still owes something, and the shortfall is what buying chases.',
   'processFlows.purpose.t_po_deliver':
@@ -762,6 +764,8 @@ export const processFlowPurposeId = {
     'Planner tidak dapat menerima penawaran balik dan menyebutkan alasannya. Pesanan kembali ke pemasok untuk jawaban baru.',
   'processFlows.purpose.t_po_shipping_notice':
     'Pemasok menyatakan kapan pengiriman pesanan terkonfirmasi akan selesai, dan memperbaruinya bila bergeser. Planner melihat apakah pesanan masih aman.',
+  'processFlows.purpose.t_po_switch_delivery_route':
+    'Memungkinkan Procurement memilih agar pesanan dikirim sekali, sebelum call-off pertama dirilis.',
   'processFlows.purpose.t_po_partial_deliver':
     'Sebagian pesanan sudah tiba secara fisik. Perlu dicatat karena pesanan yang baru terpenuhi sebagian masih menyisakan kewajiban, dan sisa itulah yang dikejar tim pembelian.',
   'processFlows.purpose.t_po_deliver':

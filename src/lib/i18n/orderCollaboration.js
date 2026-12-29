@@ -90,6 +90,10 @@ export const orderCollaborationEn = {
 
   // Shipping notice (REQ-E07-05)
   'oc.shipping.title': 'Shipping notice',
+  'oc.singleDelivery.finished': 'Finished after 1 delivery',
+  'oc.singleDelivery.desc':
+    'PTI closes a one-delivery order after its first goods receipt. The rest is not used.',
+  'oc.singleDelivery.notUsed': 'Not used: {{qty}} {{uom}}',
   'oc.shipping.startedOn': 'Shipment started',
   'oc.shipping.startedBy': 'with ASN',
   'oc.shipping.notStartedYet': 'Recorded when the first ASN for this order is submitted.',
@@ -329,6 +333,10 @@ export const orderCollaborationId = {
   'oc.review.rejected': 'PTI tidak menerima penawaran balik: {{comment}}',
 
   'oc.shipping.title': 'Pemberitahuan pengiriman',
+  'oc.singleDelivery.finished': 'Selesai setelah 1 pengiriman',
+  'oc.singleDelivery.desc':
+    'PTI menutup pesanan sekali pengiriman setelah penerimaan barang pertama. Sisanya tidak dipakai.',
+  'oc.singleDelivery.notUsed': 'Tidak dipakai: {{qty}} {{uom}}',
   'oc.shipping.startedOn': 'Pengiriman dimulai',
   'oc.shipping.startedBy': 'dengan ASN',
   'oc.shipping.notStartedYet': 'Tercatat saat ASN pertama untuk pesanan ini diajukan.',

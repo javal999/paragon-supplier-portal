@@ -89,9 +89,11 @@ describe('the two halves are composed, and neither answered this before', () => 
       expect(act.kind).toBe('external');
       expect(act.kind === 'external' && act.owners).toEqual(['s4hana']);
     }
-    // …and Confirmed is now the supplier's own act.
+    // …and Confirmed is now the supplier's own act: the shipping notice and
+    // Procurement's switch of the PO to one delivery (BL-475).
     expect(userVerbsFrom('purchaseOrder', 'Confirmed').map((v) => v.id)).toEqual([
-      't_po_shipping_notice'
+      't_po_shipping_notice',
+      't_po_switch_delivery_route'
     ]);
     expect(nextActFor('purchaseOrder', 'Confirmed', SUPPLIER).kind).toBe('mine');
   });
