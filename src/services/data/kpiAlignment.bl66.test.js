@@ -42,6 +42,7 @@ const shift = (d, days) =>
   new Date(Date.parse(`${d}T00:00:00.000Z`) + days * DAY).toISOString().slice(0, 10);
 /** @param {number} days */
 const nowAfter = (days) => `${shift(NEED, days)}T12:00:00.000Z`;
+const NOW = nowAfter(10);
 
 /**
  * @param {Partial<CallOff>} [over]
@@ -133,32 +134,38 @@ describe('BL-66 (1) · CFOT: the latest answer counts while it waits for PTI; a 
           ...(decision
             ? { review: { decision, reviewedAt: `${shift(NEED, -29)}T03:00:00.000Z` } }
             : {})
-        }
+        },
+        // BL-485 — t_po_reject_counter restarts the answer deadline from now;
+        // NOW is well past it, so the returned counter-offer counts 0.
+        ...(decision === 'rejected'
+          ? { responseRequestedAt: `${shift(NEED, -29)}T03:00:00.000Z` }
+          : {})
       })
     );
 
   it('known-good: an answer on the requested date counts 100%, also while it waits for PTI', () => {
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(undefined, NEED))).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter(undefined, NEED), NOW)).pct
     ).toBe(100);
   });
 
   it('known-bad (was 100% on the accepted counter date): accepting a later date does not change the requested date, so it stays 0%', () => {
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter('accepted', shift(NEED, 5)))
+        poCfot(counter('accepted', shift(NEED, 5)), NOW)
       ).pct
     ).toBe(0);
     expect(
       /** @type {import('./performanceRules').PoCfot} */ (
-        poCfot(counter(undefined, shift(NEED, 5)))
+        poCfot(counter(undefined, shift(NEED, 5)), NOW)
       ).pct
     ).toBe(0);
   });
 
   it('a rejected counter-offer does not count as an answer', () => {
     expect(
-      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('rejected', NEED))).pct
+      /** @type {import('./performanceRules').PoCfot} */ (poCfot(counter('rejected', NEED), NOW))
+        .pct
     ).toBe(0);
   });
 });
@@ -378,7 +385,7 @@ describe('BL-66 (4) · ONE early window for OTIF and engine CFOT (KPI-2; confirm
       timing: 'onTime',
       otif: 1
     });
-    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), NOW)).pct).toBe(100);
     expect(receivedOnTimeFor(shift(NEED, -E), NEED)).toBe(true);
   });
 
@@ -387,7 +394,7 @@ describe('BL-66 (4) · ONE early window for OTIF and engine CFOT (KPI-2; confirm
       timing: 'pending',
       otif: null
     });
-    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po())).pct).toBe(100);
+    expect(/** @type {import('./performanceRules').PoCfot} */ (poCfot(po(), NOW)).pct).toBe(100);
     expect(receivedOnTimeFor(shift(NEED, -(E + 1)), NEED)).toBe(false);
   });
 

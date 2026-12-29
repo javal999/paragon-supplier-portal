@@ -406,7 +406,7 @@ function asBuiltCfot(histories, window) {
         ]
       })
     );
-    const row = poCfot(po);
+    const row = poCfot(po, `${window.to}T23:59:59.000Z`);
     if (!row) continue;
     requested += row.orderedQty;
     confirmed += row.confirmedQty;
