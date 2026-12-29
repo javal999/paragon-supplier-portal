@@ -195,4 +195,29 @@ describe('BL-492 · the planner’s Wait for the rest and Close the rest', () =>
       shortfallHeadsUp: false
     });
   });
+
+  it('a short shipment is listed on To act, under All and under its own chip, and it leaves after Wait for the rest', async () => {
+    const { id } = await shortShipped();
+    // Nothing else puts this call-off on To act: it is confirmed and not at risk.
+    expect(viewOf(id)).toMatchObject({ confirmation: 'Confirmed' });
+    expect(viewOf(id)?.delivery).not.toBe('atRisk');
+    for (const route of ['/buyer/call-offs?tab=toAct', '/buyer/call-offs?status=shortfall']) {
+      const { unmount } = renderWithProviders(<BuyerCallOffs />, { identity: PLANNER, route });
+      expect(await screen.findByTestId(`calloff-row-${id}`)).toBeInTheDocument();
+      unmount();
+    }
+    const waited = await svc.dispatch(buyer, {
+      transitionId: 't_calloff_shortfall_decision',
+      entity: 'callOff',
+      entityId: id,
+      payload: { deliveryId: 'd1', decision: 'wait' }
+    });
+    expect(waited.status, waited.reason).toBe('done');
+    renderWithProviders(<BuyerCallOffs />, {
+      identity: PLANNER,
+      route: '/buyer/call-offs?status=shortfall'
+    });
+    expect(await screen.findByText(i18n.t('co.pti.filter.empty'))).toBeInTheDocument();
+    expect(screen.queryByTestId(`calloff-row-${id}`)).toBeNull();
+  });
 });
