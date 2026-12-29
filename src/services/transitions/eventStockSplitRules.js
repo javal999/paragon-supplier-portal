@@ -276,17 +276,6 @@ export function eventStockEffect({ buffers, pct = null, kind = null, includeMate
 }
 
 /**
- * The strategic total with the Material Buffer's part included, as the
- * "Expected" quantity before a CNY or Typhoon window starts reads it.
- * @param {BufferModelA} buffers
- * @returns {{ readonly value: number; readonly missing: readonly StrategicPart[] }}
- */
-export function strategicIncludingMaterial(buffers) {
-  const total = strategicTotal(buffers.festive, buffers.material, true);
-  return { value: total.value ?? 0, missing: total.missing };
-}
-
-/**
  * The planner's warning: ROP Fisik with PTI's part is above max stock.
  * @param {{ readonly ropFisik: number | null; readonly maxStock: number | null }} input
  * @returns {boolean}

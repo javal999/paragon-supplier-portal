@@ -114,7 +114,10 @@ const resetAll = () => {
   sdcClock.reset();
 };
 beforeEach(resetAll);
-afterEach(resetAll);
+afterEach(() => {
+  resetAll();
+  sdcClock.reset();
+});
 
 /**
  * Record a split through the real verb.
