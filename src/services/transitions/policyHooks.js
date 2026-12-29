@@ -266,6 +266,12 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    */
   PTI_MAX_STOCK_VALID: 'ptimaxstock_valid',
   /**
+   * Event stock split per kind of event, supplier and material (BL-482c,
+   * CLO-8 BR-04): a percentage from 0 to 100 and a non-empty reason. The rule
+   * is `eventStockSplitRefusal`.
+   */
+  EVENT_STOCK_SPLIT_VALID: 'eventstocksplit_valid',
+  /**
    * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
    * week, supplier and material, a number from 0, a whole number for a
    * material counted in pieces, and a reason when the value changes or is

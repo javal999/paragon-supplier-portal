@@ -148,6 +148,7 @@ import { hubSettingsStore, settingValue } from './hubSettingsStore';
 import { reasonCodeStore } from './reasonCodes';
 import { safetyOrderChoiceStore } from '../data/mock/stores/safetyOrderChoiceStore';
 import { ptiMaxStockStore } from '../data/mock/stores/ptiMaxStockStore';
+import { eventStockSplitStore } from '../data/mock/stores/eventStockSplitStore';
 import { safetyOrderChoiceKey } from './safetyOrderChoiceRules';
 import { hubWeeks } from './demandAnticipationRules';
 
@@ -432,7 +433,10 @@ async function realIds() {
     safetyOrderChoice: SAFETY_ORDER_ID,
     // BL-482d — `entityId` IS the material code; every master material exists.
     // PTI's max stock: owner-less.
-    ptiMaxStock: 'PK-PETB-8801'
+    ptiMaxStock: 'PK-PETB-8801',
+    // BL-482c — `entityId` IS `<kind>|<supplier>|<material>`; any well-formed
+    // key for a master pair exists. The event stock split: owner-less.
+    eventStockSplit: 'CNY|sup-007|PK-PETB-8801'
   };
 }
 
@@ -534,6 +538,7 @@ async function walk(entity, t) {
     return at(`promo|SYN-FG-001|${currentDemandForecast().weeks[2]}`, 'Maintained');
   if (entity === 'safetyOrderChoice') return at(SAFETY_ORDER_ID, 'Maintained');
   if (entity === 'ptiMaxStock') return at('PK-PETB-8801', 'Maintained');
+  if (entity === 'eventStockSplit') return at('CNY|sup-007|PK-PETB-8801', 'Maintained');
   if (entity === 'supplierApplication') {
     const raised = await svc.dispatch(buyerSeat('procurement'), {
       transitionId: 't_application_submit',
@@ -608,6 +613,7 @@ const resetAll = () => {
   reasonCodeStore.reset();
   safetyOrderChoiceStore.reset();
   ptiMaxStockStore.reset();
+  eventStockSplitStore.reset();
   // NR-2 — the id supply closes rfp-002 and opens a firm-offer round.
   rfpEventStore.reset();
   rfpOfferRoundStore.reset();
@@ -841,6 +847,9 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
       // PSC-4 BR-07 (BL-339) — the Material Buffer's event calendar is PTI's;
       // no supplier is its owner.
       'eventCalendar',
+      // BL-482c (CLO-8 BR-04) — the event stock split is the Material Planning
+      // team's; no supplier is its owner.
+      'eventStockSplit',
       // BL-32 — the rule values are PTI's; no supplier is their owner.
       'hubSetting',
       // BL-267 — the LTP inputs are PTI's.
@@ -1220,5 +1229,15 @@ describe('THE LEGITIMATE PATHS — the half a "refuse everyone" fix would break'
     });
     expect(pmRes.status, pmRes.reason).toBe('done');
     expect(ptiMaxStockStore.forMaterial('PK-PETB-8801').map((r) => r.quantity)).toEqual([5_000]);
+
+    // BL-482c — Material Planning (planning) can still record an event stock split.
+    const esRes = await svc.dispatch(buyerSeat('planning'), {
+      transitionId: 't_eventstocksplit_set',
+      entity: 'eventStockSplit',
+      entityId: 'CNY|sup-007|PK-PETB-8801',
+      payload: { pct: 50, reason: 'Owner-less gate probe' }
+    });
+    expect(esRes.status, esRes.reason).toBe('done');
+    expect(eventStockSplitStore.forKey('CNY|sup-007|PK-PETB-8801').map((r) => r.pct)).toEqual([50]);
   });
 });

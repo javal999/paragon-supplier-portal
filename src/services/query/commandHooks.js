@@ -32,6 +32,7 @@ import { osipParamKey } from '../transitions/osipParams';
 import { ltpChoiceKey, ltpUploadKey } from '../transitions/ltpInputRules';
 import { safetyOrderChoiceKey } from '../transitions/safetyOrderChoiceRules';
 import { eventKey } from '../transitions/eventCalendarRules';
+import { eventStockSplitKey } from '../transitions/eventStockSplitRules';
 import { promotionKey } from '../engine/promotions';
 /** @import { ForecastStream } from '../sdc/types' */
 /** @import { PoEscalationDecision } from '../transitions/poEscalationRules' */
@@ -3364,6 +3365,46 @@ export function useOsipParamCommand() {
       if (result.status === 'failed') return;
       // The ROPs, the DA's safety order, the call-off trigger and the
       // feedstock cadence all read these values.
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
+    }
+  });
+}
+
+/**
+ * BL-482c (CLO-8 BR-04) — record the share of the strategic buffer PTI keeps
+ * for one kind of event, supplier and material, with a reason (fires
+ * `t_eventstocksplit_set`). `entityId` IS `<kind>|<supplierId>|<materialCode>`.
+ * Every procurement and supplier read re-reads: ROP Fisik, the safety stock
+ * read and the supplier stock page follow the split.
+ * @typedef {{
+ *   readonly kind: import('@services/transitions/eventStockSplitRules').EventStockEventKind;
+ *   readonly supplierId: string;
+ *   readonly materialCode: string;
+ *   readonly pct: number;
+ *   readonly reason: string;
+ * }} EventStockSplitSetVars
+ */
+
+/** Record an event stock split (fires `t_eventstocksplit_set`). */
+export function useEventStockSplitSet() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, EventStockSplitSetVars>} */ (
+    useMutation
+  )({
+    mutationFn: ({ kind, supplierId, materialCode, pct, reason }) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_eventstocksplit_set',
+        entity: 'eventStockSplit',
+        entityId: eventStockSplitKey(kind, supplierId, materialCode),
+        payload: { pct, reason }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      // ROP Fisik, the call-off trigger and the supplier stock page read the split.
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
       qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
     }

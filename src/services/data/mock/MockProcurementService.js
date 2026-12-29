@@ -22,6 +22,7 @@ import { withLtpFgDemandRead } from './ltpFgDemandReadModel';
 import { osipSafetyInputs } from './osipSafetyReadModel';
 import { npdReviews, osipRopInputs, systemRopFigures } from './osipRopReadModel';
 import { ptiMaxStockValues, systemMaxOf } from './ptiMaxStockReadModel';
+import { supplierEventStock } from './eventStockSplitReadModel';
 import { whatIfPairs, whatIfSandbox } from './whatIfSandboxReadModel';
 /** @import { WhatIfPair, WhatIfSandbox } from './whatIfSandboxReadModel' */
 import {
@@ -519,6 +520,18 @@ export class MockProcurementService {
     if (scope.personaType === 'supplier') {
       const grant = scope.supplierId ? grantFor(scope.supplierId) : undefined;
       rows = rows.map((p) => maskForSupplier(p, grant));
+      // BL-482c (CLO-8 BR-04) — the events the supplier keeps stock for, for
+      // its own materials only (the rows are the supplier's own).
+      if (scope.supplierId && rows.length > 0) {
+        const eventStock = supplierEventStock(
+          scope.supplierId,
+          rows.map((r) => r.materialCode)
+        );
+        rows = rows.map((r) => {
+          const items = eventStock.get(r.materialCode);
+          return items && items.length > 0 ? { ...r, eventStock: items } : r;
+        });
+      }
     }
     if (filter?.supplierId) rows = rows.filter((r) => r.supplierId === filter.supplierId);
     if (filter?.materialCode) rows = rows.filter((r) => r.materialCode === filter.materialCode);

@@ -400,6 +400,10 @@ const LANE_BUNDLES = Object.freeze({
     // BL-482d (CLO-8 BR-03) — the Material Planner enters and changes PTI's
     // maximum stock per material, with a start date and a reason.
     'ptimaxstock:set',
+    // BL-482c (CLO-8 BR-04) — the Material Planner records the share of the
+    // strategic buffer PTI keeps, per kind of event, supplier and material,
+    // with a reason.
+    'eventstocksplit:set',
     // BL-267 (PEX-5) — the Material Planner uploads LTP A, Festive and B and
     // records the LTP choice per material (PEX-D12, proposed).
     'ltpinput:set',

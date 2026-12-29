@@ -69,6 +69,19 @@ const PrRecommendations = () => {
                 </TableCell>
                 <TableCell className="align-top text-right">
                   <Data>{f.ropFisik === null ? '—' : formatNumber(f.ropFisik)}</Data>
+                  {/* BL-482c — PTI's event stock part, as stored on the recommendation. */}
+                  {(f.eventStock ?? []).map((part) => (
+                    <span
+                      key={`${part.supplierId}-${part.kind}`}
+                      className="block text-xs text-text-tertiary"
+                      data-testid={`op-rop-fisik-pr-event-stock-${r.materialCode}-${part.kind}`}
+                    >
+                      {t('eventStock.includes', {
+                        quantity: formatNumber(part.pti),
+                        event: t(`eventStock.kind.${part.kind}`)
+                      })}
+                    </span>
+                  ))}
                 </TableCell>
                 <TableCell className="align-top text-right">
                   <Data>{f.max === null ? '—' : formatNumber(f.max)}</Data>
