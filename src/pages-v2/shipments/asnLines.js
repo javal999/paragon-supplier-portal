@@ -9,6 +9,7 @@
 
 import { normalizeQty } from '@lib/localeNumber';
 import { nextFreeSequence } from '@services/transitions/shipmentNotice';
+import { lineRejectionState } from '@services/transitions/callOffRules';
 /** @import { AsnBatchSource, AsnLineCheck, AsnLineInput, AvailableBatch } from '@services/transitions/fulfilmentRules' */
 import {
   asnLineRefusal,
@@ -40,6 +41,7 @@ export const EMPTY_LINE = { qty: '', batch: '', expiry: '', batchSource: 'declar
  * @property {string} description
  * @property {string} uom
  * @property {number} open
+ * @property {'open' | 'pending' | 'refused' | 'closed'} [state] -  BL-479 — the line's rejection state; not open means the ASN fields are disabled.
  * @property {number} [valueLimit] -  BL-140 — an SAP value-limit line (BL-49): it commits this value and carries no quantity.
  */
 
@@ -68,6 +70,7 @@ export const openLinesFor = (po, asns, excludeAsn, receipts = []) =>
     description: li.description,
     uom: li.uom,
     open: openQtyForLine(po, li, asns, excludeAsn, receipts),
+    state: lineRejectionState(li),
     ...(li.valueLimit !== undefined ? { valueLimit: li.valueLimit } : {})
   }));
 

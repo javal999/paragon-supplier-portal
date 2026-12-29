@@ -71,7 +71,9 @@ export const goodsReceiptFlow = {
       // those lines to what the parent document actually declared.
       policyHooks: [
         POLICY_HOOKS.GR_CREATE_SHIPMENT_RECEIVED,
-        POLICY_HOOKS.GR_INSPECTION_MATERIALS_DECLARED
+        POLICY_HOOKS.GR_INSPECTION_MATERIALS_DECLARED,
+        // BL-479 — a closed PO line cannot be received.
+        POLICY_HOOKS.GR_LINES_NOT_CLOSED
       ],
       surfaceable: { surfaced: true },
       version: 1

@@ -329,7 +329,7 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
   it('AC-8 · a PO with a released call-off of 10,000 on line 1 in full and on time: CFOT is still 50%', async () => {
     const { line1, line2 } = await confirmAndRejectLine2();
     const requested = po().requestedDeliveryDate;
-    callOffStore.add(
+    const released = [
       /** @type {import('../types').CallOff} */ (
         /** @type {unknown} */ ({
           id: 'co-bl479-1',
@@ -358,13 +358,13 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
           notes: []
         })
       )
-    );
+    ];
     const nowIso = '2026-09-30T12:00:00.000Z';
-    const before = cfotAggregate(callOffStore.all(), [po()], '90d', nowIso);
+    const before = cfotAggregate(released, [po()], '90d', nowIso);
     expect(before.pct).toBe(50);
 
     expect((await approve(line2.id, REASON_15)).status).toBe('done');
-    const after = cfotAggregate(callOffStore.all(), [po()], '90d', nowIso);
+    const after = cfotAggregate(released, [po()], '90d', nowIso);
     expect(after.pct).toBe(50);
     expect(after.rows.map((r) => r.pct).sort()).toEqual([0, 100]);
   });
@@ -495,12 +495,23 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
           : l
       )
     }));
+    const rejectedIds = purchaseOrderStore
+      .all()
+      .filter((p) =>
+        p.lineItems.some((l) => l.materialCode === 'RM-STEAR-7300' && l.rejection !== undefined)
+      )
+      .flatMap((p) => p.lineItems.filter((l) => l.rejection !== undefined).map((l) => l.id));
     ptiStockStore.reset();
     callOffTriggerStore.reset();
     applyPtiStockRefresh([{ materialCode: 'RM-STEAR-7300', plant: 'J6', ptiSoh: 900 }]);
     const drafts = callOffStore
       .all()
-      .filter((c) => c.materialCode === 'RM-STEAR-7300' && c.origin === 'ropFisik');
+      .filter(
+        (c) =>
+          c.materialCode === 'RM-STEAR-7300' &&
+          c.origin === 'ropFisik' &&
+          rejectedIds.includes(c.poLineId)
+      );
     expect(drafts).toEqual([]);
   });
 

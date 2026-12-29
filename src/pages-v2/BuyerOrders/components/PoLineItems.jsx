@@ -1,12 +1,14 @@
 /** @import React from 'react' */
 /** @import { TFunction } from 'i18next' */
-/** @import { PurchaseOrder } from '@services/data/types' */
+/** @import { PoLineRejection, PurchaseOrder } from '@services/data/types' */
 import Data from '@components/ui-v2/Data';
 import StatusPill from '@components/ui-v2/StatusPill';
 import { formatIDR } from '@lib/format';
+import { lineRejectionState } from '@services/transitions/callOffRules';
 import { poLineQuantityText } from '../../orders/poLineQuantity';
 import { lineTotal } from '../utils';
 import { useReasonLabel } from '../../admin/reasonCodeDisplay';
+import PoLineRejectionDecision from './PoLineRejectionDecision';
 
 /**
  * @typedef {object} PoLineItemsProps
@@ -15,9 +17,22 @@ import { useReasonLabel } from '../../admin/reasonCodeDisplay';
  */
 
 /**
+ * The state word of a rejected line in the buyer's panel.
+ * @param {Pick<PoLineRejection, 'decision'>} rejection
+ * @returns {'oc.lineReject.closed' | 'oc.lineReject.refused' | 'oc.lineReject.waiting'}
+ */
+const stateKeyOf = (rejection) => {
+  if (rejection.decision?.result === 'approved') return 'oc.lineReject.closed';
+  if (rejection.decision?.result === 'refused') return 'oc.lineReject.refused';
+  return 'oc.lineReject.waiting';
+};
+
+/**
  * The panel's line-items table: material, quantity, unit price and line total
- * per line, and the PO total in the footer. Moved out of `BuyerOrders.jsx` by
- * the Phase 5 page split (no behaviour change).
+ * per line, and the PO total in the footer. BL-479 — a rejected line shows its
+ * state, its reason, Procurement's decision (or the decision controls for a
+ * seat that holds `po:review-response`) and the line's rejection history.
+ * Moved out of `BuyerOrders.jsx` by the Phase 5 page split (no behaviour change).
  * @type {React.FC<PoLineItemsProps>}
  */
 const PoLineItems = ({ selectedPO, t }) => {
@@ -47,7 +62,7 @@ const PoLineItems = ({ selectedPO, t }) => {
           </thead>
           <tbody>
             {selectedPO.lineItems.map((li) => (
-              <tr key={li.id} className="border-t border-border-subtle">
+              <tr key={li.id} className="border-t border-border-subtle align-top">
                 <td className="px-3 py-2">
                   <Data as="div" className="text-xs text-text-tertiary">
                     {li.materialCode}
@@ -55,11 +70,61 @@ const PoLineItems = ({ selectedPO, t }) => {
                   <div className="text-text-primary mt-0.5">{li.description}</div>
                   {li.rejection && (
                     <div className="mt-2 space-y-1" data-testid={`po-line-rejection-${li.id}`}>
-                      <StatusPill variant="warning">{t('oc.lineReject.waiting')}</StatusPill>
+                      <StatusPill
+                        variant={lineRejectionState(li) === 'closed' ? 'neutral' : 'warning'}
+                      >
+                        {t(stateKeyOf(li.rejection))}
+                      </StatusPill>
                       <div className="text-xs text-text-secondary">
                         {reasonLabel('poAdjust', li.rejection.reasonCode)}
                         {li.rejection.note ? ` — ${li.rejection.note}` : ''}
                       </div>
+                      {li.rejection.decision && (
+                        <div className="text-xs text-text-secondary">
+                          {t(
+                            li.rejection.decision.result === 'approved'
+                              ? 'oc.lineDecision.approvedWith'
+                              : 'oc.lineDecision.refusedWith',
+                            { comment: li.rejection.decision.comment }
+                          )}
+                        </div>
+                      )}
+                      {li.rejection.decision === undefined && (
+                        <PoLineRejectionDecision
+                          poId={selectedPO.id}
+                          poNumber={selectedPO.poNumber}
+                          lineId={li.id}
+                          lineMaterial={li.materialCode}
+                          t={t}
+                        />
+                      )}
+                    </div>
+                  )}
+                  {li.rejectionHistory && li.rejectionHistory.length > 0 && (
+                    <div
+                      className="mt-2 space-y-1"
+                      data-testid={`po-line-rejection-history-${li.id}`}
+                    >
+                      <div className="text-xs text-text-tertiary uppercase">
+                        {t('oc.lineReject.history')}
+                      </div>
+                      {li.rejectionHistory.map((h) => (
+                        <div
+                          key={`${h.rejectedAt}|${h.reasonCode}`}
+                          className="text-xs text-text-secondary"
+                        >
+                          {reasonLabel('poAdjust', h.reasonCode)}
+                          {h.note ? ` — ${h.note}` : ''}
+                          {h.decision && (
+                            <span>
+                              {' · '}
+                              {t('oc.lineReject.procurementComment', {
+                                comment: h.decision.comment
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </td>

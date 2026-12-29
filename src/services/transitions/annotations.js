@@ -110,6 +110,14 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_po_accept_counter: { purposeKey: 'processFlows.purpose.t_po_accept_counter' },
   t_po_reject_counter: { purposeKey: 'processFlows.purpose.t_po_reject_counter' },
   t_po_shipping_notice: { purposeKey: 'processFlows.purpose.t_po_shipping_notice' },
+  // BL-479 — Procurement decides on a rejected line; the supplier answers back.
+  t_po_line_rejection_approve: {
+    purposeKey: 'processFlows.purpose.t_po_line_rejection_approve'
+  },
+  t_po_line_rejection_refuse: {
+    purposeKey: 'processFlows.purpose.t_po_line_rejection_refuse'
+  },
+  t_po_line_answer: { purposeKey: 'processFlows.purpose.t_po_line_answer' },
   t_po_partial_deliver: { purposeKey: 'processFlows.purpose.t_po_partial_deliver' },
   t_po_deliver: { purposeKey: 'processFlows.purpose.t_po_deliver' },
   t_po_close: { purposeKey: 'processFlows.purpose.t_po_close' },

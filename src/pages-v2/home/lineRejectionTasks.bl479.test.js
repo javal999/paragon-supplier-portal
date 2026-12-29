@@ -89,7 +89,7 @@ describe('BL-479 · My tasks — rejected and closed PO lines (AC-5)', () => {
       label: 'hub.home.task.rejectedLineDecisions',
       to: '/buyer/orders?po=po-029'
     });
-    expect(rowOf(i, 'closed-po-lines')?.count).toBe(0);
+    expect(rowOf(i, 'closed-po-lines')).toBeUndefined();
     const planner = { ...input(pending), role: /** @type {const} */ ('MP') };
     expect(rowOf(planner, 'rejected-po-lines')).toBeUndefined();
     expect(rowOf(planner, 'closed-po-lines')?.count).toBe(0);

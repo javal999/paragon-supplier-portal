@@ -53,7 +53,9 @@ const seedRejectedLine = ({ decision } = {}) =>
     )
   }));
 
-const openBuyerPo = async (/** @type {object} */ identity) => {
+const openBuyerPo = async (
+  /** @type {import('@context/CurrentIdentityContext').CurrentIdentity} */ identity
+) => {
   renderWithProviders(<BuyerOrders />, { identity, route: '/buyer/orders?view=list' });
   fireEvent.click(await screen.findByText(PO_NUMBER));
   await waitFor(() =>

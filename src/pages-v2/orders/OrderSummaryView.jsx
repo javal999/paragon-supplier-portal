@@ -34,6 +34,7 @@ import {
 /** @import { Persona } from '@components/layout-v2/navConfig' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 import { useCallOffViews } from '../callOffs/callOffDisplay';
+import { isLineClosed } from '@services/transitions/callOffRules';
 /** @import { CapacityConfirmationStatus } from '@services/transitions/capacityRules' */
 import { capacityStatusForPo } from '@services/transitions/capacityRules';
 import { materialEntry } from '@services/sdc';
@@ -477,6 +478,21 @@ const OrderSummaryView = ({ persona, foresightAnswers, invoices }) => {
                         <span title={t('oc.summary.overdueTitle', { count: po.daysOverdue })}>
                           {t('oc.summary.overdueBy', { count: po.daysOverdue })}
                         </span>
+                      </div>
+                    )}
+                    {/* BL-479 — a closed PO line keeps its flag in Order summary. */}
+                    {po.lineItems.some((li) => isLineClosed(li)) && (
+                      <div
+                        className="mt-1 flex flex-wrap gap-1"
+                        data-testid={`order-summary-closed-${po.id}`}
+                      >
+                        {po.lineItems
+                          .filter((li) => isLineClosed(li))
+                          .map((li) => (
+                            <StatusPill key={li.id} variant="neutral">
+                              {t('oc.lineReject.closed')}
+                            </StatusPill>
+                          ))}
                       </div>
                     )}
                   </TableCell>

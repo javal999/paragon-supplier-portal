@@ -46,7 +46,13 @@
 /** @import { CallOff, PurchaseOrder } from '../data/types' */
 /** @import { DemandAnticipationRow, DemandAnticipationWeekView } from './demandAnticipationRules' */
 import { oldestFirst } from './blanketPoRules';
-import { CALL_OFF_PO_STATES, isReleased, umbrellaRemaining } from './callOffRules';
+import {
+  CALL_OFF_PO_STATES,
+  countsAsSupply,
+  isLineOpen,
+  isReleased,
+  umbrellaRemaining
+} from './callOffRules';
 import { dayOf, mondayOf } from './inventoryRules';
 
 /**
@@ -117,6 +123,7 @@ export function carryForward(weeks) {
  *   readonly orderDate: string;
  *   readonly lineId: string;
  *   readonly balance: number;
+ *   readonly open?: boolean;
  * }} BlanketBalance
  */
 
@@ -134,7 +141,9 @@ export function blanketBalances(pos, callOffs, supplierId, materialCode) {
     .filter((po) => po.supplierId === supplierId && CALL_OFF_PO_STATES.includes(po.status))
     .flatMap((po) =>
       po.lineItems
-        .filter((l) => l.materialCode === materialCode)
+        // BL-479 — a rejected line that waits for Procurement, or is closed,
+        // does not count as supply; a refusal counts again.
+        .filter((l) => l.materialCode === materialCode && countsAsSupply(l))
         .map((line) => {
           const r = umbrellaRemaining(line, callOffs);
           const units =
@@ -148,7 +157,10 @@ export function blanketBalances(pos, callOffs, supplierId, materialCode) {
             poNumber: po.poNumber,
             orderDate: po.orderDate,
             lineId: line.id,
-            balance: Math.max(0, units)
+            balance: Math.max(0, units),
+            // BL-479 — after a refusal the line is supply again, but it waits
+            // for the supplier's new answer and no call-off may pick it.
+            open: isLineOpen(line)
           };
         })
     )
@@ -194,6 +206,8 @@ export function proposeForGaps(gaps, lines) {
     const callOffs = [];
     lines.forEach((line, i) => {
       const balance = left[i] ?? 0;
+      // BL-479 — a line that is not open is never picked for a call-off.
+      if (line.open === false) return;
       if (rest <= 0 || balance <= 0) return;
       const qty = Math.min(rest, balance);
       callOffs.push({

@@ -72,6 +72,54 @@ export const isReleased = (c) => RELEASED_STATES.includes(c.status);
 export const isLineOpen = (line) => line.rejection === undefined;
 
 /**
+ * BL-479 — where a PO line stands after a supplier's Cannot supply answer:
+ *   · `open`     — no rejection, or the supplier answered a refusal and the
+ *                  rejection was moved to `rejectionHistory`.
+ *   · `pending`  — rejected by the supplier, waiting for Procurement.
+ *   · `refused`  — Procurement refused the rejection; the line waits for the
+ *                  supplier's new answer and counts as supply again.
+ *   · `closed`   — Procurement approved the rejection; closed, no further action.
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {'open' | 'pending' | 'refused' | 'closed'}
+ */
+export const lineRejectionState = (line) =>
+  line.rejection === undefined
+    ? 'open'
+    : line.rejection.decision === undefined
+      ? 'pending'
+      : line.rejection.decision.result === 'approved'
+        ? 'closed'
+        : 'refused';
+
+/** BL-479 — Procurement approved the rejection: the line is closed. */
+/**
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const isLineClosed = (line) => lineRejectionState(line) === 'closed';
+
+/** BL-479 — Procurement refused the rejection: it goes back to the supplier. */
+/**
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const isLineRejectionRefused = (line) => lineRejectionState(line) === 'refused';
+
+/**
+ * BL-479 — does the line count as supply (open PO, PO On Hold, blanket run-out,
+ * feedstock reconcile, PR quantity)? True when the line has no `rejection`, or
+ * when Procurement refused it (OAG-2 BR-10). A pending or closed line does not.
+ * Deliberately NOT `isLineOpen`: after a refusal the line is supply again, but
+ * it is not open for a call-off until the supplier answers.
+ * @param {Pick<POLineItem, 'rejection'>} line
+ * @returns {boolean}
+ */
+export const countsAsSupply = (line) => {
+  const state = lineRejectionState(line);
+  return state === 'open' || state === 'refused';
+};
+
+/**
  * X-03 (owner decision 2026-09-23) — a draft the Order plan created from an
  * engine recommendation is not released to a supplier while the engine runs on
  * simulated data. `engineLive` is the liveness registry's own answer for
@@ -218,7 +266,7 @@ export function exceedsRemaining(quantity, line, callOffs, excludeId) {
 }
 
 /** Why a call-off could not be placed on this PO line, or null. */
-/** @typedef {'poNotFound' | 'poNotOpen' | 'lineNotFound' | 'lineRejected'} UmbrellaRefusal */
+/** @typedef {'poNotFound' | 'poNotOpen' | 'lineNotFound' | 'lineRejected' | 'lineClosed'} UmbrellaRefusal */
 
 /**
  * @param {PurchaseOrder | undefined} po
@@ -230,6 +278,7 @@ export function umbrellaRefusal(po, lineId) {
   if (!CALL_OFF_PO_STATES.includes(po.status)) return 'poNotOpen';
   const line = po.lineItems.find((li) => li.id === lineId);
   if (!line) return 'lineNotFound';
+  if (isLineClosed(line)) return 'lineClosed';
   if (!isLineOpen(line)) return 'lineRejected';
   return null;
 }

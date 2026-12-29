@@ -197,7 +197,7 @@ describe('BL-478 · supplier rejects one line of a PO', () => {
       }
     });
     expect(asn.status).toBe('failed');
-    expect(String(asn.reason)).toMatch(/rejected/i);
+    expect(String(asn.reason)).toContain('LINE_REJECTED');
     expect(String(asn.reason)).toContain(line2.materialCode);
   });
 

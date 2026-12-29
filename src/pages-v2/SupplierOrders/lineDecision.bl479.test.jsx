@@ -19,6 +19,12 @@ const PO_ID = 'po-029';
 const LINE_1 = 'li-029a';
 const LINE_2 = 'li-029b';
 
+const el = (/** @type {string} */ id) => {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`no element ${id}`);
+  return found;
+};
+
 const panel = () =>
   within(/** @type {HTMLElement} */ (document.querySelector('aside[role="dialog"]')));
 
@@ -38,7 +44,7 @@ const openSupplierPo = async () => {
  * Procurement's decision, if any.
  * @param {{
  *   decision?: { result: 'approved' | 'refused'; comment: string; decidedAt: string };
- *   history?: readonly object[];
+ *   history?: import('@services/data/types').PoLineRejection[];
  *   clearRejection?: boolean;
  * }} [opts]
  */
@@ -139,14 +145,14 @@ describe('BL-479 · supplier PO panel — after Procurement decides', () => {
   });
 
   it('AC-9 · the history shows the first reason and Procurement’s comment', async () => {
-    const history = [
+    const history = /** @type {import('@services/data/types').PoLineRejection[]} */ ([
       {
         reasonCode: 'capacity',
         note: 'Line down',
         rejectedAt: ordersNow(),
         decision: { result: 'refused', comment: 'Supply what you can', decidedAt: ordersNow() }
       }
-    ];
+    ]);
     seedDecidedLine({ history, clearRejection: true });
     await openSupplierPo();
     const block = panel().getByTestId(`supplier-po-line-rejection-history-${LINE_2}`);
@@ -200,14 +206,14 @@ describe('BL-479 · supplier PO panel — after Procurement decides', () => {
     const boxes = panel().getAllByRole('checkbox');
     // Per line: the Adjust toggle, then Cannot supply.
     fireEvent.click(boxes[0]);
-    fireEvent.change(document.getElementById(`adj-qty-${LINE_1}`), {
+    fireEvent.change(el(`adj-qty-${LINE_1}`), {
       target: { value: '5000' }
     });
-    fireEvent.change(document.getElementById(`adj-reason-${LINE_1}`), {
+    fireEvent.change(el(`adj-reason-${LINE_1}`), {
       target: { value: 'capacity' }
     });
     fireEvent.click(boxes[3]);
-    fireEvent.change(document.getElementById(`rej-reason-${LINE_2}`), {
+    fireEvent.change(el(`rej-reason-${LINE_2}`), {
       target: { value: 'material' }
     });
     fireEvent.click(panel().getByRole('button', { name: i18n.t('oc.action.submitAdjust') }));

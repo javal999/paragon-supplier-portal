@@ -245,3 +245,164 @@ const poShippingNoticeDateValid = ({ payload }) =>
     : { ok: false, reason: 'expected completion date must be a date (YYYY-MM-DD)' };
 
 bindPolicyHook(POLICY_HOOKS.PO_SHIPPING_NOTICE_DATE_VALID, poShippingNoticeDateValid);
+
+// — BL-479 — Procurement decides on a rejected line, and the supplier answers
+//   a refused rejection. Each rule is ONE exported expression, read by the
+//   policy (the law) and by the forms (a courtesy mirror). ————————————————
+
+/** Shortest approval reason, from the owner's Epic 4 document. */
+export const LINE_REJECTION_REASON_MIN = 15;
+
+/**
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @param {unknown} lineId
+ */
+const lineOf = (po, lineId) =>
+  typeof lineId === 'string' ? po.lineItems.find((li) => li.id === lineId) : undefined;
+
+/**
+ * @param {unknown} payload
+ * @returns {Record<string, unknown>}
+ */
+const objectOf = (payload) =>
+  payload !== null && typeof payload === 'object'
+    ? /** @type {Record<string, unknown>} */ (payload)
+    : {};
+
+/** Why Procurement's approval of a line rejection is refused, or null. */
+/** @typedef {'unknownLine' | 'noRejection' | 'alreadyDecided' | 'reason' | 'comment'} LineDecisionRefusal */
+
+/**
+ * @param {unknown} payload
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @returns {LineDecisionRefusal | null}
+ */
+export function lineRejectionApproveRefusal(payload, po) {
+  const p = objectOf(payload);
+  const line = lineOf(po, p.lineId);
+  if (!line) return 'unknownLine';
+  if (!line.rejection) return 'noRejection';
+  if (line.rejection.decision) return 'alreadyDecided';
+  const reason = typeof p.reason === 'string' ? p.reason.trim() : '';
+  if (reason.length < LINE_REJECTION_REASON_MIN) return 'reason';
+  return null;
+}
+
+/** Why Procurement's refusal of a line rejection is refused, or null. */
+/**
+ * @param {unknown} payload
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @returns {LineDecisionRefusal | null}
+ */
+export function lineRejectionRefuseRefusal(payload, po) {
+  const p = objectOf(payload);
+  const line = lineOf(po, p.lineId);
+  if (!line) return 'unknownLine';
+  if (!line.rejection) return 'noRejection';
+  if (line.rejection.decision) return 'alreadyDecided';
+  if (!isNonBlank(p.comment)) return 'comment';
+  return null;
+}
+
+/** Why the supplier's answer to a refused rejection is refused, or null. */
+/** @typedef {'unknownLine' | 'noRejection' | 'notRefused' | 'answer' | 'quantity' | 'date' | 'reason' | 'note'} LineAnswerRefusal */
+
+/**
+ * @param {unknown} payload
+ * @param {Pick<PurchaseOrder, 'lineItems'>} po
+ * @returns {LineAnswerRefusal | null}
+ */
+export function lineAnswerRefusal(payload, po) {
+  const p = objectOf(payload);
+  const line = lineOf(po, p.lineId);
+  if (!line) return 'unknownLine';
+  if (!line.rejection) return 'noRejection';
+  if (line.rejection.decision?.result !== 'refused') return 'notRefused';
+  const answer = p.answer;
+  if (answer === 'confirm') {
+    const qty = p.confirmedQty;
+    if (
+      typeof qty !== 'number' ||
+      !Number.isFinite(qty) ||
+      !confirmedQtyWithinBounds(qty, line.quantity)
+    ) {
+      return 'quantity';
+    }
+    if (!isIsoDate(p.confirmedDate)) return 'date';
+    return null;
+  }
+  if (answer === 'reject') {
+    const refusal = lineRejectionRefusal(
+      { lineId: p.lineId, reasonCode: p.reasonCode, note: p.note },
+      po
+    );
+    return refusal;
+  }
+  return 'answer';
+}
+
+/** @type {PolicyHookFn} */
+const poLineRejectionApproveValid = ({ entityId, payload, target }) => {
+  const po = /** @type {PurchaseOrder | null} */ (target.readEntity(entityId));
+  if (!po) return { ok: false, reason: 'entity missing' };
+  const refusal = lineRejectionApproveRefusal(payload, po);
+  if (refusal === 'unknownLine') return { ok: false, reason: 'unknown line' };
+  if (refusal === 'noRejection')
+    return { ok: false, reason: 'this line has no rejection to decide' };
+  if (refusal === 'alreadyDecided') {
+    return { ok: false, reason: 'ALREADY_DECIDED: this rejection was already decided' };
+  }
+  if (refusal === 'reason') {
+    return {
+      ok: false,
+      reason: `the approval reason must be at least ${LINE_REJECTION_REASON_MIN} characters`
+    };
+  }
+  return { ok: true };
+};
+
+bindPolicyHook(POLICY_HOOKS.PO_LINE_REJECTION_APPROVE_VALID, poLineRejectionApproveValid);
+
+/** @type {PolicyHookFn} */
+const poLineRejectionRefuseValid = ({ entityId, payload, target }) => {
+  const po = /** @type {PurchaseOrder | null} */ (target.readEntity(entityId));
+  if (!po) return { ok: false, reason: 'entity missing' };
+  const refusal = lineRejectionRefuseRefusal(payload, po);
+  if (refusal === 'unknownLine') return { ok: false, reason: 'unknown line' };
+  if (refusal === 'noRejection')
+    return { ok: false, reason: 'this line has no rejection to decide' };
+  if (refusal === 'alreadyDecided') {
+    return { ok: false, reason: 'ALREADY_DECIDED: this rejection was already decided' };
+  }
+  if (refusal === 'comment') return { ok: false, reason: 'refusing a rejection needs a comment' };
+  return { ok: true };
+};
+
+bindPolicyHook(POLICY_HOOKS.PO_LINE_REJECTION_REFUSE_VALID, poLineRejectionRefuseValid);
+
+/** @type {PolicyHookFn} */
+const poLineAnswerValid = ({ entityId, payload, target }) => {
+  const po = /** @type {PurchaseOrder | null} */ (target.readEntity(entityId));
+  if (!po) return { ok: false, reason: 'entity missing' };
+  const line = lineOf(po, objectOf(payload).lineId);
+  const refusal = lineAnswerRefusal(payload, po);
+  if (refusal === 'unknownLine') return { ok: false, reason: 'unknown line' };
+  if (refusal === 'noRejection') return { ok: false, reason: 'this line has no rejection' };
+  if (refusal === 'notRefused') {
+    return { ok: false, reason: 'this line is not waiting for a new supplier answer' };
+  }
+  if (refusal === 'answer') return { ok: false, reason: 'answer must be confirm or reject' };
+  if (refusal === 'quantity') {
+    return {
+      ok: false,
+      reason: `confirmed qty out of bounds (0 < q ≤ ${line?.quantity ?? 0})`
+    };
+  }
+  if (refusal === 'date')
+    return { ok: false, reason: 'confirmed date must be a date (YYYY-MM-DD)' };
+  if (refusal === 'reason') return { ok: false, reason: 'choose a reason' };
+  if (refusal === 'note') return { ok: false, reason: 'a note is required for reason other' };
+  return { ok: true };
+};
+
+bindPolicyHook(POLICY_HOOKS.PO_LINE_ANSWER_VALID, poLineAnswerValid);
