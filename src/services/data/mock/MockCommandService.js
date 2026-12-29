@@ -210,6 +210,7 @@ import { osipParamTarget } from './targets/osipParam';
 import { ltpInputTarget } from './targets/ltpInput';
 import { safetyOrderChoiceTarget } from './targets/safetyOrderChoice';
 import { ptiMaxStockTarget } from './targets/ptiMaxStock';
+import { eventStockSplitTarget } from './targets/eventStockSplit';
 import { eventCalendarTarget } from './targets/eventCalendar';
 import { promotionTarget } from './targets/promotion';
 import { capacityMonthTarget } from './targets/capacityMonth';
@@ -2546,6 +2547,16 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_WITHIN_REMAINING, ({ entityId, payload }) =>
         existing.id
       );
     }
+    // AC-8 — a PO line rejected or closed after the draft was made is not used.
+    if (existing.status === 'Draft') {
+      for (const own of callOffLines(existing)) {
+        const { po, line } = findPayloadPoLine(own.poId, own.poLineId);
+        if (line && !isLineOpen(line)) {
+          const reason = callOffLineRefusalText(po, line, own.poLineId);
+          if (reason) return { ok: false, reason };
+        }
+      }
+    }
     if (payload.quantity !== undefined) {
       if (!isPositiveQty(payload.quantity)) {
         return { ok: false, reason: 'quantity must be greater than zero' };
@@ -2606,6 +2617,7 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_COMBINE_VALID, ({ entityId, payload }) => {
   if (!Array.isArray(ids) || ids.length === 0) {
     return { ok: false, reason: 'COMBINE_DRAFT_IDS: name the drafts to combine' };
   }
+  /** @type {CallOff[]} */
   const others = [];
   for (const raw of ids) {
     if (typeof raw !== 'string' || raw === entityId || raw === '') {
@@ -2615,6 +2627,9 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_COMBINE_VALID, ({ entityId, payload }) => {
     if (!d) return { ok: false, reason: `COMBINE_DRAFT_MISSING: ${raw} not found` };
     if (d.status !== 'Draft') {
       return { ok: false, reason: `COMBINE_NOT_DRAFT: ${d.callOffNumber} is not a draft` };
+    }
+    if (others.includes(d)) {
+      return { ok: false, reason: `COMBINE_DRAFT_IDS: ${d.callOffNumber} is named twice` };
     }
     if (d.supplierId !== target.supplierId) {
       return {
@@ -7347,6 +7362,8 @@ const TARGETS = {
   osipParam: osipParamTarget,
   // BL-482d (CLO-8 BR-03) — PTI's maximum stock per material, append-only.
   ptiMaxStock: ptiMaxStockTarget,
+  // BL-482c (CLO-8 BR-04) — the event stock split per kind, supplier and material, append-only.
+  eventStockSplit: eventStockSplitTarget,
   // BL-267 (PEX-5) — LTP A, Festive, B uploads and the LTP choice, append-only.
   ltpInput: ltpInputTarget,
   // BL-481a (CLO-7) — the planner's safety-order choice for DA week 1, append-only.

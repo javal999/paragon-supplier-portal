@@ -24,6 +24,7 @@ export const shipmentsEn = {
   'shipments.hubAsns.title': 'Advance ship notices from the hub',
   'shipments.hubAsns.hint': 'Submitted or cancelled by suppliers in the hub.',
   'shipments.hubAsns.empty': 'No ASNs from the hub yet.',
+  'shipments.hubAsns.noMatch': 'No ASNs from the hub match this search.',
   'shipments.hubAsns.cancelled': 'Cancelled: {{reason}} · {{time}}',
   'shipments.hubAsns.note': 'Note: {{note}}',
   'shipments.crumb.shipments': 'SHIPMENTS & ASN',
@@ -47,7 +48,8 @@ export const shipmentsEn = {
   'shipments.tab.delivered': 'Delivered',
   'shipments.tab.delayed': 'Delayed',
   // — Search —
-  'shipments.search.placeholder': 'Search by ASN, PO, supplier, or tracking number...',
+  'shipments.search.placeholder':
+    'Search by ASN, PO, supplier, tracking number, material or trade name...',
   // — Table column headers —
   'shipments.table.col.asnPo': 'ASN / PO',
   'shipments.table.col.supplier': 'Supplier',
@@ -142,6 +144,7 @@ export const shipmentsId = {
   'shipments.hubAsns.title': 'Pemberitahuan pengiriman dari hub',
   'shipments.hubAsns.hint': 'Diajukan atau dibatalkan pemasok di hub.',
   'shipments.hubAsns.empty': 'Belum ada ASN dari hub.',
+  'shipments.hubAsns.noMatch': 'Tidak ada ASN dari hub yang cocok dengan pencarian ini.',
   'shipments.hubAsns.cancelled': 'Dibatalkan: {{reason}} · {{time}}',
   'shipments.hubAsns.note': 'Catatan: {{note}}',
   'shipments.crumb.shipments': 'PENGIRIMAN & ASN',
@@ -165,7 +168,8 @@ export const shipmentsId = {
   'shipments.tab.delivered': 'Terkirim',
   'shipments.tab.delayed': 'Terlambat',
   // — Search —
-  'shipments.search.placeholder': 'Cari berdasarkan ASN, PO, pemasok, atau nomor pelacakan...',
+  'shipments.search.placeholder':
+    'Cari berdasarkan ASN, PO, pemasok, nomor pelacakan, material, atau nama dagang...',
   // — Table column headers —
   'shipments.table.col.asnPo': 'ASN / PO',
   'shipments.table.col.supplier': 'Pemasok',

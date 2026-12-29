@@ -1,20 +1,30 @@
 /** @import React from 'react' */
 /** @import { ASN, Supplier } from '@services/data/types' */
+/** @import { LineMatch } from '@components/ui-v2/MaterialSearch' */
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
 import StatusPill from '@components/ui-v2/StatusPill';
 import TrackingNumber from '@components/ui-v2/TrackingNumber';
+import { MatchedItemNote } from '@components/ui-v2/MaterialSearch';
 import { formatDateTime } from '@lib/format';
 import { useReasonLabel } from '../../admin/reasonCodeDisplay';
 import { HUB_ASN_STATUS_VARIANT } from '../const';
 
 /**
+ * `match`: BL-473 — the line of the ASN a search matched, when an item is what
+ * found it (the row itself shows no material).
+ *
+ * @typedef {{ readonly asn: ASN; readonly match: LineMatch | null }} HubAsnRow
+ */
+
+/**
  * BL-476 — the ASNs held in the hub's ASN store that a supplier submitted or
  * cancelled (the sample shipments table stays the sample set). An ASN already
  * in the sample shipments is not listed here again — the caller leaves it out.
- * @type {React.FC<{ asns: readonly ASN[]; supplierById: Map<string, Supplier> }>}
+ * BL-473 — the caller narrows the rows with the page's one search box.
+ * @type {React.FC<{ asns: readonly HubAsnRow[]; hasAny: boolean; supplierById: Map<string, Supplier> }>}
  */
-const HubAsnSection = ({ asns, supplierById }) => {
+const HubAsnSection = ({ asns, hasAny, supplierById }) => {
   const { t } = useTranslation();
   const reasonLabel = useReasonLabel();
   return (
@@ -28,10 +38,12 @@ const HubAsnSection = ({ asns, supplierById }) => {
       </h2>
       <p className="px-4 pt-3 text-xs text-text-tertiary">{t('shipments.hubAsns.hint')}</p>
       {asns.length === 0 ? (
-        <p className="px-4 py-4 text-sm text-text-tertiary">{t('shipments.hubAsns.empty')}</p>
+        <p className="px-4 py-4 text-sm text-text-tertiary">
+          {hasAny ? t('shipments.hubAsns.noMatch') : t('shipments.hubAsns.empty')}
+        </p>
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {asns.map((a) => (
+          {asns.map(({ asn: a, match }) => (
             <li
               key={a.asnNumber}
               data-testid={`hub-asn-${a.asnNumber}`}
@@ -53,6 +65,11 @@ const HubAsnSection = ({ asns, supplierById }) => {
                 testId={`hub-asn-tracking-${a.asnNumber}`}
               />
               {a.eta && <Data className="text-text-secondary">{a.eta}</Data>}
+              {match ? (
+                <div className="w-full">
+                  <MatchedItemNote match={match} testId={`hub-asn-match-${a.asnNumber}`} />
+                </div>
+              ) : null}
               {a.cancelReason && (
                 <div className="w-full text-xs" data-testid={`hub-asn-cancelled-${a.asnNumber}`}>
                   <span className="text-danger">

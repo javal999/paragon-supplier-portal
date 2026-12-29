@@ -112,6 +112,14 @@ export const OSIP_SAFETY_QUESTIONS = Object.freeze({
  *   setting P, and whether the Material Buffer switch is on this week.
  * `protectionOn`:  PEX-13 — the material's protection buffer switch, on by
  *   default; off, ROP Order adds 0 for the buffer (BR-05).
+ * `eventStockPct` / `eventStockKind` / `eventStockActive`:  BL-482c (CLO-8
+ *   BR-04) — the event stock split that counts for this supplier × material in
+ *   the current hub week (the split with the highest PTI percentage among the
+ *   events running that week), null when none; `osipRops` adds PTI's part to
+ *   ROP Fisik once.
+ * `eventSplits` / `eventSplitHistory`:  BL-482c — the split in force of each
+ *   event kind, and every ledger row of this pair newest first (the planner's
+ *   page).
  *
  * @typedef {{
  *   readonly supplierId: string;
@@ -140,6 +148,11 @@ export const OSIP_SAFETY_QUESTIONS = Object.freeze({
  *   readonly protectionOn?: boolean;
  *   readonly materialBufferSource?: 'calendar' | 'override';
  *   readonly eventWindow?: { readonly id: string; readonly kind: 'CNY' | 'Typhoon'; readonly startsOn: string; readonly endsOn: string } | null;
+ *   readonly eventStockPct?: number | null;
+ *   readonly eventStockKind?: import('./eventStockSplitRules').EventStockEventKind | null;
+ *   readonly eventStockActive?: import('./eventStockSplitRules').ActiveEventSplit | null;
+ *   readonly eventSplits?: Partial<Record<import('./eventStockSplitRules').EventStockEventKind, import('./eventStockSplitRules').EventStockSplitRow>>;
+ *   readonly eventSplitHistory?: readonly import('./eventStockSplitRules').EventStockSplitRow[];
  * }} OsipSafetyInput
  */
 

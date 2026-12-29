@@ -122,6 +122,35 @@ export const safetyStockEn = {
   'sst.buffers.saved.coverWeeks': 'Protection cover setting saved',
   'sst.buffers.saved.coverageWeeks': 'Material coverage saved',
   'sst.buffers.saved.materialBufferOn': 'Material Buffer switch saved',
+
+  // BL-482c (CLO-8 BR-04) — the event stock split. The event names and the
+  // "Includes X for Y" text are shared with the supplier stock page.
+  'eventStock.kind.CNY': 'Chinese New Year',
+  'eventStock.kind.Typhoon': 'Typhoon',
+  'eventStock.kind.Ramadan': 'Ramadan to Lebaran',
+  'eventStock.includes': 'Includes {{quantity}} for {{event}}',
+  'sst.eventStock.title': 'Event stock split',
+  'sst.eventStock.intro':
+    'Who keeps the stock for a season or an event: PTI, the supplier or both. The split is the share of the strategic buffer above, per supplier, material and kind of event; PTI’s part is rounded up to a whole unit and the supplier keeps the rest. While the event runs, PTI’s part is added to ROP Fisik; max stock does not change. ROP Order already holds the full strategic buffer.',
+  'sst.eventStock.notDecided': 'Not decided yet',
+  'sst.eventStock.ptiPct': 'PTI keeps {{pct}}%',
+  'sst.eventStock.running': 'Runs this week: {{from}} to {{to}}',
+  'sst.eventStock.parts':
+    'Strategic buffer {{total}} {{uom}}: PTI {{pti}} {{uom}}, supplier {{supplier}} {{uom}}',
+  'sst.eventStock.noPart':
+    'No strategic buffer part is available this week, so no quantity is split.',
+  'sst.eventStock.aboveMax':
+    'ROP Fisik with PTI’s part, {{rop}} {{uom}}, is above PTI’s max stock, {{max}} {{uom}}. The split can still be saved.',
+  'sst.eventStock.label.kind': 'Event',
+  'sst.eventStock.label.pct': 'PTI share (%)',
+  'sst.eventStock.label.reason': 'Reason',
+  'sst.eventStock.save': 'Save the split',
+  'sst.eventStock.saved': 'Event stock split for {{supplier}} · {{material}} saved',
+  'sst.eventStock.refused': 'Not saved: {{reason}}',
+  'sst.eventStock.invalid': 'Enter a percentage from 0 to 100 and a reason.',
+  'sst.eventStock.history.title': 'Split history',
+  'sst.eventStock.history.empty': 'No split recorded yet.',
+  'sst.eventStock.history.by': 'By {{by}}',
   'sst.def.title': 'How it is calculated',
   'sst.def.errors':
     'At every past week a plan was made, the plan is turned into material quantities through the bill of materials and compared with what was actually needed over the lead time plus one review week.',
@@ -512,6 +541,33 @@ export const safetyStockId = {
   'sst.buffers.saved.coverWeeks': 'Pengaturan cover Proteksi disimpan',
   'sst.buffers.saved.coverageWeeks': 'Cakupan material disimpan',
   'sst.buffers.saved.materialBufferOn': 'Saklar Material Buffer disimpan',
+
+  'eventStock.kind.CNY': 'Tahun Baru Imlek',
+  'eventStock.kind.Typhoon': 'Topan',
+  'eventStock.kind.Ramadan': 'Ramadan hingga Lebaran',
+  'eventStock.includes': 'Termasuk {{quantity}} untuk {{event}}',
+  'sst.eventStock.title': 'Pembagian stok peristiwa',
+  'sst.eventStock.intro':
+    'Siapa yang menyimpan stok untuk satu musim atau peristiwa: PTI, pemasok, atau keduanya. Pembagian adalah bagian dari buffer strategis di atas, per pemasok, material dan jenis peristiwa; bagian PTI dibulatkan ke atas ke unit utuh dan sisanya disimpan pemasok. Selama peristiwa berjalan, bagian PTI ditambahkan ke ROP Fisik; stok maksimum tidak berubah. ROP Order sudah memuat seluruh buffer strategis.',
+  'sst.eventStock.notDecided': 'Belum diputuskan',
+  'sst.eventStock.ptiPct': 'PTI menyimpan {{pct}}%',
+  'sst.eventStock.running': 'Berjalan minggu ini: {{from}} sampai {{to}}',
+  'sst.eventStock.parts':
+    'Buffer strategis {{total}} {{uom}}: PTI {{pti}} {{uom}}, pemasok {{supplier}} {{uom}}',
+  'sst.eventStock.noPart':
+    'Tidak ada bagian buffer strategis yang tersedia minggu ini, jadi tidak ada kuantitas yang dibagi.',
+  'sst.eventStock.aboveMax':
+    'ROP Fisik dengan bagian PTI, {{rop}} {{uom}}, melebihi stok maksimum PTI, {{max}} {{uom}}. Pembagian tetap dapat disimpan.',
+  'sst.eventStock.label.kind': 'Peristiwa',
+  'sst.eventStock.label.pct': 'Bagian PTI (%)',
+  'sst.eventStock.label.reason': 'Alasan',
+  'sst.eventStock.save': 'Simpan pembagian',
+  'sst.eventStock.saved': 'Pembagian stok peristiwa untuk {{supplier}} · {{material}} disimpan',
+  'sst.eventStock.refused': 'Tidak disimpan: {{reason}}',
+  'sst.eventStock.invalid': 'Isi persentase 0 sampai 100 dan alasan.',
+  'sst.eventStock.history.title': 'Riwayat pembagian',
+  'sst.eventStock.history.empty': 'Belum ada pembagian.',
+  'sst.eventStock.history.by': 'Oleh {{by}}',
   'sst.def.title': 'Cara menghitungnya',
   'sst.def.errors':
     'Pada setiap minggu lampau saat rencana dibuat, rencana diubah menjadi jumlah material melalui daftar bahan dan dibandingkan dengan kebutuhan sebenarnya selama lead time ditambah satu minggu tinjauan.',

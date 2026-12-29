@@ -42,6 +42,11 @@ export const supplierShipmentsEn = {
   'supplierShipments.list.heading': 'Advance Ship Notices',
   'supplierShipments.list.filteredBy': 'filtered by {{status}}',
   'supplierShipments.list.empty': 'No ASNs match the selected filter.',
+  // — BL-473 — one search box: ASN, PO, tracking number and items —
+  'supplierShipments.search.placeholder':
+    'Search by ASN, PO, tracking number, material or trade name…',
+  'supplierShipments.search.label':
+    'Search shipments by ASN, PO, tracking number, material or trade name',
   // — Table columns —
   'supplierShipments.col.asn': 'ASN #',
   'supplierShipments.col.poRef': 'PO ref',
@@ -170,6 +175,11 @@ export const supplierShipmentsId = {
   'supplierShipments.list.heading': 'Advance Ship Notices',
   'supplierShipments.list.filteredBy': 'disaring menurut {{status}}',
   'supplierShipments.list.empty': 'Tidak ada ASN yang cocok dengan filter yang dipilih.',
+  // — BL-473 — satu kotak cari: ASN, PO, nomor pelacakan dan item —
+  'supplierShipments.search.placeholder':
+    'Cari berdasarkan ASN, PO, nomor pelacakan, material, atau nama dagang…',
+  'supplierShipments.search.label':
+    'Cari pengiriman berdasarkan ASN, PO, nomor pelacakan, material, atau nama dagang',
   // — Table columns —
   'supplierShipments.col.asn': 'ASN #',
   'supplierShipments.col.poRef': 'Ref PO',

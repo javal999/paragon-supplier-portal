@@ -335,6 +335,56 @@ describe('AC-6 — combining drafts of one supplier', () => {
   });
 });
 
+describe('review of 30 December — combine and release keep to the open PO lines', () => {
+  it('a draft named twice is refused, so its quantity never counts twice', async () => {
+    const a = idOf(
+      await create('t_calloff_draft', {
+        lines: linesOf([[PO_A, PO_LINE_A, 100]]),
+        needDate: '2027-01-05',
+        type: 'forecast'
+      })
+    );
+    const b = idOf(
+      await create('t_calloff_draft', {
+        lines: linesOf([[PO_A, PO_LINE_A, 200]]),
+        needDate: '2027-01-12',
+        type: 'forecast'
+      })
+    );
+    const res = await verb('t_calloff_combine_drafts', a, { draftIds: [b, b] });
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/named twice/);
+    expect(stored(a).quantity).toBe(100);
+  });
+
+  it('AC-8: a draft is not released when its PO line was rejected after the draft was made', async () => {
+    const id = idOf(
+      await create('t_calloff_draft', {
+        lines: linesOf([[PO_A, PO_LINE_A, 100]]),
+        needDate: '2027-01-05',
+        type: 'forecast'
+      })
+    );
+    purchaseOrderStore.update(PO_A, (p) => ({
+      ...p,
+      lineItems: p.lineItems.map((l) =>
+        l.id === PO_LINE_A
+          ? /** @type {POLineItem} */ (
+              /** @type {unknown} */ ({
+                ...l,
+                rejection: { reason: 'No capacity', rejectedAt: '2026-08-31T03:00:00.000Z' }
+              })
+            )
+          : l
+      )
+    }));
+    const res = await verb('t_calloff_release_draft', id);
+    expect(res.status).toBe('failed');
+    expect(res.reason).toMatch(/rejected by the supplier/);
+    expect(stored(id).status).toBe('Draft');
+  });
+});
+
 describe('AC-9 — a call-off never holds a quantity no open PO line covers', () => {
   it('AC-9: with no open quantity left, no call-off is created by any payload', async () => {
     setRemaining(PO_A, PO_LINE_A, 0);

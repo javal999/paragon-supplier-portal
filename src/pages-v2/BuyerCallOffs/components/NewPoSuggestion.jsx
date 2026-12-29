@@ -11,7 +11,6 @@ import { qty } from '../../callOffs/callOffDisplay';
  * @property {number} missing The quantity the open POs do not cover.
  * @property {string} supplierId
  * @property {string} materialCode
- * @property {string} uom
  * @property {RollingDaFigure | null} plan The Demand anticipation figure in
  *   force (`plan`); null when the hub has no ROP Order for the pair.
  */
@@ -25,7 +24,7 @@ import { qty } from '../../callOffs/callOffDisplay';
  * nothing again. Creates no PO and no PR.
  * @type {React.FC<NewPoSuggestionProps>}
  */
-const NewPoSuggestion = ({ missing, supplierId, materialCode, uom, plan }) => {
+const NewPoSuggestion = ({ missing, supplierId, materialCode, plan }) => {
   const { t } = useTranslation();
   if (!(missing > 0)) return null;
   /** @type {readonly ('notConfirmed' | 'confirmedNotSent' | 'sent' | 'waitingQc')[]} */
@@ -134,7 +133,6 @@ const NewPoSuggestion = ({ missing, supplierId, materialCode, uom, plan }) => {
           >
             {t('co.new.openDa')}
           </Link>
-          <span className="sr-only">{uom}</span>
         </div>
       )}
     </div>

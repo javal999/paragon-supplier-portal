@@ -507,6 +507,30 @@ describe('BL-481b — call-offs on their way', () => {
     expect(inc.total).toBe(50);
   });
 
+  it('a dispatch notice without an ASN counts as sent and shows no ASN number', () => {
+    const c40 = callOff('c40', {
+      quantity: 40,
+      status: 'Confirmed',
+      confirmation: confirmed(40),
+      dispatches: /** @type {CallOff['dispatches']} */ (
+        /** @type {unknown} */ ([
+          { id: 'dsp-1', shippedDate: '2026-09-18', expectedArrival: '2026-09-20', quantity: 40 }
+        ])
+      )
+    });
+    const inc = incomingFor({
+      callOffs: [c40],
+      receipts: [],
+      asns: [],
+      pos: [po(400)],
+      supplierId: S,
+      materialCode: M,
+      nowIso: NOW
+    });
+    expect(inc.stages.sent.qty).toBe(40);
+    expect(inc.stages.sent.items[0]).not.toHaveProperty('asnNumber');
+  });
+
   it('AC-21 — one-delivery PO of 15,000 with a receipt of 8,000 waiting for QC: open PO 0, 8,000 waiting for QC, PR 12,000; after approval stock 8,000, PR stays 12,000', () => {
     const single = {
       ...po(15_000),

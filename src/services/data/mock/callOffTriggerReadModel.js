@@ -324,6 +324,17 @@ export function observeCallOffTriggers(
     const sohSeq = Math.max(...records.map((r) => r.seq));
     const rops = ropsByMaterial.get(code) ?? [];
     const rop = materialRop(rops);
+    // BL-482c — PTI's event stock part inside this ROP Fisik, kept on the
+    // figures (and the draft) so they keep the figure of their own moment.
+    const eventStock = rops
+      .filter((r) => r.eventStock && r.eventStock.kind && r.eventStock.pti > 0)
+      .map((r) => ({
+        supplierId: r.supplierId,
+        kind: /** @type {import('../../transitions/eventStockSplitRules').EventStockEventKind} */ (
+          r.eventStock?.kind
+        ),
+        pti: r.eventStock?.pti ?? 0
+      }));
     const pti = ptiMax.get(code);
     const maxStock = pti?.value ?? rop?.max ?? null;
     const check = sohCheck(records, rop?.ropFisik ?? 0, rules);
@@ -384,6 +395,7 @@ export function observeCallOffTriggers(
       prQty: step.prQty,
       demandPerDay,
       leadTimeDays: rops.length > 0 ? Math.max(...rops.map((r) => r.leadTimeDays)) : null,
+      eventStock,
       flags: [...check.flags, ...(rop?.flags ?? []), ...allocation.flags]
     };
     const inputs = {

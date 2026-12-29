@@ -359,6 +359,19 @@ export const LOOSE_END_CENSUS = Object.freeze([
       'reason; nothing is edited or deleted. The verb is statePreserving, so the state is ' +
       'correctly declared terminal.'
   },
+  // ── eventStockSplit (BL-482c) ──────────────────────────────────────────────
+  {
+    entity: 'eventStockSplit',
+    kind: 'initial-integrity',
+    subject: 'Maintained',
+    reason: 'substrate-only',
+    note:
+      'THE SAME DEGENERATE SINGLE-STATE LEDGER SHAPE AS THE OSIP VALUES: the entity IS one key ' +
+      '(kind of event × supplier × material the masters resolve), and setting its first split ' +
+      'adds it — so there is no separate creation verb to be an entry. A change is a new row; ' +
+      'nothing is edited or deleted. The verb is statePreserving, so the state is correctly ' +
+      'declared terminal.'
+  },
   // ── warehouseDecision (FUX-D3) ─────────────────────────────────────────────
   {
     entity: 'warehouseDecision',

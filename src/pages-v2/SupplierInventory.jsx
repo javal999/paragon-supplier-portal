@@ -45,6 +45,7 @@ import {
   SupplierStockDrawer
 } from './inventory/SupplierStockDrawer';
 import FeedstockTableEntry from './inventory/FeedstockTableEntry';
+import SupplierEventStock from './inventory/EventStockPanel';
 import StockEntryPanel from './inventory/StockEntryPanel';
 import StockUploadPanel, {
   StockTemplateDownloadButton,
@@ -360,6 +361,9 @@ const SupplierInventory = () => {
         <>
           {/* REQ-E07-08 AC-03 — this page reads SAP data; say how old it is. */}
           <SapDataAgeBanner page="inventory" className="mb-4" />
+
+          {/* BL-482c (CLO-8 BR-04) — the event stock the supplier keeps for its own materials. */}
+          <SupplierEventStock rows={rows} />
 
           {highlight.missing ? (
             <div

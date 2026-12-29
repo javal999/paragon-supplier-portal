@@ -55,7 +55,7 @@ const parts100 = () => {
  */
 const render = ({ plan }) =>
   renderWithProviders(
-    <NewPoSuggestion missing={800} supplierId="sup-011" materialCode="RM-X" uom="KG" plan={plan} />,
+    <NewPoSuggestion missing={800} supplierId="sup-011" materialCode="RM-X" plan={plan} />,
     { identity: BUYER }
   );
 

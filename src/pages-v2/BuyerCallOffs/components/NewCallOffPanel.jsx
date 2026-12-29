@@ -195,7 +195,6 @@ const NewCallOffPanel = ({
                       missing={allocation.missing}
                       supplierId={panelLine.po.supplierId}
                       materialCode={panelLine.line.materialCode}
-                      uom={panelLine.line.uom}
                       plan={daPlan}
                     />
                   </div>

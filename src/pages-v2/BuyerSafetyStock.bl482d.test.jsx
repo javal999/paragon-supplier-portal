@@ -45,7 +45,9 @@ const openPanel = async () => {
  */
 const fillForm = ({ quantity = '5000', startDate = '2026-08-31', reason = 'Monthly check' }) => {
   fireEvent.change(screen.getByTestId(`sst-pti-max-input-${MAT}`), { target: { value: quantity } });
-  fireEvent.change(screen.getByTestId(`sst-pti-max-start-${MAT}`), { target: { value: startDate } });
+  fireEvent.change(screen.getByTestId(`sst-pti-max-start-${MAT}`), {
+    target: { value: startDate }
+  });
   fireEvent.change(screen.getByTestId(`sst-pti-max-reason-${MAT}`), {
     target: { value: reason }
   });
@@ -55,17 +57,20 @@ describe('AC-6 — no value entered: the calculated value, marked "Calculated, n
   it.each([
     ['en', 'Calculated, not yet set', '41,800 PCS'],
     ['id', 'Dihitung, belum ditetapkan', '41.800 PCS']
-  ])('%s: the panel and the ROP-level view show 41,800 PCS and the mark "%s"', async (lang, mark, qty) => {
-    await i18n.changeLanguage(lang);
-    await openPanel();
-    expect(screen.getByTestId(`sst-pti-max-value-${MAT}`)).toHaveTextContent(qty);
-    expect(screen.getByTestId(`sst-pti-max-source-${MAT}`)).toHaveTextContent(mark);
-    await waitFor(
-      () => expect(screen.getByTestId(`sst-rop-level-max-${MAT}`)).toHaveTextContent(qty),
-      { timeout: 15000 }
-    );
-    expect(screen.getByTestId(`sst-rop-level-max-source-${MAT}`)).toHaveTextContent(mark);
-  });
+  ])(
+    '%s: the panel and the ROP-level view show 41,800 PCS and the mark "%s"',
+    async (lang, mark, qty) => {
+      await i18n.changeLanguage(lang);
+      await openPanel();
+      expect(screen.getByTestId(`sst-pti-max-value-${MAT}`)).toHaveTextContent(qty);
+      expect(screen.getByTestId(`sst-pti-max-source-${MAT}`)).toHaveTextContent(mark);
+      await waitFor(
+        () => expect(screen.getByTestId(`sst-rop-level-max-${MAT}`)).toHaveTextContent(qty),
+        { timeout: 15000 }
+      );
+      expect(screen.getByTestId(`sst-rop-level-max-source-${MAT}`)).toHaveTextContent(mark);
+    }
+  );
 });
 
 describe('AC-7 — the form refuses what the command layer refuses', () => {
