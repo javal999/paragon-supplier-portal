@@ -127,7 +127,7 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
     expect(screen.queryByTestId('home-task-stale-stock')).toBeNull();
   });
 
-  it('BL-236: capacity and feedstock show beside the stock update, each with its own deadline', async () => {
+  it('BL-236: capacity and feedstock show beside the stock update; feedstock keeps its deadline, capacity has none', async () => {
     sdcClock.set('2026-09-08T03:00:00.000Z'); // Tuesday 10:00 WIB
     const { service } = withRows([IN_CYCLE, IN_CYCLE, LAST_CYCLE], {
       feedstock: /** @type {InventoryPosition['feedstock']} */ (
@@ -146,12 +146,10 @@ describe('MAT B2 · manual supplier panel (MR-1 AC-01)', () => {
     expect((await within(panel).findByTestId('weekly-feedstock')).textContent).toContain(
       'due Tue 8 Sept 23:59 WIB'
     );
-    expect((await within(panel).findByTestId('weekly-capacity')).textContent).toMatch(
-      /^Capacity · \d+ of \d+ groups confirmed/
-    );
-    expect((await within(panel).findByTestId('weekly-capacity')).textContent).toContain(
-      'due Tue 8 Sept 23:59 WIB'
-    );
+    const capacity = await within(panel).findByTestId('weekly-capacity');
+    expect(capacity.textContent).toMatch(/^Capacity · \d+ of \d+ groups confirmed/);
+    expect(capacity.textContent).not.toMatch(/due|23:59|WIB|Sept/i);
+    expect(within(capacity).queryByTestId('weekly-capacity-due')).toBeNull();
     expect(within(panel).getByTestId('weekly-also-due').textContent).toContain('Also to confirm');
     expect(within(panel).getByTestId('weekly-also-due').textContent).not.toContain(
       'Also due by the same cutoff'
