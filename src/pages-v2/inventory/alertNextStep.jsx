@@ -234,7 +234,14 @@ export const AlertNextStep = ({ alert: a, ctx, onAsked }) => {
   const gap = a.rule === 'capacityBelowDemand' ? firstGap(a, ctx.plans) : null;
   const order = plan.order && ctx.ordersReady ? orderActionFor(a, ctx) : null;
   const sentence = [
-    t(`inv.alerts.next.${a.rule}`, { week: gap ? weekLabel(gap.week) : '' }),
+    t(`inv.alerts.next.${a.rule}`, {
+      week:
+        a.rule === 'blanketPoRunOut' && a.runOutWeek
+          ? weekLabel(a.runOutWeek)
+          : gap
+            ? weekLabel(gap.week)
+            : ''
+    }),
     order ? t(`inv.alerts.next.order.${order}`) : ''
   ]
     .filter(Boolean)

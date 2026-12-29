@@ -398,6 +398,7 @@ export function runningOut(rows) {
  *   readonly label: string;
  *   readonly riskClass: RiskClass;
  *   readonly daysToImpact: number;
+ *   readonly runOutWeek?: string;
  * }} BlanketPoAlertSubject
  */
 
@@ -420,7 +421,9 @@ export function blanketPoAlertSubjects(rows, nowIso) {
       poId: r.poId,
       label: `${r.poNumber} · ${r.materialCode} ${r.description}`,
       riskClass: by.index <= 1 ? 'high' : 'medium',
-      daysToImpact: Math.max(0, daysBetween(today, by.week))
+      daysToImpact: Math.max(0, daysBetween(today, by.week)),
+      // BL-481b — the alert says only in which week the blanket PO runs out.
+      ...(r.projection.runOut ? { runOutWeek: r.projection.runOut.week } : {})
     });
   }
   return [...out.values()];

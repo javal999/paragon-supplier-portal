@@ -219,7 +219,12 @@ export function osipSafetyInputs(nowIso = sdcClock.now()) {
       const leadTimeWeeks = breakdown.totalWeeks;
       const supplier = mockSuppliers.find((x) => x.id === s.supplierId);
       // [Team B2] long enough for the 13-week SD as well as the horizon.
-      const weeks = hubWeeks(nowIso, Math.max(1, leadTimeWeeks, OSIP_RULES.ltpSdWeeks));
+      // BL-481b — a known process order reads cycle stock from next week for
+      // the full lead time, so a lead time of 13 weeks or more needs one week
+      // more than the lead time.
+      const ltpWeekCount =
+        leadTimeWeeks >= OSIP_RULES.ltpSdWeeks ? leadTimeWeeks + 1 : leadTimeWeeks;
+      const weeks = hubWeeks(nowIso, Math.max(1, ltpWeekCount, OSIP_RULES.ltpSdWeeks));
       const source = weeks.map((w) => groupWeekLtp(lines, s.supplierId, [code], w));
       const lw = ltpWeeks(weeks, source, ltpInputs, ltpShares.get(s.supplierId) ?? 0);
       return /** @type {OsipSupplierInput} */ ({

@@ -60,6 +60,14 @@ export const demandAnticipationHistoryEn = {
   'daHist.fact.agreed.yes': 'Yes',
   'daHist.fact.agreed.no': 'No',
   'daHist.col.week': 'Week',
+  // BL-481b — the difference between total DA and open PO is information;
+  // ROP Order decides the new order.
+  'daHist.againstPlan': 'Against the plan',
+  'daHist.shortage': 'Shortage against the plan: {{qty}}',
+  'daHist.surplus': 'Surplus against the plan: {{qty}}',
+  'daHist.balanced': 'Balanced against the plan',
+  'daHist.prRecommendation': 'PR recommendation (ROP Order decides)',
+  'daHist.ropOrderDecides': 'ROP Order decides the new order.',
   'daHist.carriedFrom': '{{qty}} from {{week}}',
   'daHist.adjust.title': 'Adjusted by delayed call-offs (LTP dropped)',
   'daHist.adjust.row':
@@ -84,7 +92,7 @@ export const demandAnticipationHistoryEn = {
   'daHist.csv.demandAnticipation': 'Demand anticipation (DA)',
   'daHist.csv.demandAnticipationInForce': 'Demand anticipation (DA) after the check',
   'daHist.csv.ospo': 'OSPO',
-  'daHist.csv.additionalPo': 'Additional PO',
+  'daHist.csv.additionalPo': 'Shortage against the plan',
   'daHist.csv.callOff': 'Call-offs this week',
   'daHist.csv.remainder': 'Remainder',
   'daHist.csv.carriedTo': 'Carried to',
@@ -144,6 +152,13 @@ export const demandAnticipationHistoryId = {
   'daHist.fact.agreed.yes': 'Ya',
   'daHist.fact.agreed.no': 'Tidak',
   'daHist.col.week': 'Minggu',
+  // BL-481b — selisih total DA dan PO terbuka adalah informasi; ROP Order yang menentukan pesanan baru.
+  'daHist.againstPlan': 'Terhadap rencana',
+  'daHist.shortage': 'Kekurangan terhadap rencana: {{qty}}',
+  'daHist.surplus': 'Kelebihan terhadap rencana: {{qty}}',
+  'daHist.balanced': 'Seimbang terhadap rencana',
+  'daHist.prRecommendation': 'Rekomendasi PR (ROP Order yang menentukan)',
+  'daHist.ropOrderDecides': 'ROP Order yang menentukan pesanan baru.',
   'daHist.carriedFrom': '{{qty}} dari {{week}}',
   'daHist.adjust.title': 'Disesuaikan oleh call-off yang ditunda (LTP turun)',
   'daHist.adjust.row':
@@ -167,7 +182,7 @@ export const demandAnticipationHistoryId = {
   'daHist.csv.demandAnticipation': 'Demand anticipation (DA)',
   'daHist.csv.demandAnticipationInForce': 'Demand anticipation (DA) setelah pemeriksaan',
   'daHist.csv.ospo': 'OSPO',
-  'daHist.csv.additionalPo': 'PO tambahan',
+  'daHist.csv.additionalPo': 'Kekurangan terhadap rencana',
   'daHist.csv.callOff': 'Call-off minggu ini',
   'daHist.csv.remainder': 'Sisa',
   'daHist.csv.carriedTo': 'Dipindahkan ke',

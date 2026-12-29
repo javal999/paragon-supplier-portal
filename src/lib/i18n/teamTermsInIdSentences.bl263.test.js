@@ -77,7 +77,10 @@ describe('BL-263 — TL-D17 in the remaining Indonesian sentences', () => {
   });
 
   it('the glossary tips on those pages say lead time', () => {
-    expect(TERM_LABEL_GLOSSARY.newPoNeededBy.formula?.id).toBe('Minggu habis − lead time PO.');
+    // BL-481b — "New PO needed by" is removed from the glossary: the alert
+    // only says in which week the blanket PO runs out.
+    expect(Object.keys(TERM_LABEL_GLOSSARY)).not.toContain('newPoNeededBy');
+    expect(TERM_LABEL_GLOSSARY.alertBlanketPoRunOut.label.en).toBe('A blanket PO runs out soon');
     expect(TERM_LABEL_GLOSSARY.ropSupplier.formula?.id).toBe(
       'Permintaan × lead time produksi bottleneck pemasok, termasuk antrean.'
     );

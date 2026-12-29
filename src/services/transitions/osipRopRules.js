@@ -206,7 +206,10 @@ export function osipLevelInForce(rows, rules = OSIP_RULES) {
 /**
  * The supplier × material inputs this file reads beyond wave 2's safety inputs.
  * `leadTimeSteps`: DRC-6 steps of the source, empty when the feed carries none.
- * @typedef {OsipSafetyInput & { readonly leadTimeSteps?: readonly LeadTimeStep[] }} OsipRopInput
+ * `processOrder`: BL-481b — what open production orders still need from PTI's
+ * stock; a known process order (a number, 0 included) shifts cycle stock to
+ * start next week, for the full lead time. Absent or null: unknown, as today.
+ * @typedef {OsipSafetyInput & { readonly leadTimeSteps?: readonly LeadTimeStep[]; readonly processOrder?: number | null }} OsipRopInput
  */
 
 /**
@@ -284,7 +287,11 @@ export function osipRops(input, safety, level, rules = OSIP_RULES) {
     materialOn: input.materialBufferOn === true,
     protectionOn: input.protectionOn
   });
-  const cycle = cycleStock(input.ltp, input.leadTimeWeeks);
+  const cycle = cycleStock(
+    input.ltp,
+    input.leadTimeWeeks,
+    typeof input.processOrder === 'number' ? 1 : 0
+  );
   const so = safety.safetyOrder.value;
   const protection = protectionAdder(buffers);
   const strategic = buffers.strategic.value;

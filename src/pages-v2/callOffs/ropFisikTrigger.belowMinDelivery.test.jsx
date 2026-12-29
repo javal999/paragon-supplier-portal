@@ -44,21 +44,21 @@ afterEach(() => {
 });
 
 describe('BL-232 — a ROP Fisik draft below the supplier’s minimum delivery', () => {
-  it('shows the minimum delivery, the warning, and the 800 left as a PR', () => {
+  it('shows the minimum delivery, the warning, and the 800 left not covered by open POs', () => {
     renderWithProviders(<RopFisikFigures callOff={draft()} />, { identity: BUYER });
     expect(screen.getByTestId('calloff-trigger-min-delivery')).toHaveTextContent('2,000 KG');
     const w = screen.getByTestId('calloff-trigger-below-min-delivery');
     expect(w).toHaveTextContent('Below minimum delivery');
     expect(w).toHaveTextContent(
-      'This draft is 1,200 KG, below the supplier’s minimum delivery of 2,000 KG, because the PO line’s balance ran out. 800 KG is left as a PR recommendation.'
+      'This draft is 1,200 KG, below the supplier’s minimum delivery of 2,000 KG, because the PO line’s balance ran out. 800 KG is left not covered by open POs. Check with the supplier before you release it.'
     );
   });
 
-  it('without a PR left, the warning says nothing about one', () => {
+  it('without a quantity left, the warning says nothing about one', () => {
     renderWithProviders(<RopFisikFigures callOff={draft({ prQty: 0 })} />, { identity: BUYER });
     const w = screen.getByTestId('calloff-trigger-below-min-delivery');
     expect(w).toHaveTextContent('below the supplier’s minimum delivery of 2,000 KG');
-    expect(w).not.toHaveTextContent('PR recommendation');
+    expect(w).not.toHaveTextContent(/PR recommendation|not covered by open POs/);
   });
 
   it('known-good: a full minimum delivery shows no warning', () => {

@@ -36,7 +36,7 @@ describe('B11 · the moved figures stay in view while editing', () => {
     const bar = screen.getByTestId('wi-changed-bar');
     expect(bar).toHaveAttribute('role', 'status');
     expect(screen.getByTestId('wi-changed-bar-title')).toHaveTextContent(
-      '5 figures moved from the current plan'
+      '6 figures moved from the current plan'
     );
     expect(screen.getByTestId('wi-changed-safetyOrder')).toHaveTextContent(
       '27,311 → 54,622 (+27,311)'
@@ -85,7 +85,7 @@ describe('B11 · the moved figures stay in view while editing', () => {
     const z = await screen.findByTestId('wi-in-z');
     fireEvent.change(z.querySelector('input') ?? z, { target: { value: '2.5' } });
     expect(screen.getByTestId('wi-changed-bar-title')).toHaveTextContent(
-      '5 angka berubah dari rencana saat ini'
+      '6 angka berubah dari rencana saat ini'
     );
     expect(screen.getByTestId('wi-changed-bar-see')).toHaveTextContent('Lihat semua hasil');
   });
