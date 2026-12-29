@@ -89,6 +89,9 @@ describe('BL-482b · one protection buffer formula', () => {
     expect(fig.ropOrder.strategic).toBe(290);
     expect(fig.ropOrder.value).toBe(670);
     expect(fig.ropFisik.value).toBe(70);
-    expect(fig.max.value).toBe(70);
+    // BL-482d (CLO-8 BR-03): Max is now the calculated ROP Fisik 70 + 1
+    // minimum delivery (MOQ 1 rounded to the MOQ 1) = 71, rounded up to the MOQ
+    // 1 — the buffers still move ROP Order only.
+    expect(fig.max.value).toBe(71);
   });
 });

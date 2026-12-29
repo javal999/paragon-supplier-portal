@@ -31,6 +31,7 @@ import { poOnHoldStore } from './stores/poOnHoldStore';
 import { poCancellationStore } from './stores/poCancellationStore';
 import { withLeadTime } from './leadTimeReadModel';
 import { maxStockFor } from '../../transitions/maxStock';
+import { ptiMaxStockValues } from './ptiMaxStockReadModel';
 import { osipParamKey } from '../../transitions/osipParams';
 import { blanketBalances, openSupplyIndex } from '../../transitions/supplyBelowDemandRules';
 import { isReleased } from '../../transitions/callOffRules';
@@ -59,8 +60,11 @@ import {
  * `decision`:  The planner's suggestion and the supplier's choice for this episode; null before a suggestion.
  * `effective`:  The option that stands (PEX-8 BR-01, BR-06); null while the supplier may still choose.
  * `outcome`:  What the end of the grace period does with the quantity under `effective`.
- * `pipo`, `maxPti`, `daysSinceMovement`:  Null where the hub holds no such fact.
- * `cap`:  [Proposed] The FG cap (PEX-8 BR-03) an FG round has left: the formula's figure less what earlier rounds of this supplier × material absorbed, never below 0. Null when the formula cannot be computed.
+ * `pipo`, `daysSinceMovement`:  Null where the hub holds no such fact.
+ * `maxPti`:  BL-482d (CLO-8 BR-03) — PTI's max stock of the MATERIAL in force: the entered
+ *   value, else the calculated value (`ptiMaxStockReadModel`); null when neither exists.
+ *   `maxPtiSource` says which ('entered' | 'calculated').
+ * `cap`:  [Proposed] The FG cap (PEX-8 BR-03) an FG round has left: the formula's figure less what earlier rounds absorbed for the MATERIAL (the room is shared by its suppliers), never below 0. Null when the formula cannot be computed.
  * `noRoomByOption`:  BL-323 — the room each option has left before the planner sends a round: the plan that option would run, judged by the one `planHasNoRoom` predicate, so the picker's line before the send and the preview's line after it cannot disagree. Derived at read; the page renders it.
  * `execution`:  PEX-8 BR-02/BR-05 — the end of the grace period: `scheduled` (grace running), `due`, `blocked` (a fact is missing, see `plan.blocked`) or `executed`. `plan` is the read-only preview (what it would do now, or what it did); `record` is the ledger row once it ran.
  * `closed`:  True for a line that left hold after its execution: kept so the panel still says what was created. On a closed row `qty` is the quantity that stayed on hold after that round (BL-318), not the current hold.
@@ -84,6 +88,7 @@ import {
  *   readonly pipoIsDefault: boolean;
  *   readonly daysSinceMovement: number | null;
  *   readonly maxPti: number | null;
+ *   readonly maxPtiSource: 'entered' | 'calculated';
  *   readonly maxSupplier: number | null;
  *   readonly sohPti: number | null;
  *   readonly sohSupplier: number | null;
@@ -164,16 +169,17 @@ function pairFigureData(nowIso) {
   const supply = openSupplyIndex(callOffs.filter((c) => c.origin !== 'poOnHold'));
   const released = openSupplyIndex(callOffs);
   // FG absorbed on a PO line (PEX-8 BR-03) is no longer open PO quantity; and what
-  // earlier rounds absorbed for a supplier × material counts against its FG cap.
+  // earlier rounds absorbed counts against the FG cap of the MATERIAL (BL-482d:
+  // PTI's max stock is one value per material, so its room is shared by its
+  // suppliers: one supplier's absorption counts for the others).
   /** @type {Map<string, number>} */
   const absorbedOnLine = new Map();
-  /** @type {Map<string, number>} */
-  const absorbedOnPair = new Map();
+  /** @type {Map<string, number>} materialCode → quantity absorbed so far */
+  const absorbedOnMaterial = new Map();
   for (const e of poOnHoldStore.executions())
     for (const a of e.plan.absorbed) {
       absorbedOnLine.set(a.lineId, (absorbedOnLine.get(a.lineId) ?? 0) + a.qty);
-      const pair = pk(e.supplierId, e.materialCode);
-      absorbedOnPair.set(pair, (absorbedOnPair.get(pair) ?? 0) + a.qty);
+      absorbedOnMaterial.set(e.materialCode, (absorbedOnMaterial.get(e.materialCode) ?? 0) + a.qty);
     }
   const das = new Map(
     allDemandAnticipation(nowIso).map((r) => [pk(r.supplierId, r.materialCode), r])
@@ -242,7 +248,7 @@ function pairFigureData(nowIso) {
       lines
     });
   }
-  return { day, figures, pos, absorbedOnPair };
+  return { day, figures, pos, absorbedOnMaterial };
 }
 
 /**
@@ -293,7 +299,7 @@ export function allPoOnHoldFigures(nowIso = sdcClock.now()) {
  * @returns {PoOnHoldRow[]}
  */
 export function allPoOnHold(nowIso = sdcClock.now()) {
-  const { day, figures, pos, absorbedOnPair } = pairFigureData(nowIso);
+  const { day, figures, pos, absorbedOnMaterial } = pairFigureData(nowIso);
   const positions = allPositions(nowIso);
   const pti = ptiStockStore.combined();
   const held = figures.filter((f) => f.qty > 0);
@@ -301,6 +307,79 @@ export function allPoOnHold(nowIso = sdcClock.now()) {
     held.map((f) => f.key),
     day
   );
+  // CLO-8 BR-03 (BL-482d) — PTI's max stock of each material as every reader
+  // reads it: the entered value in force, else the calculated value.
+  const ptiMaxValues = ptiMaxStockValues(nowIso);
+
+  // CLO-8 BR-03 (BL-482d) — the room under PTI's max stock is ONE per material,
+  // shared by its suppliers: what the hub already absorbed for one supplier
+  // counts for the others. When two POs of one material take the room at the
+  // same time, the PO with the earliest end date takes it first ([Proposed]).
+  /** @param {readonly { readonly poId: string }[]} lines @returns {string} */
+  const poEndOf = (lines) => {
+    let end = '';
+    for (const l of lines) {
+      const po = purchaseOrderStore.get(l.poId);
+      if (!po) continue;
+      const d = dayOf(po.confirmedDeliveryDate || po.requestedDeliveryDate || po.orderDate);
+      if (end === '' || d < end) end = d;
+    }
+    return end;
+  };
+  /** @type {Map<string, number | null>} key → the cap left */
+  const capByKey = new Map();
+  /** @type {Map<string, { f: (typeof held)[number]; capByFormula: number | null; standingEffective: string | null; ran: boolean; poEnd: string }[]>} */
+  const byMaterial = new Map();
+  for (const f of held) {
+    const firstDay = firstDays.get(f.key) ?? day;
+    const gs = graceState(day, firstDay, settingOf('grace', f.supplierId, f.materialCode).days);
+    const stored = poOnHoldStore
+      .all()
+      .filter(
+        (d) =>
+          d.supplierId === f.supplierId &&
+          d.materialCode === f.materialCode &&
+          d.firstDay === firstDay
+      )
+      .slice(-1)[0];
+    const standing = decisionStanding({
+      suggested: stored?.suggested ?? null,
+      chosen: stored?.chosen ?? null,
+      graceEnded: gs.ended
+    });
+    const ran = stored ? poOnHoldStore.executionOf(stored.id) : undefined;
+    const capByFormula = fgCap({
+      maxPti: ptiMaxValues.get(f.materialCode)?.value ?? null,
+      maxSupplier: maxStockFor(f.supplierId, f.materialCode),
+      sohSupplier:
+        positions.find((p) => p.supplierId === f.supplierId && p.materialCode === f.materialCode)
+          ?.supplierSoh ?? null,
+      sohPti: pti.find((r) => r.materialCode === f.materialCode)?.ptiSoh ?? null
+    });
+    const list = byMaterial.get(f.materialCode) ?? [];
+    list.push({
+      f,
+      capByFormula,
+      standingEffective: standing.effective,
+      ran: ran !== undefined,
+      poEnd: poEndOf(f.lines)
+    });
+    byMaterial.set(f.materialCode, list);
+  }
+  for (const [materialCode, list] of byMaterial) {
+    const ordered = [...list].sort(
+      (a, b) => a.poEnd.localeCompare(b.poEnd) || a.f.supplierId.localeCompare(b.f.supplierId)
+    );
+    let used = absorbedOnMaterial.get(materialCode) ?? 0;
+    for (const item of ordered) {
+      const cap = item.capByFormula === null ? null : Math.max(0, item.capByFormula - used);
+      capByKey.set(item.f.key, cap);
+      // A standing FG decision that has not run yet claims its room, earliest
+      // PO end date first, so a later-ending PO of the material sees less room.
+      if (cap !== null && !item.ran && item.standingEffective === 'fg')
+        used += Math.min(item.f.qty, cap);
+    }
+  }
 
   const live = held
     .map((f) => {
@@ -336,23 +415,22 @@ export function allPoOnHold(nowIso = sdcClock.now()) {
         positions.find((p) => p.supplierId === f.supplierId && p.materialCode === f.materialCode)
           ?.supplierSoh ?? null;
       const maxSupplier = maxStockFor(f.supplierId, f.materialCode);
-      // PIPO flag per material (default no) and Max PTI per supplier × material
-      // (none until a planner sets it), both in `t_osipparam_set` [Proposed].
+      // PIPO flag per material (default no) in `t_osipparam_set` [Proposed].
       const pipoSet = osipParamStore.valueOf(
         osipParamKey('pipo', { materialCode: f.materialCode })
       );
       const pipo = typeof pipoSet === 'boolean' ? pipoSet : false;
-      const maxPtiSet = osipParamStore.valueOf(
-        osipParamKey('maxPti', { supplierId: f.supplierId, materialCode: f.materialCode })
-      );
-      const maxPti = typeof maxPtiSet === 'number' ? maxPtiSet : null;
+      // BL-482d (CLO-8 BR-03) — PTI's max stock of the MATERIAL: the entered
+      // value in force, else the calculated value (marked calculated).
+      const ptiMaxValue = ptiMaxValues.get(f.materialCode);
+      const maxPti = ptiMaxValue?.value ?? null;
+      const maxPtiSource = ptiMaxValue?.source ?? /** @type {const} */ ('calculated');
       // [Proposed] the cap an FG round has LEFT: what earlier rounds absorbed for
-      // this supplier × material counts against it, the way their call-offs count
-      // against a week's room. The hub posts no stock for an absorption, so the
-      // SOH figures above do not show it. Null stays null: nothing is guessed.
-      const capByFormula = fgCap({ maxPti, maxSupplier, sohSupplier, sohPti });
-      const cap =
-        capByFormula === null ? null : Math.max(0, capByFormula - (absorbedOnPair.get(f.key) ?? 0));
+      // the material counts against it (its suppliers share the room, earliest
+      // PO end date first), the way their call-offs count against a week's room.
+      // The hub posts no stock for an absorption, so the SOH figures above do
+      // not show it. Null stays null: nothing is guessed.
+      const cap = capByKey.get(f.key) ?? null;
       // PEX-12 [Proposed] — read-only recommended action from the class thresholds.
       const materialClass = entry?.materialGroup ?? null;
       const thresholdOf = (/** @type {'autoAbsorbMaxPct' | 'autoCarryMaxPct'} */ param) => {
@@ -454,6 +532,7 @@ export function allPoOnHold(nowIso = sdcClock.now()) {
         pipoIsDefault: typeof pipoSet !== 'boolean',
         daysSinceMovement,
         maxPti,
+        maxPtiSource,
         maxSupplier,
         sohPti,
         sohSupplier,

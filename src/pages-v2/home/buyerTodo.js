@@ -33,9 +33,10 @@ import {
   responseDeadline
 } from '@services/data/poResponseProjection';
 import { isRetryable } from '@services/data/sapInterfaceRules';
-import { isOpenDispute } from '@services/transitions/fulfilmentRules';
+import { cancelledAsnsAwaitingNew, isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
-import { deliveryDrift, isDriftResult, isLineClosed } from '@services/transitions/callOffRules';
+import { deliveryDrift, isDriftResult } from '@services/transitions/callOffRules';
+import { needsFollowUp } from '@services/transitions/poChangesRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
 import { gapWeeks, planStatus } from '@services/transitions/capacityRules';
 import { deadlineState } from '@services/transitions/forecastRules';
@@ -147,13 +148,15 @@ export function buyerTodoTasks({
       .filter((li) => li.rejection !== undefined && li.rejection.decision === undefined)
       .map((line) => ({ po, line }))
   );
+  // BL-480 (OAG-3) — the planner's follow-up on a closed PO line. The task
+  // counts only the lines with no follow-up yet; a decided line is kept with
+  // its time on the PO changes page.
   const closedPoLines = poItems.flatMap((po) =>
-    po.lineItems.filter((li) => isLineClosed(li)).map((line) => ({ po, line }))
+    po.lineItems.filter((li) => needsFollowUp(li)).map((line) => ({ po, line }))
   );
   /** @param {readonly { readonly po: { readonly id: string } }[]} rows */
   const poIdsOf = (rows) => [...new Set(rows.map(({ po }) => po.id))];
   const pendingPoIds = poIdsOf(pendingLineRejections);
-  const closedPoIds = poIdsOf(closedPoLines);
   const closedLinesDetail = closedPoLines
     .map(
       ({ po, line }) =>
@@ -218,6 +221,9 @@ export function buyerTodoTasks({
   const closingRfqId = sharedValue(closingRounds, (r) => r.rfqId);
   const awardRfqId = onlyOne(awardRfqs, (r) => r.id);
   const asnsDue = pendingAsns(asnItems);
+  // BL-476 — a cancelled ASN the planner must know about, while its call-off
+  // (or, for a PO-level ASN, its PO) has no new submitted ASN.
+  const cancelledAwaitingAsn = cancelledAsnsAwaitingNew(asnItems);
   // AIB-2 BR-05 (BL-350) — inbounds past their one-working-day deadline and
   // not acknowledged. Derived at read, like every other task here.
   const inboundDue = outstandingInbounds(inboundRows(asnItems, grItems, sdcClock.now()));
@@ -261,18 +267,17 @@ export function buyerTodoTasks({
           : deepLink('/buyer/orders', { view: 'list' })
     },
     {
-      // BL-479 — the planner is told which lines Procurement closed; the planner does not decide here.
+      // BL-480 (OAG-3) — the planner records the follow-up on every undecided
+      // closed PO line on PO changes; a line with a follow-up no longer counts.
       id: 'closed-po-lines',
+      act: 'pochange:decide',
       roles: ['MP'],
       label: t('hub.home.task.closedPoLines'),
       count: closedPoLines.length,
       deadlines: [],
       noDeadlineAmber: true,
       subjectsLine: closedLinesDetail,
-      to:
-        closedPoIds.length === 1
-          ? deepLink('/buyer/orders', { po: closedPoIds[0] })
-          : deepLink('/buyer/orders', { view: 'list' })
+      to: '/buyer/po-changes'
     },
     {
       id: 'counter-offers',
@@ -503,6 +508,17 @@ export function buyerTodoTasks({
       // not the shipment rows the page's tabs filter. IA P-08 — the page
       // lists exactly these ASNs under `?asns=toReceive`; one arrives open.
       to: deepLink('/buyer/shipments', { asns: 'toReceive' })
+    },
+    {
+      // BL-476 — a supplier cancelled an ASN; the call-off or PO still needs a
+      // new ASN. The planner reads the reason on Shipments & ASN and the call-off.
+      id: 'cancelled-asns',
+      roles: ['MP'],
+      label: t('hub.home.task.cancelledAsns'),
+      count: cancelledAwaitingAsn.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      to: '/buyer/shipments'
     },
     // AIB-2 BR-05 (BL-350) — an inbound with no Expeditor acknowledgment,
     // past the one-working-day deadline. Shown only to a seat holding

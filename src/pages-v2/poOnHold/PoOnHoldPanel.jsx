@@ -1,6 +1,7 @@
 /** @import React from 'react' */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import Table from '@components/ui-v2/Table';
 import TableHeader, { TableHeaderCell } from '@components/ui-v2/TableHeader';
 import TableRow from '@components/ui-v2/TableRow';
@@ -43,8 +44,10 @@ import { inputClass, labelClass } from '../inventory/inventoryDisplay';
 // material class thresholds that are EMPTY until a planner sets them; nothing
 // runs by itself. The planner can ask to cancel a PO and the supplier
 // acknowledges: a request only, never sent to SAP.
-// What the hub does not hold (PIPO flag, Max PTI, a stock movement) is said on
-// the line, never guessed.
+// What the hub does not hold (PIPO flag, a stock movement) is said on the
+// line, never guessed. BL-482d (CLO-8 BR-03): Max PTI is PTI's max stock, one
+// value per material (entered, else calculated and marked), shown with a link
+// to Safety stock targets where the Material Planner changes it.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const fieldClass = `${inputClass} ${FIELD_FOCUS_RING}`;
@@ -73,7 +76,6 @@ const PoOnHoldPanel = ({ persona }) => {
   const [graceDraft, setGraceDraft] = useState('');
   const [noMoveDraft, setNoMoveDraft] = useState('');
   const [pipoDraft, setPipoDraft] = useState('unset');
-  const [maxPtiDraft, setMaxPtiDraft] = useState('');
   const [absorbDraft, setAbsorbDraft] = useState('');
   const [carryDraft, setCarryDraft] = useState('');
   const cancelRequest = usePoCancelRequestCommand();
@@ -147,7 +149,6 @@ const PoOnHoldPanel = ({ persona }) => {
     setGraceDraft(String(r.grace.graceDays));
     setNoMoveDraft(String(r.noMoveDays));
     setPipoDraft(r.pipoIsDefault ? 'unset' : r.pipo ? 'yes' : 'no');
-    setMaxPtiDraft(r.maxPti === null ? '' : String(r.maxPti));
     setAbsorbDraft(r.thresholds.absorbMaxPct === null ? '' : String(r.thresholds.absorbMaxPct));
     setCarryDraft(r.thresholds.carryMaxPct === null ? '' : String(r.thresholds.carryMaxPct));
     setEditing(r.key);
@@ -156,8 +157,7 @@ const PoOnHoldPanel = ({ persona }) => {
   const parsed = (/** @type {string} */ v) => (v.trim() === '' ? NaN : Number(v.trim()));
   const settingsInvalid =
     osipParamRefusal('grace', parsed(graceDraft)) !== null ||
-    osipParamRefusal('noMove', parsed(noMoveDraft)) !== null ||
-    (maxPtiDraft.trim() !== '' && osipParamRefusal('maxPti', parsed(maxPtiDraft)) !== null);
+    osipParamRefusal('noMove', parsed(noMoveDraft)) !== null;
   const thresholdsInvalid =
     (absorbDraft.trim() !== '' &&
       osipParamRefusal('autoAbsorbMaxPct', parsed(absorbDraft)) !== null) ||
@@ -180,7 +180,8 @@ const PoOnHoldPanel = ({ persona }) => {
       });
       if (result.status === 'failed') return refused(result);
     }
-    // PEX-8 FG data [Proposed]: PIPO per material, Max PTI per supplier × material.
+    // PEX-8 FG data [Proposed]: PIPO per material. BL-482d: Max PTI is PTI's
+    // max stock per material, changed on Safety stock targets, not here.
     const pipo = pipoDraft === 'yes' ? true : pipoDraft === 'no' ? false : null;
     if (!(pipo === null ? r.pipoIsDefault : !r.pipoIsDefault && pipo === r.pipo)) {
       const result = await setParam.mutateAsync({
@@ -188,16 +189,6 @@ const PoOnHoldPanel = ({ persona }) => {
         supplierId: r.supplierId,
         materialCode: r.materialCode,
         value: pipo
-      });
-      if (result.status === 'failed') return refused(result);
-    }
-    const maxPti = maxPtiDraft.trim() === '' ? null : parsed(maxPtiDraft);
-    if (maxPti !== r.maxPti) {
-      const result = await setParam.mutateAsync({
-        param: 'maxPti',
-        supplierId: r.supplierId,
-        materialCode: r.materialCode,
-        value: maxPti
       });
       if (result.status === 'failed') return refused(result);
     }
@@ -286,16 +277,6 @@ const PoOnHoldPanel = ({ persona }) => {
                   <option value="no">{t('poh.settings.pipo.no')}</option>
                 </select>
               </label>
-              <label className="block">
-                <span className={labelClass}>{t('poh.settings.maxPti')}</span>
-                <input
-                  className={fieldClass}
-                  inputMode="numeric"
-                  value={maxPtiDraft}
-                  onChange={(e) => setMaxPtiDraft(e.target.value)}
-                  data-testid={`poh-maxpti-input-${r.key}`}
-                />
-              </label>
               {r.materialClass && (
                 <fieldset className="space-y-2" data-testid={`poh-thresholds-${r.key}`}>
                   <legend className={labelClass}>
@@ -382,11 +363,6 @@ const PoOnHoldPanel = ({ persona }) => {
         {r.daysSinceMovement === null && (
           <span className={note} data-testid={`poh-fact-movement-${r.key}`}>
             {t('poh.fact.movement')}
-          </span>
-        )}
-        {r.maxPti === null && (
-          <span className={note} data-testid={`poh-fact-maxpti-${r.key}`}>
-            {t('poh.fact.maxPti')}
           </span>
         )}
       </>
@@ -869,6 +845,30 @@ const PoOnHoldPanel = ({ persona }) => {
                 <TableCell className="align-top max-w-[10rem]">
                   <Data className="whitespace-nowrap">{r.materialCode}</Data>
                   <span className={note}>{r.materialLabel}</span>
+                  {/* BL-482d (CLO-8 BR-03) — PTI's max stock in force: the one
+                      value of the material (entered, else calculated and
+                      marked), changed on Safety stock targets. */}
+                  {isPti ? (
+                    <span className={note} data-testid={`poh-maxpti-${r.key}`}>
+                      {t('poh.maxPti.label')}{' '}
+                      {r.maxPti === null ? (
+                        t('poh.maxPti.none')
+                      ) : (
+                        <Qty value={r.maxPti} uom={r.uom} />
+                      )}
+                      {r.maxPti !== null && r.maxPtiSource === 'calculated'
+                        ? ` · ${t('poh.maxPti.calculated')}`
+                        : ''}
+                      {' · '}
+                      <Link
+                        to={`/buyer/safety-stock?material=${encodeURIComponent(r.materialCode)}`}
+                        className="text-action hover:underline"
+                        data-testid={`poh-maxpti-link-${r.key}`}
+                      >
+                        {t('poh.maxPti.change')}
+                      </Link>
+                    </span>
+                  ) : null}
                 </TableCell>
                 <TableCell className="align-top">
                   <Qty value={r.ospo} uom={r.uom} testId={`poh-ospo-${r.key}`} />

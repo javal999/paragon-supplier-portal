@@ -6,6 +6,7 @@ import { MockCommandService } from '@services/data/mock/MockCommandService';
 import { MockProcurementService } from '@services/data/mock/MockProcurementService';
 import { poOnHoldStore } from '@services/data/mock/stores/poOnHoldStore';
 import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
+import { ptiMaxStockStore } from '@services/data/mock/stores/ptiMaxStockStore';
 import { callOffStore } from '@services/data/mock/stores/callOffStore';
 import { purchaseOrderStore } from '@services/data/mock/stores/purchaseOrderStore';
 import { maxStockStore } from '@services/transitions/maxStock';
@@ -36,6 +37,7 @@ beforeEach(() => {
   osipParamStore.reset();
   callOffStore.reset();
   maxStockStore.reset();
+  ptiMaxStockStore.reset();
   sdcClock.reset();
 });
 
@@ -52,10 +54,10 @@ const executeRoundOne = async () => {
   const probe = await find();
   const base = Math.min(100, probe?.sohSupplier ?? 0) - (probe?.sohPti ?? 0);
   await svc.dispatch(planner, {
-    transitionId: 't_osipparam_set',
-    entity: 'osipParam',
-    entityId: `maxPti|${LINE.supplierId}|${LINE.materialCode}`,
-    payload: { osipParamValue: 120 - base }
+    transitionId: 't_ptimaxstock_set',
+    entity: 'ptiMaxStock',
+    entityId: LINE.materialCode,
+    payload: { quantity: 120 - base, startDate: '2026-08-31', reason: 'FG cap test' }
   });
   await svc.dispatch(planner, {
     transitionId: 't_poonhold_suggest',

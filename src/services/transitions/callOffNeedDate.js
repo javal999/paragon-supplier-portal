@@ -12,18 +12,25 @@
 import { addDays } from '../engine/dates';
 import { approvedDeliveries, isReleased } from './callOffRules';
 import { cycleDaysOf } from './osipParams';
-import { OSIP_ROP_READ, osipRops } from './osipRopRules';
+import { OSIP_ROP_READ, minimumDeliveryOf, osipRops } from './osipRopRules';
 import { osipSafety } from './osipSafetyRules';
 
 /**
  * One supplier's ROP Fisik inputs for a material: the ROP Fisik, Max, daily
- * demand and replenishment cycle f of that supplier.
+ * demand and replenishment cycle f of that supplier. CLO-8 BR-03 (BL-482d):
+ * the minimum delivery as drafted and the rounding facts behind the material's
+ * calculated max stock.
  * @typedef {{
  *   readonly supplierId: string;
  *   readonly ropFisik: number | null;
  *   readonly max: number | null;
  *   readonly demandPerDay: number | null;
  *   readonly f: number | null;
+ *   readonly minimumDelivery: number | null;
+ *   readonly supplyArea: import('./osipRules').SupplyArea | null;
+ *   readonly koli: number | null;
+ *   readonly moq: number;
+ *   readonly cycleStock: number | null;
  * }} SupplierRopInput
  */
 
@@ -44,7 +51,12 @@ export function supplierRopInputs(osipInputs, ropInputs) {
       ropFisik: figs.ropFisik.value,
       max: figs.max.value,
       demandPerDay: safety.fisik.demandPerDay,
-      f: cycleDaysOf(s.fDays, s.supplyArea)
+      f: cycleDaysOf(s.fDays, s.supplyArea),
+      minimumDelivery: minimumDeliveryOf(s),
+      supplyArea: s.supplyArea,
+      koli: s.koli,
+      moq: s.moq,
+      cycleStock: figs.ropFisik.cycle ?? null
     };
   });
 }

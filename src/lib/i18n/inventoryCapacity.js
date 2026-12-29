@@ -627,6 +627,7 @@ export const inventoryCapacityEn = {
   // Inventory UX P-08 (INV-D1) — each rule's own basis.
   'inv.alerts.basis.pti': 'PTI {{pti}} / ROP {{rop}} {{uom}}',
   'inv.alerts.basis.atMax': 'PTI {{pti}} / Max {{max}} {{uom}}',
+  'inv.alerts.basis.atMaxCalculated': 'Calculated, not yet set',
   'inv.alerts.basis.ptiNone': 'No PTI stock figure',
   'inv.alerts.basis.short': 'Short by {{qty}} {{uom}} · {{week}}',
   'inv.alerts.basis.supplierCover': 'Supplier cover {{cover}} days · lead time {{lead}} days',
@@ -1397,6 +1398,7 @@ export const inventoryCapacityId = {
   // Inventory UX P-08 (INV-D1) — dasar tiap aturan.
   'inv.alerts.basis.pti': 'PTI {{pti}} / ROP {{rop}} {{uom}}',
   'inv.alerts.basis.atMax': 'PTI {{pti}} / Max {{max}} {{uom}}',
+  'inv.alerts.basis.atMaxCalculated': 'Dihitung, belum ditetapkan',
   'inv.alerts.basis.ptiNone': 'Tidak ada angka stok PTI',
   'inv.alerts.basis.short': 'Kurang {{qty}} {{uom}} · {{week}}',
   'inv.alerts.basis.supplierCover': 'Cakupan stok pemasok {{cover}} hari · lead time {{lead}} hari',

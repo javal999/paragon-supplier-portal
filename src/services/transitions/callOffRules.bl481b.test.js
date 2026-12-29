@@ -481,6 +481,32 @@ describe('BL-481b — call-offs on their way', () => {
     expect(cancelled.total).toBe(80);
   });
 
+  it('a delivered ASN does not count as sent for the next delivery of the same call-off', () => {
+    const c100 = callOff('c100', {
+      quantity: 100,
+      status: 'Confirmed',
+      confirmation: {
+        ...confirmed(100),
+        deliveries: [
+          { quantity: 50, date: '2026-09-08' },
+          { quantity: 50, date: '2026-10-20' }
+        ]
+      }
+    });
+    const inc = incomingFor({
+      callOffs: [c100],
+      receipts: [receipt(50, { status: 'Approved', receivedDate: '2026-09-08' })],
+      asns: [asn(50, { callOffId: 'c100', eta: '2026-09-08', status: 'Delivered' })],
+      pos: [po(400)],
+      supplierId: S,
+      materialCode: M,
+      nowIso: NOW
+    });
+    expect(inc.stages.sent.qty).toBe(0);
+    expect(inc.stages.confirmedNotSent.qty).toBe(50);
+    expect(inc.total).toBe(50);
+  });
+
   it('AC-21 — one-delivery PO of 15,000 with a receipt of 8,000 waiting for QC: open PO 0, 8,000 waiting for QC, PR 12,000; after approval stock 8,000, PR stays 12,000', () => {
     const single = {
       ...po(15_000),

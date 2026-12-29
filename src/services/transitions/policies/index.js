@@ -14,6 +14,7 @@
 /** @typedef {import('./purchaseOrder').LineRejectionRefusal} LineRejectionRefusal */
 /** @typedef {import('./purchaseOrder').LineDecisionRefusal} LineDecisionRefusal */
 /** @typedef {import('./purchaseOrder').LineAnswerRefusal} LineAnswerRefusal */
+/** @typedef {import('./purchaseOrder').LineFollowupRefusal} LineFollowupRefusal */
 
 export { bindPolicyHook, resolvePolicyHook } from './bindings';
 export {
@@ -25,7 +26,8 @@ export {
   LINE_REJECTION_REASON_MIN,
   lineRejectionApproveRefusal,
   lineRejectionRefuseRefusal,
-  lineAnswerRefusal
+  lineAnswerRefusal,
+  lineFollowupRefusal
 } from './purchaseOrder';
 import './rollups';
 import './sourcing';

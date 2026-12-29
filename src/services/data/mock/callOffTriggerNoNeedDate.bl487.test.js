@@ -3,10 +3,12 @@
 // silent gap [Owner, 2026-12-29]. REAL stores and the REAL command service: an
 // SOH update enters through the eWM refresh seam (`applyPtiStockRefresh`).
 //
-// RM-STEAR-7300: ROP Fisik 1,400, Max 1,400, so an SOH of 1,010 leaves a room
-// of 390. Its one source is sup-002. sup-003 is no source of it: here it gets a
-// later PO line of the material and loses its country, so its replenishment
-// cycle f, and with it the need date, is missing.
+// RM-STEAR-7300: ROP Fisik 1,400. BL-482d: the calculated Max is 2,800; the
+// planner enters 1,400 (a lower value that is still saved and counts), so an
+// SOH of 1,010 leaves a room of 390, below the 1,400 minimum delivery. Its one
+// source is sup-002. sup-003 is no source of it: here it gets a later PO line
+// of the material and loses its country, so its replenishment cycle f, and with
+// it the need date, is missing.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -19,6 +21,7 @@ import { purchaseOrderStore } from './stores/purchaseOrderStore';
 import { ptiStockStore } from './stores/ptiStockStore';
 import { callOffTriggerStore } from './stores/callOffTriggerStore';
 import { goodsReceiptStore } from './stores/goodsReceiptStore';
+import { ptiMaxStockStore } from './stores/ptiMaxStockStore';
 import { CALL_OFF_TRIGGER_RULES } from '../../transitions/callOffTriggerRules';
 import { PERSONA_SYSTEM_ROLES } from '../../transitions/businessRoles';
 import { addDays, dayOf } from '../../engine/dates';
@@ -132,10 +135,26 @@ const oneDatedOneNot = async (balance) => {
   dropCountry('sup-003');
 };
 
-beforeEach(() => {
+// BL-482d: enter PTI's max stock 1,400 for RM-STEAR-7300 (the planner's verb).
+beforeEach(async () => {
   // BL-475 — the sample PO-2025-00116 is a one-delivery PO with a receipt; this
   // spec walks the call-off trigger on it, so it stands as an mrp call-offs PO.
   purchaseOrderStore.update('po-016', (p) => ({ ...p, documentType: 'mrp' }));
+  const res = await svc.dispatch(
+    {
+      personaType: 'buyer',
+      supplierId: null,
+      businessRoles: ['planning'],
+      actor: NO_PERSON
+    },
+    {
+      transitionId: 't_ptimaxstock_set',
+      entity: 'ptiMaxStock',
+      entityId: MAT,
+      payload: { quantity: 1_400, startDate: '2026-08-31', reason: 'BL-487 fixture' }
+    }
+  );
+  expect(res.status, res.reason).toBe('done');
 });
 
 afterEach(() => {
@@ -146,6 +165,7 @@ afterEach(() => {
   ptiStockStore.reset();
   callOffTriggerStore.reset();
   goodsReceiptStore.reset();
+  ptiMaxStockStore.reset();
 });
 
 /**

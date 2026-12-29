@@ -38,6 +38,8 @@ export const hubEn = {
   'hub.nav.pti.replies': 'Supplier follow-ups',
   'hub.nav.pti.orderSummary': 'Order summary',
   'hub.nav.pti.purchaseOrders': 'Purchase orders',
+  // BL-480 (OAG-3) — the Material Planner's PO changes page, below Purchase orders.
+  'hub.nav.pti.poChanges': 'PO changes',
   'hub.nav.pti.shipments': 'Shipments & ASN',
   // AIB-2 (BL-350) — the Expeditor's inbound list.
   'hub.nav.pti.inbound': 'Inbound acknowledgments',
@@ -163,6 +165,7 @@ export const hubEn = {
   'hub.home.task.completionMoved': 'Orders whose expected completion moved later',
   'hub.home.task.receipts': 'Goods receipts to review',
   'hub.home.task.inboundAsn': 'Inbound shipments to receive',
+  'hub.home.task.cancelledAsns': 'Cancelled ASNs',
   // AIB-2 BR-05 (BL-350) — the Expeditor's missing acknowledgment.
   'hub.home.task.inboundAcknowledgment': 'Inbounds awaiting acknowledgment',
   'hub.home.task.chase': 'Suppliers to follow up on forecasts or deliveries',
@@ -292,6 +295,7 @@ export const hubId = {
   'hub.nav.pti.replies': 'Tindak lanjut pemasok',
   'hub.nav.pti.orderSummary': 'Ringkasan pesanan',
   'hub.nav.pti.purchaseOrders': 'Pesanan pembelian',
+  'hub.nav.pti.poChanges': 'Perubahan PO',
   'hub.nav.pti.shipments': 'Pengiriman & ASN',
   'hub.nav.pti.inbound': 'Konfirmasi inbound',
   'hub.nav.pti.goodsReceipts': 'Penerimaan barang',
@@ -399,6 +403,7 @@ export const hubId = {
   'hub.home.task.completionMoved': 'Pesanan yang perkiraan selesainya mundur',
   'hub.home.task.receipts': 'Penerimaan barang untuk ditinjau',
   'hub.home.task.inboundAsn': 'Pengiriman masuk untuk diterima',
+  'hub.home.task.cancelledAsns': 'ASN dibatalkan',
   'hub.home.task.inboundAcknowledgment': 'Inbound menunggu konfirmasi',
   'hub.home.task.chase': 'Pemasok yang perlu ditindaklanjuti untuk prakiraan atau pengiriman',
   'hub.home.task.rfqAward': 'RFQ siap ditetapkan pemenangnya',

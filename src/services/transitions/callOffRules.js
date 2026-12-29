@@ -680,15 +680,21 @@ export const SHIPPED_ASN_STATES = ['Submitted', 'In Transit', 'Delivered', 'Disc
  * @returns {readonly HeadsUp[]}
  */
 export function headsUpsFor(c, asns) {
+  // BL-476 — a dispatch notice that belongs to a cancelled ASN no longer counts
+  // (the shipment did not go); the notice stays in the call-off's record.
+  const cancelledAsn = new Set(
+    asns.filter((a) => a.status === 'Cancelled').map((a) => a.asnNumber)
+  );
+  const live = c.dispatches.filter((d) => !(d.asnNumber && cancelledAsn.has(d.asnNumber)));
   /** @type {HeadsUp[]} */
-  const notices = c.dispatches.map((d) => ({
+  const notices = live.map((d) => ({
     source: 'notice',
     ref: d.id,
     shippedDate: d.shippedDate,
     expectedArrival: d.expectedArrival,
     quantity: d.quantity
   }));
-  const named = new Set(c.dispatches.map((d) => d.asnNumber).filter(Boolean));
+  const named = new Set(live.map((d) => d.asnNumber).filter(Boolean));
   /** @type {HeadsUp[]} */
   const fromAsns = asns
     .filter(
@@ -1324,6 +1330,15 @@ export function incomingFor({
         if (gr.status === 'Quality Hold') holdQty += q;
       }
       const remaining = Math.max(0, due - received);
+      // Received goods use up their heads-up first: a delivered ASN never counts
+      // as sent for the next delivery.
+      let arrived = received;
+      for (const h of headsUps) {
+        if (arrived <= 0) break;
+        const take = Math.min(h.left, arrived);
+        h.left -= take;
+        arrived -= take;
+      }
       if (qcQty > 0) {
         const item = {
           callOffId: c.id,

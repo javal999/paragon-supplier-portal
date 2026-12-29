@@ -32,10 +32,17 @@ import EmptyState from '@components/ui-v2/EmptyState';
 /** @import { ShipmentDisplayState } from '@services/data/shipmentDisplayState' */
 import { shipmentDisplayState } from '@services/data/shipmentDisplayState';
 /** @import { GroupTab } from './const' */
-import { AT_DOCK_STATUSES, IN_TRANSIT_STATUSES, PENDING_STATUSES, TODAY } from './const';
+import {
+  AT_DOCK_STATUSES,
+  HUB_ASN_STATUSES,
+  IN_TRANSIT_STATUSES,
+  PENDING_STATUSES,
+  TODAY
+} from './const';
 import { formatDate, isToday, matchesGroup } from './utils';
 import { footerForStatus } from './components/footerForStatus';
 import DrilledAsnSection from './components/DrilledAsnSection';
+import HubAsnSection from './components/HubAsnSection';
 import ShipmentPanel from './components/ShipmentPanel';
 import ShipmentsKpis from './components/ShipmentsKpis';
 import ShipmentsTable from './components/ShipmentsTable';
@@ -167,6 +174,24 @@ const BuyerShipments = () => {
     [asnsQuery.data, drilledPo]
   );
 
+  // BL-476 — the hub's ASN store: ASNs a supplier submitted or cancelled. An
+  // ASN already in the sample shipments is not listed a second time; within a
+  // PO drill-through only that PO's hub ASNs are listed.
+  const hubAsns = useMemo(() => {
+    const sampleNumbers = new Set(shipments.map((s) => s.asnNumber));
+    const seen = new Set();
+    /** @type {import('@services/data/types').ASN[]} */
+    const out = [];
+    for (const a of asnsQuery.data?.items ?? []) {
+      if (!HUB_ASN_STATUSES.includes(a.status)) continue;
+      if (sampleNumbers.has(a.asnNumber) || seen.has(a.asnNumber)) continue;
+      if (drilledPo !== null && a.poReference !== drilledPo) continue;
+      seen.add(a.asnNumber);
+      out.push(a);
+    }
+    return out;
+  }, [asnsQuery.data, shipments, drilledPo]);
+
   /** @param {ShipmentMode} m */
   const toggleMode = (m) => {
     setSelectedModes((prev) => (prev.includes(m) ? prev.filter((x) => x !== m) : [...prev, m]));
@@ -281,6 +306,9 @@ const BuyerShipments = () => {
       <div className="mb-6">
         <AsnShelfLifeExceptions asns={asnsQuery.data?.items ?? []} />
       </div>
+
+      {/* BL-476 — the ASNs suppliers submitted or cancelled in the hub. */}
+      <HubAsnSection asns={hubAsns} supplierById={supplierById} />
 
       {/* BR-04 / AC-02 — the filter is visible, and the way back is offered. */}
       <PoFilterBanner drill={drill} persona="buyer" count={drilledAsns.length} />

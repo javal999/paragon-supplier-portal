@@ -18,8 +18,9 @@ import { setHubRole } from '@components/layout-v2/hubRole';
 // covered by open POs" task (BL-481b: no PR wording),
 // rated by `withSeverity`, and it opens What to order, where the
 // recommendation sits beside CAP-12's below-demand section. RM-STEAR-7300 on the
-// sample data: ROP Fisik 1,400, Max 1,400; with its only blanket PO
-// (PO-2025-00116) closed, an SOH of 1,010 needs a PR for 390 KG.
+// sample data: ROP Fisik 1,400, Max 2,800 (BL-482d: the calculated value,
+// 1,400 + 1 minimum delivery 1,400); with its only blanket PO (PO-2025-00116)
+// closed, an SOH of 1,010 leaves 1,790 KG not covered.
 // ─────────────────────────────────────────────────────────────────────────────
 
 afterEach(() => {
@@ -41,7 +42,7 @@ const noBalanceAtRopFisik = () => {
   applyPtiStockRefresh([{ materialCode: 'RM-STEAR-7300', plant: 'J6', ptiSoh: 1010 }]);
   // A second update while still low: still one recommendation, one task. The
   // trigger recommends again on every check [Owner FSR-D6, BL-261], so the
-  // open recommendation is the latest check's room: 1,400 − 990 = 410 KG.
+  // open recommendation is the latest check's room: 2,800 − 990 = 1,810 KG.
   applyPtiStockRefresh([{ materialCode: 'RM-STEAR-7300', plant: 'J6', ptiSoh: 990 }]);
 };
 
@@ -77,11 +78,11 @@ describe('BL-199 — the ROP Fisik Home task and What to order (BL-481b wording)
       'planOfRecord'
     );
     const row = within(section).getByTestId('op-rop-fisik-pr-RM-STEAR-7300');
-    expect(row).toHaveTextContent('Not covered: 410 KG');
+    expect(row).toHaveTextContent('Not covered: 1,810 KG');
     expect(row).not.toHaveTextContent(/Create a PR/i);
     expect(row).toHaveTextContent('990');
     expect(row).toHaveTextContent('1,400');
-    expect(row).toHaveTextContent('1,400');
+    expect(row).toHaveTextContent('2,800');
     expect(within(section).getByTestId('op-rop-fisik-pr-provisional')).toHaveTextContent(
       'Provisional: rule awaiting Material Planning (F1, B8, B9, F2; MPQ = order multiple until master data)'
     );

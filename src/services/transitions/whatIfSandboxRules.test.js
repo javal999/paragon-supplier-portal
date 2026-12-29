@@ -226,19 +226,20 @@ describe('BR-03 · the difference against the current plan, worked by hand', () 
   // The earlier quantity rule: fill up to Max, rounded to the MPQ [F5 variant].
   const FILL = withSwitch(DEFAULT_SWITCHES, 'quantityRule', 'fillToMax');
 
-  it("'fillToMax': the hand material: ROP Order 140, ROP Fisik 20, Max 50; the trigger calls off 30 every 3 days", () => {
+  it("'fillToMax': the hand material: ROP Order 140, ROP Fisik 20, Max 100 (calculated, BL-482d); the trigger fills to Max", () => {
     const run = runWhatIf(hand(), FILL);
     // Safety order: SD of [70, 70] = 0 → 0. Cycle stock = 70 + 70.
     expect(run.rops.ropOrder.value).toBe(140);
     // Demand = min(70 ÷ 7, —, 70 ÷ 7) = 10 a day; safety = CEILING(1 × 10, 10)
     // = 10; cycle = CEILING(10 × 1, 10) = 10; ROP Fisik = 20.
     expect(run.rops.ropFisik.value).toBe(20);
-    // Max (local) = CEILING(20, pallet 50) = 50.
-    expect(run.max).toBe(50);
+    // BL-482d (CLO-8 BR-03): Max (local) = CEILING(ROP Fisik 20 + 1 minimum
+    // delivery 50, pallet 50) = 100.
+    expect(run.max).toBe(100);
     // Week 1: 100 falls 10 a day to 30, never at 20. Week 2: day 8 starts at 20
-    // → room 50 − 20 = 30, arriving day 9; day 11 again; end of week 20.
+    // → room 100 − 20 = 80, arriving day 9; day 11 again; end of week 40.
     expect(run.weeks[0]).toMatchObject({ drafted: 0, incoming: 0, soh: 30 });
-    expect(run.weeks[1]).toMatchObject({ drafted: 60, incoming: 60, soh: 20 });
+    expect(run.weeks[1]).toMatchObject({ drafted: 80, incoming: 80, soh: 40 });
     expect(run.weeksAboveMax).toEqual([]);
     // The open PO of 1,000 is all the trigger can call off: 100 + 1,000 covers
     // 1,100 ÷ 70 = 15.7 weeks, so the stock runs out in week 16, and what no
@@ -256,7 +257,7 @@ describe('BR-03 · the difference against the current plan, worked by hand', () 
     const capped = runWhatIf(hand({ maxOverride: 20 }), FILL);
     expect(capped.maxSource).toBe('override');
     const diff = Object.fromEntries(compareRuns(plan, capped).map((d) => [d.key, d]));
-    expect(diff.max).toMatchObject({ plan: 50, scenario: 20, delta: -30 });
+    expect(diff.max).toMatchObject({ plan: 100, scenario: 20, delta: -80 });
     // Day 8 starts at 20: room 20 − 20 = 0, nothing. Day 9 at 10: room 10, one
     // call-off of 10 arriving day 10. Day 10 starts at 10 again (0 + 10): the
     // trigger is still armed (BL-261), so another 10 goes out — a chain of 10
@@ -288,8 +289,9 @@ describe('BR-03 · the difference against the current plan, worked by hand', () 
     expect(run.weeks[23].prQty).toBe(70);
     expect(run.triggerPr).toBe(run.weeks.reduce((n, w) => n + w.prQty, 0));
     const last = run.weeks[23];
-    // Max 50 less the end-of-horizon stock, before the last day's demand.
-    expect(run.triggerPr).toBe(50 - last.soh - 10);
+    // Max 100 (BL-482d: ROP Fisik 20 + 1 minimum delivery 50, rounded to the
+    // pallet 50) less the end-of-horizon stock, before the last day's demand.
+    expect(run.triggerPr).toBe(100 - last.soh - 10);
     // The alternative: each PR raised lands 14 days later as open supply.
     const lands = runWhatIf(hand(), DEFAULT_SWITCHES, {
       ...WHAT_IF_RULES,
@@ -299,20 +301,18 @@ describe('BR-03 · the difference against the current plan, worked by hand', () 
     expect(lands.weeks[23].soh).toBeGreaterThan(run.weeks[23].soh);
   });
 
-  it('[Team F5] the hand material on the default: the call-off is the MOQ 10 rounded to the pallet 50, called off above Max [Owner BL-230]', () => {
+  it('[Team F5] the hand material on the default: the call-off is the MOQ 10 rounded to the pallet 50, and it fits under Max (BL-482d)', () => {
     const run = runWhatIf(hand());
-    // Day 8 starts at 20 (at ROP Fisik): room 50 − 20 = 30 < 50, so the 50 is
-    // called off anyway, flagged ABOVE_MAX; it lands day 9 at 10 + 50 = 60 > Max
-    // 50, which re-arms the trigger; 10 a day brings it back to 20 on day 13 and
-    // a second 50 goes out: 100 drafted in week 2.
+    // BL-482d: Max is 100 (ROP Fisik 20 + 1 minimum delivery 50), so at day 8
+    // (SOH 20, at ROP Fisik) the room 100 − 20 = 80 holds the 50: it goes out
+    // without ABOVE_MAX; 10 a day brings the stock back to 20 on day 13 and a
+    // second 50 goes out: 100 drafted in week 2.
     expect(run.weeks[1].drafted).toBe(100);
     expect(run.firstShortageWeek).toBe(MONDAYS[15]);
-    // 'wait' lets A7 win: a pallet fits under Max only once the stock is at 0
-    // (day 10, room 50), so each call-off goes out a day too late and the
-    // stock runs short in week 2, not when the PO balance runs out (week 16).
+    // 'wait' gives the same call-off here: the 50 fits under Max at ROP Fisik.
     const wait = runWhatIf(hand(), withSwitch(DEFAULT_SWITCHES, 'minimumDeliveryAboveMax', 'wait'));
-    expect(wait.weeks[1].drafted).toBe(50);
-    expect(wait.firstShortageWeek).toBe(MONDAYS[1]);
+    expect(wait.weeks[1].drafted).toBe(100);
+    expect(wait.firstShortageWeek).toBe(MONDAYS[15]);
   });
 
   it('every headline key is compared', () => {

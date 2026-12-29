@@ -63,6 +63,7 @@ import {
   INVOICEABLE_PO_STATES,
   asnLineCheckOf,
   asnLineRefusal,
+  asnCancelRefusal,
   asnSequenceRead,
   asnSequenceRefusalText,
   asnSubmitRefusal,
@@ -206,6 +207,7 @@ import { callOffChaseTarget } from './targets/callOffChase';
 import { osipParamTarget } from './targets/osipParam';
 import { ltpInputTarget } from './targets/ltpInput';
 import { safetyOrderChoiceTarget } from './targets/safetyOrderChoice';
+import { ptiMaxStockTarget } from './targets/ptiMaxStock';
 import { eventCalendarTarget } from './targets/eventCalendar';
 import { promotionTarget } from './targets/promotion';
 import { capacityMonthTarget } from './targets/capacityMonth';
@@ -572,6 +574,29 @@ const purchaseOrderTarget = {
         });
       }
 
+      // BL-480 (OAG-3 BR-02) — the planner records the follow-up on a closed
+      // PO line (state-preserving). Appended: the earlier follow-ups keep their
+      // own time and the last one counts.
+      if (transitionId === 't_po_line_followup') {
+        const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
+        const choice = /** @type {import('../types').PoLineFollowUpChoice} */ (payload.choice);
+        const note = text(payload.note);
+        next.lineItems = po.lineItems.map((li) =>
+          li.id === lineId && li.rejection
+            ? {
+                ...li,
+                rejection: {
+                  ...li.rejection,
+                  followUps: [
+                    ...(li.rejection.followUps ?? []),
+                    { choice, ...(note ? { note } : {}), decidedAt: now }
+                  ]
+                }
+              }
+            : li
+        );
+      }
+
       // Shipping notice (t_po_shipping_notice, state-preserving).
       const completion = text(payload.expectedCompletionDate);
       if (completion) {
@@ -844,6 +869,15 @@ const advanceShipNoticeTarget = {
         ...a,
         ...(threePlId ? { threePlId } : {}),
         ...(assignedSequence !== undefined ? { sequence: assignedSequence } : {}),
+        // BL-476 — a cancellation keeps why (the `asnCancel` code), its note
+        // when one was given, and when it was recorded on the hub clock.
+        ...(toState === 'Cancelled'
+          ? {
+              cancelReason: String(payload.cancelReason),
+              ...(nonBlank(payload.cancelNote) ? { cancelNote: nonBlank(payload.cancelNote) } : {}),
+              cancelledAt: sdcClock.now()
+            }
+          : {}),
         status: /** @type {AsnStatus} */ (toState),
         carrier:
           typeof payload.carrier === 'string' && payload.carrier ? payload.carrier : a.carrier,
@@ -956,6 +990,18 @@ const advanceShipNoticeTarget = {
       ...(callOff ? callOffFinalFrom(payload, undefined) : {})
     };
     asnStore.add(asn);
+    // BL-476 — the draft "Mark as shipped" opens claims its call-off's newest
+    // dispatch notice that names no ASN, so the notice and the ASN count once
+    // and a cancellation can stop the notice counting without deleting it.
+    if (callOff) {
+      const notice = [...callOff.dispatches].reverse().find((d) => !nonBlank(d.asnNumber));
+      if (notice) {
+        callOffStore.update(callOff.id, (c) => ({
+          ...c,
+          dispatches: c.dispatches.map((d) => (d.id === notice.id ? { ...d, asnNumber } : d))
+        }));
+      }
+    }
     return { entityId: asnNumber };
   }
 };
@@ -1326,6 +1372,21 @@ bindPolicyHook(POLICY_HOOKS.ASN_CANCEL_NOT_RECEIVED, ({ entityId }) =>
     ? { ok: false, reason: `goods were already received against ${entityId}` }
     : { ok: true }
 );
+// BL-476 — the cancel names an active reason from the `asnCancel` list, and
+// `other` needs a note. The form calls the same predicate.
+bindPolicyHook(POLICY_HOOKS.ASN_CANCEL_REASON_VALID, ({ payload }) => {
+  const refusal = asnCancelRefusal(payload.cancelReason, payload.cancelNote);
+  if (refusal === 'REASON_UNKNOWN') {
+    return {
+      ok: false,
+      reason: `REASON_UNKNOWN: ${JSON.stringify(payload.cancelReason)} is not an active ASN cancel reason`
+    };
+  }
+  if (refusal === 'NOTE_REQUIRED') {
+    return { ok: false, reason: 'NOTE_REQUIRED: a note is required when the reason is other' };
+  }
+  return { ok: true };
+});
 // BL-51 / REQ-E07-04 BR-05 — a 3PL the ASN names must be on the administrator's
 // list and still offered. The same predicate the ASN form offers its choices
 // through; an ASN that names no 3PL (the carrier typed by name) is untouched.
@@ -6932,6 +6993,8 @@ const TARGETS = {
   // DRC-D11 (BL-196) — the OSIP level per material. Ships in the same commit as its flow.
   osipLevel: osipLevelTarget,
   osipParam: osipParamTarget,
+  // BL-482d (CLO-8 BR-03) — PTI's maximum stock per material, append-only.
+  ptiMaxStock: ptiMaxStockTarget,
   // BL-267 (PEX-5) — LTP A, Festive, B uploads and the LTP choice, append-only.
   ltpInput: ltpInputTarget,
   // BL-481a (CLO-7) — the planner's safety-order choice for DA week 1, append-only.

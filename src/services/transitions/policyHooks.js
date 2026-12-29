@@ -94,6 +94,10 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    *  and a date (CR-10 bound), or reject again with an active `poAdjust` reason
    *  (`other` needs a note). */
   PO_LINE_ANSWER_VALID: 'po_line_answer_valid',
+  /** BL-480 — the planner records a follow-up on a closed PO line: the line is
+   *  closed (Procurement approved the rejection) and the choice is New PO, Move
+   *  demand or No action. A note, when given, is text. */
+  PO_LINE_FOLLOWUP_VALID: 'po_line_followup_valid',
   /** BL-479 — a goods receipt cannot inspect a material whose PO lines are all
    *  closed (Procurement approved the rejection): closed, no further action. */
   GR_LINES_NOT_CLOSED: 'gr_lines_not_closed',
@@ -122,6 +126,8 @@ export const POLICY_HOOKS = /** @type {const} */ ({
   ASN_ETA_NEEDS_REAPPROVAL: 'asn_eta_needs_reapproval',
   /** ASN cancel: nothing has been received against the ASN yet. */
   ASN_CANCEL_NOT_RECEIVED: 'asn_cancel_not_received',
+  /** BL-476 — ASN cancel names an active reason from `asnCancel`; `other` needs a note. */
+  ASN_CANCEL_REASON_VALID: 'asn_cancel_reason_valid',
   /** ASN create / submit (BL-51, BR-05): a 3PL the ASN names is on the 3PL list
    *  and still offered. An ASN naming no 3PL is untouched. */
   ASN_THREE_PL_LISTED: 'asn_three_pl_listed',
@@ -253,6 +259,12 @@ export const POLICY_HOOKS = /** @type {const} */ ({
    * to reset (OSIP_PARAM_INVALID). The rule is `osipParamRefusal`.
    */
   OSIP_PARAM_VALID: 'osipparam_valid',
+  /**
+   * PTI's maximum stock per material (BL-482d, CLO-8 BR-03): a known
+   * material, a whole number of 0 or more, a start date (YYYY-MM-DD) and a
+   * non-empty reason. The rule is `ptiMaxStockRefusal`.
+   */
+  PTI_MAX_STOCK_VALID: 'ptimaxstock_valid',
   /**
    * Safety-order choice for DA week 1 (BL-481a, CLO-7): a current planning
    * week, supplier and material, a number from 0, a whole number for a

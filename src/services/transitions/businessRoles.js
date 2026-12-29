@@ -397,6 +397,9 @@ const LANE_BUNDLES = Object.freeze({
     // Z and g per material, f and the pull agreement per supplier, and the
     // bottleneck production lead time per supplier × material.
     'osipparam:set',
+    // BL-482d (CLO-8 BR-03) — the Material Planner enters and changes PTI's
+    // maximum stock per material, with a start date and a reason.
+    'ptimaxstock:set',
     // BL-267 (PEX-5) — the Material Planner uploads LTP A, Festive and B and
     // records the LTP choice per material (PEX-D12, proposed).
     'ltpinput:set',
@@ -431,6 +434,10 @@ const LANE_BUNDLES = Object.freeze({
     'poonhold:suggest',
     // PEX-12 [Proposed] — the planner asks to cancel a PO (a request only, not sent to SAP).
     'pocancel:request',
+    // BL-480 (OAG-3 BR-02) — the Material Planner records the follow-up on a
+    // closed PO line on the PO changes page: New PO, Move demand or No action.
+    // The planner owns the missing material; Procurement owns the line decision.
+    'pochange:decide',
     // ── BL-70 · OWNER RULING 2026-11-20 ─────────────────────────────────────
     // The super admin (`admin`) and the planner set the working calendar and
     // the 3PL list. Both atoms stay in `compliance`; this ADDS the planner and

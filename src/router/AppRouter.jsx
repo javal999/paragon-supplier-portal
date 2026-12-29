@@ -11,6 +11,7 @@ import SupplierHome from '@pages-v2/SupplierHome';
 import BuyerSuppliers from '@pages-v2/BuyerSuppliers';
 import BuyerSupplierProfile from '@pages-v2/BuyerSupplierProfile';
 import BuyerOrders from '@pages-v2/BuyerOrders';
+import BuyerPoChanges from '@pages-v2/BuyerPoChanges';
 import BuyerSourcing from '@pages-v2/BuyerSourcing';
 import BuyerRfi from '@pages-v2/BuyerRfi';
 import BuyerRfp from '@pages-v2/BuyerRfp';
@@ -123,6 +124,8 @@ const AppRouter = () => {
               element={<LegacyRedirect to="/buyer/orders?view=summary" />}
             />
             <Route path="/buyer/orders" element={<BuyerOrders />} />
+            {/* BL-480 (OAG-3) — PO changes: the planner's follow-up on closed PO lines. */}
+            <Route path="/buyer/po-changes" element={<BuyerPoChanges />} />
             {/* Operator decision 2026-09-21 — RFI, RFQ and RFP are three modules,
               each with its own menu item and route (reverses NV-06's one
               sourcing item). An event's detail page sits under /buyer/rfq, so

@@ -1,12 +1,14 @@
 /** @import React from 'react' */
+/** @import { ASN } from '@services/data/types' */
 /** @import { CallOffView } from '@services/transitions/callOffRules' */
 /** @import { LinkedAsn } from '../utils' */
 import { useTranslation } from 'react-i18next';
 import Data from '@components/ui-v2/Data';
-import { formatDate } from '@lib/format';
+import { formatDate, formatDateTime } from '@lib/format';
 import CallOffDelays from '../../callOffs/CallOffDelays';
 import { ToleranceFindings, qty } from '../../callOffs/callOffDisplay';
 import { AsnPlannerMarkers } from '../../shipments/CallOffWarnings';
+import { useReasonLabel } from '../../admin/reasonCodeDisplay';
 
 /**
  * MR-6 BR-12 / FU-7 — the planner's markers on one heads-up ASN.
@@ -29,10 +31,11 @@ const HeadsUpMarkers = ({ asnNumber, linkedAsns }) => {
  * something to show. Renders a fragment, so its sections sit in the panel as
  * before. Moved out of `BuyerCallOffs.jsx` by the Phase 5 page split (no
  * behaviour change).
- * @type {React.FC<{ view: CallOffView; linkedAsns: readonly LinkedAsn[] }>}
+ * @type {React.FC<{ view: CallOffView; linkedAsns: readonly LinkedAsn[]; cancelledAsns: readonly ASN[] }>}
  */
-const CallOffHistory = ({ view, linkedAsns }) => {
+const CallOffHistory = ({ view, linkedAsns, cancelledAsns }) => {
   const { t } = useTranslation();
+  const reasonLabel = useReasonLabel();
   const c = view.callOff;
   return (
     <>
@@ -103,6 +106,24 @@ const CallOffHistory = ({ view, linkedAsns }) => {
                 {h.source === 'asn' ? (
                   <HeadsUpMarkers asnNumber={h.ref} linkedAsns={linkedAsns} />
                 ) : null}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* BL-476 — the cancelled ASNs of this call-off, with why and when. */}
+      {cancelledAsns.length > 0 && (
+        <section data-testid={`calloff-cancelled-asns-${c.id}`}>
+          <h3 className="text-label text-text-tertiary uppercase mb-2">
+            {t('co.panel.cancelledAsns')}
+          </h3>
+          <ul className="text-sm space-y-1">
+            {cancelledAsns.map((a) => (
+              <li key={a.asnNumber}>
+                <Data>{a.asnNumber}</Data> · {reasonLabel('asnCancel', a.cancelReason, 'record')} ·{' '}
+                <Data>{formatDateTime(a.cancelledAt)}</Data>
+                {a.cancelNote && <span className="text-text-secondary"> — {a.cancelNote}</span>}
               </li>
             ))}
           </ul>

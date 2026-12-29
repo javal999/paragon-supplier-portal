@@ -56,6 +56,10 @@ import { inventoryCapacityEn, inventoryCapacityId } from '@lib/i18n/inventoryCap
 import { forecastCollaborationEn, forecastCollaborationId } from '@lib/i18n/forecastCollaboration';
 import { forecastBiasEn, forecastBiasId } from '@lib/i18n/forecastBias';
 import { callOffsEn, callOffsId } from '@lib/i18n/callOffs';
+import {
+  fulfilmentCollaborationEn,
+  fulfilmentCollaborationId
+} from '@lib/i18n/fulfilmentCollaboration';
 
 export const REASON_LISTS = /** @type {const} */ ([
   'poAdjust',
@@ -64,7 +68,8 @@ export const REASON_LISTS = /** @type {const} */ ([
   'commitmentShortfall',
   'alertClose',
   'forecastOverride',
-  'callOffChange'
+  'callOffChange',
+  'asnCancel'
 ]);
 /** @typedef {(typeof REASON_LISTS)[number]} ReasonListId */
 
@@ -129,7 +134,10 @@ export const STARTER_REASON_CODES = Object.freeze({
   ]),
   // DRC-5 (BL-191) — the coded reason of a planner's call-off change. One
   // starter code: "LTP dropped", the delay the supplier must approve [MoM 1B].
-  callOffChange: Object.freeze(['ltp-dropped'])
+  callOffChange: Object.freeze(['ltp-dropped']),
+  // BL-476 — why a supplier cancels an ASN before it is in transit. "Other"
+  // needs a note (`asnCancelRefusal`).
+  asnCancel: Object.freeze(['transport', 'quantity', 'date', 'quality', 'document', 'other'])
 });
 
 /**
@@ -143,7 +151,8 @@ export const BUILT_IN_LABEL_PREFIX = Object.freeze({
   commitmentShortfall: 'fc.reason.',
   alertClose: 'inv.alerts.closeReason.',
   forecastOverride: 'fb.reason.',
-  callOffChange: 'co.changeReason.'
+  callOffChange: 'co.changeReason.',
+  asnCancel: 'fc.asn.cancelReason.'
 });
 
 /**
@@ -154,7 +163,8 @@ export const BUILT_IN_LABEL_PREFIX = Object.freeze({
  * @type {Readonly<Partial<Record<ReasonListId, string>>>}
  */
 export const BUILT_IN_RECORD_LABEL_PREFIX = Object.freeze({
-  alertClose: 'inv.alerts.closeReasonName.'
+  alertClose: 'inv.alerts.closeReasonName.',
+  asnCancel: 'fc.asn.cancelReasonName.'
 });
 
 /** The code that needs a note with it, on the lists that have one. */
@@ -344,7 +354,8 @@ const EN = {
   ...inventoryCapacityEn,
   ...forecastCollaborationEn,
   ...forecastBiasEn,
-  ...callOffsEn
+  ...callOffsEn,
+  ...fulfilmentCollaborationEn
 };
 /** @type {Record<string, string>} */
 const ID = {
@@ -352,7 +363,8 @@ const ID = {
   ...inventoryCapacityId,
   ...forecastCollaborationId,
   ...forecastBiasId,
-  ...callOffsId
+  ...callOffsId,
+  ...fulfilmentCollaborationId
 };
 
 /**

@@ -121,6 +121,8 @@ export const TRANSITION_PURPOSE = Object.freeze({
     purposeKey: 'processFlows.purpose.t_po_line_rejection_refuse'
   },
   t_po_line_answer: { purposeKey: 'processFlows.purpose.t_po_line_answer' },
+  // BL-480 — the planner records the follow-up on a closed PO line.
+  t_po_line_followup: { purposeKey: 'processFlows.purpose.t_po_line_followup' },
   t_po_partial_deliver: { purposeKey: 'processFlows.purpose.t_po_partial_deliver' },
   t_po_deliver: { purposeKey: 'processFlows.purpose.t_po_deliver' },
   t_po_close: { purposeKey: 'processFlows.purpose.t_po_close' },
@@ -343,6 +345,7 @@ export const TRANSITION_PURPOSE = Object.freeze({
   t_setting_set: { purposeKey: 'processFlows.purpose.t_setting_set' },
   t_reasoncode_set: { purposeKey: 'processFlows.purpose.t_reasoncode_set' },
   t_maxstock_set: { purposeKey: 'processFlows.purpose.t_maxstock_set' },
+  t_ptimaxstock_set: { purposeKey: 'processFlows.purpose.t_ptimaxstock_set' },
 
   // ── supplierApplication ────────────────────────────────────────────────────
   t_application_submit: { purposeKey: 'processFlows.purpose.t_application_submit' },
@@ -504,6 +507,7 @@ export const ENTITY_PURPOSE = Object.freeze({
   hubSetting: { purposeKey: 'processFlows.purpose.entity.hubSetting' },
   reasonCode: { purposeKey: 'processFlows.purpose.entity.reasonCode' },
   maxStock: { purposeKey: 'processFlows.purpose.entity.maxStock' },
+  ptiMaxStock: { purposeKey: 'processFlows.purpose.entity.ptiMaxStock' },
   supplierApplication: { purposeKey: 'processFlows.purpose.entity.supplierApplication' },
   receiptDiscrepancy: { purposeKey: 'processFlows.purpose.entity.receiptDiscrepancy' },
   callOff: { purposeKey: 'processFlows.purpose.entity.callOff' },

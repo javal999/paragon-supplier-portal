@@ -7,6 +7,9 @@ import { goodsReceiptStore } from '@services/data/mock/stores/goodsReceiptStore'
 import { osipLevelStore } from '@services/data/mock/stores/osipLevelStore';
 import { npdTagStore } from '@services/data/mock/stores/npdTagStore';
 import { osipParamStore } from '@services/data/mock/stores/osipParamStore';
+import { ptiMaxStockStore } from '@services/data/mock/stores/ptiMaxStockStore';
+import { MockCommandService } from '@services/data/mock/MockCommandService';
+import { NO_PERSON } from '@context/noPerson';
 import i18n from '@lib/i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,9 +21,9 @@ import i18n from '@lib/i18n';
 //   · AC-03 — a material below its ROP carries the below-ROP warning;
 //   · AC-02's other half — a material at its Max carries the max-stock warning.
 //
-// Seed reads at the declared present (PTI_STOCK):
-//   RM-STEAR-7300 — PTI 900 / ROP 2,500 KG, Max 1,400 → below ROP, not at Max;
-//   PK-PETB-8801  — PTI 30,000 / ROP 40,000 PCS, Max 15,200 → below ROP AND at Max;
+// Seed reads at the declared present (PTI_STOCK), with BL-482d (CLO-8 BR-03):
+//   RM-STEAR-7300 — PTI 900 / ROP 2,500 KG, Max 2,800 (calculated) → below ROP, not at Max;
+//   PK-PETB-8801  — PTI 30,000 / ROP 40,000 PCS, Max 41,800 (calculated) → below ROP, not at Max;
 //   PK-PETB-8810  — PTI 20,000 / ROP 15,000 PCS, Max "not available" → neither.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -29,6 +32,7 @@ afterEach(() => {
   goodsReceiptStore.reset();
   osipLevelStore.reset();
   osipParamStore.reset();
+  ptiMaxStockStore.reset();
   npdTagStore.reset();
   void i18n.changeLanguage('en');
 });
@@ -98,19 +102,45 @@ describe('PSC-5 BR-02 / AC-03 — the PTI ROP and the below-ROP warning', () => 
 
 describe('PSC-5 BR-02 / AC-02 — the max-stock case', () => {
   it('a material at its Max carries the max-stock warning; one below it does not', async () => {
+    // BL-482d: with no value entered, PK-PETB-8801's Max is 41,800, above its
+    // 30,000 stock. A planner enters 25,000, in force today: 30,000 reaches it.
+    await new MockCommandService().dispatch(
+      {
+        personaType: 'buyer',
+        supplierId: null,
+        businessRoles: ['planning'],
+        actor: NO_PERSON
+      },
+      {
+        transitionId: 't_ptimaxstock_set',
+        entity: 'ptiMaxStock',
+        entityId: 'PK-PETB-8801',
+        payload: { quantity: 25_000, startDate: '2026-08-31', reason: 'Test max' }
+      }
+    );
     await render();
-    // PK-PETB-8801: PTI 30,000 at Max 15,200.
+    // PK-PETB-8801: PTI 30,000 at the entered Max 25,000.
     expect(await screen.findByTestId('sst-rop-level-atmax-PK-PETB-8801')).toHaveTextContent(
       'At or above Max'
     );
-    // RM-STEAR-7300: PTI 900 under Max 1,400.
+    // RM-STEAR-7300: PTI 900 under Max 2,800.
     expect(screen.queryByTestId('sst-rop-level-atmax-RM-STEAR-7300')).toBeNull();
   });
 
   it('shows the Max beside the stock; a pair with no Max shows a dash', async () => {
     await render();
-    await findRop('PK-PETB-8801');
-    expect(screen.getByTestId('sst-rop-level-max-PK-PETB-8801')).toHaveTextContent('15,200 PCS');
+    // BL-482d: the calculated max stock of PK-PETB-8801 (ROP Fisik 32,000 + 1
+    // minimum delivery 7,600 = 39,600, CEILING(39,600, 3,800) = 41,800), marked calculated.
+    await waitFor(
+      () =>
+        expect(screen.getByTestId('sst-rop-level-max-PK-PETB-8801')).toHaveTextContent(
+          '41,800 PCS'
+        ),
+      { timeout: 15000 }
+    );
+    expect(screen.getByTestId('sst-rop-level-max-source-PK-PETB-8801')).toHaveTextContent(
+      'Calculated, not yet set'
+    );
     expect(screen.getByTestId('sst-rop-level-max-PK-PETB-8810')).toHaveTextContent('—');
   });
 });

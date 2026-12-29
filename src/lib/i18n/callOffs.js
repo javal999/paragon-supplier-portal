@@ -156,6 +156,7 @@ export const callOffsEn = {
   'co.panel.confirmation': 'Supplier confirmation',
   'co.panel.rejection': 'Rejection reason',
   'co.panel.headsUps': 'Dispatch notices',
+  'co.panel.cancelledAsns': 'Cancelled ASNs',
   'co.panel.notes': 'History',
   'co.note.edit': 'Draft edited',
   'co.note.dismiss': 'Draft dismissed',
@@ -226,6 +227,7 @@ export const callOffsEn = {
   'co.trigger.soh': 'PTI stock on hand (SOH), all plants',
   'co.trigger.ropFisik': 'ROP Fisik',
   'co.trigger.max': 'Max Stock',
+  'co.trigger.maxCalculated': 'Calculated, not yet set',
   'co.trigger.openSupply': 'Released, not yet received',
   'co.trigger.quantity': 'Drafted quantity',
   'co.trigger.quantityBasis':
@@ -595,6 +597,7 @@ export const callOffsId = {
   'co.panel.confirmation': 'Konfirmasi pemasok',
   'co.panel.rejection': 'Alasan penolakan',
   'co.panel.headsUps': 'Pemberitahuan pengiriman',
+  'co.panel.cancelledAsns': 'ASN dibatalkan',
   'co.panel.notes': 'Riwayat',
   'co.note.edit': 'Draf diubah',
   'co.note.dismiss': 'Draf dibatalkan',
@@ -667,6 +670,7 @@ export const callOffsId = {
   'co.trigger.soh': 'Stok PTI (SOH), semua pabrik',
   'co.trigger.ropFisik': 'ROP Fisik',
   'co.trigger.max': 'Max Stock',
+  'co.trigger.maxCalculated': 'Dihitung, belum ditetapkan',
   'co.trigger.openSupply': 'Dirilis, belum diterima',
   'co.trigger.quantity': 'Kuantitas draf',
   'co.trigger.quantityBasis':

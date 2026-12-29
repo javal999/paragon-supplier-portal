@@ -18,7 +18,7 @@ import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { scopeKey } from './useServiceQuery';
 /** @import { BidCurrency } from '@lib/currencyPolicy' */
 /** @import { FxPinSource } from '@lib/fxPin' */
-/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
+/** @import { CommandResult, CommandStatus, QueryScope, InspectionResult, CommandDecision, CertificateDeclaration, CoaDeclaration, SupplierDocumentCategory, SupplierDocumentRequestKind, PoLineResponse, PoLineRejectionInput, PoLineFollowUpChoice, PoRejectionCause, InvoiceLine, CallOffDelivery, CallOffType, CallOffOrigin, StockUpdateMode, QualificationRequiredDoc, QualificationRuleLevel } from '../data/types' */
 /** @import { AsnLineInput } from '../transitions/fulfilmentRules' */
 /** @import { DelayAnswer } from '../transitions/callOffRules' */
 /** @import { SourcingType, SourcingTypeKey } from '../sourcing/sourcingType' */
@@ -169,6 +169,18 @@ function useInvalidateProcurement() {
       predicate: (q) => q.queryKey[0] === 'procurement' && q.queryKey[q.queryKey.length - 1] === key
     });
   };
+}
+
+// BL-476 — a supplier's ASN submit or cancel is read by PTI on Shipments & ASN
+// in the same session. Refresh the buyer-scope procurement cache too, so a warm
+// PTI cache (staleTime 30 s) does not keep the old status until it expires.
+function useInvalidateBuyerProcurement() {
+  const qc = useQueryClient();
+  const key = scopeKey({ personaType: 'buyer', supplierId: null });
+  return () =>
+    qc.invalidateQueries({
+      predicate: (q) => q.queryKey[0] === 'procurement' && q.queryKey[q.queryKey.length - 1] === key
+    });
 }
 
 /**
@@ -417,6 +429,22 @@ export function usePurchaseOrderLineAnswer() {
 }
 
 /**
+ * @typedef {object} PoLineFollowupVars
+ * @property {string} poId
+ * @property {string} lineId
+ * @property {PoLineFollowUpChoice} choice
+ * @property {string} [note]
+ */
+
+/** BL-480 — the planner records a follow-up on a closed PO line (fires `t_po_line_followup`). */
+export function usePurchaseOrderLineFollowup() {
+  return /** @type {typeof usePoCommand<PoLineFollowupVars>} */ (usePoCommand)(
+    't_po_line_followup',
+    ({ lineId, choice, note }) => ({ lineId, choice, ...(note ? { note } : {}) })
+  );
+}
+
+/**
  * @typedef {object} PoSwitchDeliveryRouteVars
  * @property {string} poId
  * @property {string} reason
@@ -495,6 +523,7 @@ export function useAdvanceShipNoticeSubmit() {
   const svc = useDataService();
   const scope = useScope();
   const invalidate = useInvalidateProcurement();
+  const invalidateBuyer = useInvalidateBuyerProcurement();
 
   return /** @type {typeof useMutation<CommandResult, Error, AsnSubmitVars>} */ (useMutation)({
     mutationFn: ({
@@ -528,31 +557,52 @@ export function useAdvanceShipNoticeSubmit() {
         }
       }),
     onSuccess: (result) => {
-      if (result.status !== 'failed') invalidate(scope);
+      if (result.status !== 'failed') {
+        invalidate(scope);
+        // BL-476 — PTI's Shipments & ASN sees the submitted ASN in the same session.
+        invalidateBuyer();
+      }
     }
   });
 }
 
 /**
+ * @typedef {object} AsnCancelVars
+ * @property {string} asnNumber
+ * @property {string} cancelReason BL-476 — an active code from the `asnCancel` reason list.
+ * @property {string} [cancelNote] BL-476 — required when the reason is `other`.
+ */
+
+/**
  * Cancel a Draft or Submitted ASN before anything was received (fires
  * `t_asn_cancel`). A cancelled ASN stops counting toward open quantity.
+ * BL-476 — the cancel names a reason, and `other` carries a note.
  */
 export function useAdvanceShipNoticeCancel() {
   const svc = useDataService();
   const scope = useScope();
   const invalidate = useInvalidateProcurement();
+  const invalidateBuyer = useInvalidateBuyerProcurement();
 
-  return /** @type {typeof useMutation<CommandResult, Error, { asnNumber: string }>} */ (
-    useMutation
-  )({
-    mutationFn: ({ asnNumber }) =>
+  return /** @type {typeof useMutation<CommandResult, Error, AsnCancelVars>} */ (useMutation)({
+    mutationFn: ({ asnNumber, cancelReason, cancelNote }) =>
       svc.commands.dispatch(scope, {
         transitionId: 't_asn_cancel',
         entity: 'advanceShipNotice',
-        entityId: asnNumber
+        entityId: asnNumber,
+        payload: {
+          cancelReason,
+          ...(typeof cancelNote === 'string' && cancelNote.trim() !== ''
+            ? { cancelNote: cancelNote.trim() }
+            : {})
+        }
       }),
     onSuccess: (result) => {
-      if (result.status !== 'failed') invalidate(scope);
+      if (result.status !== 'failed') {
+        invalidate(scope);
+        // BL-476 — PTI's Shipments & ASN and call-off list refresh in the same session.
+        invalidateBuyer();
+      }
     }
   });
 }
@@ -2372,6 +2422,41 @@ export function useMaxStockSet() {
       }),
     onSuccess: (result) => {
       if (result.status !== 'failed') void qc.invalidateQueries();
+    }
+  });
+}
+
+// ── BL-482d (CLO-8 BR-03) · PTI'S MAXIMUM STOCK PER MATERIAL ─────────────────
+// One value per material, with its start date and reason. `setBy` comes from
+// the session, never the form.
+/**
+ * @typedef {object} PtiMaxStockSetVars
+ * @property {string} materialCode
+ * @property {number} quantity
+ * @property {string} startDate  YYYY-MM-DD
+ * @property {string} reason
+ */
+
+/** Enter or change PTI's maximum stock of one material (`t_ptimaxstock_set`). */
+export function usePtiMaxStockSet() {
+  const svc = useDataService();
+  const scope = useScope();
+  const qc = useQueryClient();
+
+  return /** @type {typeof useMutation<CommandResult, Error, PtiMaxStockSetVars>} */ (useMutation)({
+    mutationFn: ({ materialCode, quantity, startDate, reason }) =>
+      svc.commands.dispatch(scope, {
+        transitionId: 't_ptimaxstock_set',
+        entity: 'ptiMaxStock',
+        entityId: materialCode,
+        payload: { quantity, startDate, reason }
+      }),
+    onSuccess: (result) => {
+      if (result.status === 'failed') return;
+      // Safety stock targets, inventory (the max stock alert), PO On Hold,
+      // the call-off trigger and the what-if sandbox all read this value.
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'procurement' });
+      qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'supplier' });
     }
   });
 }
