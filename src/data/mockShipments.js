@@ -1,4 +1,5 @@
 import { shiftFields } from '@services/data/fixturePresent';
+import { Q1 } from '@services/data/mock/fixtures/q1/rows';
 
 /**
  * @typedef {object} ShipmentLineItem
@@ -649,8 +650,6 @@ const mockShipmentsRaw = [
 // is preserved exactly.
 // ─────────────────────────────────────────────────────────────────────────────
 /** @type {Shipment[]} */
-export const mockShipments = shiftFields(mockShipmentsRaw, 'shipment', [
-  'shipDate',
-  'estimatedArrival',
-  'actualArrival'
-]);
+export const mockShipments = Q1
+  ? Q1.shipments
+  : shiftFields(mockShipmentsRaw, 'shipment', ['shipDate', 'estimatedArrival', 'actualArrival']);

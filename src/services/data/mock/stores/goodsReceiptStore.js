@@ -24,16 +24,19 @@ import { SCENARIO_S5_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s5';
 import { SCENARIO_S1_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s1';
 // Scenario pack S3 — the receipt of the December 2026 raw-material call-off.
 import { SCENARIO_S3_GOODS_RECEIPTS } from '../fixtures/scenarioPack/s3';
+import { Q1 } from '../fixtures/q1/rows';
 
 /** @type {readonly GoodsReceipt[]} */
-const SEED = [
-  ...mockGoodsReceipts,
-  ...GATE_DEMO_GOODS_RECEIPTS,
-  ...SSTP_GOODS_RECEIPTS,
-  ...SCENARIO_S5_GOODS_RECEIPTS,
-  ...SCENARIO_S1_GOODS_RECEIPTS,
-  ...SCENARIO_S3_GOODS_RECEIPTS
-];
+const SEED = Q1
+  ? Q1.goodsReceipts
+  : [
+      ...mockGoodsReceipts,
+      ...GATE_DEMO_GOODS_RECEIPTS,
+      ...SSTP_GOODS_RECEIPTS,
+      ...SCENARIO_S5_GOODS_RECEIPTS,
+      ...SCENARIO_S1_GOODS_RECEIPTS,
+      ...SCENARIO_S3_GOODS_RECEIPTS
+    ];
 
 /**
  * @param {GoodsReceipt} g

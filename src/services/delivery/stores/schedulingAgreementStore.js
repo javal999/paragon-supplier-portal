@@ -19,6 +19,7 @@
 // a release writes it.
 // ────────────────────────────────────────────────────────────────────────────
 
+import { Q1_WEEK } from '@lib/datasetMode';
 import { SCHEDULING_AGREEMENTS } from '../fixtures';
 import { SCHEDULING_AGREEMENT_DEMO } from '../demoFixtures';
 import { SCALE_DEMO_AGREEMENTS } from '../demoFixturesScale';
@@ -28,7 +29,9 @@ import { SCALE_DEMO_AGREEMENTS } from '../demoFixturesScale';
  *  `reset()` restores these exact references (safe: nothing ever mutates them in
  * @type {readonly SchedulingAgreement[]}
  *  place). ctr-003 / sa-0001 stays pristine (all-draft) structurally. */
-const SEED = [...SCHEDULING_AGREEMENTS, SCHEDULING_AGREEMENT_DEMO, ...SCALE_DEMO_AGREEMENTS];
+const SEED = Q1_WEEK
+  ? [] // the Q1 2027 data set holds no scheduling agreement
+  : [...SCHEDULING_AGREEMENTS, SCHEDULING_AGREEMENT_DEMO, ...SCALE_DEMO_AGREEMENTS];
 
 /** @type {SchedulingAgreement[]} */
 let rows = [...SEED];

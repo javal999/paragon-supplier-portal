@@ -20,16 +20,19 @@ import { SCENARIO_S1_PURCHASE_ORDERS } from '../fixtures/scenarioPack/s1';
 import { SCENARIO_S2_PURCHASE_ORDERS } from '../fixtures/scenarioPack/s2';
 // Scenario pack S3 — the December 2026 raw-material order.
 import { SCENARIO_S3_PURCHASE_ORDERS } from '../fixtures/scenarioPack/s3';
+import { Q1 } from '../fixtures/q1/rows';
 
 /** @type {readonly PurchaseOrder[]} */
-const SEED = [
-  ...mockPurchaseOrders,
-  ...GATE_DEMO_PURCHASE_ORDERS,
-  SSTP_PURCHASE_ORDER,
-  ...SCENARIO_S1_PURCHASE_ORDERS,
-  ...SCENARIO_S2_PURCHASE_ORDERS,
-  ...SCENARIO_S3_PURCHASE_ORDERS
-];
+const SEED = Q1
+  ? Q1.purchaseOrders
+  : [
+      ...mockPurchaseOrders,
+      ...GATE_DEMO_PURCHASE_ORDERS,
+      SSTP_PURCHASE_ORDER,
+      ...SCENARIO_S1_PURCHASE_ORDERS,
+      ...SCENARIO_S2_PURCHASE_ORDERS,
+      ...SCENARIO_S3_PURCHASE_ORDERS
+    ];
 
 /**
  * @param {PurchaseOrder} po

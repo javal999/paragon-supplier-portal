@@ -14,9 +14,10 @@
 
 /** @import { SupplierAsk, SupplierAskEvent } from '../../types' */
 import { NO_PERSON } from '@context/noPerson';
+import { Q1_WEEK } from '@lib/datasetMode';
 
-/** @returns {SupplierAsk[]} */
-const seed = () => [
+/** @type {readonly SupplierAsk[]} */
+const SAMPLE_ASKS = [
   {
     id: 'ask-0001',
     supplierId: 'sup-007',
@@ -62,6 +63,9 @@ const seed = () => [
     sample: true
   }
 ];
+
+/** @returns {SupplierAsk[]} */
+const seed = () => (Q1_WEEK ? [] : [...SAMPLE_ASKS]);
 
 /** @type {SupplierAsk[]} */
 let rows = seed();

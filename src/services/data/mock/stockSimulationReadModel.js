@@ -34,6 +34,7 @@ import { incomingShipmentStore } from './stores/incomingShipmentStore';
 import { capacityStore } from './stores/inventoryHubStores';
 import { simulationOverrideStore } from './stores/simulationOverrideStore';
 /** @import { SimulationSample } from './fixtures/stockSimulationSample' */
+import { Q1_WEEK } from '@lib/datasetMode';
 import { SIMULATION_SAMPLES } from './fixtures/stockSimulationSample';
 
 /**
@@ -159,15 +160,19 @@ export function stockSimulationRows(scope, checkDate, filter, nowIso = sdcClock.
       (a, b) =>
         a.supplierName.localeCompare(b.supplierName) || a.materialCode.localeCompare(b.materialCode)
     );
-  const sampleRows = SIMULATION_SAMPLES.map((x) =>
-    rowFor(
-      x.supplierId,
-      x.materialCode,
-      sampleWorld(nowIso, x),
-      x.sampleCase,
-      allOverrides.filter((o) => o.supplierId === x.supplierId && o.materialCode === x.materialCode)
+  const sampleRows = (Q1_WEEK ? [] : SIMULATION_SAMPLES)
+    .map((x) =>
+      rowFor(
+        x.supplierId,
+        x.materialCode,
+        sampleWorld(nowIso, x),
+        x.sampleCase,
+        allOverrides.filter(
+          (o) => o.supplierId === x.supplierId && o.materialCode === x.materialCode
+        )
+      )
     )
-  ).filter(/** @returns {r is StockSimulationRow} */ (r) => r !== null);
+    .filter(/** @returns {r is StockSimulationRow} */ (r) => r !== null);
   return [...sampleRows, ...rows].filter(
     (r) =>
       (!filter?.supplierId || r.supplierId === filter.supplierId) &&

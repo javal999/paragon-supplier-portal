@@ -271,7 +271,12 @@ export const hubEn = {
   'hub.sample.hint': 'Figures are examples. Actions work, but changes reset when the page reloads.',
   // Shown only in a supplier user-test load that saves the work (`isWorkKept`).
   'hub.sample.hintKept':
-    'Figures are examples. Actions work, and this browser keeps your changes when the page reloads.'
+    'Figures are examples. Actions work, and this browser keeps your changes when the page reloads.',
+
+  // Q1 2027 data set (`lib/datasetMode.js`)
+  'hub.dataset.title': 'Sample data: January to March 2027',
+  'hub.dataset.week': 'Week',
+  'hub.dataset.leave': 'Back to the normal sample data'
 };
 
 /** @type {Record<string, string>} */
@@ -498,5 +503,9 @@ export const hubId = {
   'hub.sample.hint':
     'Angka hanya contoh. Tindakan berjalan, tetapi perubahan hilang saat halaman dimuat ulang.',
   'hub.sample.hintKept':
-    'Angka hanya contoh. Tindakan berjalan, dan browser ini menyimpan perubahan Anda saat halaman dimuat ulang.'
+    'Angka hanya contoh. Tindakan berjalan, dan browser ini menyimpan perubahan Anda saat halaman dimuat ulang.',
+
+  'hub.dataset.title': 'Data contoh: Januari sampai Maret 2027',
+  'hub.dataset.week': 'Minggu',
+  'hub.dataset.leave': 'Kembali ke data contoh biasa'
 };

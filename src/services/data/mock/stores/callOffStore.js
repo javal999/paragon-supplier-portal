@@ -18,6 +18,7 @@ import { SCENARIO_S1_CALL_OFFS } from '../fixtures/scenarioPack/s1';
 import { SCENARIO_S2_CALL_OFFS } from '../fixtures/scenarioPack/s2';
 // Scenario pack S3 — the December 2026 raw-material call-off.
 import { SCENARIO_S3_CALL_OFFS } from '../fixtures/scenarioPack/s3';
+import { Q1 } from '../fixtures/q1/rows';
 /** @import { CallOff, CallOffDelivery } from '../../types' */
 
 /**
@@ -53,15 +54,17 @@ const clone = (c) => ({
 });
 
 /** @type {readonly CallOff[]} */
-const SEED = [
-  ...CALL_OFF_SEED,
-  ...GATE_DEMO_CALL_OFFS,
-  ...SSTP_CALL_OFFS,
-  ...SCENARIO_S5_CALL_OFFS,
-  ...SCENARIO_S1_CALL_OFFS,
-  ...SCENARIO_S2_CALL_OFFS,
-  ...SCENARIO_S3_CALL_OFFS
-];
+const SEED = Q1
+  ? Q1.callOffs
+  : [
+      ...CALL_OFF_SEED,
+      ...GATE_DEMO_CALL_OFFS,
+      ...SSTP_CALL_OFFS,
+      ...SCENARIO_S5_CALL_OFFS,
+      ...SCENARIO_S1_CALL_OFFS,
+      ...SCENARIO_S2_CALL_OFFS,
+      ...SCENARIO_S3_CALL_OFFS
+    ];
 
 /** @type {CallOff[]} */
 let rows = SEED.map(clone);

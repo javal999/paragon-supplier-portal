@@ -20,6 +20,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** @import { ForecastPublication, IncomingShipment, InventoryDeclaration, MaterialMaster, Provenance, RequirementResponse, SubmissionSession, SupplierMaterialRelationship } from './types' */
+import { Q1_WEEK } from '@lib/datasetMode';
+import { q1Master } from '../data/mock/fixtures/q1/inputs';
 
 // ─── Provenance constants (SIMULATED declared on every fixture) ───────────────
 
@@ -934,7 +936,9 @@ export const MATERIAL_MASTER = Object.freeze({
     // does not land on sup-007's sample rigid-plastic capacity weeks. The id
     // sorts after `pg-MG-2x`, so sup-007's first capacity plan stays MG-20.
     planningGroupId: 'pg-walkthrough-sstp'
-  }
+  },
+  // The Q1 2027 data set's own materials, only while it is open.
+  ...(Q1_WEEK === null ? {} : q1Master())
 });
 
 // ─── Supplier-material relationships (design §7) ──────────────────────────────

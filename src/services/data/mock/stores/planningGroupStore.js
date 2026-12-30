@@ -16,9 +16,10 @@
 
 /** @import { PlanningGroupEvent } from '../../types' */
 import { SSTP_PLANNING_GROUP_EVENT } from '../fixtures/walkthroughSstp';
+import { Q1 } from '../fixtures/q1/rows';
 
 /** @type {readonly PlanningGroupEvent[]} */
-const SEED = [SSTP_PLANNING_GROUP_EVENT];
+const SEED = Q1 ? Q1.planningGroups : [SSTP_PLANNING_GROUP_EVENT];
 
 /** @type {PlanningGroupEvent[]} */
 let rows = [...SEED];

@@ -51,6 +51,8 @@ import { materialEntry } from '../../../sdc/materialMaster';
 /** @import { ForecastPeriod, ForecastSource } from '../../../transitions/forecastRules' */
 import { buildVersion, generatePeriods, periodBounds } from '../../../transitions/forecastRules';
 import { SSTP, sstpDemand } from './walkthroughSstp';
+import { Q1, q1Pairs } from './q1/rows';
+import { Q1_FORECAST } from './q1/forecast';
 /** @import { ForecastStream } from '../../../sdc/types' */
 
 const DAY_MS = 86_400_000;
@@ -67,16 +69,18 @@ const at = (offset, hourUtc) => new Date(P + offset * DAY_MS + hourUtc * 3_600_0
  * Which supplier carries which share of a material's demand.
  * @type {readonly ForecastSource[]}
  */
-export const FORECAST_SOURCES = [
-  { supplierId: 'sup-007', materialCode: 'PK-PETB-8801', share: 0.7 },
-  { supplierId: 'sup-012', materialCode: 'PK-PETB-8801', share: 0.3 },
-  { supplierId: 'sup-007', materialCode: 'PK-PETB-8802', share: 1 },
-  { supplierId: 'sup-002', materialCode: 'RM-EMUL-9410', share: 0.7 },
-  { supplierId: 'sup-005', materialCode: 'RM-EMUL-9410', share: 0.3 },
-  { supplierId: 'sup-002', materialCode: 'RM-STEAR-7300', share: 1 },
-  // E2E walkthrough 2026-11-12 — the test supplier carries all of it.
-  { supplierId: SSTP.supplierId, materialCode: SSTP.materialCode, share: 1 }
-];
+export const FORECAST_SOURCES = Q1
+  ? q1Pairs().map((p) => ({ ...p, share: 1 }))
+  : [
+      { supplierId: 'sup-007', materialCode: 'PK-PETB-8801', share: 0.7 },
+      { supplierId: 'sup-012', materialCode: 'PK-PETB-8801', share: 0.3 },
+      { supplierId: 'sup-007', materialCode: 'PK-PETB-8802', share: 1 },
+      { supplierId: 'sup-002', materialCode: 'RM-EMUL-9410', share: 0.7 },
+      { supplierId: 'sup-005', materialCode: 'RM-EMUL-9410', share: 0.3 },
+      { supplierId: 'sup-002', materialCode: 'RM-STEAR-7300', share: 1 },
+      // E2E walkthrough 2026-11-12 — the test supplier carries all of it.
+      { supplierId: SSTP.supplierId, materialCode: SSTP.materialCode, share: 1 }
+    ];
 
 /**
  * Every supplier qualified to supply a material — the suppliers a planner can
@@ -84,13 +88,15 @@ export const FORECAST_SOURCES = [
  * no share today.
  * @type {Readonly<Record<string, readonly string[]>>}
  */
-export const QUALIFIED_SUPPLIERS = {
-  'PK-PETB-8801': ['sup-007', 'sup-012'],
-  'PK-PETB-8802': ['sup-007', 'sup-012'],
-  'RM-EMUL-9410': ['sup-002', 'sup-005', 'sup-010'],
-  'RM-STEAR-7300': ['sup-002', 'sup-001'],
-  [SSTP.materialCode]: [SSTP.supplierId]
-};
+export const QUALIFIED_SUPPLIERS = Q1
+  ? Object.fromEntries(q1Pairs().map((p) => [p.materialCode, [p.supplierId]]))
+  : {
+      'PK-PETB-8801': ['sup-007', 'sup-012'],
+      'PK-PETB-8802': ['sup-007', 'sup-012'],
+      'RM-EMUL-9410': ['sup-002', 'sup-005', 'sup-010'],
+      'RM-STEAR-7300': ['sup-002', 'sup-001'],
+      [SSTP.materialCode]: [SSTP.supplierId]
+    };
 
 /**
  * PTI's planned daily demand per material — the stand-in for the SAP planning run.
@@ -177,7 +183,7 @@ const RM_V2 = version(
  * The seeded versions, oldest first per stream.
  * @type {readonly ForecastPublication[]}
  */
-export const FORECAST_VERSION_SEED = [PK_V1, PK_V2, RM_V1, RM_V2];
+export const FORECAST_VERSION_SEED = Q1_FORECAST?.versions ?? [PK_V1, PK_V2, RM_V1, RM_V2];
 
 const PK_WEEKS = generatePeriods('packaging', PK_V2_AT).map((p) => p.id);
 const RM_PERIODS = generatePeriods('rawMaterial', RM_V2_AT).map((p) => p.id);
@@ -258,7 +264,7 @@ const V2_RM_ANSWERED = at(0, 6); // Monday 13:00 WIB, after this morning's publi
  * Seeded commitments (RequirementResponses) against the forecast versions.
  * @type {readonly RequirementResponse[]}
  */
-export const FORECAST_COMMITMENT_SEED = [
+export const FORECAST_COMMITMENT_SEED = Q1_FORECAST?.commitments ?? [
   // — Packaging, answered on version 1 —
   commit(PK_V1, 'sup-007', 'PK-PETB-8801', PK_WEEKS[0], {}, V1_PK_ANSWERED),
   commit(
@@ -353,7 +359,7 @@ export const FORECAST_COMMITMENT_SEED = [
  * When each supplier first opened a version (REQ-E06-01: PTI sees who viewed it).
  * @type {readonly { readonly id: string; readonly publicationId: string; readonly supplierId: string; readonly viewedAt: string }[]}
  */
-export const FORECAST_VIEW_SEED = [
+export const FORECAST_VIEW_SEED = Q1_FORECAST?.views ?? [
   {
     id: 'fv-0001',
     publicationId: PK_V1.publicationId,
@@ -379,20 +385,22 @@ export const FORECAST_VIEW_SEED = [
  * Supplier × material relationships for the forecast materials (coverage, BR-07).
  * @type {readonly SupplierMaterialRelationship[]}
  */
-export const FORECAST_RELATIONSHIPS = [
-  { supplierId: 'sup-007', materialCode: 'PK-PETB-8801', supplierType: 'manufacturer' },
-  { supplierId: 'sup-012', materialCode: 'PK-PETB-8801', supplierType: 'manufacturer' },
-  { supplierId: 'sup-007', materialCode: 'PK-PETB-8802', supplierType: 'manufacturer' },
-  { supplierId: 'sup-002', materialCode: 'RM-EMUL-9410', supplierType: 'manufacturer' },
-  {
-    supplierId: 'sup-005',
-    materialCode: 'RM-EMUL-9410',
-    supplierType: 'distributor',
-    principals: [{ principalId: 'PRIN-EMUL-02', principalLeadTimeDays: 60 }]
-  },
-  { supplierId: 'sup-002', materialCode: 'RM-STEAR-7300', supplierType: 'manufacturer' },
-  { supplierId: SSTP.supplierId, materialCode: SSTP.materialCode, supplierType: 'manufacturer' }
-];
+export const FORECAST_RELATIONSHIPS = Q1
+  ? q1Pairs().map((p) => ({ ...p, supplierType: /** @type {const} */ ('manufacturer') }))
+  : [
+      { supplierId: 'sup-007', materialCode: 'PK-PETB-8801', supplierType: 'manufacturer' },
+      { supplierId: 'sup-012', materialCode: 'PK-PETB-8801', supplierType: 'manufacturer' },
+      { supplierId: 'sup-007', materialCode: 'PK-PETB-8802', supplierType: 'manufacturer' },
+      { supplierId: 'sup-002', materialCode: 'RM-EMUL-9410', supplierType: 'manufacturer' },
+      {
+        supplierId: 'sup-005',
+        materialCode: 'RM-EMUL-9410',
+        supplierType: 'distributor',
+        principals: [{ principalId: 'PRIN-EMUL-02', principalLeadTimeDays: 60 }]
+      },
+      { supplierId: 'sup-002', materialCode: 'RM-STEAR-7300', supplierType: 'manufacturer' },
+      { supplierId: SSTP.supplierId, materialCode: SSTP.materialCode, supplierType: 'manufacturer' }
+    ];
 
 /** Exported for tests: the period ids of the seeded current versions. */
 export const SEEDED_PACKAGING_WEEKS = PK_WEEKS;
