@@ -1,6 +1,6 @@
 /** @import React from 'react' */
 /** @import { TFunction } from 'i18next' */
-/** @import { PoLineRejection, PurchaseOrder } from '@services/data/types' */
+/** @import { PurchaseOrder } from '@services/data/types' */
 import Data from '@components/ui-v2/Data';
 import StatusPill from '@components/ui-v2/StatusPill';
 import { formatDate, formatIDR, formatNumber } from '@lib/format';
@@ -17,13 +17,15 @@ import PoLineRejectionDecision from './PoLineRejectionDecision';
  */
 
 /**
- * The state word of a rejected line in the buyer's panel.
- * @param {Pick<PoLineRejection, 'decision'>} rejection
- * @returns {'oc.lineReject.closed' | 'oc.lineReject.refused' | 'oc.lineReject.waiting'}
+ * The state word of a rejected line in the buyer's panel (BL-479, BL-491).
+ * @param {import('@services/data/types').POLineItem} line
+ * @returns {'oc.lineReject.closed' | 'oc.lineReject.refused' | 'oc.lineReject.waiting' | 'oc.lineAnswer.waiting'}
  */
-const stateKeyOf = (rejection) => {
-  if (rejection.decision?.result === 'approved') return 'oc.lineReject.closed';
-  if (rejection.decision?.result === 'refused') return 'oc.lineReject.refused';
+const stateKeyOf = (line) => {
+  const state = lineRejectionState(line);
+  if (state === 'closed') return 'oc.lineReject.closed';
+  if (state === 'refused') return 'oc.lineReject.refused';
+  if (state === 'answerPending') return 'oc.lineAnswer.waiting';
   return 'oc.lineReject.waiting';
 };
 
@@ -70,23 +72,38 @@ const PoLineItems = ({ selectedPO, t }) => {
                   <div className="text-text-primary mt-0.5">{li.description}</div>
                   {/* BL-479 fix — the supplier's new answer to this line shows its own date. */}
                   {li.lineAnswer && (
-                    <div
-                      className="mt-1 text-xs text-text-secondary"
-                      data-testid={`po-line-answer-note-${li.id}`}
-                    >
-                      {t('oc.lineAnswer.answered', {
-                        qty: formatNumber(li.lineAnswer.quantity),
-                        uom: li.uom,
-                        date: formatDate(li.lineAnswer.date)
-                      })}
-                    </div>
+                    <>
+                      <div
+                        className="mt-1 text-xs text-text-secondary"
+                        data-testid={`po-line-answer-note-${li.id}`}
+                      >
+                        {t('oc.lineAnswer.answered', {
+                          qty: formatNumber(li.lineAnswer.quantity),
+                          uom: li.uom,
+                          date: formatDate(li.lineAnswer.date)
+                        })}
+                      </div>
+                      {li.lineAnswer.decision && (
+                        <div
+                          className="mt-1 text-xs text-text-secondary"
+                          data-testid={`po-line-answer-decision-${li.id}`}
+                        >
+                          {t(
+                            li.lineAnswer.decision.result === 'approved'
+                              ? 'oc.lineDecision.approvedWith'
+                              : 'oc.lineDecision.refusedWith',
+                            { comment: li.lineAnswer.decision.comment }
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
                   {li.rejection && (
                     <div className="mt-2 space-y-1" data-testid={`po-line-rejection-${li.id}`}>
                       <StatusPill
                         variant={lineRejectionState(li) === 'closed' ? 'neutral' : 'warning'}
                       >
-                        {t(stateKeyOf(li.rejection))}
+                        {t(stateKeyOf(li))}
                       </StatusPill>
                       <div className="text-xs text-text-secondary">
                         {reasonLabel('poAdjust', li.rejection.reasonCode)}
@@ -102,18 +119,21 @@ const PoLineItems = ({ selectedPO, t }) => {
                           )}
                         </div>
                       )}
-                      {li.rejection.decision === undefined && (
+                      {(lineRejectionState(li) === 'pending' ||
+                        lineRejectionState(li) === 'answerPending') && (
                         <PoLineRejectionDecision
                           poId={selectedPO.id}
                           poNumber={selectedPO.poNumber}
                           lineId={li.id}
                           lineMaterial={li.materialCode}
+                          answerWaiting={lineRejectionState(li) === 'answerPending'}
                           t={t}
                         />
                       )}
                     </div>
                   )}
-                  {li.rejectionHistory && li.rejectionHistory.length > 0 && (
+                  {((li.rejectionHistory && li.rejectionHistory.length > 0) ||
+                    (li.lineAnswerHistory && li.lineAnswerHistory.length > 0)) && (
                     <div
                       className="mt-2 space-y-1"
                       data-testid={`po-line-rejection-history-${li.id}`}
@@ -121,7 +141,7 @@ const PoLineItems = ({ selectedPO, t }) => {
                       <div className="text-xs text-text-tertiary uppercase">
                         {t('oc.lineReject.history')}
                       </div>
-                      {li.rejectionHistory.map((h) => (
+                      {(li.rejectionHistory ?? []).map((h) => (
                         <div
                           key={`${h.rejectedAt}|${h.reasonCode}`}
                           className="text-xs text-text-secondary"
@@ -133,6 +153,26 @@ const PoLineItems = ({ selectedPO, t }) => {
                               {' · '}
                               {t('oc.lineReject.procurementComment', {
                                 comment: h.decision.comment
+                              })}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                      {(li.lineAnswerHistory ?? []).map((a) => (
+                        <div
+                          key={`${a.answeredAt}|${a.quantity}|${a.date}`}
+                          className="text-xs text-text-secondary"
+                        >
+                          {t('oc.lineAnswer.answered', {
+                            qty: formatNumber(a.quantity),
+                            uom: li.uom,
+                            date: formatDate(a.date)
+                          })}
+                          {a.decision && (
+                            <span>
+                              {' · '}
+                              {t('oc.lineReject.procurementComment', {
+                                comment: a.decision.comment
                               })}
                             </span>
                           )}

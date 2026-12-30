@@ -36,7 +36,11 @@ import {
 import { isRetryable } from '@services/data/sapInterfaceRules';
 import { cancelledAsnsAwaitingNew, isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
-import { deliveryDrift, isDriftResult } from '@services/transitions/callOffRules';
+import {
+  deliveryDrift,
+  isDriftResult,
+  lineRejectionState
+} from '@services/transitions/callOffRules';
 import { needsFollowUp } from '@services/transitions/poChangesRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
 import { gapWeeks, planStatus } from '@services/transitions/capacityRules';
@@ -143,10 +147,14 @@ export function buyerTodoTasks({
   const chaseRows = chase ?? [];
   const escalatedPos = poItems.filter((po) => isEscalated(po, nowIso));
   const rejectedPos = poItems.filter((po) => po.status === POStatus.REJECTED);
-  // BL-479 — a rejected line waits for Procurement; a closed line is told to the planner.
+  // BL-479 — a rejected line waits for Procurement; BL-491 — so does a new
+  // supplier answer with another quantity or date. A closed line is told to the planner.
   const pendingLineRejections = poItems.flatMap((po) =>
     po.lineItems
-      .filter((li) => li.rejection !== undefined && li.rejection.decision === undefined)
+      .filter((li) => {
+        const state = lineRejectionState(li);
+        return state === 'pending' || state === 'answerPending';
+      })
       .map((line) => ({ po, line }))
   );
   // BL-480 (OAG-3) — the planner's follow-up on a closed PO line. The task
@@ -159,10 +167,15 @@ export function buyerTodoTasks({
   const poIdsOf = (rows) => [...new Set(rows.map(({ po }) => po.id))];
   const pendingPoIds = poIdsOf(pendingLineRejections);
   const closedLinesDetail = closedPoLines
-    .map(
-      ({ po, line }) =>
-        `${po.poNumber} ${line.materialCode} ${formatNumber(line.quantity)} ${line.uom}`
-    )
+    .map(({ po, line }) => {
+      const approved =
+        line.lineAnswer?.decision?.result === 'approved' ? line.lineAnswer.quantity : undefined;
+      const qty =
+        approved !== undefined
+          ? `${formatNumber(line.quantity)} → ${formatNumber(approved)}`
+          : formatNumber(line.quantity);
+      return `${po.poNumber} ${line.materialCode} ${qty} ${line.uom}`;
+    })
     .join(', ');
   const adjustedPos = poItems.filter((po) => po.status === POStatus.ADJUSTED);
   const movedPos = poItems.filter(completionMovedLater);

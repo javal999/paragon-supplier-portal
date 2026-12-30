@@ -34,6 +34,7 @@
 /** @import { DaHistoryRow } from './demandAnticipationHistory' */
 import { dayOf, mondayOf } from './inventoryRules';
 import { callOffLines } from './callOffLines';
+import { effectiveLineQuantity } from './callOffRules';
 
 /** Call-off statuses that are a live call on the PO. */
 const NOT_LIVE = new Set(['Draft', 'Dismissed', 'Rejected']);
@@ -230,7 +231,7 @@ export function buildPlanExecutionTrace(input) {
       continue;
     }
     for (const po of touched) {
-      const lineQty = lineOf(po, materialCode)?.quantity ?? 0;
+      const lineQty = effectiveLineQuantity(lineOf(po, materialCode) ?? { quantity: 0 });
       const before = calledBefore.get(po.id) ?? 0;
       // A value-limit line (quantity 0) has no quantity to use up.
       if ((lineQty > 0 && before >= lineQty) || PO_USED_UP.has(po.status))
@@ -251,7 +252,7 @@ export function buildPlanExecutionTrace(input) {
   /** @type {TracePo[]} */
   const pos = pairPos.map((po) => ({
     po,
-    lineQty: lineOf(po, materialCode)?.quantity ?? 0,
+    lineQty: effectiveLineQuantity(lineOf(po, materialCode) ?? { quantity: 0 }),
     calledOff: calledBefore.get(po.id) ?? 0,
     callOffs: pairCallOffs
       .filter((c) => callOffLines(c).some((l) => l.poId === po.id))
@@ -323,7 +324,8 @@ export function buildPlanExecutionTrace(input) {
         poNumber: po.poNumber,
         item: line.id,
         scheduleLine,
-        quantity: line.quantity,
+        // BL-491 — an approved new supplier answer sets the quantity the line stands at.
+        quantity: effectiveLineQuantity(line),
         uom: line.uom,
         status: po.status
       }

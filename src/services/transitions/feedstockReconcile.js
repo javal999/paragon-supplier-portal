@@ -39,7 +39,12 @@
 
 /** @import { ASN, CallOff, PurchaseOrder } from '../data/types' */
 import { POStatus } from '../data/types';
-import { SHIPPED_ASN_STATES, countsAsSupply, isReleased } from './callOffRules';
+import {
+  SHIPPED_ASN_STATES,
+  countsAsSupply,
+  effectiveLineQuantity,
+  isReleased
+} from './callOffRules';
 import { callOffLines } from './callOffLines';
 
 /**
@@ -281,7 +286,8 @@ export function buildFeedstockReconcile(input) {
       // A value-limit line commits a value, not a quantity (CR-04): `quantity`
       // is 0 there and means "no quantity", so it is counted apart.
       if (li.valueLimit !== undefined) acc.valueOnlyLines += 1;
-      else acc.poOrdered += li.quantity;
+      // BL-491 — an approved new supplier answer sets the quantity the line stands at.
+      else acc.poOrdered += effectiveLineQuantity(li);
       acc.poNumbers.add(po.poNumber);
     }
   }

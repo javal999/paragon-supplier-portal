@@ -11,7 +11,7 @@
 /** @import { PolicyHookFn } from '../dispatcher' */
 import { POLICY_HOOKS } from '../policyHooks';
 import { activeReasonCodes, isActiveReasonCode, reasonCodeStore } from '../reasonCodes';
-import { isLineClosed } from '../callOffRules';
+import { isLineAnswerApproved, isLineClosed, lineRejectionState } from '../callOffRules';
 import { isFollowUpChoice } from '../poChangesRules';
 import { bindPolicyHook } from './bindings';
 
@@ -283,8 +283,12 @@ export function lineRejectionApproveRefusal(payload, po) {
   const p = objectOf(payload);
   const line = lineOf(po, p.lineId);
   if (!line) return 'unknownLine';
-  if (!line.rejection) return 'noRejection';
-  if (line.rejection.decision) return 'alreadyDecided';
+  const state = lineRejectionState(line);
+  // BL-491 — a new answer waiting for Procurement is decided through the same
+  // verb; an approved answer is open and a second decision is refused.
+  if (state === 'open') return line.lineAnswer?.decision ? 'alreadyDecided' : 'noRejection';
+  if (state === 'closed' || state === 'refused') return 'alreadyDecided';
+  // pending rejection, or a waiting new answer: both take a reason.
   const reason = typeof p.reason === 'string' ? p.reason.trim() : '';
   if (reason.length < LINE_REJECTION_REASON_MIN) return 'reason';
   return null;
@@ -300,14 +304,16 @@ export function lineRejectionRefuseRefusal(payload, po) {
   const p = objectOf(payload);
   const line = lineOf(po, p.lineId);
   if (!line) return 'unknownLine';
-  if (!line.rejection) return 'noRejection';
-  if (line.rejection.decision) return 'alreadyDecided';
+  const state = lineRejectionState(line);
+  // BL-491 — the same verb refuses a waiting new answer.
+  if (state === 'open') return line.lineAnswer?.decision ? 'alreadyDecided' : 'noRejection';
+  if (state === 'closed' || state === 'refused') return 'alreadyDecided';
   if (!isNonBlank(p.comment)) return 'comment';
   return null;
 }
 
 /** Why the supplier's answer to a refused rejection is refused, or null. */
-/** @typedef {'unknownLine' | 'noRejection' | 'notRefused' | 'answer' | 'quantity' | 'date' | 'reason' | 'note'} LineAnswerRefusal */
+/** @typedef {'unknownLine' | 'noRejection' | 'notRefused' | 'answerPending' | 'answer' | 'quantity' | 'date' | 'reason' | 'note'} LineAnswerRefusal */
 
 /**
  * @param {unknown} payload
@@ -320,6 +326,9 @@ export function lineAnswerRefusal(payload, po) {
   if (!line) return 'unknownLine';
   if (!line.rejection) return 'noRejection';
   if (line.rejection.decision?.result !== 'refused') return 'notRefused';
+  // BL-491 — an answer with another quantity or date waits for Procurement; the
+  // supplier answers again only after Procurement refuses it.
+  if (line.lineAnswer !== undefined) return 'answerPending';
   const answer = p.answer;
   if (answer === 'confirm') {
     const qty = p.confirmedQty;
@@ -352,7 +361,7 @@ const poLineRejectionApproveValid = ({ entityId, payload, target }) => {
   if (refusal === 'noRejection')
     return { ok: false, reason: 'this line has no rejection to decide' };
   if (refusal === 'alreadyDecided') {
-    return { ok: false, reason: 'ALREADY_DECIDED: this rejection was already decided' };
+    return { ok: false, reason: 'ALREADY_DECIDED: this line decision was already made' };
   }
   if (refusal === 'reason') {
     return {
@@ -374,7 +383,7 @@ const poLineRejectionRefuseValid = ({ entityId, payload, target }) => {
   if (refusal === 'noRejection')
     return { ok: false, reason: 'this line has no rejection to decide' };
   if (refusal === 'alreadyDecided') {
-    return { ok: false, reason: 'ALREADY_DECIDED: this rejection was already decided' };
+    return { ok: false, reason: 'ALREADY_DECIDED: this line decision was already made' };
   }
   if (refusal === 'comment') return { ok: false, reason: 'refusing a rejection needs a comment' };
   return { ok: true };
@@ -392,6 +401,9 @@ const poLineAnswerValid = ({ entityId, payload, target }) => {
   if (refusal === 'noRejection') return { ok: false, reason: 'this line has no rejection' };
   if (refusal === 'notRefused') {
     return { ok: false, reason: 'this line is not waiting for a new supplier answer' };
+  }
+  if (refusal === 'answerPending') {
+    return { ok: false, reason: 'this line waits for Procurement to decide its new answer' };
   }
   if (refusal === 'answer') return { ok: false, reason: 'answer must be confirm or reject' };
   if (refusal === 'quantity') {
@@ -416,8 +428,9 @@ bindPolicyHook(POLICY_HOOKS.PO_LINE_ANSWER_VALID, poLineAnswerValid);
 
 /**
  * The ONE expression of a planner's follow-up: the line exists on the order and
- * is closed (Procurement approved the rejection), the choice is one of the
- * three, and a note, when given, is text.
+ * is closed (Procurement approved the rejection) or carries an approved new
+ * supplier answer (BL-491), the choice is one of the three, and a note, when
+ * given, is text.
  * @param {unknown} payload
  * @param {Pick<PurchaseOrder, 'lineItems'>} po
  * @returns {LineFollowupRefusal | null}
@@ -426,7 +439,7 @@ export function lineFollowupRefusal(payload, po) {
   const p = objectOf(payload);
   const line = lineOf(po, p.lineId);
   if (!line) return 'unknownLine';
-  if (!isLineClosed(line)) return 'notClosed';
+  if (!isLineClosed(line) && !isLineAnswerApproved(line)) return 'notClosed';
   if (!isFollowUpChoice(p.choice)) return 'choice';
   if (p.note !== undefined && typeof p.note !== 'string') return 'note';
   return null;
