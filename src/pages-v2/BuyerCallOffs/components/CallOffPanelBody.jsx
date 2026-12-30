@@ -141,9 +141,11 @@ const CallOffPanelBody = ({
       <BatchDataRead view={view} />
 
       {/* BL-462a (AC-5) — a delivery shipped short: the planner sees the open
-          quantity and chooses Wait for the rest or Close the rest. After Wait,
-          the planner can still close it when the rest does not come, also when
-          its batch data is there (BL-463b). */}
+          quantity and chooses Wait for the rest or Close the rest. BL-492 — the
+          supplier does not wait, so the rest can ship at any time; "Wait for the
+          rest" only says "seen, I wait" and clears the heads-up, and its button
+          shows as long as the heads-up is open (also with batch data or a draft).
+          "Close the rest" works as today, also after waiting. */}
       {isConfirmedAndAccepted(c) &&
         view.deliveries
           .filter((d) => d.shippedQty > 0 && d.remainingQty > 0)
@@ -173,7 +175,7 @@ const CallOffPanelBody = ({
                   >
                     {t('co.shortfall.close')}
                   </Button>
-                  {d.state === 'shortfall' && (
+                  {d.shortfallHeadsUp && (
                     <Button
                       variant="outline"
                       data-testid={`calloff-shortfall-wait-${d.id}`}

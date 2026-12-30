@@ -83,7 +83,6 @@ const DELIVERY_STATE_TONE = {
   readyToShip: 'info',
   draft: 'neutral',
   shipped: 'info',
-  shortfall: 'warning',
   waitingRest: 'warning',
   closed: 'neutral',
   received: 'success'

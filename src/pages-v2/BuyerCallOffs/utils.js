@@ -37,9 +37,10 @@ export const impliedCallOffTab = (params) => {
 export const needsAction = (v) =>
   v.confirmation === 'Awaiting Approval' ||
   v.confirmation === 'Escalated' ||
-  v.delivery === 'atRisk';
+  v.delivery === 'atRisk' ||
+  v.deliveries.some((d) => d.shortfallHeadsUp);
 
-/** @typedef {'all' | 'awaitingApproval' | 'escalated' | 'atRisk' | 'drift'} StatusFilter */
+/** @typedef {'all' | 'awaitingApproval' | 'escalated' | 'atRisk' | 'drift' | 'shortfall'} StatusFilter */
 
 /**
  * @typedef {| { kind: 'new'; poId: string; lineId: string }
