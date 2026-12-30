@@ -28,7 +28,7 @@
 /** @import { ASN, CallOff, PurchaseOrder, PoDocumentType } from '../data/types' */
 /** @import { GoodsReceipt } from '@data/mockGoodsReceipts' */
 /** @import { UmbrellaLine, UmbrellaRemaining } from './callOffRules' */
-import { isReleased, umbrellaRemaining } from './callOffRules';
+import { effectiveLineQuantity, isReleased, umbrellaRemaining } from './callOffRules';
 import { callOffLines } from './callOffLines';
 import { isActiveAsn } from './fulfilmentRules/asn';
 
@@ -181,9 +181,10 @@ export function singleDeliveryNotUsed(po, callOffs = [], receipts = []) {
       materialCode: li.materialCode,
       description: li.description,
       uom: li.uom,
-      ordered: li.quantity,
+      // BL-491 — the approved new supplier answer is the quantity the line stands at.
+      ordered: effectiveLineQuantity(li),
       received,
-      notUsed: Math.max(0, li.quantity - received)
+      notUsed: Math.max(0, effectiveLineQuantity(li) - received)
     };
   });
 }
@@ -256,14 +257,15 @@ export function singleDeliveryShortfall(po, callOffs = [], lines = []) {
     const shipped = lines
       .filter((l) => l.materialCode === li.materialCode)
       .reduce((s, l) => s + (Number.isFinite(l.shippedQty) ? Number(l.shippedQty) : 0), 0);
-    const notUsed = Math.max(0, li.quantity - shipped);
+    const notUsed = Math.max(0, effectiveLineQuantity(li) - shipped);
     return notUsed > 0
       ? [
           {
             materialCode: li.materialCode,
             description: li.description,
             uom: li.uom,
-            ordered: li.quantity,
+            // BL-491 — the approved new supplier answer is the quantity the line stands at.
+            ordered: effectiveLineQuantity(li),
             shipped,
             notUsed
           }

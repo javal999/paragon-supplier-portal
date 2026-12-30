@@ -94,7 +94,7 @@ describe('BL-479 · supplier PO panel — after Procurement decides', () => {
     expect(panel().queryByTestId(`po-line-answer-${LINE_2}`)).toBeNull();
   });
 
-  it('AC-4 · after a refusal the supplier sees the comment and confirms the line with a quantity and a date', async () => {
+  it('AC-4 · after a refusal the supplier sees the comment and answers with another quantity or date; the answer waits for Procurement', async () => {
     seedDecidedLine({
       decision: { result: 'refused', comment: 'Please supply what you can', decidedAt: ordersNow() }
     });
@@ -112,18 +112,26 @@ describe('BL-479 · supplier PO panel — after Procurement decides', () => {
     });
     fireEvent.click(within(form).getByRole('button', { name: i18n.t('oc.lineAnswer.confirm') }));
     await waitFor(() =>
-      expect(purchaseOrderStore.get(PO_ID)?.lineItems[1]).toMatchObject({ confirmedQty: 8000 })
+      expect(purchaseOrderStore.get(PO_ID)?.lineItems[1].lineAnswer).toMatchObject({
+        quantity: 8000,
+        date: '2026-10-05'
+      })
     );
-    expect(purchaseOrderStore.get(PO_ID)?.lineItems[1].rejection).toBeUndefined();
+    // BL-491 point 12 — the answer waits for Procurement: the line stays
+    // refused and nothing is confirmed until Procurement approves it.
+    const line = purchaseOrderStore.get(PO_ID)?.lineItems[1];
+    expect(line?.confirmedQty).toBe(0);
+    expect(line?.rejection?.decision?.result).toBe('refused');
+    expect(line?.lineAnswer?.decision).toBeUndefined();
     // BL-479 fix — the line's answer keeps its date on the line; the PO date stays.
-    expect(purchaseOrderStore.get(PO_ID)?.lineItems[1].lineAnswer).toMatchObject({
-      quantity: 8000,
-      date: '2026-10-05'
-    });
     expect(purchaseOrderStore.get(PO_ID)?.confirmedDeliveryDate).toBe('2026-09-25');
     expect(await panel().findByTestId(`supplier-po-line-answer-note-${LINE_2}`)).toHaveTextContent(
       formatDate('2026-10-05')
     );
+    expect(panel().getByTestId(`supplier-po-line-rejection-${LINE_2}`)).toHaveTextContent(
+      i18n.t('oc.lineAnswer.waiting')
+    );
+    expect(panel().queryByTestId(`po-line-answer-${LINE_2}`)).toBeNull();
   });
 
   it('AC-4 · after a refusal the supplier can reject the line again', async () => {

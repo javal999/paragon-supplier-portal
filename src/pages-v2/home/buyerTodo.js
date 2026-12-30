@@ -24,6 +24,7 @@
 /** @import { useSapInterface } from '../interface/sapInterfaceDisplay' */
 
 import { deepLink, sharedValue } from '@lib/deepLink';
+import { oneRecordOrFiltered } from './taskTargets';
 import { formatNumber } from '@lib/format';
 import { POStatus } from '@services/data/types';
 import { computeStatus } from '@services/data/complianceProjection';
@@ -35,7 +36,11 @@ import {
 import { isRetryable } from '@services/data/sapInterfaceRules';
 import { cancelledAsnsAwaitingNew, isOpenDispute } from '@services/transitions/fulfilmentRules';
 import { inboundRows, outstandingInbounds } from '@services/transitions/inboundRules';
-import { deliveryDrift, isDriftResult } from '@services/transitions/callOffRules';
+import {
+  deliveryDrift,
+  isDriftResult,
+  lineRejectionState
+} from '@services/transitions/callOffRules';
 import { needsFollowUp } from '@services/transitions/poChangesRules';
 /** @import { TransitionRole } from '@services/transitions/schema' */
 import { gapWeeks, planStatus } from '@services/transitions/capacityRules';
@@ -142,10 +147,14 @@ export function buyerTodoTasks({
   const chaseRows = chase ?? [];
   const escalatedPos = poItems.filter((po) => isEscalated(po, nowIso));
   const rejectedPos = poItems.filter((po) => po.status === POStatus.REJECTED);
-  // BL-479 — a rejected line waits for Procurement; a closed line is told to the planner.
+  // BL-479 — a rejected line waits for Procurement; BL-491 — so does a new
+  // supplier answer with another quantity or date. A closed line is told to the planner.
   const pendingLineRejections = poItems.flatMap((po) =>
     po.lineItems
-      .filter((li) => li.rejection !== undefined && li.rejection.decision === undefined)
+      .filter((li) => {
+        const state = lineRejectionState(li);
+        return state === 'pending' || state === 'answerPending';
+      })
       .map((line) => ({ po, line }))
   );
   // BL-480 (OAG-3) — the planner's follow-up on a closed PO line. The task
@@ -158,16 +167,39 @@ export function buyerTodoTasks({
   const poIdsOf = (rows) => [...new Set(rows.map(({ po }) => po.id))];
   const pendingPoIds = poIdsOf(pendingLineRejections);
   const closedLinesDetail = closedPoLines
-    .map(
-      ({ po, line }) =>
-        `${po.poNumber} ${line.materialCode} ${formatNumber(line.quantity)} ${line.uom}`
-    )
+    .map(({ po, line }) => {
+      const approved =
+        line.lineAnswer?.decision?.result === 'approved' ? line.lineAnswer.quantity : undefined;
+      const qty =
+        approved !== undefined
+          ? `${formatNumber(line.quantity)} → ${formatNumber(approved)}`
+          : formatNumber(line.quantity);
+      return `${po.poNumber} ${line.materialCode} ${qty} ${line.uom}`;
+    })
     .join(', ');
   const adjustedPos = poItems.filter((po) => po.status === POStatus.ADJUSTED);
   const movedPos = poItems.filter(completionMovedLater);
   const awaitingCallOffs = views.filter((v) => v.confirmation === 'Awaiting Approval');
   const escalatedCallOffs = views.filter((v) => v.confirmation === 'Escalated');
   const atRiskCallOffs = views.filter((v) => v.delivery === 'atRisk');
+  // BL-492 — deliveries shipped short that need PTI's attention (the heads-up
+  // on the delivery view; a wait for the same open quantity, a closed rest or a
+  // fully shipped delivery removes it). The row counts deliveries and names
+  // their call-off numbers.
+  const shortShipments = views.flatMap((v) =>
+    v.deliveries.filter((d) => d.shortfallHeadsUp).map((d) => ({ v, d }))
+  );
+  const shortShipmentCallOffs = [
+    ...new Map(shortShipments.map(({ v }) => [v.callOff.id, v])).values()
+  ];
+  const shortShipmentDetail = shortShipments
+    .map(({ v, d }) =>
+      t('hub.home.task.callOffsShortShipmentsLine', {
+        number: v.callOff.callOffNumber,
+        n: d.seq + 1
+      })
+    )
+    .join(', ');
   // AIB-3 (BL-351) — the open missing-ASN chases; a closed or covered one is absent.
   const missingAsnChases = (missingAsnChase?.items ?? []).filter((r) => r.state === 'open');
   const drift = deliveryDrift(views);
@@ -354,6 +386,26 @@ export function buyerTodoTasks({
       count: missingAsnChases.length,
       deadlines: missingAsnChases.map((r) => r.dueAt),
       to: deepLink('/buyer/call-offs', { tab: 'chase' })
+    },
+    {
+      // BL-492 — a delivery shipped short with an open rest: PTI's heads-up.
+      // The row follows "Order lines closed": it counts the deliveries, names
+      // their call-offs, and goes away once the rest ships or PTI answers Wait
+      // or Close. One call-off opens its panel; several open the call-offs page
+      // filtered to short shipments.
+      id: 'calloffs-short-shipments',
+      act: 'calloff:plan',
+      roles: ['MP'],
+      label: t('hub.home.task.callOffsShortShipments'),
+      count: shortShipments.length,
+      deadlines: [],
+      noDeadlineAmber: true,
+      subjectsLine: shortShipmentDetail,
+      to: oneRecordOrFiltered(
+        shortShipmentCallOffs,
+        (v) => deepLink('/buyer/call-offs', { highlight: v.callOff.id }),
+        () => deepLink('/buyer/call-offs', { status: 'shortfall' })
+      )
     },
     {
       id: 'inventory-high-alerts',

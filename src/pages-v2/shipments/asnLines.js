@@ -113,7 +113,7 @@ export const batchLineEntry = (b) => ({
  * @property {string} description
  * @property {string} uom
  * @property {number} open
- * @property {'open' | 'pending' | 'refused' | 'closed'} [state] -  BL-479 — the line's rejection state; not open means the ASN fields are disabled.
+ * @property {'open' | 'pending' | 'refused' | 'answerPending' | 'closed'} [state] -  BL-479 — the line's rejection state; not open means the ASN fields are disabled. BL-491 adds `answerPending`.
  * @property {number} [valueLimit] -  BL-140 — an SAP value-limit line (BL-49): it commits this value and carries no quantity.
  */
 

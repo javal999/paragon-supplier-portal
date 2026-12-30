@@ -183,6 +183,10 @@ export const hubEn = {
   'hub.home.task.callOffsEscalated': 'Escalated call-offs',
   'hub.home.task.callOffsDrift':
     'Delivery drift: suppliers late or missing 2 or more call-offs of a material',
+  // BL-492 — a delivery shipped short with an open rest PTI has not answered
+  // "Wait for the rest" for: the planner's heads-up.
+  'hub.home.task.callOffsShortShipments': 'Short shipments',
+  'hub.home.task.callOffsShortShipmentsLine': '{{number}} · delivery {{n}}',
   // AIB-3 (BL-351) — a sent call-off with no ASN, chased from the next working day.
   'hub.home.task.callOffsMissingAsn': 'Call-offs sent with no ASN to chase',
   'hub.home.task.inventoryHighAlerts': 'High-risk inventory and capacity alerts',
@@ -427,6 +431,8 @@ export const hubId = {
   'hub.home.task.callOffsEscalated': 'Call-off yang dieskalasi',
   'hub.home.task.callOffsDrift':
     'Pergeseran pengiriman: pemasok terlambat atau tidak mengirim 2 call-off atau lebih untuk satu material',
+  'hub.home.task.callOffsShortShipments': 'Pengiriman kurang',
+  'hub.home.task.callOffsShortShipmentsLine': '{{number}} · pengiriman {{n}}',
   'hub.home.task.callOffsMissingAsn': 'Call-off yang dikirim tanpa ASN untuk ditindaklanjuti',
   'hub.home.task.inventoryHighAlerts': 'Peringatan stok dan kapasitas berisiko tinggi',
   'hub.home.task.capacityGaps': 'Pemasok dengan kapasitas di bawah kebutuhan',

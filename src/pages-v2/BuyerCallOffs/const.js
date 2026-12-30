@@ -9,4 +9,4 @@ export const CALL_OFF_TABS = /** @type {const} */ (['toAct', 'chase', 'all', 'ru
 /** @typedef {(typeof CALL_OFF_TABS)[number]} CallOffTab */
 
 /** The `?status=` values that name something on the To act tab. */
-export const TO_ACT_STATUSES = ['awaitingApproval', 'escalated', 'atRisk', 'drift'];
+export const TO_ACT_STATUSES = ['awaitingApproval', 'escalated', 'atRisk', 'drift', 'shortfall'];

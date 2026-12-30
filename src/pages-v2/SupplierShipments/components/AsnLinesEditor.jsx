@@ -196,7 +196,9 @@ const AsnLinesEditor = ({
                                   ? 'oc.lineReject.closed'
                                   : l.state === 'refused'
                                     ? 'oc.lineReject.refused'
-                                    : 'oc.lineReject.waiting'
+                                    : l.state === 'answerPending'
+                                      ? 'oc.lineAnswer.waiting'
+                                      : 'oc.lineReject.waiting'
                               )}
                             </StatusPill>
                           </div>

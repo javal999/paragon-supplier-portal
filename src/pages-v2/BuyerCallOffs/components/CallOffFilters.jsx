@@ -19,6 +19,7 @@ import { PicFilter, ptiPicOf } from '../../materials/picDisplay';
  * @property {number} escalated
  * @property {number} atRisk
  * @property {number} driftCount
+ * @property {number} shortShipments
  */
 
 /**
@@ -40,7 +41,8 @@ const CallOffFilters = ({
   awaitingApproval,
   escalated,
   atRisk,
-  driftCount
+  driftCount,
+  shortShipments
 }) => {
   const { t } = useTranslation();
   return (
@@ -74,7 +76,8 @@ const CallOffFilters = ({
             },
             { id: 'escalated', label: t('co.pti.filter.escalated'), count: escalated },
             { id: 'atRisk', label: t('co.pti.filter.atRisk'), count: atRisk },
-            { id: 'drift', label: t('co.pti.filter.drift'), count: driftCount }
+            { id: 'drift', label: t('co.pti.filter.drift'), count: driftCount },
+            { id: 'shortfall', label: t('co.pti.filter.shortfall'), count: shortShipments }
           ]}
           value={statusFilter}
           onChange={setStatusFilter}

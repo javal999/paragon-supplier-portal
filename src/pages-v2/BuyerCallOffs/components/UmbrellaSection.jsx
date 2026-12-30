@@ -115,7 +115,9 @@ const UmbrellaSection = ({
                     ? 'oc.lineReject.closed'
                     : lineRejectionState(line) === 'refused'
                       ? 'oc.lineReject.refused'
-                      : 'oc.lineReject.waiting'
+                      : lineRejectionState(line) === 'answerPending'
+                        ? 'oc.lineAnswer.waiting'
+                        : 'oc.lineReject.waiting'
                 )}
               </StatusPill>
             </div>

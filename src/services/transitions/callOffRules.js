@@ -91,14 +91,17 @@ export const isLineOpen = (line) => line.rejection === undefined;
 
 /**
  * BL-479 — where a PO line stands after a supplier's Cannot supply answer:
- *   · `open`     — no rejection, or the supplier answered a refusal and the
- *                  rejection was moved to `rejectionHistory`.
- *   · `pending`  — rejected by the supplier, waiting for Procurement.
- *   · `refused`  — Procurement refused the rejection; the line waits for the
- *                  supplier's new answer and counts as supply again.
- *   · `closed`   — Procurement approved the rejection; closed, no further action.
- * @param {Pick<POLineItem, 'rejection'>} line
- * @returns {'open' | 'pending' | 'refused' | 'closed'}
+ *   · `open`           — no rejection, or the supplier answered a refusal and
+ *                        the rejection was moved to `rejectionHistory`.
+ *   · `pending`        — rejected by the supplier, waiting for Procurement.
+ *   · `refused`        — Procurement refused the rejection; the line waits for
+ *                        the supplier's new answer and counts as supply again.
+ *   · `answerPending`  — BL-491 — the supplier answered a refused rejection
+ *                        with another quantity or date; the answer waits for
+ *                        Procurement (the rejection stays on the line).
+ *   · `closed`         — Procurement approved the rejection; closed, no further action.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
+ * @returns {'open' | 'pending' | 'refused' | 'answerPending' | 'closed'}
  */
 export const lineRejectionState = (line) =>
   line.rejection === undefined
@@ -107,7 +110,9 @@ export const lineRejectionState = (line) =>
       ? 'pending'
       : line.rejection.decision.result === 'approved'
         ? 'closed'
-        : 'refused';
+        : line.lineAnswer !== undefined
+          ? 'answerPending'
+          : 'refused';
 
 /** BL-479 — Procurement approved the rejection: the line is closed. */
 /**
@@ -118,10 +123,31 @@ export const isLineClosed = (line) => lineRejectionState(line) === 'closed';
 
 /** BL-479 — Procurement refused the rejection: it goes back to the supplier. */
 /**
- * @param {Pick<POLineItem, 'rejection'>} line
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
  * @returns {boolean}
  */
 export const isLineRejectionRefused = (line) => lineRejectionState(line) === 'refused';
+
+/**
+ * BL-491 — Procurement approved the supplier's new answer on this line: the
+ * line is open at the approved quantity and date. It still shows on PO changes
+ * for the planner's follow-up, as a closed line does.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
+ * @returns {boolean}
+ */
+export const isLineAnswerApproved = (line) =>
+  line.rejection === undefined && line.lineAnswer?.decision?.result === 'approved';
+
+/**
+ * BL-491 — the quantity a PO line stands at: the quantity of a supplier answer
+ * Procurement approved, else the ordered quantity. While a new answer waits for
+ * Procurement the ordered quantity still stands (the line counts as supply at
+ * its ordered quantity, as after the refusal).
+ * @param {Pick<POLineItem, 'quantity' | 'lineAnswer'>} line
+ * @returns {number}
+ */
+export const effectiveLineQuantity = (line) =>
+  line.lineAnswer?.decision?.result === 'approved' ? line.lineAnswer.quantity : line.quantity;
 
 /** @type {readonly TransitionId[]} */
 const DECISION_VERBS = Object.freeze(['t_po_line_rejection_approve', 't_po_line_rejection_refuse']);
@@ -132,29 +158,32 @@ const NO_LINE_VERBS = Object.freeze([]);
 
 /**
  * BL-479 — the line verbs that wait on this PO: Procurement's decision while a
- * rejection is pending, else the supplier's answer while a refusal is open. The
- * lists are constants, so a hook can hold them as a dependency.
- * @param {{ readonly lineItems: readonly Pick<POLineItem, 'rejection'>[] } | null | undefined} po
+ * rejection is pending or a new answer waits (BL-491), else the supplier's
+ * answer while a refusal is open. The lists are constants, so a hook can hold
+ * them as a dependency.
+ * @param {{ readonly lineItems: readonly Pick<POLineItem, 'rejection' | 'lineAnswer'>[] } | null | undefined} po
  * @returns {readonly TransitionId[]}
  */
 export const waitingLineVerbs = (po) => {
   const states = (po?.lineItems ?? []).map(lineRejectionState);
-  if (states.includes('pending')) return DECISION_VERBS;
+  if (states.includes('pending') || states.includes('answerPending')) return DECISION_VERBS;
   return states.includes('refused') ? ANSWER_VERBS : NO_LINE_VERBS;
 };
 
 /**
  * BL-479 — does the line count as supply (open PO, PO On Hold, blanket run-out,
  * feedstock reconcile, PR quantity)? True when the line has no `rejection`, or
- * when Procurement refused it (OAG-2 BR-10). A pending or closed line does not.
- * Deliberately NOT `isLineOpen`: after a refusal the line is supply again, but
- * it is not open for a call-off until the supplier answers.
- * @param {Pick<POLineItem, 'rejection'>} line
+ * when Procurement refused it (OAG-2 BR-10), or when a new answer waits for
+ * Procurement (BL-491 — it counts with its ordered quantity, as after the
+ * refusal). A pending or closed line does not. Deliberately NOT `isLineOpen`:
+ * after a refusal, and while the answer waits, the line is supply again, but it
+ * is not open for a call-off.
+ * @param {Pick<POLineItem, 'rejection' | 'lineAnswer'>} line
  * @returns {boolean}
  */
 export const countsAsSupply = (line) => {
   const state = lineRejectionState(line);
-  return state === 'open' || state === 'refused';
+  return state === 'open' || state === 'refused' || state === 'answerPending';
 };
 
 /**
@@ -211,7 +240,7 @@ const daysBetween = (from, to) => Math.round((dayMs(to) - dayMs(from)) / DAY_MS)
  */
 /** @typedef {'quantity' | 'value'} ReleaseBasis */
 
-/** @typedef {Pick<POLineItem, 'id' | 'quantity' | 'unitPrice' | 'valueLimit'>} UmbrellaLine */
+/** @typedef {Pick<POLineItem, 'id' | 'quantity' | 'unitPrice' | 'valueLimit' | 'lineAnswer'>} UmbrellaLine */
 
 /**
  * @param {UmbrellaLine} line
@@ -236,8 +265,10 @@ export const releaseBasis = (line) => (line.valueLimit === undefined ? 'quantity
 /**
  * Remaining quantity = PO line quantity − released call-off quantity; remaining
  * value = PO line value − released call-off value, where a value-limit line's
- * ordered value is its limit. `excludeId` leaves one call-off out (the one being
- * released or changed).
+ * ordered value is its limit. BL-491 — the line quantity is the approved
+ * quantity once Procurement approved the supplier's new answer
+ * (`effectiveLineQuantity`), else the ordered quantity. `excludeId` leaves one
+ * call-off out (the one being released or changed).
  * @param {UmbrellaLine} line
  * @param {readonly CallOff[]} callOffs
  * @param {string} [excludeId]
@@ -245,16 +276,17 @@ export const releaseBasis = (line) => (line.valueLimit === undefined ? 'quantity
  */
 export function umbrellaRemaining(line, callOffs, excludeId) {
   const basis = releaseBasis(line);
+  const lineQty = effectiveLineQuantity(line);
   const releasedQty = callOffs
     .filter((c) => c.id !== excludeId && isReleased(c))
     .reduce((s, c) => s + callOffLineQty(c, line.id), 0);
-  const orderedValue = line.valueLimit ?? line.quantity * line.unitPrice;
+  const orderedValue = line.valueLimit ?? lineQty * line.unitPrice;
   const releasedValue = releasedQty * line.unitPrice;
   return {
     basis,
-    orderedQty: basis === 'quantity' ? line.quantity : null,
+    orderedQty: basis === 'quantity' ? lineQty : null,
     releasedQty,
-    remainingQty: basis === 'quantity' ? line.quantity - releasedQty : null,
+    remainingQty: basis === 'quantity' ? lineQty - releasedQty : null,
     orderedValue,
     releasedValue,
     remainingValue: orderedValue - releasedValue
@@ -1090,41 +1122,147 @@ export function shortfallDecisionFor(c, deliveryId) {
 }
 
 /**
+ * BL-492 — whether a delivery needs PTI's attention for a short shipment (the
+ * heads-up that gives the planner a "Short shipments" row). True when ALL hold:
+ *   · the confirmation is accepted (`isConfirmedAndAccepted`);
+ *   · a shipped ASN exists (`shippedQty > 0`; a draft has not shipped);
+ *   · a quantity is still open (`remainingQty > 0`);
+ *   · the planner's last answer for this delivery is not "wait" for this same
+ *     open quantity — a wait recorded against another open quantity no longer
+ *     answers this one, so a second short ASN opens a new heads-up.
+ * It does not depend on the supplier's next step: saving batch data or opening
+ * a draft ASN for the rest leaves the shipped and open quantities as they are.
+ * PURE; `deliveryViewsFor` computes the two quantities once and puts the result
+ * on the delivery view (`shortfallHeadsUp`), which every screen reads.
+ * @param {Pick<CallOff, 'status' | 'confirmation' | 'shortfallDecisions'>} c
+ * @param {string} deliveryId
+ * @param {number} shippedQty
+ * @param {number} remainingQty
+ * @returns {boolean}
+ */
+export function shortfallHeadsUpFor(c, deliveryId, shippedQty, remainingQty) {
+  if (!isConfirmedAndAccepted(c)) return false;
+  if (shippedQty <= 0 || remainingQty <= 0) return false;
+  const last = shortfallDecisionFor(c, deliveryId);
+  return !(last?.decision === 'wait' && last.quantity === remainingQty);
+}
+
+/**
+ * The delivery a shipment or ASN names, or the refusal that names why it
+ * cannot be resolved. Blank is allowed with 1 delivery.
+ * @param {CallOff} c
+ * @param {unknown} deliveryId
+ * @returns {{ readonly entry: CallOffDelivery & { readonly id: string; readonly seq: number } } | { readonly refusal: string }}
+ */
+function deliveryEntryFor(c, deliveryId) {
+  const approved = approvedDeliveriesWithIds(c);
+  const named = isNonBlank(deliveryId) ? deliveryId.trim() : undefined;
+  if (approved.length > 1 && !named) {
+    return {
+      refusal: `DELIVERY_REQUIRED: ${c.callOffNumber} has ${approved.length} deliveries; name the delivery this shipment is for`
+    };
+  }
+  const entry = named ? approved.find((d) => d.id === named) : approved[0];
+  if (!entry) {
+    return { refusal: `DELIVERY_NOT_FOUND: ${c.callOffNumber} has no delivery ${named ?? ''}` };
+  }
+  return { entry };
+}
+
+/**
+ * @param {Pick<CallOffDelivery, 'closedQuantity'>} entry
+ * @returns {boolean}
+ */
+const restClosed = (entry) => (entry.closedQuantity ?? 0) > 0;
+
+/**
+ * The refusal for a delivery whose open quantity is gone: its rest was closed
+ * by the planner, or it is fully shipped.
+ * @param {CallOff} c
+ * @param {{ readonly seq: number; readonly closedQuantity?: number }} entry
+ * @returns {string}
+ */
+function deliveryGoneRefusal(c, entry) {
+  return restClosed(entry)
+    ? `DELIVERY_CLOSED: the rest of delivery ${entry.seq + 1} of ${c.callOffNumber} is closed; no ASN can ship it`
+    : `DELIVERY_ALREADY_SHIPPED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped`;
+}
+
+/**
  * BL-462a (CLO-3 BR-02) — why a delivery takes no (other) ASN now, or null.
  * "Mark as shipped" and Create ASN ask the same question, so a notice is never
  * recorded for a shipment whose ASN the hub then refuses.
  * BL-463b — a delivery without batch data (or with no batch data for the rest
- * PTI waits for) takes no ASN either: the same refusal text says to add batch
- * data first. A dispatch notice that names an existing ASN skips this rule (the
- * dispatch policy checks only when no ASN is named), and a PO-level ASN names
- * no call-off, so it is unaffected.
+ * after a short shipment) takes no ASN either: the same refusal text says to
+ * add batch data first. A dispatch notice that names an existing ASN skips this
+ * rule (the dispatch policy checks only when no ASN is named), and a PO-level
+ * ASN names no call-off, so it is unaffected.
+ * BL-492 — the supplier does not wait for a decision of PTI: the refusal
+ * `SHORTFALL_DECISION_PENDING` is gone. A delivery fully shipped or whose rest
+ * the planner closed takes no ASN (`DELIVERY_ALREADY_SHIPPED` /
+ * `DELIVERY_CLOSED`).
  * @param {CallOff} c
  * @param {unknown} deliveryId  The delivery named; blank is allowed with 1 delivery.
  * @param {readonly ASN[]} asns
  * @returns {string | null}
  */
 export function deliveryAsnRefusal(c, deliveryId, asns) {
-  const approved = approvedDeliveriesWithIds(c);
-  const named = isNonBlank(deliveryId) ? deliveryId.trim() : undefined;
-  if (approved.length > 1 && !named) {
-    return `DELIVERY_REQUIRED: ${c.callOffNumber} has ${approved.length} deliveries; name the delivery this shipment is for`;
-  }
-  const entry = named ? approved.find((d) => d.id === named) : approved[0];
-  if (!entry) return `DELIVERY_NOT_FOUND: ${c.callOffNumber} has no delivery ${named ?? ''}`;
+  const found = deliveryEntryFor(c, deliveryId);
+  if ('refusal' in found) return found.refusal;
+  const { entry } = found;
   const shipped = deliveryShippedQty(c, entry.id, asns);
   const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
-  if (shipped > 0) {
-    if (remaining <= 0) {
-      return `DELIVERY_ALREADY_SHIPPED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped`;
-    }
-    if (shortfallDecisionFor(c, entry.id)?.decision !== 'wait') {
-      return `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.seq + 1} of ${c.callOffNumber}; PTI must choose Wait for the rest or Close the rest`;
-    }
-  }
+  if (shipped > 0 && remaining <= 0) return deliveryGoneRefusal(c, entry);
   if (!deliveryHasBatchData(c, entry, entry.id)) {
     return `BATCH_DATA_REQUIRED: add batch data first for delivery ${entry.seq + 1} of ${c.callOffNumber}`;
   }
   return null;
+}
+
+/**
+ * BL-492 — the quantity an ASN carries for a call-off's materials: the sum of
+ * its lines whose material is on the call-off (the same materials
+ * `deliveryShippedQty` counts).
+ * @param {Pick<CallOff, 'lines' | 'materialCode' | 'poId' | 'poNumber' | 'poLineId' | 'quantity'>} c
+ * @param {readonly { readonly materialCode: string; readonly shippedQty?: number }[]} lines
+ * @returns {number}
+ */
+export function callOffAsnQuantity(c, lines) {
+  const materials = new Set(callOffLines(c).map((l) => l.materialCode));
+  return lines.reduce(
+    (sum, l) =>
+      (materials.size === 0 || materials.has(l.materialCode)) && Number.isFinite(l.shippedQty)
+        ? sum + /** @type {number} */ (l.shippedQty)
+        : sum,
+    0
+  );
+}
+
+/**
+ * BL-492 — why an ASN may not ship `quantity` on a delivery, or null. Once a
+ * delivery has shipped, nobody can ship more than the quantity still open on
+ * it: a second ASN ships "the rest". A delivery fully shipped or whose rest is
+ * closed, and a draft opened for the rest before the planner closed it, are
+ * refused by name. (A first ASN may still over-ship the agreed quantity as a
+ * call-off warning, never a refusal — MR-6 BR-10, BR-12.)
+ * @param {CallOff} c
+ * @param {unknown} deliveryId
+ * @param {readonly ASN[]} asns
+ * @param {number} quantity
+ * @param {string} [excludeAsnNumber]
+ * @returns {string | null}
+ */
+export function deliveryShipmentRefusal(c, deliveryId, asns, quantity, excludeAsnNumber) {
+  const found = deliveryEntryFor(c, deliveryId);
+  if ('refusal' in found) return found.refusal;
+  const { entry } = found;
+  if (!(quantity > 0)) return null;
+  const shipped = deliveryShippedQty(c, entry.id, asns, excludeAsnNumber);
+  if (shipped <= 0) return null;
+  const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
+  if (quantity <= remaining) return null;
+  if (remaining <= 0) return deliveryGoneRefusal(c, entry);
+  return `OVER_DELIVERY_QUANTITY: delivery ${entry.seq + 1} of ${c.callOffNumber} has ${remaining} open; this ASN ships ${quantity}`;
 }
 
 /**
@@ -1149,9 +1287,10 @@ export function deliveryBatchesByLine(callOff, deliveryId) {
 
 /**
  * BL-463b — the deliveries without batch data across the call-offs of these
- * views (confirmed and accepted only), earliest date first. A delivery waiting
- * for the rest after "Wait for the rest" needs its own batch data too, so it
- * counts while it has none. One entry per delivery.
+ * views (confirmed and accepted only), earliest date first. The rest of a
+ * delivery shipped short needs its own batch data, so it counts while it has
+ * none (BL-492 — whether or not PTI chose "Wait for the rest"). One entry per
+ * delivery.
  * @param {readonly Pick<CallOffView, 'callOff' | 'deliveries'>[]} views
  * @returns {{ readonly callOffId: string; readonly callOffNumber: string; readonly deliveryId: string; readonly n: number; readonly date: string; readonly materialCode: string }[]}
  */
@@ -2212,23 +2351,24 @@ export function callOffOtif(callOffId, results) {
 
 /**
  * BL-462a — the state of one delivery of a call-off. BL-463b splits the
- * pre-ASN step into the batch step:
+ * pre-ASN step into the batch step; BL-492 lets the supplier ship the rest
+ * after a short shipment without waiting for a decision of PTI:
  *   · `awaitingBatch` — accepted, no live ASN, no batch data: "Waiting for batch
  *                       data"; the supplier's next step is "Add batch data";
  *   · `readyToShip`   — batch data is saved for the open quantity (it may be a
  *                       lower quantity than the delivery): "Ready to ship";
  *   · `draft`         — a draft ASN is open for it;
  *   · `shipped`       — a shipped ASN covers the delivery;
- *   · `shortfall`     — a shipped ASN left quantity open; the planner decides;
- *   · `waitingRest`   — the planner chose "Wait for the rest"; the rest still
- *                       has no batch data of its own, so it asks for it first;
+ *   · `waitingRest`   — a shipped ASN left quantity open and the rest has no
+ *                       batch data of its own yet, so the supplier's next step
+ *                       is "Add batch data" (whether or not PTI chose "Wait for
+ *                       the rest");
  *   · `closed`        — the planner chose "Close the rest";
  *   · `received`      — a goods receipt is matched to the delivery.
  * @typedef {| 'awaitingBatch'
  *   | 'readyToShip'
  *   | 'draft'
  *   | 'shipped'
- *   | 'shortfall'
  *   | 'waitingRest'
  *   | 'closed'
  *   | 'received'} CallOffDeliveryState
@@ -2241,6 +2381,8 @@ export function callOffOtif(callOffId, results) {
  * `asns`: its live (non-cancelled) ASNs, newest first as the store lists them.
  * `batchQty`:  BL-463b — the quantity of its open (not yet shipped) batch data.
  * `batchMissing`:  BL-463b — the quantity still to ship not yet covered by open batch data.
+ * `shortfallHeadsUp`:  BL-492 — whether this delivery needs PTI's attention for a
+ *   short shipment (`shortfallHeadsUpFor`); every screen reads the heads-up here.
  * @typedef {{
  *   readonly id: string;
  *   readonly seq: number;
@@ -2253,6 +2395,7 @@ export function callOffOtif(callOffId, results) {
  *   readonly remainingQty: number;
  *   readonly batchQty: number;
  *   readonly batchMissing: number;
+ *   readonly shortfallHeadsUp: boolean;
  * }} CallOffDeliveryView
  */
 
@@ -2291,7 +2434,6 @@ export function deliveryViewsFor(c, mine, asns) {
     const live = deliveryAsns(c.id, id, asns);
     const shippedQty = deliveryShippedQty(c, id, asns);
     const remainingQty = Math.max(0, quantity - shippedQty);
-    const decision = shortfallDecisionFor(c, id);
     const result = mine.find((r) => r.seq === seq);
     const hasDraft = live.some((a) => a.status === 'Draft');
     const batchData = deliveryHasBatchData(c, d, id);
@@ -2301,15 +2443,14 @@ export function deliveryViewsFor(c, mine, asns) {
     /** @type {CallOffDeliveryState} */
     let state;
     // A receipt settles the delivery, unless its ASN went out short: then the
-    // planner still decides on the rest.
+    // rest is still open.
     if (result?.basis === 'receipt' && (shippedQty === 0 || remainingQty <= 0)) state = 'received';
     else if (shippedQty > 0 && remainingQty <= 0)
       state = (d.closedQuantity ?? 0) > 0 ? 'closed' : 'shipped';
-    // BL-463b — the rest after "Wait for the rest" needs its own batch data: it
-    // stays waitingRest until that data is saved, then it is ready to ship.
-    else if (shippedQty > 0 && decision?.decision === 'wait')
-      state = hasDraft ? 'draft' : batchData ? 'readyToShip' : 'waitingRest';
-    else if (shippedQty > 0) state = 'shortfall';
+    // BL-492 — the rest after a short shipment is next "Add batch data", as
+    // after "Wait for the rest": it stays waitingRest until that data is
+    // saved, then it is ready to ship. The supplier does not wait for PTI.
+    else if (shippedQty > 0) state = hasDraft ? 'draft' : batchData ? 'readyToShip' : 'waitingRest';
     else if (hasDraft) state = 'draft';
     else state = batchData ? 'readyToShip' : 'awaitingBatch';
     return {
@@ -2323,7 +2464,8 @@ export function deliveryViewsFor(c, mine, asns) {
       shippedQty,
       remainingQty,
       batchQty,
-      batchMissing
+      batchMissing,
+      shortfallHeadsUp: shortfallHeadsUpFor(c, id, shippedQty, remainingQty)
     };
   });
 }

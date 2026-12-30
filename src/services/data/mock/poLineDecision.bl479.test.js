@@ -274,7 +274,7 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
     expect(String(gr.reason)).toMatch(/closed/i);
   });
 
-  it('AC-4 · after a refusal the supplier sees the comment and confirms the line; it is then open for call-off and ASN', async () => {
+  it('AC-4 · after a refusal the supplier confirms the line with the ordered quantity on the asked date; it is then open for call-off and ASN', async () => {
     const { line2 } = await confirmAndRejectLine2();
     const refused = await refuse(line2.id, COMMENT);
     expect(refused.status).toBe('done');
@@ -285,16 +285,18 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
     expect(countsAsSupply(back)).toBe(true);
 
     const requested = po().requestedDeliveryDate;
-    const answered = await confirmLine(line2.id, 8000, '2026-10-05');
+    // BL-491 point 12 — an answer with another quantity or date waits for
+    // Procurement; the ordered quantity on the asked date opens the line at once.
+    const answered = await confirmLine(line2.id, line2.quantity, requested);
     expect(answered.status).toBe('done');
     const line = po().lineItems[1];
     expect(line.rejection).toBeUndefined();
-    expect(line.confirmedQty).toBe(8000);
+    expect(line.confirmedQty).toBe(10000);
     // BL-479 fix — the answer stays on this line; the PO-wide date is untouched.
     expect(po().confirmedDeliveryDate).toBe(requested);
     expect(line.lineAnswer).toMatchObject({
-      quantity: 8000,
-      date: '2026-10-05',
+      quantity: 10000,
+      date: requested,
       answeredAt: expect.any(String)
     });
     expect(isLineOpen(line)).toBe(true);
@@ -383,7 +385,10 @@ describe('BL-479 · Procurement decides on a rejected PO line', () => {
   it('AC-9 · refuse, confirm: the history keeps the first reason and the comment; a call-off on a closed line says closed', async () => {
     const { line2 } = await confirmAndRejectLine2();
     expect((await refuse(line2.id, COMMENT)).status).toBe('done');
-    expect((await confirmLine(line2.id, 5000, '2026-10-05')).status).toBe('done');
+    // BL-491 point 12 — the ordered quantity on the asked date opens the line.
+    expect((await confirmLine(line2.id, line2.quantity, po().requestedDeliveryDate)).status).toBe(
+      'done'
+    );
     const line = po().lineItems[1];
     expect(line.rejection).toBeUndefined();
     expect(line.rejectionHistory).toHaveLength(1);

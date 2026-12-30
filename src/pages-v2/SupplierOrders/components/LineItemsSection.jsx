@@ -133,16 +133,31 @@ const LineItemsSection = ({
                       </div>
                       {/* BL-479 fix — the supplier's new answer to this line shows its own date. */}
                       {li.lineAnswer && (
-                        <div
-                          className="mt-1 text-xs text-text-secondary"
-                          data-testid={`supplier-po-line-answer-note-${li.id}`}
-                        >
-                          {t('oc.lineAnswer.answered', {
-                            qty: formatNumber(li.lineAnswer.quantity),
-                            uom: li.uom,
-                            date: formatDate(li.lineAnswer.date)
-                          })}
-                        </div>
+                        <>
+                          <div
+                            className="mt-1 text-xs text-text-secondary"
+                            data-testid={`supplier-po-line-answer-note-${li.id}`}
+                          >
+                            {t('oc.lineAnswer.answered', {
+                              qty: formatNumber(li.lineAnswer.quantity),
+                              uom: li.uom,
+                              date: formatDate(li.lineAnswer.date)
+                            })}
+                          </div>
+                          {li.lineAnswer.decision && (
+                            <div
+                              className="mt-1 text-xs text-text-secondary"
+                              data-testid={`supplier-po-line-answer-decision-${li.id}`}
+                            >
+                              {t(
+                                li.lineAnswer.decision.result === 'approved'
+                                  ? 'oc.lineDecision.approvedWith'
+                                  : 'oc.lineDecision.refusedWith',
+                                { comment: li.lineAnswer.decision.comment }
+                              )}
+                            </div>
+                          )}
+                        </>
                       )}
                     </td>
                     <td className="px-3 py-2 text-right text-text-secondary whitespace-nowrap">
@@ -234,6 +249,7 @@ const LineItemsSection = ({
                   </tr>
                   {(li.rejection !== undefined ||
                     (li.rejectionHistory && li.rejectionHistory.length > 0) ||
+                    (li.lineAnswerHistory && li.lineAnswerHistory.length > 0) ||
                     showRejectControls) && (
                     <tr className="border-t border-border-subtle">
                       <td colSpan={columns} className="px-3 py-2">
@@ -248,7 +264,9 @@ const LineItemsSection = ({
                                   ? 'oc.lineReject.closed'
                                   : state === 'refused'
                                     ? 'oc.lineReject.refused'
-                                    : 'oc.lineReject.waiting'
+                                    : state === 'answerPending'
+                                      ? 'oc.lineAnswer.waiting'
+                                      : 'oc.lineReject.waiting'
                               )}
                             </StatusPill>
                             <div className="text-xs text-text-secondary">
@@ -275,7 +293,8 @@ const LineItemsSection = ({
                             )}
                           </div>
                         )}
-                        {li.rejectionHistory && li.rejectionHistory.length > 0 && (
+                        {((li.rejectionHistory && li.rejectionHistory.length > 0) ||
+                          (li.lineAnswerHistory && li.lineAnswerHistory.length > 0)) && (
                           <div
                             className="mt-1 space-y-1"
                             data-testid={`supplier-po-line-rejection-history-${li.id}`}
@@ -283,7 +302,7 @@ const LineItemsSection = ({
                             <div className="text-xs text-text-tertiary uppercase">
                               {t('oc.lineReject.history')}
                             </div>
-                            {li.rejectionHistory.map((h) => (
+                            {(li.rejectionHistory ?? []).map((h) => (
                               <div
                                 key={`${h.rejectedAt}|${h.reasonCode}`}
                                 className="text-xs text-text-secondary"
@@ -295,6 +314,26 @@ const LineItemsSection = ({
                                     {' · '}
                                     {t('oc.lineReject.procurementComment', {
                                       comment: h.decision.comment
+                                    })}
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                            {(li.lineAnswerHistory ?? []).map((a) => (
+                              <div
+                                key={`${a.answeredAt}|${a.quantity}|${a.date}`}
+                                className="text-xs text-text-secondary"
+                              >
+                                {t('oc.lineAnswer.answered', {
+                                  qty: formatNumber(a.quantity),
+                                  uom: li.uom,
+                                  date: formatDate(a.date)
+                                })}
+                                {a.decision && (
+                                  <span>
+                                    {' · '}
+                                    {t('oc.lineReject.procurementComment', {
+                                      comment: a.decision.comment
                                     })}
                                   </span>
                                 )}

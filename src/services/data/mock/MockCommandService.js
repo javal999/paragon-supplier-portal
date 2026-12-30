@@ -110,8 +110,9 @@ import {
   poNumberOf,
   openBatches,
   deliveryAsnRefusal,
+  deliveryShipmentRefusal,
+  callOffAsnQuantity,
   deliveryBatches,
-  shortfallDecisionFor,
   deliveryAsns,
   movedDeliveries,
   deliveryShippedQty,
@@ -126,6 +127,7 @@ import {
   isPositiveQty,
   proposedDeliveries,
   umbrellaRefusal,
+  effectiveLineQuantity,
   isLineClosed,
   isLineOpen,
   lineRejectionState,
@@ -549,6 +551,10 @@ const purchaseOrderTarget = {
       }
 
       // BL-479 — Procurement's decision on a rejected line (state-preserving).
+      // BL-491 — the same verbs decide a new supplier answer that waits
+      // (`answerPending`): approve opens the line at the approved quantity;
+      // refuse moves the answer to `lineAnswerHistory` and takes the line back
+      // to `refused` with the new comment.
       if (
         transitionId === 't_po_line_rejection_approve' ||
         transitionId === 't_po_line_rejection_refuse'
@@ -556,31 +562,71 @@ const purchaseOrderTarget = {
         const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
         const result = transitionId === 't_po_line_rejection_approve' ? 'approved' : 'refused';
         const comment = text(payload.reason) ?? text(payload.comment) ?? '';
-        next.lineItems = po.lineItems.map((li) =>
-          li.id === lineId && li.rejection
-            ? {
-                ...li,
-                rejection: {
-                  ...li.rejection,
-                  decision: {
-                    result: /** @type {'approved' | 'refused'} */ (result),
-                    comment,
-                    decidedAt: now
-                  }
-                }
+        next.lineItems = po.lineItems.map((li) => {
+          if (li.id !== lineId || !li.rejection) return li;
+          if (lineRejectionState(li) === 'answerPending' && li.lineAnswer) {
+            /** @type {import('../types').PoLineDecision} */
+            const decision = {
+              result: /** @type {'approved' | 'refused'} */ (result),
+              comment,
+              decidedAt: now
+            };
+            // The rejection already logged (a refused answer) is not logged
+            // again; the first refusal stays in history as it was.
+            const logged = (li.rejectionHistory ?? []).some(
+              (h) => h.rejectedAt === li.rejection?.rejectedAt
+            );
+            const rejectionHistory = logged
+              ? (li.rejectionHistory ?? [])
+              : [...(li.rejectionHistory ?? []), li.rejection];
+            if (result === 'approved') {
+              const { rejection: _old, ...rest } = li;
+              return {
+                ...rest,
+                rejectionHistory,
+                confirmedQty: li.lineAnswer.quantity,
+                lineAnswer: { ...li.lineAnswer, decision }
+              };
+            }
+            const { lineAnswer: waiting, ...rest } = li;
+            return {
+              ...rest,
+              rejectionHistory,
+              lineAnswerHistory: [...(li.lineAnswerHistory ?? []), { ...waiting, decision }],
+              rejection: { ...li.rejection, decision }
+            };
+          }
+          if (li.rejection.decision) return li;
+          return {
+            ...li,
+            rejection: {
+              ...li.rejection,
+              decision: {
+                result: /** @type {'approved' | 'refused'} */ (result),
+                comment,
+                decidedAt: now
               }
-            : li
-        );
+            }
+          };
+        });
       }
 
       // BL-479 — the supplier answers a refused rejection: confirm a quantity
       // and a date, or reject again. The old rejection moves to the history.
+      // BL-491 — an answer with the ordered quantity on the asked date is
+      // accepted at once, as before; any other quantity or date waits for
+      // Procurement (`lineAnswer` on the line, the rejection stays).
       if (transitionId === 't_po_line_answer') {
         const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
         const answer = payload.answer;
         next.lineItems = po.lineItems.map((li) => {
           if (li.id !== lineId || !li.rejection) return li;
-          const history = [...(li.rejectionHistory ?? []), li.rejection];
+          const logged = (li.rejectionHistory ?? []).some(
+            (h) => h.rejectedAt === li.rejection?.rejectedAt
+          );
+          const history = logged
+            ? (li.rejectionHistory ?? [])
+            : [...(li.rejectionHistory ?? []), li.rejection];
           const { rejection: _old, lineAnswer: _oldAnswer, ...rest } = li;
           if (answer === 'confirm') {
             const qty =
@@ -588,10 +634,19 @@ const purchaseOrderTarget = {
             // BL-479 fix — the answer belongs to THIS line; the PO-wide delivery
             // date is left alone, so the other lines keep theirs.
             const date = typeof payload.confirmedDate === 'string' ? payload.confirmedDate : '';
+            // BL-491 — only the ordered quantity on the asked date is accepted
+            // at once; any other quantity or date waits for Procurement.
+            const askedDate = (po.requestedDeliveryDate ?? '').slice(0, 10);
+            if (qty === li.quantity && date === askedDate) {
+              return {
+                ...rest,
+                rejectionHistory: history,
+                confirmedQty: qty,
+                lineAnswer: { quantity: qty, date, answeredAt: now }
+              };
+            }
             return {
-              ...rest,
-              rejectionHistory: history,
-              confirmedQty: qty,
+              ...li,
               lineAnswer: { quantity: qty, date, answeredAt: now }
             };
           }
@@ -609,25 +664,35 @@ const purchaseOrderTarget = {
 
       // BL-480 (OAG-3 BR-02) — the planner records the follow-up on a closed
       // PO line (state-preserving). Appended: the earlier follow-ups keep their
-      // own time and the last one counts.
+      // own time and the last one counts. BL-491 — an approved new supplier
+      // answer takes the same follow-up on its `lineAnswer`.
       if (transitionId === 't_po_line_followup') {
         const lineId = typeof payload.lineId === 'string' ? payload.lineId : '';
         const choice = /** @type {import('../types').PoLineFollowUpChoice} */ (payload.choice);
         const note = text(payload.note);
-        next.lineItems = po.lineItems.map((li) =>
-          li.id === lineId && li.rejection
-            ? {
-                ...li,
-                rejection: {
-                  ...li.rejection,
-                  followUps: [
-                    ...(li.rejection.followUps ?? []),
-                    { choice, ...(note ? { note } : {}), decidedAt: now }
-                  ]
-                }
+        const followUp = { choice, ...(note ? { note } : {}), decidedAt: now };
+        next.lineItems = po.lineItems.map((li) => {
+          if (li.id !== lineId) return li;
+          if (li.rejection) {
+            return {
+              ...li,
+              rejection: {
+                ...li.rejection,
+                followUps: [...(li.rejection.followUps ?? []), followUp]
               }
-            : li
-        );
+            };
+          }
+          if (li.lineAnswer) {
+            return {
+              ...li,
+              lineAnswer: {
+                ...li.lineAnswer,
+                followUps: [...(li.lineAnswer.followUps ?? []), followUp]
+              }
+            };
+          }
+          return li;
+        });
       }
 
       // Shipping notice (t_po_shipping_notice, state-preserving).
@@ -785,7 +850,7 @@ const mergeAsnLines = (stored, entered, pos, headerPo = '') => {
       cleanBase = {
         materialCode: e.materialCode,
         description: poLine?.description ?? e.materialCode,
-        orderedQty: poLine?.quantity ?? 0,
+        orderedQty: poLine ? effectiveLineQuantity(poLine) : 0,
         shippedQty: 0,
         lotNumber: '',
         ...(poLine?.uom ? { uom: poLine.uom } : {})
@@ -1215,7 +1280,8 @@ const advanceShipNoticeTarget = {
             .map((li) => ({
               materialCode: li.materialCode,
               description: li.description,
-              orderedQty: li.quantity,
+              // BL-491 — the approved new supplier answer is the quantity the line stands at.
+              orderedQty: effectiveLineQuantity(li),
               shippedQty: openQtyForLine(
                 po,
                 li,
@@ -1528,9 +1594,11 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
       const reason =
         state === 'closed'
           ? `LINE_CLOSED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) is closed, no further action`
-          : state === 'refused'
-            ? `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier; Procurement refused the rejection and the line waits for the supplier's new answer`
-            : `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier and is waiting for Procurement`;
+          : state === 'answerPending'
+            ? `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) has a new supplier answer waiting for Procurement`
+            : state === 'refused'
+              ? `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier; Procurement refused the rejection and the line waits for the supplier's new answer`
+              : `LINE_REJECTED: line ${i + 1} (${line.materialCode}, ${item?.id ?? 'unknown line'}) was rejected by the supplier and is waiting for Procurement`;
       return { ok: false, reason };
     }
     if (refusal === 'overOpen') {
@@ -1568,6 +1636,22 @@ bindPolicyHook(POLICY_HOOKS.ASN_LINES_WITHIN_OPEN, ({ entityId, payload }) => {
     if (seen.has(batchKey))
       return { ok: false, reason: `line ${i + 1}: batch given twice (${line.materialCode})` };
     seen.add(batchKey);
+  }
+  // BL-492 — once a call-off delivery has shipped, nobody can ship more than
+  // the quantity still open on it; a delivery whose rest is closed (or that is
+  // fully shipped) takes no ASN. Checked on create and on submit, so a draft
+  // opened for the rest before "Close the rest" is refused at submit.
+  if (callOff) {
+    const deliveryId = nonBlank(payload.deliveryId) ?? (asn ? asnDeliveryId(asn) : undefined);
+    const asnQty = callOffAsnQuantity(callOff, lines);
+    const deliveryRefusal = deliveryShipmentRefusal(
+      callOff,
+      deliveryId,
+      asnStore.all(),
+      asnQty,
+      asn?.asnNumber
+    );
+    if (deliveryRefusal) return { ok: false, reason: deliveryRefusal };
   }
   return { ok: true };
 });
@@ -2026,7 +2110,8 @@ bindPolicyHook(POLICY_HOOKS.GR_INSPECTION_MATERIALS_DECLARED, ({ payload }) => {
 });
 
 // BL-479 — a closed PO line cannot be received: every PO line of the inspected
-// material is closed (Procurement approved the rejection).
+// material is closed (Procurement approved the rejection). BL-491 — a line
+// whose new supplier answer waits for Procurement takes no goods receipt.
 bindPolicyHook(POLICY_HOOKS.GR_LINES_NOT_CLOSED, ({ payload }) => {
   const ref = String(payload.asnReference);
   const shp = shipmentByRef(ref);
@@ -2049,6 +2134,12 @@ bindPolicyHook(POLICY_HOOKS.GR_LINES_NOT_CLOSED, ({ payload }) => {
       return {
         ok: false,
         reason: `LINE_CLOSED: ${code} is closed on ${po.poNumber}, no further action`
+      };
+    }
+    if (lines.some((li) => lineRejectionState(li) === 'answerPending')) {
+      return {
+        ok: false,
+        reason: `LINE_ANSWER_WAITING: ${code} on ${po.poNumber} has a new supplier answer waiting for Procurement — no goods receipt can be posted on it`
       };
     }
   }
@@ -2430,9 +2521,11 @@ const callOffLineRefusalText = (po, line, poLineId) => {
     const state = line ? lineRejectionState(line) : null;
     return state === 'closed'
       ? `LINE_CLOSED: PO line ${id} (${line?.materialCode ?? 'unknown material'}) is closed, no further action`
-      : state === 'refused'
-        ? `PO line ${id} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier; Procurement refused the rejection and the line waits for the supplier's new answer`
-        : `PO line ${id} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`;
+      : state === 'answerPending'
+        ? `PO line ${id} (${line?.materialCode ?? 'unknown material'}) has a new supplier answer waiting for Procurement`
+        : state === 'refused'
+          ? `PO line ${id} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier; Procurement refused the rejection and the line waits for the supplier's new answer`
+          : `PO line ${id} (${line?.materialCode ?? 'unknown material'}) was rejected by the supplier and is waiting for Procurement`;
   }
   return null;
 };
@@ -3599,6 +3692,18 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_DISPATCH_VALID, ({ entityId, payload }) => {
   }
   if (!isPositiveQty(payload.quantity))
     return { ok: false, reason: 'quantity must be greater than zero' };
+  // BL-492 — Mark as shipped follows the same rule as Create ASN: the rest of a
+  // short delivery ships no more than the quantity still open on it. A notice
+  // that names an existing ASN skips this rule.
+  if (!nonBlank(payload.asnNumber)) {
+    const qtyRefusal = deliveryShipmentRefusal(
+      c,
+      payload.deliveryId,
+      asnStore.all(),
+      payload.quantity
+    );
+    if (qtyRefusal) return { ok: false, reason: qtyRefusal };
+  }
   if (nonBlank(payload.asnNumber)) {
     const asn = asnStore.get(String(payload.asnNumber));
     const poNumber = callOffLines(c)[0]?.poNumber ?? '';
@@ -3647,19 +3752,14 @@ bindPolicyHook(POLICY_HOOKS.CALLOFF_BATCH_VALID, ({ entityId, payload }) => {
   }
   const shipped = deliveryShippedQty(c, entry.id, asnStore.all());
   const remaining = Math.max(0, deliveryQuantity(entry) - shipped);
-  if (shipped > 0) {
-    if (remaining <= 0) {
-      return {
-        ok: false,
-        reason: `BATCH_LOCKED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped; its batch data can no longer change`
-      };
-    }
-    if (shortfallDecisionFor(c, entry.id)?.decision !== 'wait') {
-      return {
-        ok: false,
-        reason: `SHORTFALL_DECISION_PENDING: ${remaining} is open on delivery ${entry.seq + 1} of ${c.callOffNumber}; PTI must choose Wait for the rest or Close the rest before the rest can take batch data`
-      };
-    }
+  if (shipped > 0 && remaining <= 0) {
+    return {
+      ok: false,
+      reason:
+        (entry.closedQuantity ?? 0) > 0
+          ? `BATCH_LOCKED: the rest of delivery ${entry.seq + 1} of ${c.callOffNumber} is closed; its batch data can no longer change`
+          : `BATCH_LOCKED: delivery ${entry.seq + 1} of ${c.callOffNumber} is already shipped; its batch data can no longer change`
+    };
   }
   const refusal = callOffBatchRefusal({
     deliveryNo: entry.seq + 1,

@@ -46,7 +46,9 @@ export function useCallOffSections({
       ? v.confirmation === 'Awaiting Approval'
       : statusFilter === 'escalated'
         ? v.confirmation === 'Escalated'
-        : v.delivery === 'atRisk';
+        : statusFilter === 'shortfall'
+          ? v.deliveries.some((d) => d.shortfallHeadsUp)
+          : v.delivery === 'atRisk';
   /**
    * ⚠️ **WHEN A PO FILTER IS IN PLAY THE PAGE LISTS WHAT THE SUMMARY COUNTED,
    * WHICH IS NARROWER THAN ITS OWN NORMAL POPULATION.** Unfiltered, a planner

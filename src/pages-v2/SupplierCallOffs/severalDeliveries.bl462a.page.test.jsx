@@ -167,12 +167,14 @@ describe('the call-off shows the state of each delivery, and Mark as shipped nam
     await panel().findByTestId('supplier-calloff-dispatch');
   };
 
-  it('a short delivery 1 waits for PTI, and the mark step offers delivery 2', async () => {
+  it('a short delivery 1 gives PTI a heads-up without blocking, and the mark step offers delivery 2', async () => {
     const callOff = seedTwoDeliveries();
     await giveBatch(callOff, 'd2', 1000);
     addShipped(callOff, 'd1', 900);
     await openPanel(callOff);
-    expect(panel().getByTestId('calloff-mark-waits-pti')).toBeInTheDocument();
+    expect(panel().getByTestId('calloff-mark-short-shipment')).toHaveTextContent(
+      i18n.t('co.markShipped.shortShipment')
+    );
     expect(panel().getByTestId('calloff-mark-delivery')).toHaveValue('d2');
   });
 
