@@ -6,6 +6,7 @@ import { Bell } from 'lucide-react';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { deepLink } from '@lib/deepLink';
 import { formatDate } from '@lib/format';
+import { utAccount } from '@lib/utAccount';
 import { useServiceQuery } from '@services/query/useServiceQuery';
 import {
   outcomeShareText,
@@ -128,6 +129,8 @@ function useSupplierAwardNotices() {
   const rfqs = useShellRfqs();
   const rfqAwards = useShellAwards();
   const rfpAwards = useShellRfpAwards();
+  // User test: a supplier account does not see the sample packaging tenders.
+  if (utAccount()) return [];
   return supplierAwardNotices({
     rfqs: rfqs.data?.items ?? [],
     rfqAwards: rfqAwards.data?.items ?? [],

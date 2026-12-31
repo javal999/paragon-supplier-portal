@@ -16,12 +16,15 @@ import { seedQ1 } from '@services/data/mock/q1Seed';
 import { Q1_WEEK } from '@lib/datasetMode';
 import { seedUserTestSetup } from '@services/data/mock/utSupplierSeed';
 import {
-  UT_LOG_KEY,
-  UT_SKIPPED_KEY,
   replayCommandLog,
+  savedWorkKeys,
+  utLogKey,
   withCommandLog
 } from '@services/data/mock/withCommandLog';
+import { withUtNames } from '@services/data/mock/withUtNames';
 import { resolveUtMode, setUtMode, setWorkKept } from '@lib/utMode';
+import { UT_ACCOUNT_KEY, readSavedUtAccount, setUtAccount } from '@lib/utAccount';
+import { applyUtWording } from '@lib/utWording';
 import { withChaos, chaosConfigFromEnv } from '@services/data/mock/withChaos';
 import { queryClient } from '@services/query/queryClient';
 /** @import { IDataService } from '@services/data/types' */
@@ -53,12 +56,26 @@ const utStorage = (() => {
   }
 })();
 
-const utMode = resolveUtMode(utStorage, window.location, [UT_LOG_KEY, UT_SKIPPED_KEY]);
+const utMode = resolveUtMode(utStorage, window.location, [
+  UT_ACCOUNT_KEY,
+  ...(utStorage ? savedWorkKeys(utStorage) : [])
+]);
 setWorkKept(utMode.keep);
 setUtMode(utMode.setup);
 
+// The supplier this browser is signed in as (`utAccount.js`), or null: the
+// sample supplier. Its names go on outside the log, so saved work holds sample
+// codes, and each account saves under its own key.
+const account = utMode.setup ? readSavedUtAccount(utStorage) : null;
+setUtAccount(account);
+if (account) applyUtWording(i18n);
+const workKey = utLogKey(account?.id ?? null);
+
 /** @type {IDataService} */
-const service = utMode.keep && utStorage ? withCommandLog(baseService, utStorage) : baseService;
+const loggedService =
+  utMode.keep && utStorage ? withCommandLog(baseService, utStorage, workKey) : baseService;
+/** @type {IDataService} */
+const service = account ? withUtNames(loggedService, account) : loggedService;
 
 const renderApp = () =>
   ReactDOM.createRoot(
@@ -170,7 +187,7 @@ seedEnforcementLedger()
       console.error('[UT setup] a setup was refused:', outcome.refused);
     }
     if (!utMode.keep || !utStorage) return;
-    const replay = await replayCommandLog(mockDataService.commands, utStorage);
+    const replay = await replayCommandLog(mockDataService.commands, utStorage, workKey);
     if (replay.skipped.length > 0) {
       console.error('[UT setup] some saved work could not be applied again:', replay.skipped);
     }

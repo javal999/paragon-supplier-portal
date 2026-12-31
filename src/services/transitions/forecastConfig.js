@@ -26,6 +26,7 @@
 
 /** @import { ForecastStream, MaterialType } from '../sdc/types' */
 import { Q1_WEEK } from '@lib/datasetMode';
+import { sampleCodeOf } from '@lib/utAccount';
 import { q1ByPair } from '../data/mock/fixtures/q1/inputs';
 import { hubSetting } from './hubSettingsStore';
 import { addDays, daysBetween } from '../engine/dates';
@@ -133,7 +134,9 @@ export function zoneLengthsFor(supplierId, materialGroup, materialType, material
   const key = `${supplierId}|${materialGroup}`;
   const override = ZONE_LENGTH_OVERRIDES[key] ?? {};
   const pair =
-    materialCode === undefined ? undefined : PAIR_LEAD_TIME_DAYS[`${supplierId}|${materialCode}`];
+    materialCode === undefined
+      ? undefined
+      : PAIR_LEAD_TIME_DAYS[`${supplierId}|${sampleCodeOf(materialCode)}`];
   return {
     firmDays:
       override.firmDays ??

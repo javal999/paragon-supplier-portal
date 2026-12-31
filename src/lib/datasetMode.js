@@ -15,7 +15,7 @@
 // fixed for the page load. Changing the week reloads the page.
 // ────────────────────────────────────────────────────────────────────────────
 
-import { UT_MODE_KEY } from './utMode';
+import { UT_MODE_KEY, readUtParam } from './utMode';
 
 export const DATASET_KEY = 'paragon.dataset';
 export const Q1_DATASET = 'q1-2027';
@@ -49,7 +49,7 @@ export function resolveDatasetWeek(storage, location) {
     new URLSearchParams(at < 0 ? '' : hash.slice(at + 1))
   ];
   const asked = params.find((p) => p.has('data'));
-  const ut = params.find((p) => p.has('ut'))?.get('ut');
+  const ut = readUtParam(location ?? {});
   if (ut === '1') return null;
   try {
     if (ut !== '0' && storage?.getItem(UT_MODE_KEY) === '1') return null;

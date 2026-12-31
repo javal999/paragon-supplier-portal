@@ -26,6 +26,8 @@
 // What stayed a constant, and why, is written beside it in its module.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { sampleCodeOf } from '@lib/utAccount';
+
 /** The admin page a value is changed on. */
 /** @typedef {'tolerances' | 'alerts'} HubSettingSection */
 
@@ -747,7 +749,7 @@ const STALE_OVERRIDE_KEY = /^stale\.override:(sup-[a-z0-9-]+)\|([A-Z0-9][A-Z0-9-
  * @returns {string}
  */
 export const staleOverrideKey = (supplierId, materialCode) =>
-  `${STALE_OVERRIDE_PREFIX}${supplierId}|${materialCode}`;
+  `${STALE_OVERRIDE_PREFIX}${supplierId}|${sampleCodeOf(materialCode)}`;
 
 /**
  * The supplier and material an override key names, or null when it is not one.

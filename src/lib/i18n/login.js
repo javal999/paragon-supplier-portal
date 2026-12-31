@@ -16,6 +16,9 @@ export const loginEn = {
   'login.password': 'Password',
   'login.username': 'Username',
   'login.invalid': 'The username or password is not right.',
+  'login.checking': 'Signing in…',
+  'login.storageBlocked':
+    'This browser does not allow the portal to keep you signed in. Leave private browsing, or use another browser.',
   'login.signIn': 'Sign In',
   'login.register': 'New supplier? Register here →',
   'login.forgot': 'Forgot password?',
@@ -35,6 +38,9 @@ export const loginId = {
   'login.password': 'Kata sandi',
   'login.username': 'Nama pengguna',
   'login.invalid': 'Nama pengguna atau kata sandi tidak sesuai.',
+  'login.checking': 'Sedang masuk…',
+  'login.storageBlocked':
+    'Browser ini tidak mengizinkan portal menyimpan sesi masuk Anda. Keluar dari mode penyamaran atau gunakan browser lain.',
   'login.signIn': 'Masuk',
   'login.register': 'Pemasok baru? Daftar di sini →',
   'login.forgot': 'Lupa kata sandi?',

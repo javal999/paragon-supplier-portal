@@ -11,6 +11,7 @@ import {
 } from '@services/transitions/businessRoles';
 import { atomsForSeat } from '@services/transitions/customRoles';
 import { useNavigate } from 'react-router-dom';
+import { switchUtAccount, utAccount } from '@lib/utAccount';
 import { HUB_ROLES, useHubRole } from './hubRole';
 import { UTILITY_NAV } from './navConfig';
 import MyMrpControllerSelect from './MyMrpControllerSelect';
@@ -158,7 +159,14 @@ const IdentityPanel = () => {
   // under-reporting that reach, in the direction that reads as reassuring.
   const atomCount = atomsForSeat(held).length;
 
-  const initials = persona === 'supplier' ? 'PS' : 'JJ';
+  const account = utAccount();
+  const supplierInitials =
+    account?.supplierName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join('') ?? 'PS';
+  const initials = persona === 'supplier' ? supplierInitials : 'JJ';
 
   return (
     <div ref={rootRef} className="relative" onKeyDown={onKeyDown}>
@@ -198,6 +206,16 @@ const IdentityPanel = () => {
             <div className="text-sm font-medium text-text-primary" data-testid="identity-persona">
               {t(`nav.persona.${persona}`)}
             </div>
+            {account && (
+              <button
+                type="button"
+                data-testid="ut-sign-out"
+                onClick={() => switchUtAccount(null, '#/login')}
+                className="mt-2 w-full rounded-md border border-border-subtle px-2 py-1.5 text-sm text-text-primary hover:bg-bg-hover"
+              >
+                {t('identity.panel.signOut')}
+              </button>
+            )}
           </div>
 
           {/* — MENU FOR A PTI ROLE (NV-02): a view choice, not a permission — */}
