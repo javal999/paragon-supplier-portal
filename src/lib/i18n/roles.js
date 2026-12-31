@@ -74,6 +74,7 @@ export const rolesEn = {
 
   // ── THE IDENTITY PANEL (avatar) ────────────────────────────────────────────
   'identity.panel.title': 'Your identity and access',
+  'identity.panel.signOut': 'Sign out',
   'identity.panel.signedInAs': 'Signed in as',
   'identity.panel.scope': 'Access scope',
   'identity.scope.allSuppliers': 'All suppliers (buyer-side)',
@@ -299,6 +300,7 @@ export const rolesId = {
 
   // ── PANEL IDENTITAS (avatar) ───────────────────────────────────────────────
   'identity.panel.title': 'Identitas dan akses Anda',
+  'identity.panel.signOut': 'Keluar',
   'identity.panel.signedInAs': 'Masuk sebagai',
   'identity.panel.scope': 'Cakupan akses',
   'identity.scope.allSuppliers': 'Semua pemasok (sisi pembeli)',

@@ -36,6 +36,7 @@
 // ────────────────────────────────────────────────────────────────────────────
 
 /** @import { CurrentIdentity } from '@context/CurrentIdentityContext' */
+import { utAccount } from '@lib/utAccount';
 
 /** The one localStorage key. Exported so tests clear exactly this. */
 export const NOTICE_READS_STORAGE_KEY = 'paragon.noticeReads';
@@ -76,10 +77,12 @@ const UNREADABLE = Object.freeze({
  * @returns {string}
  */
 export function seatKeyFor(identity) {
+  // User test: accounts share the sample supplier's id, not its read notices.
+  const account = utAccount();
   // A supplier persona without an id is not a usable seat, but it must still
   // never share the buyer's row: it gets its own bucket, not `buyer`.
   return identity.personaType === 'supplier'
-    ? `supplier:${identity.supplierId ?? 'unknown'}`
+    ? `supplier:${identity.supplierId ?? 'unknown'}${account ? `@${account.id}` : ''}`
     : 'buyer';
 }
 

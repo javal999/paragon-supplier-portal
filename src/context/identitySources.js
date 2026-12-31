@@ -6,6 +6,7 @@ import {
 } from '@services/transitions/businessRoles';
 import { NO_PERSON } from './noPerson';
 import { mockSuppliers } from '@data/mockSuppliers';
+import { utSupplierName } from '@lib/utAccount';
 
 const IDENTITY_KEY = 'paragon.identity';
 const LEGACY_PERSONA_KEY = 'paragon.persona';
@@ -35,7 +36,7 @@ const identityForPersona = (persona) =>
     ? {
         personaType: 'supplier',
         supplierId: SEEDED_SUPPLIER_ID,
-        supplierName: SEEDED_SUPPLIER_NAME,
+        supplierName: utSupplierName(SEEDED_SUPPLIER_ID, SEEDED_SUPPLIER_NAME),
         businessRoles: SEEDED_SEAT_ROLES.supplier,
         actor: NO_PERSON
       }
@@ -112,7 +113,7 @@ const tenantFromStorage = (value) => {
   if (typeof value !== 'string' || value === '') return null;
   const row = mockSuppliers.find((s) => s.id === value);
   return row
-    ? { supplierId: row.id, supplierName: row.name }
+    ? { supplierId: row.id, supplierName: utSupplierName(row.id, row.name) }
     : { supplierId: null, supplierName: null };
 };
 

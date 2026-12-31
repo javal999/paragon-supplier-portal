@@ -30,6 +30,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useDataService } from '../data/DataServiceContext';
 import { useCurrentIdentity } from '@context/CurrentIdentityContext';
 import { useServiceQuery, scopeKey } from './useServiceQuery';
+import { showUtNames } from '../data/mock/withUtNames';
 // CP-2 · B1 — the ONE master lookup; no page re-derives its own join.
 /** @import { CollaboratedMaterial } from '../sdc' */
 import {
@@ -79,7 +80,7 @@ export function useOwnForecastLines() {
                   a.materialCode.localeCompare(b.materialCode)
               )
           : [];
-      return { publication, lines, liveFeed };
+      return showUtNames({ publication, lines, liveFeed });
     }
   );
 }
@@ -253,7 +254,7 @@ export function useOwnCollaboratedMaterials() {
     useServiceQuery
   )(['sdc', 'ownCollaboratedMaterials'], async (_svc, scope) => {
     if (!scope.supplierId) return [];
-    return ownCollaboratedMaterials(
+    const materials = ownCollaboratedMaterials(
       SUPPLIER_MATERIAL_RELATIONSHIPS,
       FORECAST_PUBLICATIONS,
       scope.supplierId
@@ -265,6 +266,7 @@ export function useOwnCollaboratedMaterials() {
         uom: unit.ok ? unit.uom : null
       };
     });
+    return showUtNames(materials);
   });
 }
 

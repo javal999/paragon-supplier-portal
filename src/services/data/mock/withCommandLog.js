@@ -26,6 +26,27 @@
 export const UT_LOG_KEY = 'paragon.utLog';
 export const UT_SKIPPED_KEY = 'paragon.utLog.skipped';
 
+/**
+ * Where one account's work is saved. The sample login keeps the plain key.
+ * @param {string | null} accountId
+ * @returns {string}
+ */
+export const utLogKey = (accountId) => (accountId ? `${UT_LOG_KEY}.${accountId}` : UT_LOG_KEY);
+
+/** @param {string} logKey */
+const skippedKey = (logKey) => `${logKey}.skipped`;
+
+/**
+ * Every key that holds saved work in this browser, whichever account did it.
+ * @param {Pick<Storage, 'length' | 'key'>} storage
+ * @returns {string[]}
+ */
+export function savedWorkKeys(storage) {
+  return Array.from({ length: storage.length }, (_, i) => storage.key(i) ?? '').filter(
+    (k) => k === UT_LOG_KEY || k.startsWith(`${UT_LOG_KEY}.`)
+  );
+}
+
 /** @typedef {Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>} UtStorage */
 
 /**
@@ -37,11 +58,12 @@ export const UT_SKIPPED_KEY = 'paragon.utLog.skipped';
 
 /**
  * @param {UtStorage} storage
+ * @param {string} [logKey]
  * @returns {LoggedCommand[]}
  */
-export function readCommandLog(storage) {
+export function readCommandLog(storage, logKey = UT_LOG_KEY) {
   try {
-    const parsed = JSON.parse(storage.getItem(UT_LOG_KEY) ?? '[]');
+    const parsed = JSON.parse(storage.getItem(logKey) ?? '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -51,10 +73,11 @@ export function readCommandLog(storage) {
 /**
  * @param {UtStorage} storage
  * @param {LoggedCommand[]} log
+ * @param {string} logKey
  */
-function writeCommandLog(storage, log) {
+function writeCommandLog(storage, log, logKey) {
   try {
-    storage.setItem(UT_LOG_KEY, JSON.stringify(log));
+    storage.setItem(logKey, JSON.stringify(log));
   } catch (err) {
     console.error('[UT setup] the work could not be saved for a reload:', err);
   }
@@ -65,11 +88,12 @@ function writeCommandLog(storage, log) {
  * this afresh, so it always describes the last reload. An empty list removes it.
  * @param {UtStorage} storage
  * @param {{ entry: LoggedCommand; reason?: string }[]} skipped
+ * @param {string} logKey
  */
-function writeSkippedLog(storage, skipped) {
+function writeSkippedLog(storage, skipped, logKey) {
   try {
-    if (skipped.length === 0) storage.removeItem(UT_SKIPPED_KEY);
-    else storage.setItem(UT_SKIPPED_KEY, JSON.stringify(skipped));
+    if (skipped.length === 0) storage.removeItem(skippedKey(logKey));
+    else storage.setItem(skippedKey(logKey), JSON.stringify(skipped));
   } catch (err) {
     console.error('[UT setup] the skipped work could not be saved:', err);
   }
@@ -93,9 +117,10 @@ function jsonCopy(value) {
  * The service with its commands logged to `storage`.
  * @param {IDataService} inner
  * @param {UtStorage} storage
+ * @param {string} [logKey]
  * @returns {IDataService}
  */
-export function withCommandLog(inner, storage) {
+export function withCommandLog(inner, storage, logKey = UT_LOG_KEY) {
   const commands = inner.commands;
   /** @type {ICommandService} */
   const logged = {
@@ -109,7 +134,7 @@ export function withCommandLog(inner, storage) {
           ...(causationId ? { causationId } : {}),
           correlationId: result.correlationId
         });
-        if (entry) writeCommandLog(storage, [...readCommandLog(storage), entry]);
+        if (entry) writeCommandLog(storage, [...readCommandLog(storage, logKey), entry], logKey);
       }
       return result;
     },
@@ -119,7 +144,7 @@ export function withCommandLog(inner, storage) {
       const entry = status
         ? jsonCopy({ kind: /** @type {const} */ ('settle'), scope, correlationId })
         : null;
-      if (entry) writeCommandLog(storage, [...readCommandLog(storage), entry]);
+      if (entry) writeCommandLog(storage, [...readCommandLog(storage, logKey), entry], logKey);
       return status;
     }
   };
@@ -133,16 +158,17 @@ export function withCommandLog(inner, storage) {
  * was applied, under the new ids. What was not applied is saved apart.
  * @param {ICommandService} commands the UNLOGGED commands
  * @param {UtStorage} storage
+ * @param {string} [logKey]
  * @returns {Promise<{ applied: number; skipped: { entry: LoggedCommand; reason?: string }[] }>}
  */
-export async function replayCommandLog(commands, storage) {
+export async function replayCommandLog(commands, storage, logKey = UT_LOG_KEY) {
   /** @type {Map<string, string>} */
   const ids = new Map();
   /** @type {LoggedCommand[]} */
   const kept = [];
   /** @type {{ entry: LoggedCommand; reason?: string }[]} */
   const skipped = [];
-  for (const entry of readCommandLog(storage)) {
+  for (const entry of readCommandLog(storage, logKey)) {
     try {
       if (entry.kind === 'dispatch') {
         const causationId = entry.causationId
@@ -173,7 +199,7 @@ export async function replayCommandLog(commands, storage) {
       skipped.push({ entry, reason: String(err) });
     }
   }
-  writeCommandLog(storage, kept);
-  writeSkippedLog(storage, skipped);
+  writeCommandLog(storage, kept, logKey);
+  writeSkippedLog(storage, skipped, logKey);
   return { applied: kept.length, skipped };
 }

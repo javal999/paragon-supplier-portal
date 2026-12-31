@@ -7,7 +7,7 @@
 //
 //   <host>/#/login?ut=1     start the test mode; this browser remembers it
 //   <host>/?ut=1#/login     the same, for a link that cannot carry a hash query
-//   <host>/#/login?ut=0     leave it, and clear the saved work
+//   <host>/#/login?ut=0     leave it, sign out, and clear every account's saved work
 //
 // Two answers come back, because they fail apart: `setup` (apply the two PTI
 // setups) and `keep` (also save and replay the participant's work). A browser
@@ -27,12 +27,14 @@ const PROBE_KEY = 'paragon.utProbe';
  * @param {{ search?: string; hash?: string }} location
  * @returns {string | null}
  */
-function readUtParam(location) {
-  const fromSearch = new URLSearchParams(location.search ?? '').get('ut');
-  if (fromSearch !== null) return fromSearch;
+export function readUtParam(location) {
   const hash = location.hash ?? '';
   const at = hash.indexOf('?');
-  return at < 0 ? null : new URLSearchParams(hash.slice(at + 1)).get('ut');
+  const value =
+    new URLSearchParams(location.search ?? '').get('ut') ??
+    (at < 0 ? null : new URLSearchParams(hash.slice(at + 1)).get('ut'));
+  // A link shared as `/?ut=1/#/login` carries the slash into the value.
+  return value?.replace(/\/+$/, '') ?? null;
 }
 
 /**

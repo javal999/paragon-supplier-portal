@@ -9,6 +9,7 @@ import { mockSuppliers } from '@data/mockSuppliers';
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
 import { NO_PERSON } from '@context/noPerson';
 import { isUtMode } from '@lib/utMode';
+import { utSupplierName } from '@lib/utAccount';
 /** @import { Persona } from './navConfig' */
 import { HOME_PATH, isItemActive, navFor } from './navConfig';
 import { useHubRole } from './hubRole';
@@ -78,7 +79,7 @@ const SidebarV2 = ({ id, open = false, onClose }) => {
     setIdentity({
       personaType: 'supplier',
       supplierId: SEED_SUPPLIER_ID,
-      supplierName: SEED_SUPPLIER_NAME,
+      supplierName: utSupplierName(SEED_SUPPLIER_ID, SEED_SUPPLIER_NAME),
       businessRoles: SEEDED_SEAT_ROLES.supplier,
       actor: NO_PERSON
     });
@@ -191,7 +192,7 @@ const SidebarV2 = ({ id, open = false, onClose }) => {
                   setIdentity({
                     personaType: 'supplier',
                     supplierId: SEED_SUPPLIER_ID,
-                    supplierName: SEED_SUPPLIER_NAME,
+                    supplierName: utSupplierName(SEED_SUPPLIER_ID, SEED_SUPPLIER_NAME),
                     businessRoles: SEEDED_SEAT_ROLES.supplier,
                     actor: NO_PERSON
                   });

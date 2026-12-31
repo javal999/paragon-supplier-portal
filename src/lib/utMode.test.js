@@ -68,6 +68,14 @@ describe('resolveUtMode', () => {
     });
   });
 
+  it('a link shared with a slash after the 1 still starts the mode, and one after the 0 leaves it', () => {
+    const storage = memoryStorage();
+    const link = new URL('https://portal.example/?ut=1/#/login/');
+    expect(resolveUtMode(storage, link, SAVED).setup).toBe(true);
+    expect(resolveUtMode(storage, { search: '?ut=0/' }, SAVED).setup).toBe(false);
+    expect(resolveUtMode(memoryStorage(), { search: '?ut=11/' }, SAVED).setup).toBe(false);
+  });
+
   it('a later visit with no link continues the mode', () => {
     const storage = memoryStorage({ [UT_MODE_KEY]: '1' });
     expect(resolveUtMode(storage, { search: '', hash: '#/supplier/home' }, SAVED)).toEqual({

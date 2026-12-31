@@ -32,6 +32,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { MATERIAL_MASTER } from './fixtures';
+import { UT_UOM, sampleCodeOf, utAccount } from '@lib/utAccount';
 import { materialOverlayStore } from '../data/mock/stores/materialOverlayStore';
 /** @import { MaterialMaster, MaterialMasterEntry, MaterialOverlayRow, Uom } from './types' */
 
@@ -60,7 +61,7 @@ import { materialOverlayStore } from '../data/mock/stores/materialOverlayStore';
  * @returns {boolean}
  *  write-path policy hooks and the reply parser's precedence rule both key off. */
 export function isKnownMaterial(materialCode, master = MATERIAL_MASTER) {
-  return Object.prototype.hasOwnProperty.call(master, materialCode);
+  return Object.prototype.hasOwnProperty.call(master, sampleCodeOf(materialCode));
 }
 
 /** The default planning group of a material group, until C5 creates the
@@ -107,10 +108,15 @@ function latestOverlay(rows) {
  *  a resolved entry always carries both. */
 export function materialEntry(materialCode, master = MATERIAL_MASTER) {
   if (!isKnownMaterial(materialCode, master)) return null;
-  const entry = master[materialCode];
-  const overlay = latestOverlay(materialOverlayStore.forMaterial(materialCode));
+  // User test: a real material number stands for one sample material, under the
+  // supplier's name for it (`utAccount.js`).
+  const sampleCode = sampleCodeOf(materialCode);
+  const entry = master[sampleCode];
+  const shown = sampleCode === materialCode ? undefined : utAccount()?.materials[sampleCode];
+  const overlay = latestOverlay(materialOverlayStore.forMaterial(sampleCode));
   return {
     ...entry,
+    ...(shown ? { materialCode, label: shown.name, canonicalUom: UT_UOM } : {}),
     shelfLifeRelevant:
       overlay.shelfLifeRelevant ?? entry.shelfLifeRelevant ?? defaultShelfLifeRelevant(entry),
     planningGroupId:

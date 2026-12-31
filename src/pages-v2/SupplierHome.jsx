@@ -48,6 +48,7 @@ import { effectiveDeadline } from '@services/transitions/rfxRules';
 import { awaitsSupplierAnswer } from '@services/transitions/fulfilmentRules';
 import { isDueWithoutHeadsUp, deliveriesAwaitingBatch } from '@services/transitions/callOffRules';
 import { formatDate } from '@lib/format';
+import { utAccount } from '@lib/utAccount';
 import {
   poRoute,
   singleDeliveryActiveAsn,
@@ -71,6 +72,9 @@ import PtiAsksBlock from './inventory/PtiAsksBlock';
 // from this supplier. Filters match the supplier dashboard widgets they replace.
 // Severity is computed from each task's own deadlines and stock cover
 // (home/taskSeverity.js), the same rule as Buyer Home — never from its type.
+
+/** To do rows of the documents page, hidden for a user-test supplier account. */
+const UT_HIDDEN_TASKS = ['certs', 'docs-requested'];
 
 /** @type {React.FC} */
 const SupplierHome = () => {
@@ -721,6 +725,12 @@ const SupplierHome = () => {
     { id: 'money', label: t('hub.home.lane.other') }
   ];
 
+  // User test: a supplier account does not see the sample packaging tenders and
+  // certificates, which its menu does not list either.
+  const shownTasks = utAccount()
+    ? tasks.filter((task) => task.lane !== 'sourcing' && !UT_HIDDEN_TASKS.includes(task.id))
+    : tasks;
+
   if (!supplierId) return <NoSupplierIdentity />;
 
   return (
@@ -741,7 +751,7 @@ const SupplierHome = () => {
       />
       {/* Inventory UX S-04 (INV-D9) — PTI's asks first, above the To do lanes. */}
       <PtiAsksBlock supplierId={supplierId} />
-      <TaskList tasks={tasks} lanes={lanes} seatAtoms={seatAtoms} scope="lanes" />
+      <TaskList tasks={shownTasks} lanes={lanes} seatAtoms={seatAtoms} scope="lanes" />
     </AppShellV2>
   );
 };

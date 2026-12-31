@@ -7,6 +7,7 @@ import { mockSuppliers } from '@data/mockSuppliers';
 import { SEEDED_SEAT_ROLES } from '@services/transitions/businessRoles';
 import { NO_PERSON } from '@context/noPerson';
 import { isUtMode, verifyUtSupplier } from '@lib/utMode';
+import { switchUtAccount, unlockUtAccount, utAccount } from '@lib/utAccount';
 
 const NAVY = 'var(--pds-color-text-primary)';
 const TEAL = 'var(--pds-color-accent)';
@@ -71,13 +72,22 @@ const Login = () => {
     navigate('/supplier/home');
   };
 
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(/** @type {string | null} */ (null));
+  const [checking, setChecking] = useState(false);
 
   const handleSignIn = async () => {
     if (supplierOnly) {
       // User-test mode checks the pair; every other visit signs in by tab only.
-      if (await verifyUtSupplier(email, password)) signInAsSupplier();
-      else setFailed(true);
+      if (checking) return;
+      setChecking(true);
+      setFailed(null);
+      const sample = await verifyUtSupplier(email, password);
+      const account = sample ? null : await unlockUtAccount(email, password);
+      setChecking(false);
+      if (!sample && !account) setFailed('login.invalid');
+      // The sample login opens in place, unless a supplier account must close first.
+      else if (sample && !utAccount()) signInAsSupplier();
+      else if (!switchUtAccount(account, '#/supplier/home')) setFailed('login.storageBlocked');
       return;
     }
     if (activeTab === 'buyer') signInAsBuyer();
@@ -241,12 +251,13 @@ const Login = () => {
 
           {failed && (
             <div role="alert" style={{ color: 'var(--pds-color-danger)', fontSize: '12px' }}>
-              {t('login.invalid')}
+              {t(failed)}
             </div>
           )}
 
           <button
             onClick={handleSignIn}
+            disabled={checking}
             style={{
               width: '100%',
               padding: '11px',
@@ -262,7 +273,7 @@ const Login = () => {
               letterSpacing: '0.02em'
             }}
           >
-            {t('login.signIn')}
+            {t(checking ? 'login.checking' : 'login.signIn')}
           </button>
 
           <div
