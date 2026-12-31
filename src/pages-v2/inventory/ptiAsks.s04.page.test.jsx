@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { renderWithProviders, SUPPLIER } from '@test/test-utils';
 import { inventoryCapacityEn, inventoryCapacityId } from '@lib/i18n/inventoryCapacity';
 import { supplierAskStore } from '@services/data/mock/stores/supplierAskStore';
-import { sdcClock } from '@services/sdc';
+import { labelOf, sdcClock } from '@services/sdc';
 import i18n from '@lib/i18n';
 import SupplierInventory from '../SupplierInventory';
 import SupplierHome from '../SupplierHome';
@@ -53,7 +53,10 @@ describe('S-04 · the block on the supplier To do', () => {
     const first = /** @type {HTMLElement} */ (lines[0]);
     expect(first).toHaveTextContent('High');
     expect(first).toHaveTextContent('Production date');
-    expect(within(first).getByText('PK-PETB-8802')).toBeInTheDocument();
+    // BL-496 — the material's name, not PTI's code.
+    expect(within(first).getByText(labelOf('PK-PETB-8802'))).toBeInTheDocument();
+    expect(labelOf('PK-PETB-8802')).not.toBe('PK-PETB-8802');
+    expect(first).not.toHaveTextContent('PK-PETB-8802');
     expect(first).toHaveTextContent('When does production of this material start?');
     expect(first).toHaveTextContent(/Due\s*03/);
     const second = /** @type {HTMLElement} */ (lines[1]);

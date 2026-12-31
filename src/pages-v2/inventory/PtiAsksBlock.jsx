@@ -8,6 +8,7 @@ import { HandoffNotice } from '@components/ui-v2/HandoffNotice';
 import { useVerbAvailability } from '@hooks/useVerbAvailability';
 import { useToast } from '@hooks/useToast';
 import { formatDate } from '@lib/format';
+import { labelOf } from '@services/sdc';
 import { useSupplierAsks } from '@services/query/hooks';
 import { useSupplierAskCommand } from '@services/query/commandHooks';
 import {
@@ -23,7 +24,8 @@ import { AskSubject, askOrder, askQuestionText, askRefusalText } from './supplie
 // On the supplier To do (above the lanes, RFX-D20 keeps the lanes and their
 // order) and on the Stock page (between the weekly status and the tabs). One
 // line per ask still waiting on the supplier, High first: class and topic, the
-// material or planning group and week, PTI's question, the due date, and
+// material's name (BL-496: the supplier knows the name, not PTI's code) or the
+// planning group and week, PTI's question, the due date, and
 // "Answer", which opens the reply form on that line. Empty: "Nothing PTI is
 // waiting on".
 //
@@ -99,7 +101,7 @@ const AskLine = ({ ask, held, replying, onReply, onDone }) => {
           {t(`supplierAsk.topic.${ask.topic}`)}
         </span>
         <span className="text-sm text-text-secondary">
-          <AskSubject subject={ask} />
+          {ask.materialCode ? labelOf(ask.materialCode) : <AskSubject subject={ask} />}
         </span>
         {ask.dueDate ? (
           <span className="text-xs text-text-secondary">

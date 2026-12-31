@@ -120,6 +120,18 @@ describe('pages of an account', () => {
   );
 });
 
+it('PTI’s question names the account’s material, not a code (BL-496)', async () => {
+  setUtAccount(INVENTED_ACCOUNT);
+  renderWithProviders(<SupplierHome />, {
+    identity: SUPPLIER,
+    service: withUtNames(mockDataService, INVENTED_ACCOUNT)
+  });
+  const line = await screen.findByTestId('pti-ask-ask-0001', {}, { timeout: 8000 });
+  const asked = INVENTED_ACCOUNT.materials['PK-PETB-8802'];
+  expect(line).toHaveTextContent(asked?.name ?? 'missing');
+  expect(line).not.toHaveTextContent(asked?.code ?? 'missing');
+}, 15000);
+
 describe('the wording of an account', () => {
   it('renames labels that exist, in both languages', () => {
     for (const [language, words] of Object.entries(UT_WORDING))
